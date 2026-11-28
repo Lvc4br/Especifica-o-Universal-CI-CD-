@@ -1,0 +1,127 @@
+function Get-CicdUpsAllowedAdapters {
+    @(
+        "python-lint","python-tests","python-build","js-lint","js-tests","js-build",
+        "security-secrets","security-vulnerabilities","security-sast","security-supply-chain",
+        "php-lint","php-tests","php-build","ruby-lint","ruby-tests","ruby-build",
+        "lua-lint","lua-tests","html-lint","css-lint","sql-lint",
+        "cpp-configure","cpp-build","cpp-tests",
+        "kotlin-check","kotlin-tests","kotlin-build",
+        "swift-check","swift-tests","swift-build",
+        "dart-check","dart-tests","dart-build",
+        "go-vet","go-tests","go-build",
+        "rust-format","rust-tests","rust-build",
+        "dotnet-format","dotnet-tests","dotnet-build",
+        "java-check","java-tests","java-build"
+    )
+}
+
+function Test-CicdUpsObjectProperties {
+    param([Parameter(Mandatory)][System.Collections.IDictionary]$Object,[Parameter(Mandatory)][string[]]$Allowed,[Parameter(Mandatory)][string]$Context)
+    foreach ($key in $Object.Keys) {
+        if ([string]$key -notin $Allowed) { throw "UPS inválida: propriedade não permitida '$Context.$key'." }
+    }
+}
+
+function Get-CicdUpsInspection {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][string]$ProjectRoot
+    )
+
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "Arquivo UPS não encontrado: $Path" }
+    $fullRoot = [System.IO.Path]::GetFullPath($ProjectRoot)
+    $fullPath = [System.IO.Path]::GetFullPath($Path)
+    try {
+        $ups = Get-Content -LiteralPath $fullPath -Raw | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+    } catch { throw "JSON UPS inválido: $($_.Exception.Message)" }
+    if ($ups -isnot [System.Collections.IDictionary]) { throw "UPS inválida: a raiz deve ser um objeto JSON." }
+
+    Test-CicdUpsObjectProperties -Object $ups -Allowed @("schemaVersion","kind","project","steps") -Context "root"
+    foreach ($key in @("schemaVersion","kind","project","steps")) {
+        if (-not $ups.Contains($key)) { throw "UPS inválida: propriedade obrigatória ausente '$key'." }
+    }
+    if ([string]$ups.schemaVersion -ne "1.0") { throw "Versão UPS não suportada: '$($ups.schemaVersion)'. Esperado: '1.0'." }
+    if ([string]$ups.kind -ne "universal-pipeline") { throw "UPS inválida: kind deve ser 'universal-pipeline'." }
+    if ($ups.project -isnot [System.Collections.IDictionary]) { throw "UPS inválida: project deve ser um objeto." }
+    Test-CicdUpsObjectProperties -Object $ups.project -Allowed @("name") -Context "project"
+    if (-not $ups.project.Contains("name") -or [string]::IsNullOrWhiteSpace([string]$ups.project.name)) { throw "UPS inválida: project.name é obrigatório." }
+    if ($ups.steps -isnot [array] -or $ups.steps.Count -lt 1) { throw "UPS inválida: steps deve ser uma lista com pelo menos uma etapa." }
+
+    $allowedAdapters = @(Get-CicdUpsAllowedAdapters)
+    $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $stepById = @{}
+    $normalized = [System.Collections.Generic.List[object]]::new()
+    foreach ($step in $ups.steps) {
+        if ($step -isnot [System.Collections.IDictionary]) { throw "UPS inválida: cada etapa deve ser um objeto." }
+        Test-CicdUpsObjectProperties -Object $step -Allowed @("id","name","adapter","enabled","dependsOn","workingDirectory","timeoutSeconds") -Context "steps[]"
+        foreach ($key in @("id","name","adapter")) {
+            if (-not $step.Contains($key)) { throw "UPS inválida: etapa sem propriedade obrigatória '$key'." }
+        }
+        $id = [string]$step.id
+        if ($id -notmatch '^[a-z][a-z0-9-]{1,63}$') { throw "UPS inválida: ID de etapa fora do padrão: '$id'." }
+        if (-not $seen.Add($id)) { throw "UPS inválida: ID de etapa duplicado '$id'." }
+        if ([string]::IsNullOrWhiteSpace([string]$step.name)) { throw "UPS inválida: name vazio na etapa '$id'." }
+        $adapter = [string]$step.adapter
+        if ($adapter -notin $allowedAdapters) { throw "UPS inválida: adapter '$adapter' não está na allowlist." }
+        $enabled = $true
+        if ($step.Contains("enabled")) {
+            if ($step.enabled -isnot [bool]) { throw "UPS inválida: enabled deve ser booleano na etapa '$id'." }
+            $enabled = $step.enabled
+        }
+        $dependsOn = @()
+        if ($step.Contains("dependsOn")) {
+            if ($step.dependsOn -isnot [array]) { throw "UPS inválida: dependsOn deve ser uma lista na etapa '$id'." }
+            $dependsOn = @($step.dependsOn | ForEach-Object { [string]$_ })
+            if (@($dependsOn | Select-Object -Unique).Count -ne $dependsOn.Count) { throw "UPS inválida: dependência duplicada na etapa '$id'." }
+        }
+        $workingDirectory = "."
+        if ($step.Contains("workingDirectory")) { $workingDirectory = [string]$step.workingDirectory }
+        if ([string]::IsNullOrWhiteSpace($workingDirectory) -or [System.IO.Path]::IsPathRooted($workingDirectory) -or $workingDirectory -match '(^|[/\\])\.\.([/\\]|$)') {
+            throw "UPS inválida: workingDirectory deve ser relativo e permanecer dentro do projeto (etapa '$id')."
+        }
+        $resolvedDirectory = [System.IO.Path]::GetFullPath((Join-Path $fullRoot $workingDirectory))
+        $rootPrefix = $fullRoot.TrimEnd([System.IO.Path]::DirectorySeparatorChar,[System.IO.Path]::AltDirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
+        if (-not ($resolvedDirectory.Equals($fullRoot,[System.StringComparison]::OrdinalIgnoreCase) -or $resolvedDirectory.StartsWith($rootPrefix,[System.StringComparison]::OrdinalIgnoreCase))) {
+            throw "UPS inválida: workingDirectory sai da raiz do projeto na etapa '$id'."
+        }
+        if ($step.Contains("timeoutSeconds") -and ($step.timeoutSeconds -isnot [int] -or $step.timeoutSeconds -lt 1 -or $step.timeoutSeconds -gt 3600)) {
+            throw "UPS inválida: timeoutSeconds deve ser inteiro entre 1 e 3600 na etapa '$id'."
+        }
+        $item = [pscustomobject]@{ id=$id; name=[string]$step.name; adapter=$adapter; enabled=$enabled; dependsOn=$dependsOn; workingDirectory=$workingDirectory; timeoutSeconds=$(if ($step.Contains("timeoutSeconds")) { [int]$step.timeoutSeconds } else { $null }) }
+        $stepById[$id] = $item
+        $normalized.Add($item)
+    }
+
+    foreach ($item in $normalized) {
+        foreach ($dependency in $item.dependsOn) {
+            if (-not $stepById.ContainsKey($dependency)) { throw "UPS inválida: dependência '$dependency' não existe (etapa '$($item.id)')." }
+            if (-not $stepById[$dependency].enabled -and $item.enabled) { throw "UPS inválida: etapa ativa '$($item.id)' depende da etapa desabilitada '$dependency'." }
+        }
+    }
+
+    $visited = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $visiting = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $visit = $null
+    $visit = {
+        param([string]$Id)
+        if ($visiting.Contains($Id)) { throw "UPS inválida: dependência circular detectada envolvendo '$Id'." }
+        if ($visited.Contains($Id)) { return }
+        [void]$visiting.Add($Id)
+        foreach ($dependency in $stepById[$Id].dependsOn) { & $visit $dependency }
+        [void]$visiting.Remove($Id)
+        [void]$visited.Add($Id)
+    }
+    foreach ($item in $normalized) { & $visit $item.id }
+
+    [pscustomobject]@{
+        schemaVersion = [string]$ups.schemaVersion
+        projectName = [string]$ups.project.name
+        sourcePath = $fullPath
+        stepCount = $normalized.Count
+        enabledStepCount = @($normalized | Where-Object enabled).Count
+        steps = @($normalized)
+        executed = $false
+        readOnly = $true
+    }
+}
