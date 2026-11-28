@@ -40,3 +40,8 @@ pwsh ./cicd.ps1 export-report -ProjectPath "D:\Projetos\MeuApp" -ReportPath "D:\
 ```
 
 Sem `-ReportPath`, exporta a execução mais recente. O arquivo de origem deve estar dentro de `.cicd/reports/`.
+
+
+## Inspeção UPS (somente leitura)
+
+`inspect-ups` lê e valida `.cicd/pipeline.ups.json` por padrão. Use `-UpsPath` para apontar outro arquivo, sempre relativo ao projeto ou absoluto. A inspeção valida a versão, propriedades, IDs únicos, adapters allowlisted, dependências, ciclos e diretórios dentro da raiz. Não executa etapas, não instala ferramentas e não grava arquivos.
