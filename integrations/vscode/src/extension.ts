@@ -720,8 +720,14 @@ export function activate(context: vscode.ExtensionContext): void {
 
   dashboard = new DashboardProvider();
   context.subscriptions.push(dashboard);
+  // Keep the Explorer entry for users who prefer the workspace sidebar,
+  // and expose the same live tree in a dedicated Activity Bar container.
   context.subscriptions.push(
     vscode.window.createTreeView("universalCicd.dashboard", {
+      treeDataProvider: dashboard,
+      showCollapseAll: true
+    }),
+    vscode.window.createTreeView("universalCicd.activityDashboard", {
       treeDataProvider: dashboard,
       showCollapseAll: true
     })
