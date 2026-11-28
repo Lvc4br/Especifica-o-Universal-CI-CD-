@@ -162,14 +162,14 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     try { Get-CicdUpsInspection -Path $upsFile -ProjectRoot $upsRoot | Out-Null } catch { $dependencyRejected = $_.Exception.Message -match "não existe" }
     Assert-True $dependencyRejected "UPS inspector must reject unknown dependencies"
 
-    $invalidUps = $upsDocument.Clone()
+    $invalidUps = $upsDocument | ConvertTo-Json -Depth 8 | ConvertFrom-Json -AsHashtable
     $invalidUps.steps[0].adapter = "run-any-command"
     Set-Content -LiteralPath $upsFile -Value ($invalidUps | ConvertTo-Json -Depth 8) -Encoding utf8
     $adapterRejected = $false
     try { Get-CicdUpsInspection -Path $upsFile -ProjectRoot $upsRoot | Out-Null } catch { $adapterRejected = $_.Exception.Message -match "allowlist" }
     Assert-True $adapterRejected "UPS inspector must reject arbitrary adapters"
 
-    $invalidUps = $upsDocument.Clone()
+    $invalidUps = $upsDocument | ConvertTo-Json -Depth 8 | ConvertFrom-Json -AsHashtable
     $invalidUps.steps[0].dependsOn = @("python-tests")
     $invalidUps.steps[1].dependsOn = @("python-lint")
     Set-Content -LiteralPath $upsFile -Value ($invalidUps | ConvertTo-Json -Depth 8) -Encoding utf8
