@@ -134,6 +134,49 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True ((Get-CicdAdapter -StepId "java-tests" -ProjectRoot $tempRoot).tool -eq "mvn") "Java adapter must select Maven from pom.xml"
     Assert-True ($null -eq (Get-CicdAdapter -StepId "arbitrary-command" -ProjectRoot $tempRoot)) "unknown command must not resolve to an adapter"
 
+
+    $upsRoot = Join-Path $tempRoot "ups-fixture"
+    New-Item -ItemType Directory -Path $upsRoot | Out-Null
+    $upsFile = Join-Path $upsRoot "pipeline.ups.json"
+    $upsDocument = @{
+        schemaVersion = "1.0"
+        kind = "universal-pipeline"
+        project = @{ name = "ups-smoke" }
+        steps = @(
+            @{ id = "python-lint"; name = "Lint"; adapter = "python-lint"; workingDirectory = "." },
+            @{ id = "python-tests"; name = "Tests"; adapter = "python-tests"; dependsOn = @("python-lint"); timeoutSeconds = 120 }
+        )
+    }
+    Set-Content -LiteralPath $upsFile -Value ($upsDocument | ConvertTo-Json -Depth 8) -Encoding utf8
+    $upsOutput = & pwsh -NoProfile -File $scriptPath inspect-ups -ProjectPath $upsRoot -UpsPath "pipeline.ups.json" 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 0) "inspect-ups must accept a valid UPS; output: $upsOutput"
+    Assert-True ($upsOutput -match "somente leitura" -and $upsOutput -match "Execução realizada: não") "inspect-ups must declare read-only behavior"
+    Assert-True ($upsOutput -match "python-lint" -and $upsOutput -match "python-tests") "inspect-ups must list configured adapters"
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $upsRoot ".cicd"))) "inspect-ups must not create project files"
+
+    . (Join-Path $tempRoot "Modules/Engine/Ups.ps1")
+    $invalidUps = $upsDocument.Clone()
+    $invalidUps.steps[1].dependsOn = @("missing-step")
+    Set-Content -LiteralPath $upsFile -Value ($invalidUps | ConvertTo-Json -Depth 8) -Encoding utf8
+    $dependencyRejected = $false
+    try { Get-CicdUpsInspection -Path $upsFile -ProjectRoot $upsRoot | Out-Null } catch { $dependencyRejected = $_.Exception.Message -match "não existe" }
+    Assert-True $dependencyRejected "UPS inspector must reject unknown dependencies"
+
+    $invalidUps = $upsDocument.Clone()
+    $invalidUps.steps[0].adapter = "run-any-command"
+    Set-Content -LiteralPath $upsFile -Value ($invalidUps | ConvertTo-Json -Depth 8) -Encoding utf8
+    $adapterRejected = $false
+    try { Get-CicdUpsInspection -Path $upsFile -ProjectRoot $upsRoot | Out-Null } catch { $adapterRejected = $_.Exception.Message -match "allowlist" }
+    Assert-True $adapterRejected "UPS inspector must reject arbitrary adapters"
+
+    $invalidUps = $upsDocument.Clone()
+    $invalidUps.steps[0].dependsOn = @("python-tests")
+    $invalidUps.steps[1].dependsOn = @("python-lint")
+    Set-Content -LiteralPath $upsFile -Value ($invalidUps | ConvertTo-Json -Depth 8) -Encoding utf8
+    $cycleRejected = $false
+    try { Get-CicdUpsInspection -Path $upsFile -ProjectRoot $upsRoot | Out-Null } catch { $cycleRejected = $_.Exception.Message -match "circular" }
+    Assert-True $cycleRejected "UPS inspector must reject dependency cycles"
+
     Write-Host "Smoke tests: PASSED"
 } finally {
     if (Test-Path -LiteralPath $tempRoot) { Remove-Item -LiteralPath $tempRoot -Recurse -Force }
