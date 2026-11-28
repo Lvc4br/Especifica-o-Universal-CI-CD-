@@ -112,6 +112,7 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True ((Get-CicdExitCode -Results @($blockedResult)) -eq 3) "blocked result must not look successful"
 
     . (Join-Path $tempRoot "Core/Process.ps1")
+    . (Join-Path $tempRoot "Modules/Adapters/Registry.ps1")
     . (Join-Path $tempRoot "Modules/Engine/Executor.ps1")
     $pwsh = Join-Path $PSHOME $(if ($IsWindows) { "pwsh.exe" } else { "pwsh" })
     $successScript = Join-Path $tempRoot "process-success.ps1"
