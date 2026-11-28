@@ -1,0 +1,40 @@
+{
+  "$schema": "../../Schemas/ups.schema.json",
+  "schemaVersion": "1.0",
+  "kind": "universal-pipeline",
+  "project": {
+    "name": "python-api"
+  },
+  "steps": [
+    {
+      "id": "python-lint",
+      "name": "Verificar qualidade com Ruff",
+      "adapter": "python-lint",
+      "enabled": true,
+      "workingDirectory": ".",
+      "timeoutSeconds": 120
+    },
+    {
+      "id": "python-tests",
+      "name": "Executar testes com pytest",
+      "adapter": "python-tests",
+      "enabled": true,
+      "dependsOn": [
+        "python-lint"
+      ],
+      "workingDirectory": ".",
+      "timeoutSeconds": 600
+    },
+    {
+      "id": "python-build",
+      "name": "Construir pacote Python",
+      "adapter": "python-build",
+      "enabled": true,
+      "dependsOn": [
+        "python-tests"
+      ],
+      "workingDirectory": ".",
+      "timeoutSeconds": 600
+    }
+  ]
+}
