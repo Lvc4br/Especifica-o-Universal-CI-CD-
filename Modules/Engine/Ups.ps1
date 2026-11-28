@@ -41,11 +41,13 @@ function Get-CicdUpsInspection {
     foreach ($key in @("schemaVersion","kind","project","steps")) {
         if (-not $ups.Contains($key)) { throw "UPS inválida: propriedade obrigatória ausente '$key'." }
     }
+    if ($ups.schemaVersion -isnot [string]) { throw "UPS inválida: schemaVersion deve ser texto." }
+    if ($ups.kind -isnot [string]) { throw "UPS inválida: kind deve ser texto." }
     if ([string]$ups.schemaVersion -ne "1.0") { throw "Versão UPS não suportada: '$($ups.schemaVersion)'. Esperado: '1.0'." }
     if ([string]$ups.kind -ne "universal-pipeline") { throw "UPS inválida: kind deve ser 'universal-pipeline'." }
     if ($ups.project -isnot [System.Collections.IDictionary]) { throw "UPS inválida: project deve ser um objeto." }
     Test-CicdUpsObjectProperties -Object $ups.project -Allowed @("name") -Context "project"
-    if (-not $ups.project.Contains("name") -or [string]::IsNullOrWhiteSpace([string]$ups.project.name)) { throw "UPS inválida: project.name é obrigatório." }
+    if (-not $ups.project.Contains("name") -or $ups.project.name -isnot [string] -or [string]::IsNullOrWhiteSpace([string]$ups.project.name)) { throw "UPS inválida: project.name é obrigatório." }
     if ($ups.steps -isnot [array] -or $ups.steps.Count -lt 1) { throw "UPS inválida: steps deve ser uma lista com pelo menos uma etapa." }
 
     $allowedAdapters = @(Get-CicdUpsAllowedAdapters)
@@ -58,6 +60,7 @@ function Get-CicdUpsInspection {
         foreach ($key in @("id","name","adapter")) {
             if (-not $step.Contains($key)) { throw "UPS inválida: etapa sem propriedade obrigatória '$key'." }
         }
+        if ($step.id -isnot [string] -or $step.name -isnot [string] -or $step.adapter -isnot [string]) { throw "UPS inválida: id, name e adapter devem ser texto." }
         $id = [string]$step.id
         if ($id -notmatch '^[a-z][a-z0-9-]{1,63}$') { throw "UPS inválida: ID de etapa fora do padrão: '$id'." }
         if (-not $seen.Add($id)) { throw "UPS inválida: ID de etapa duplicado '$id'." }
@@ -72,11 +75,15 @@ function Get-CicdUpsInspection {
         $dependsOn = @()
         if ($step.Contains("dependsOn")) {
             if ($step.dependsOn -isnot [array]) { throw "UPS inválida: dependsOn deve ser uma lista na etapa '$id'." }
-            $dependsOn = @($step.dependsOn | ForEach-Object { [string]$_ })
+            foreach ($dependencyValue in $step.dependsOn) { if ($dependencyValue -isnot [string]) { throw "UPS inválida: cada dependência deve ser texto na etapa '$id'." } }
+            $dependsOn = @($step.dependsOn)
             if (@($dependsOn | Select-Object -Unique).Count -ne $dependsOn.Count) { throw "UPS inválida: dependência duplicada na etapa '$id'." }
         }
         $workingDirectory = "."
-        if ($step.Contains("workingDirectory")) { $workingDirectory = [string]$step.workingDirectory }
+        if ($step.Contains("workingDirectory")) {
+            if ($step.workingDirectory -isnot [string]) { throw "UPS inválida: workingDirectory deve ser texto na etapa '$id'." }
+            $workingDirectory = [string]$step.workingDirectory
+        }
         if ([string]::IsNullOrWhiteSpace($workingDirectory) -or [System.IO.Path]::IsPathRooted($workingDirectory) -or $workingDirectory -match '(^|[/\\])\.\.([/\\]|$)') {
             throw "UPS inválida: workingDirectory deve ser relativo e permanecer dentro do projeto (etapa '$id')."
         }
