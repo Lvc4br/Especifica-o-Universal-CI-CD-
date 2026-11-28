@@ -34,7 +34,8 @@
     "onCommand:universalCicd.analyzeWorkspace",
     "onCommand:universalCicd.createPipeline",
     "onCommand:universalCicd.createStaticSiteWorkflow",
-    "onCommand:universalCicd.createVercelStaticWorkflow"
+    "onCommand:universalCicd.createVercelStaticWorkflow",
+    "onCommand:universalCicd.createNetlifyWorkflow"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -130,6 +131,10 @@
       {
         "command": "universalCicd.createVercelStaticWorkflow",
         "title": "Universal CI/CD: Configurar deploy na Vercel"
+      },
+      {
+        "command": "universalCicd.createNetlifyWorkflow",
+        "title": "Universal CI/CD: Configurar deploy na Netlify"
       }
     ],
     "configuration": {

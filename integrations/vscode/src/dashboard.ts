@@ -135,6 +135,7 @@ export class DashboardProvider implements vscode.TreeDataProvider<DashboardItem>
           { label: "Criar pipeline (Node.js)", command: "universalCicd.createPipeline", icon: "file-plus" },
           { label: "Configurar CI/CD (HTML/CSS + Pages)", command: "universalCicd.createStaticSiteWorkflow", icon: "globe" },
           { label: "Configurar deploy Vercel", command: "universalCicd.createVercelStaticWorkflow", icon: "cloud-upload" },
+          { label: "Configurar deploy Netlify", command: "universalCicd.createNetlifyWorkflow", icon: "cloud" },
           { label: "Detectar tecnologias (engine)", command: "universalCicd.detect", icon: "search" },
           { label: "Validar configuração", command: "universalCicd.validateConfig", icon: "shield-check" },
           { label: "Gerar plano", command: "universalCicd.plan", icon: "list-checks" },

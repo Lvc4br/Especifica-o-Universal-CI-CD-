@@ -9,6 +9,7 @@ import { analyzePipelineIntelligence, generateUpsExecutionPlan, validateUpsPipel
 import { formatUpsAnalysis } from "./upsInspector";
 import { createStaticSiteWorkflow, normalizeStaticSiteDirectory } from "./staticSiteWorkflow";
 import { createVercelStaticWorkflow } from "./vercelWorkflow";
+import { createNetlifyWorkflow } from "./netlifyWorkflow";
 import { openUpsGraphPanel } from "./upsGraph";
 
 const output = vscode.window.createOutputChannel("Universal CI/CD");
@@ -341,6 +342,86 @@ async function createVercelStaticWorkflowFile(): Promise<void> {
   output.appendLine("A extensão não lê, solicita ou grava credenciais. Nenhum deploy ocorreu durante a geração.");
   output.show(true);
   void vscode.window.showInformationMessage("Workflow Vercel criado. Configure os três GitHub Secrets antes de habilitar o deploy.");
+}
+
+async function createNetlifyWorkflowFile(): Promise<void> {
+  const workspace = vscode.workspace.workspaceFolders?.[0];
+  if (!workspace) {
+    void vscode.window.showWarningMessage("Abra uma pasta de projeto para configurar deploy na Netlify.");
+    return;
+  }
+
+  const branch = await vscode.window.showInputBox({
+    title: "Branch de produção da Netlify",
+    prompt: "Pull requests validam a configuração; somente pushes nesta branch fazem deploy.",
+    value: "main",
+    validateInput: value => /^[A-Za-z0-9._/-]{1,100}$/.test(value) && !value.includes("..") ? undefined : "Informe um nome de branch válido."
+  });
+  if (!branch) return;
+
+  const publishDirectory = await vscode.window.showInputBox({
+    title: "Diretório publicado pela Netlify",
+    prompt: "Caminho relativo ao workspace. Exemplos: ., dist, build ou public.",
+    value: "dist",
+    validateInput: value => normalizeStaticSiteDirectory(value) ? undefined : "Use um caminho relativo seguro, sem .. ou barras invertidas."
+  });
+  if (publishDirectory === undefined) return;
+  const safeDirectory = normalizeStaticSiteDirectory(publishDirectory);
+  if (!safeDirectory) return;
+
+  const projectDirectory = safeDirectory === "." ? workspace.uri : vscode.Uri.joinPath(workspace.uri, ...safeDirectory.split("/"));
+  try {
+    const rootRealPath = realpathSync(workspace.uri.fsPath);
+    const projectRealPath = realpathSync(projectDirectory.fsPath);
+    const relativeProject = relative(rootRealPath, projectRealPath);
+    if (relativeProject.startsWith("..") || isAbsolute(relativeProject)) {
+      void vscode.window.showErrorMessage("O diretório publicado precisa permanecer dentro do workspace.");
+      return;
+    }
+    const stat = await vscode.workspace.fs.stat(projectDirectory);
+    if (stat.type !== vscode.FileType.Directory) throw new Error("O caminho selecionado não é uma pasta.");
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Diretório não encontrado.";
+    void vscode.window.showWarningMessage("Deploy Netlify: " + message);
+    return;
+  }
+
+  const workflowUri = vscode.Uri.joinPath(workspace.uri, ".github", "workflows", "universal-cicd-netlify.yml");
+  try {
+    await vscode.workspace.fs.stat(workflowUri);
+    void vscode.window.showWarningMessage("O workflow Netlify já existe. Nenhum arquivo foi sobrescrito.");
+    return;
+  } catch {
+    // Expected when creating a new workflow.
+  }
+
+  const approved = await vscode.window.showWarningMessage(
+    "Criar workflow Netlify? Após configurar NETLIFY_AUTH_TOKEN e NETLIFY_SITE_ID nos GitHub Secrets, pushes em '" + branch + "' poderão publicar o site. A geração não publica nada.",
+    { modal: true },
+    "Criar workflow"
+  );
+  if (approved !== "Criar workflow") return;
+
+  await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(workspace.uri, ".github", "workflows"));
+  try {
+    writeFileSync(workflowUri.fsPath, createNetlifyWorkflow(branch, safeDirectory), { encoding: "utf8", flag: "wx" });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Não foi possível criar o workflow.";
+    void vscode.window.showErrorMessage("Deploy Netlify: " + message);
+    return;
+  }
+
+  const document = await vscode.workspace.openTextDocument(workflowUri);
+  await vscode.window.showTextDocument(document);
+  output.clear();
+  output.appendLine("Workflow de deploy Netlify criado.");
+  output.appendLine("Diretório publicado: " + safeDirectory);
+  output.appendLine("Branch de produção: " + branch);
+  output.appendLine("Secrets obrigatórios: NETLIFY_AUTH_TOKEN e NETLIFY_SITE_ID.");
+  output.appendLine("Configure os secrets em Settings > Secrets and variables > Actions no GitHub.");
+  output.appendLine("A extensão não lê, solicita ou grava credenciais. Nenhum deploy ocorreu durante a geração.");
+  output.show(true);
+  void vscode.window.showInformationMessage("Workflow Netlify criado. Configure os dois GitHub Secrets antes de habilitar o deploy.");
 }
 
 async function createPipelineFromWorkspace(): Promise<void> {
@@ -679,6 +760,7 @@ export function activate(context: vscode.ExtensionContext): void {
     ["universalCicd.createPipeline", () => createPipelineFromWorkspace()],
     ["universalCicd.createStaticSiteWorkflow", () => createStaticSiteWorkflowFile()],
     ["universalCicd.createVercelStaticWorkflow", () => createVercelStaticWorkflowFile()],
+    ["universalCicd.createNetlifyWorkflow", () => createNetlifyWorkflowFile()],
     ["universalCicd.inspectUps", () => inspectUpsFile(context)],
     ["universalCicd.openDashboard", () => {
       const panel = openDashboardPanel(context, () => {
