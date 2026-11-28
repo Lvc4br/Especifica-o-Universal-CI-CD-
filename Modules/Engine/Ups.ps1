@@ -85,7 +85,7 @@ function Get-CicdUpsInspection {
         if (-not ($resolvedDirectory.Equals($fullRoot,[System.StringComparison]::OrdinalIgnoreCase) -or $resolvedDirectory.StartsWith($rootPrefix,[System.StringComparison]::OrdinalIgnoreCase))) {
             throw "UPS inválida: workingDirectory sai da raiz do projeto na etapa '$id'."
         }
-        if ($step.Contains("timeoutSeconds") -and ($step.timeoutSeconds -isnot [int] -or $step.timeoutSeconds -lt 1 -or $step.timeoutSeconds -gt 3600)) {
+        if ($step.Contains("timeoutSeconds") -and ($step.timeoutSeconds -isnot [int] -and $step.timeoutSeconds -isnot [long] -or $step.timeoutSeconds -lt 1 -or $step.timeoutSeconds -gt 3600)) {
             throw "UPS inválida: timeoutSeconds deve ser inteiro entre 1 e 3600 na etapa '$id'."
         }
         $item = [pscustomobject]@{ id=$id; name=[string]$step.name; adapter=$adapter; enabled=$enabled; dependsOn=$dependsOn; workingDirectory=$workingDirectory; timeoutSeconds=$(if ($step.Contains("timeoutSeconds")) { [int]$step.timeoutSeconds } else { $null }) }
