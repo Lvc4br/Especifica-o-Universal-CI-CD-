@@ -1,6 +1,11 @@
 # Changelog
 
 ## [0.5.0-dev] - 2026-11-28
+- Adicionado comando `inspect-ups` para leitura e validação somente leitura de UPS v1 no motor PowerShell.
+- Validação semântica cobre tipos JSON, IDs duplicados, allowlist de adapters, dependências inexistentes, ciclos e diretórios confinados à raiz.
+- Smoke tests ampliados para inspeção sem escrita e rejeição de UPS inválida.
+
+## [0.5.0-dev] - 2026-11-28
 - Definido o contrato versionado Universal Pipeline Specification (UPS) v1 com JSON Schema e exemplo Python.
 - Documentadas as regras de inspeção somente leitura, allowlist de adapters e validações semânticas necessárias para integração futura.
 
