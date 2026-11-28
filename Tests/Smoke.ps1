@@ -155,7 +155,7 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $upsRoot ".cicd"))) "inspect-ups must not create project files"
 
     . (Join-Path $tempRoot "Modules/Engine/Ups.ps1")
-    $invalidUps = $upsDocument.Clone()
+    $invalidUps = $upsDocument | ConvertTo-Json -Depth 8 | ConvertFrom-Json -AsHashtable
     $invalidUps.steps[1].dependsOn = @("missing-step")
     Set-Content -LiteralPath $upsFile -Value ($invalidUps | ConvertTo-Json -Depth 8) -Encoding utf8
     $dependencyRejected = $false
