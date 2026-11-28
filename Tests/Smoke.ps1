@@ -15,6 +15,14 @@ try {
         Copy-Item -LiteralPath (Join-Path $repoRoot $folder) -Destination $tempRoot -Recurse
     }
     $scriptPath = Join-Path $tempRoot "cicd.ps1"
+    $parseErrors = @()
+    foreach ($sourceFile in Get-ChildItem -LiteralPath $tempRoot -Filter "*.ps1" -File -Recurse) {
+        $tokens = $null
+        $errors = $null
+        [System.Management.Automation.Language.Parser]::ParseFile($sourceFile.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+        foreach ($parseError in $errors) { $parseErrors += "$($sourceFile.FullName): $($parseError.Message)" }
+    }
+    Assert-True ($parseErrors.Count -eq 0) ("All PowerShell source files must parse without syntax errors: " + ($parseErrors -join "; "))
     $version = & pwsh -NoProfile -File $scriptPath version -ProjectPath $tempRoot 2>&1 | Out-String
     Assert-True ($version -match "0[.]5[.]0-dev") "version must report 0.5.0-dev"
     & pwsh -NoProfile -File $scriptPath init -ProjectPath $tempRoot
@@ -104,6 +112,7 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True ((Get-CicdExitCode -Results @($blockedResult)) -eq 3) "blocked result must not look successful"
 
     . (Join-Path $tempRoot "Core/Process.ps1")
+    . (Join-Path $tempRoot "Modules/Adapters/Registry.ps1")
     . (Join-Path $tempRoot "Modules/Engine/Executor.ps1")
     $pwsh = Join-Path $PSHOME $(if ($IsWindows) { "pwsh.exe" } else { "pwsh" })
     $successScript = Join-Path $tempRoot "process-success.ps1"
