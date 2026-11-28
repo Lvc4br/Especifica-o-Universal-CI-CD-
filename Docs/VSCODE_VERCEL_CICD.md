@@ -23,7 +23,7 @@ Obtenha os IDs nas configurações do projeto/equipe Vercel ou no arquivo local 
 - Pull requests executam apenas a verificação de diretório.
 - Push na branch selecionada executa deploy de produção após a validação.
 - Execução manual também respeita a condição da branch de produção.
-- O diretório é passado ao comando de deploy como argumento, sem interpolação em comandos shell locais.
+- O diretório do projeto é passado à action como `working-directory`, sem interpolação em comandos shell locais.
 - A extensão apenas gera o workflow. Não acessa a conta Vercel, não cria projetos, não lê secrets e não publica durante a configuração.
 
 ## Limites
