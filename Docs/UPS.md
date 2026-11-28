@@ -30,6 +30,16 @@ A validação JSON Schema verifica a estrutura. Um validador semântico também 
 
 O motor PowerShell oferece `inspect-ups` para inspeção somente leitura e validação estrutural/semântica do documento. A extensão VS Code ainda precisa integrar seu comando `Universal CI/CD: Inspecionar pipeline UPS (somente leitura)` a este contrato e ao inspetor do motor.
 
+## Inspeção no motor PowerShell
+
+Na raiz do repositório, execute:
+
+```powershell
+pwsh ./cicd.ps1 inspect-ups -ProjectPath . -UpsPath "Docs/examples/ups-python.json"
+```
+
+O comando apenas lê o documento e apresenta as etapas. Não chama adapters nem cria `.cicd`.
+
 ## Exemplo mínimo
 
 Consulte [`examples/ups-python.json`](examples/ups-python.json). O adapter `python-build` só deve ser usado quando o projeto declarar um `[build-system]` em `pyproject.toml`.
