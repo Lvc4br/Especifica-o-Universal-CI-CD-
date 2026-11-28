@@ -28,7 +28,7 @@ A validação JSON Schema verifica a estrutura. Um validador semântico também 
 
 ## Compatibilidade e estado
 
-Este commit estabelece o contrato e um exemplo versionado. Ele **não** adiciona ainda carregamento/execução de UPS ao motor PowerShell nem altera a extensão VS Code. A integração do comando `Universal CI/CD: Inspecionar pipeline UPS (somente leitura)` deve consumir este schema e preservar a garantia de não executar nada.
+O motor PowerShell oferece `inspect-ups` para inspeção somente leitura e validação estrutural/semântica do documento. A extensão VS Code ainda precisa integrar seu comando `Universal CI/CD: Inspecionar pipeline UPS (somente leitura)` a este contrato e ao inspetor do motor.
 
 ## Exemplo mínimo
 
