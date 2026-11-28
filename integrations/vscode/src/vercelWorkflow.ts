@@ -52,6 +52,7 @@ jobs:
           vercel-token: ${"${{ secrets.VERCEL_TOKEN }}"}
           vercel-org-id: ${"${{ secrets.VERCEL_ORG_ID }}"}
           vercel-project-id: ${"${{ secrets.VERCEL_PROJECT_ID }}"}
-          vercel-args: '--prod --yes ${safeDirectory}'
+          vercel-args: '--prod --yes'
+          working-directory: '${safeDirectory}'
 `;
 }
