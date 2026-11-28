@@ -1,8 +1,8 @@
 {
   "name": "universal-cicd-vscode",
   "displayName": "Universal CI/CD",
-  "description": "Run and inspect the Universal CI/CD engine from Visual Studio Code.",
-  "version": "0.9.0",
+  "description": "Native CI/CD workspace tools, pipeline inspection and controlled local engine integration for Visual Studio Code.",
+  "version": "0.9.1",
   "publisher": "Lvc4br",
   "license": "MIT",
   "engines": {
@@ -35,7 +35,8 @@
     "onCommand:universalCicd.createPipeline",
     "onCommand:universalCicd.createStaticSiteWorkflow",
     "onCommand:universalCicd.createVercelStaticWorkflow",
-    "onCommand:universalCicd.createNetlifyWorkflow"
+    "onCommand:universalCicd.createNetlifyWorkflow",
+    "onView:universalCicd.activityDashboard"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -44,6 +45,14 @@
         {
           "id": "universalCicd.dashboard",
           "name": "Universal CI/CD"
+        }
+      ],
+      "universalCicd": [
+        {
+          "id": "universalCicd.activityDashboard",
+          "name": "Workspace",
+          "icon": "$(rocket)",
+          "visibility": "visible"
         }
       ]
     },
@@ -158,6 +167,29 @@
           "description": "Tempo limite para comandos do motor, em segundos."
         }
       }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "universalCicd",
+          "title": "Universal CI/CD",
+          "icon": "./resources/universal-cicd.svg"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "universalCicd.refreshDashboard",
+          "when": "view == universalCicd.activityDashboard",
+          "group": "navigation"
+        },
+        {
+          "command": "universalCicd.openDashboard",
+          "when": "view == universalCicd.activityDashboard",
+          "group": "navigation"
+        }
+      ]
     }
   },
   "scripts": {

@@ -9,5 +9,5 @@ test("VSIX verifier checks ZIP integrity, required runtime files and manifest id
   assert.match(source, /extension\/out\/extension\.js/);
   assert.match(source, /@universal-cicd\/contracts\/dist\/index\.js/);
   assert.match(source, /universal-cicd-vscode/);
-  assert.match(source, /0\.9\.0/);
+  assert.match(source, /0\.9\.1/);
 });
