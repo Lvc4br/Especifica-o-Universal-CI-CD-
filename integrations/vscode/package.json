@@ -33,7 +33,8 @@
     "onCommand:universalCicd.diagnoseEngine",
     "onCommand:universalCicd.analyzeWorkspace",
     "onCommand:universalCicd.createPipeline",
-    "onCommand:universalCicd.createStaticSiteWorkflow"
+    "onCommand:universalCicd.createStaticSiteWorkflow",
+    "onCommand:universalCicd.createVercelStaticWorkflow"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -125,6 +126,10 @@
       {
         "command": "universalCicd.createStaticSiteWorkflow",
         "title": "Universal CI/CD: Configurar CI/CD para HTML e CSS (GitHub Pages)"
+      },
+      {
+        "command": "universalCicd.createVercelStaticWorkflow",
+        "title": "Universal CI/CD: Configurar deploy na Vercel"
       }
     ],
     "configuration": {

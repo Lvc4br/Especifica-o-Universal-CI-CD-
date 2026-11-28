@@ -8,6 +8,7 @@ import { normalizePlanSnapshot } from "./planSnapshot";
 import { analyzePipelineIntelligence, generateUpsExecutionPlan, validateUpsPipeline } from "@universal-cicd/contracts";
 import { formatUpsAnalysis } from "./upsInspector";
 import { createStaticSiteWorkflow, normalizeStaticSiteDirectory } from "./staticSiteWorkflow";
+import { createVercelStaticWorkflow } from "./vercelWorkflow";
 import { openUpsGraphPanel } from "./upsGraph";
 
 const output = vscode.window.createOutputChannel("Universal CI/CD");
@@ -260,6 +261,86 @@ async function createStaticSiteWorkflowFile(): Promise<void> {
   output.appendLine("Antes do primeiro deploy, habilite GitHub Pages com origem GitHub Actions nas configurações do repositório.");
   output.show(true);
   void vscode.window.showInformationMessage("Workflow criado. Revise o YAML e configure GitHub Pages como origem GitHub Actions.");
+}
+
+async function createVercelStaticWorkflowFile(): Promise<void> {
+  const workspace = vscode.workspace.workspaceFolders?.[0];
+  if (!workspace) {
+    void vscode.window.showWarningMessage("Abra uma pasta de projeto para configurar deploy na Vercel.");
+    return;
+  }
+
+  const branch = await vscode.window.showInputBox({
+    title: "Branch de produção da Vercel",
+    prompt: "O workflow valida pull requests e deploya somente pushes nesta branch.",
+    value: "main",
+    validateInput: value => /^[A-Za-z0-9._/-]{1,100}$/.test(value) && !value.includes("..") ? undefined : "Informe um nome de branch válido."
+  });
+  if (!branch) return;
+
+  const publishDirectory = await vscode.window.showInputBox({
+    title: "Diretório do projeto Vercel",
+    prompt: "Caminho relativo ao workspace. Exemplos: . (raiz), site, public ou dist.",
+    value: ".",
+    validateInput: value => normalizeStaticSiteDirectory(value) ? undefined : "Use um caminho relativo seguro, sem .. ou barras invertidas."
+  });
+  if (publishDirectory === undefined) return;
+  const safeDirectory = normalizeStaticSiteDirectory(publishDirectory);
+  if (!safeDirectory) return;
+
+  const projectDirectory = safeDirectory === "." ? workspace.uri : vscode.Uri.joinPath(workspace.uri, ...safeDirectory.split("/"));
+  try {
+    const rootRealPath = realpathSync(workspace.uri.fsPath);
+    const projectRealPath = realpathSync(projectDirectory.fsPath);
+    const relativeProject = relative(rootRealPath, projectRealPath);
+    if (relativeProject.startsWith("..") || isAbsolute(relativeProject)) {
+      void vscode.window.showErrorMessage("O diretório Vercel precisa permanecer dentro do workspace.");
+      return;
+    }
+    const stat = await vscode.workspace.fs.stat(projectDirectory);
+    if (stat.type !== vscode.FileType.Directory) throw new Error("O caminho selecionado não é uma pasta.");
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Diretório não encontrado.";
+    void vscode.window.showWarningMessage("Deploy Vercel: " + message);
+    return;
+  }
+
+  const workflowUri = vscode.Uri.joinPath(workspace.uri, ".github", "workflows", "universal-cicd-vercel.yml");
+  try {
+    await vscode.workspace.fs.stat(workflowUri);
+    void vscode.window.showWarningMessage("O workflow Vercel já existe. Nenhum arquivo foi sobrescrito.");
+    return;
+  } catch {
+    // Expected when creating a new workflow.
+  }
+
+  const approved = await vscode.window.showWarningMessage(
+    "Criar workflow Vercel? Após configurar VERCEL_TOKEN, VERCEL_ORG_ID e VERCEL_PROJECT_ID nos GitHub Secrets, pushes em '" + branch + "' poderão publicar o projeto. A geração não publica nada.",
+    { modal: true },
+    "Criar workflow"
+  );
+  if (approved !== "Criar workflow") return;
+
+  await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(workspace.uri, ".github", "workflows"));
+  try {
+    writeFileSync(workflowUri.fsPath, createVercelStaticWorkflow(branch, safeDirectory), { encoding: "utf8", flag: "wx" });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Não foi possível criar o workflow.";
+    void vscode.window.showErrorMessage("Deploy Vercel: " + message);
+    return;
+  }
+
+  const document = await vscode.workspace.openTextDocument(workflowUri);
+  await vscode.window.showTextDocument(document);
+  output.clear();
+  output.appendLine("Workflow de deploy Vercel criado.");
+  output.appendLine("Diretório do projeto: " + safeDirectory);
+  output.appendLine("Branch de produção: " + branch);
+  output.appendLine("Secrets obrigatórios: VERCEL_TOKEN, VERCEL_ORG_ID e VERCEL_PROJECT_ID.");
+  output.appendLine("Configure os três secrets em Settings > Secrets and variables > Actions no GitHub.");
+  output.appendLine("A extensão não lê, solicita ou grava credenciais. Nenhum deploy ocorreu durante a geração.");
+  output.show(true);
+  void vscode.window.showInformationMessage("Workflow Vercel criado. Configure os três GitHub Secrets antes de habilitar o deploy.");
 }
 
 async function createPipelineFromWorkspace(): Promise<void> {
@@ -597,6 +678,7 @@ export function activate(context: vscode.ExtensionContext): void {
     ["universalCicd.analyzeWorkspace", () => analyzeWorkspace()],
     ["universalCicd.createPipeline", () => createPipelineFromWorkspace()],
     ["universalCicd.createStaticSiteWorkflow", () => createStaticSiteWorkflowFile()],
+    ["universalCicd.createVercelStaticWorkflow", () => createVercelStaticWorkflowFile()],
     ["universalCicd.inspectUps", () => inspectUpsFile(context)],
     ["universalCicd.openDashboard", () => {
       const panel = openDashboardPanel(context, () => {
