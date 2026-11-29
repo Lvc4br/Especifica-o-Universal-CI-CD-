@@ -43,7 +43,7 @@ export interface CreateJobInput {
   now: string;
 }
 
-function requireNonBlank(value: string, field: string): void {
+function requireNonBlank(value: unknown, field: string): void {
   if (typeof value !== "string" || !value.trim()) {
     throw new TypeError(`${field} is required`);
   }
