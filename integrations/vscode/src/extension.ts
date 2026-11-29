@@ -30,7 +30,7 @@ function readLatestPlan(workspacePath: string | undefined) {
     const relativePath = relative(workspaceRoot, resolved);
     if (relativePath.startsWith("..") || isAbsolute(relativePath)) return undefined;
     const info = lstatSync(candidate);
-      if (relativePath.split("/").pop()?.toLowerCase() === "package.json") {
+    if (!info.isFile() || info.isSymbolicLink() || info.size > 1_000_000) return undefined;
     return normalizePlanSnapshot(JSON.parse(readFileSync(resolved, "utf8")) as unknown);
   } catch {
     return undefined;
