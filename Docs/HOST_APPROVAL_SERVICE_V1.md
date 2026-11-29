@@ -131,7 +131,9 @@ Required tests:
 - workspace identity change while prompt is open: no grant issued;
 - policy revision change while prompt is open: no grant issued;
 - adapter/catalog change while prompt is open: no grant issued;
-- untrusted display strings are sanitized and bounded;
+- untrusted descriptive strings are sanitized and bounded;
+- argument vectors and working directories are shown losslessly, including whitespace/control characters;
+- oversized exact invocation previews block before the modal;
 - environment values never appear in preview;
 - workspace/webview/task inputs cannot invoke the issuer;
 - deactivation/revocation clears pending grants;
@@ -181,3 +183,10 @@ Implemented in this slice:
 This is an internal service primitive, not yet wired to extension activation or any user-facing command. No production request-construction path currently supplies a HostConstructedCandidate. The injected modal is not yet the VS Code UI implementation. These omissions are intentional until the host-owned candidate construction and real VS Code modal are reviewed together.
 
 The test file `integrations/vscode/test/host-approval-service.test.cjs` covers core fail-closed and race behavior. The full local build and test suite must be run after pulling these commits; passing the existing grant-store tests alone is not sufficient.
+
+
+## 13. Preview fidelity hardening (2026-11-29)
+
+The approval preview now renders every argument and the working directory as JSON string literals. This preserves the exact value, including meaningful whitespace and escaped control characters, instead of silently truncating or replacing execution-critical text. The combined exact invocation preview is capped at 32 KiB; requests exceeding that display budget are blocked before the modal. Descriptive metadata remains sanitized and bounded separately.
+
+This prevents a user from approving a shortened or visually altered command representation while the host retains a different argument vector.
