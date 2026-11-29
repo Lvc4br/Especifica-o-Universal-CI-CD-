@@ -217,6 +217,34 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     try { Get-CicdUpsInspection -Path $upsFile -ProjectRoot $upsRoot | Out-Null } catch { $longNameRejected = $_.Exception.Message -match "no máximo 120" }
     Assert-True $longNameRejected "UPS inspector must enforce the schema step-name length limit"
 
+    $invalidUps = $upsDocument | ConvertTo-Json -Depth 8 | ConvertFrom-Json -AsHashtable
+    $invalidUps.project.name = "   "
+    Set-Content -LiteralPath $upsFile -Value ($invalidUps | ConvertTo-Json -Depth 8) -Encoding utf8
+    $blankProjectNameRejected = $false
+    try { Get-CicdUpsInspection -Path $upsFile -ProjectRoot $upsRoot | Out-Null } catch { $blankProjectNameRejected = $_.Exception.Message -match "project.name é obrigatório" }
+    Assert-True $blankProjectNameRejected "UPS inspector must reject whitespace-only project names"
+
+    $invalidUps = $upsDocument | ConvertTo-Json -Depth 8 | ConvertFrom-Json -AsHashtable
+    $invalidUps.steps[0].name = "   "
+    Set-Content -LiteralPath $upsFile -Value ($invalidUps | ConvertTo-Json -Depth 8) -Encoding utf8
+    $blankStepNameRejected = $false
+    try { Get-CicdUpsInspection -Path $upsFile -ProjectRoot $upsRoot | Out-Null } catch { $blankStepNameRejected = $_.Exception.Message -match "name vazio" }
+    Assert-True $blankStepNameRejected "UPS inspector must reject whitespace-only step names"
+
+    $invalidUps = $upsDocument | ConvertTo-Json -Depth 8 | ConvertFrom-Json -AsHashtable
+    $invalidUps.steps[0].unexpected = "not-allowed"
+    Set-Content -LiteralPath $upsFile -Value ($invalidUps | ConvertTo-Json -Depth 8) -Encoding utf8
+    $extraPropertyRejected = $false
+    try { Get-CicdUpsInspection -Path $upsFile -ProjectRoot $upsRoot | Out-Null } catch { $extraPropertyRejected = $_.Exception.Message -match "propriedade não permitida" }
+    Assert-True $extraPropertyRejected "UPS inspector must reject unknown step properties"
+
+    $invalidUps = $upsDocument | ConvertTo-Json -Depth 8 | ConvertFrom-Json -AsHashtable
+    $invalidUps.steps[0].enabled = "true"
+    Set-Content -LiteralPath $upsFile -Value ($invalidUps | ConvertTo-Json -Depth 8) -Encoding utf8
+    $invalidEnabledRejected = $false
+    try { Get-CicdUpsInspection -Path $upsFile -ProjectRoot $upsRoot | Out-Null } catch { $invalidEnabledRejected = $_.Exception.Message -match "enabled deve ser booleano" }
+    Assert-True $invalidEnabledRejected "UPS inspector must reject non-boolean enabled values"
+
     Write-Host "Smoke tests: PASSED"
 } finally {
     if (Test-Path -LiteralPath $tempRoot) { Remove-Item -LiteralPath $tempRoot -Recurse -Force }
