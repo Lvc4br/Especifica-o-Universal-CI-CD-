@@ -112,5 +112,5 @@ test("Probot plugin registers only opened and synchronize ingestion handlers", a
   });
   assert.equal(h.calls.length, 1);
   assert.equal(logs[0].fields.disposition, "accepted");
-  assert.equal(logs[0].fields.headSha, "a".repeat(40));
+  assert.deepEqual(logs[0].fields, { disposition: "accepted" });
 });
