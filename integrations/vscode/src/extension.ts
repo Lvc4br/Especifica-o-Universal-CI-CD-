@@ -13,10 +13,12 @@ import { createNetlifyWorkflow } from "./netlifyWorkflow";
 import { openUpsGraphPanel } from "./upsGraph";
 import { analyzeWorkspaceEntries, WorkspaceEntry } from "./workspaceAnalysis";
 import { registerNativePlanningCommand } from "./nativePlanningCommand";
+import type { NativeWorkspacePlan } from "./nativePlan";
 
 const output = vscode.window.createOutputChannel("Universal CI/CD");
 const MAX_DISPLAY_CHARS = 1_000_000;
 let dashboard: DashboardProvider | undefined;
+let latestNativePlan: NativeWorkspacePlan | undefined;
 
 interface EngineLocation {
   scriptPath: string;
@@ -793,7 +795,9 @@ export function activate(context: vscode.ExtensionContext): void {
   output.appendLine("Universal CI/CD extension activated.");
   context.subscriptions.push(output);
 
-  registerNativePlanningCommand(context);
+  registerNativePlanningCommand(context, plan => {
+    latestNativePlan = plan;
+  });
 
   dashboard = new DashboardProvider();
   context.subscriptions.push(dashboard);
@@ -856,7 +860,8 @@ export function activate(context: vscode.ExtensionContext): void {
           workspacePath: workspace?.uri.fsPath ?? "",
           engineFound: Boolean(engine),
           enginePath: engine?.scriptPath ?? configuredPath,
-          plan: readLatestPlan(workspace?.uri.fsPath)
+          plan: readLatestPlan(workspace?.uri.fsPath),
+          nativePlan: latestNativePlan
         };
       });
       context.subscriptions.push(panel);
