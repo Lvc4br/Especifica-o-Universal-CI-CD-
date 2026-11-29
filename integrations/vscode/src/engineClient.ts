@@ -24,6 +24,7 @@ export interface EngineRunOptions {
   timeoutMs: number;
   timeoutSeconds?: number;
   upsPath?: string;
+  expectedUpsSha256?: string;
   approve?: boolean;
   onOutput?: (stream: "stdout" | "stderr", chunk: string) => void;
   shouldCancel?: () => boolean;
@@ -52,7 +53,8 @@ export function buildEngineArgs(
   projectPath: string,
   approve = false,
   timeoutSeconds = 600,
-  upsPath?: string
+  upsPath?: string,
+  expectedUpsSha256?: string
 ): string[] {
   const args = [
     "-NoLogo",
@@ -66,6 +68,7 @@ export function buildEngineArgs(
   ];
 
   if ((command === "inspect-ups" || command === "run-ups") && upsPath) args.push("-UpsPath", upsPath);
+  if (command === "run-ups" && expectedUpsSha256) args.push("-ExpectedUpsSha256", expectedUpsSha256);
 
   if (command === "run" || command === "run-workspaces" || command === "run-ups") {
     args.push("-TimeoutSeconds", String(Math.min(86400, Math.max(1, Math.floor(timeoutSeconds)))));
@@ -97,7 +100,8 @@ export function runEngineCommand(options: EngineRunOptions): Promise<EngineRunRe
         options.projectPath,
         options.approve ?? false,
         options.timeoutSeconds ?? 600,
-        options.upsPath
+        options.upsPath,
+        options.expectedUpsSha256
       ),
       {
         cwd: dirname(options.scriptPath),

@@ -193,6 +193,8 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True (Test-Path -LiteralPath $approvedExecution.reportPath) "approved UPS execution must write a report"
     $approvedReport = Get-Content -LiteralPath $approvedExecution.reportPath -Raw | ConvertFrom-Json
     Assert-True ($approvedReport.approved -and $approvedReport.performed) "report must record explicit approval and performed execution"
+    $approvedFileHash = (Get-FileHash -LiteralPath $upsPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    Assert-True ($approvedReport.pipelineSha256 -eq $approvedFileHash) "report must bind the executed run to the exact UPS content hash"
 
     $script:mockAdapterOrder.Clear()
     $failedUps = @{
@@ -275,6 +277,26 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True (@($failedExecution.results | Where-Object { $_.status -eq "FAILED" }).Count -eq 1) "failed adapter must be recorded as FAILED"
     Assert-True (@($failedExecution.results | Where-Object { $_.status -eq "BLOCKED" }).Count -eq 1) "dependent adapter must be BLOCKED after failure"
     Assert-True (($script:mockAdapterOrder -join ",") -eq "python-lint") "blocked dependent adapter must never be started"
+
+
+    # Approval is bound to the exact pipeline bytes; edits after the review must abort before adapter resolution.
+    $script:mockAdapterOrder.Clear()
+    $approvedDigest = (Get-FileHash -LiteralPath $upsPath -Algorithm SHA256).Hash
+    $changedUps = @{
+        schemaVersion = "1.0"
+        kind = "universal-pipeline"
+        project = @{ name = "changed-after-approval" }
+        steps = @(@{ id = "python-lint"; name = "Ruff lint"; adapter = "python-lint"; workingDirectory = "." })
+    }
+    $changedUps | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $upsPath -Encoding utf8
+    $staleApprovalRejected = $false
+    try {
+        $null = Invoke-CicdUpsPipeline -ProjectRoot $tempRoot -UpsPath $upsPath -Approve -ExpectedSha256 $approvedDigest -TimeoutSeconds 15
+    } catch {
+        $staleApprovalRejected = $_.Exception.Message -match "alterado após a aprovação"
+    }
+    Assert-True $staleApprovalRejected "pipeline content changed after review must invalidate approval"
+    Assert-True ($script:mockAdapterOrder.Count -eq 0) "stale approval must be rejected before adapter resolution or execution"
 
     # A working-directory symlink/junction must not escape the physical project root.
     $outsideDirectory = Join-Path ([System.IO.Path]::GetTempPath()) ("universal-cicd-ups-outside-" + [guid]::NewGuid().ToString("N"))
