@@ -1,0 +1,210 @@
+# Technical Architecture Inventory — v1
+
+> Status: evidence-based inventory of the current repository and the in-progress VS Code branch.
+> Scope: architecture, package boundaries, duplicate responsibilities, execution model, and the next safe implementation sequence.
+> This document is an inventory and proposal. It does not certify security, declare feature completeness, change licensing, or authorize a merge.
+
+## 1. Executive finding
+
+Universal CI/CD currently has two parallel product paths:
+
+1. **Legacy/local engine (PowerShell):** the repository-root `cicd.ps1` entry point loads PowerShell modules for configuration, detection, planning, adapter resolution, process execution, reports, workspaces, and UPS inspection/execution.
+2. **Native VS Code experience (TypeScript):** `integrations/vscode` contains a VS Code extension with workspace analysis, a declarative native planner, a guided dashboard, and an optional child-process bridge to the PowerShell engine.
+
+The direction is viable, but the two paths are not yet one coherent execution architecture. The native planner is read-only and its plan model is distinct from the UPS execution contract. The PowerShell engine owns allowlisted execution. The extension can therefore present a native plan without currently converting that plan into a validated, reviewable, executable pipeline.
+
+**Recommended direction:** keep the VS Code extension useful without PowerShell; make TypeScript/JSON contracts the explicit integration boundary; retain the PowerShell engine as an optional provider during migration; and converge detection, planning, capability reporting, approval, execution, and evidence on versioned contracts. Do not make both implementations silently authoritative for the same behavior.
+
+## 2. Evidence inspected
+
+The following files were inspected on branch `feat/vscode-guided-dashboard-implementation`, unless otherwise stated:
+
+| Area | Files | What the evidence shows |
+|---|---|---|
+| Extension package | `integrations/vscode/package.json`, `integrations/vscode/tsconfig.json` | VS Code extension package, Activity Bar/Explorer views, command contributions, compiled entry point, TypeScript build configuration |
+| Native analysis | `integrations/vscode/src/workspaceAnalysis.ts`, `integrations/vscode/src/nativePlanningCommand.ts` | Read-only workspace discovery, manifest evidence, technology definitions, file limits, path checks |
+| Native planning | `integrations/vscode/src/nativePlan.ts` | Separate declarative plan schema; steps are review-required, execution disabled, approval required |
+| Dashboard | `integrations/vscode/src/webviewDashboard.ts` | Local webview, nonce-based CSP support, command allowlist, state messages, onboarding persistence |
+| Engine bridge | `integrations/vscode/src/engineClient.ts`, `integrations/vscode/src/extension.ts` | PowerShell child-process integration, structured argument vector, no shell interpolation, bounded output and cancellation/timeout handling |
+| Shared contracts | `shared/contracts/package.json`, `shared/contracts/src/index.ts` | Common TypeScript package for pipeline results, integration health, UPS validation/planning, capability resolution, pipeline intelligence and policy evaluation |
+| GitHub integration | `integrations/github-app/package.json` | Separate Probot-based GitHub App package |
+| Legacy engine | `cicd.ps1`, `Modules/Detector/Detector.ps1`, `Modules/Engine/Plan.ps1`, `Modules/Adapters/Registry.ps1`, `Core/Process.ps1`, `Modules/Engine/Ups.ps1` | PowerShell entry point, recursive detection/planning, allowlisted adapter map, process execution and UPS inspection |
+| Pipeline contract | `Schemas/ups.schema.json` | UPS v1 JSON Schema with a fixed adapter enum |
+| Project build | root `package.json` | npm workspaces for contracts, VS Code, and GitHub App; development toolchain requires Node.js >=20 |
+
+The root `LICENSE` and extension package both declare MIT on the inspected branch. This inventory does not constitute a complete copyright, dependency-license, or contributor-rights audit.
+
+## 3. Current architecture map
+
+```text
+Universal CI/CD repository
+|
++-- integrations/vscode/                  VS Code product surface
+|   +-- workspaceAnalysis.ts              Native read-only detection
+|   +-- nativePlan.ts                     Native declarative plan model
+|   +-- nativePlanningCommand.ts           Native planning workflow
+|   +-- webviewDashboard.ts                Guided dashboard and local UI
+|   +-- engineClient.ts                    Optional PowerShell process bridge
+|   +-- extension.ts                       Commands, providers and orchestration
+|
++-- shared/contracts/                     TypeScript integration contracts
+|   +-- UPS validation
+|   +-- UPS execution-plan generation
+|   +-- capability resolution
+|   +-- pipeline intelligence and policy
+|   +-- run/result/health types
+|
++-- integrations/github-app/              Probot integration package
+|
++-- Schemas/ups.schema.json                UPS v1 JSON Schema
+|
++-- cicd.ps1                               Legacy/local engine entry point
+    +-- Modules/Detector/Detector.ps1
+    +-- Modules/Engine/Plan.ps1
+    +-- Modules/Adapters/Registry.ps1
+    +-- Core/Process.ps1
+    +-- Modules/Engine/Ups.ps1
+    +-- report/config/workspace modules
+```
+
+The npm workspace is the monorepo's development/build organization. It does not mean the VS Code extension requires a separately installed Node.js runtime from the end user; the extension runs in the VS Code Extension Host. The PowerShell bridge is a separate optional integration and does require a compatible PowerShell executable and engine files.
+
+## 4. Responsibility and contract overlap
+
+### 4.1 Detection exists twice
+
+- Native TypeScript analysis uses VS Code workspace file discovery with explicit include/exclude globs and caps (2,000 project evidence files, plus bounded CI discovery).
+- The PowerShell detector recursively enumerates files and derives languages/framework hints from extensions and manifests.
+- The two implementations do not expose one identical evidence model, confidence model, or complete technology vocabulary.
+
+**Risk:** the dashboard and legacy engine can disagree about what a project contains. The native detector should be the default UX path, but the product needs one versioned evidence contract and shared conformance fixtures before the two providers can be compared or substituted reliably.
+
+### 4.2 Planning exists twice
+
+- Native TypeScript planner emits a declarative plan with `executionEnabled: false` and `approvalRequired: true`.
+- PowerShell planner emits engine-specific steps with tool/command/status information.
+- Shared contracts can validate UPS and generate an UPS execution plan, but the native plan model is not itself UPS and no verified end-to-end conversion was established by this inventory.
+
+**Risk:** users may interpret a native recommendation as an executable pipeline even though it is currently a planning-only representation.
+
+**Required rule:** all plans shown as executable must reference a validated, versioned execution contract and resolved capabilities. A recommendation is not an execution authorization.
+
+### 4.3 Adapter capabilities are repeated
+
+The UPS JSON Schema contains an adapter enum. The PowerShell UPS module has an allowed-adapter list. The PowerShell registry maps adapter IDs to executable names and argument arrays. Shared TypeScript contracts also reason about pipeline capabilities.
+
+**Risk:** adapter IDs, schemas, and supported capabilities can drift across JSON Schema, TypeScript, and PowerShell.
+
+**Recommendation:** introduce a canonical, versioned adapter/capability catalog and generate or conformance-test the language-specific representations. Do not maintain three hand-edited allowlists indefinitely.
+
+### 4.4 Extension has a native path and a legacy path
+
+The extension README states that first-run analysis and native planning work without PowerShell, while advanced legacy flows use an optional PowerShell engine. The extension code still contains engine discovery/configuration and commands that invoke that engine.
+
+**Finding:** this is a legitimate transitional architecture, not yet the final zero-configuration experience. The native route should remain the primary user journey. Legacy engine discovery must never block dashboard startup, detection, or native planning.
+
+## 5. Security and reliability observations
+
+These are code observations, not a security certification.
+
+### Positive controls observed
+
+- Native analysis is described as read-only and does not run project scripts, builds, tests, or installs.
+- Native planning uses file discovery limits and checks physical paths before reading package manifests.
+- The engine bridge uses a structured process argument list with `shell: false`, bounded output capture, timeout and cancellation handling.
+- The PowerShell process helper uses `UseShellExecute = false` and `ArgumentList`, with a timeout.
+- UPS inspection resolves paths and validates that referenced files remain within the project root.
+- The dashboard webview uses a nonce and a command allowlist for messages received from the webview.
+
+### Gaps to address before broad execution
+
+1. **Approval is not isolation.** An approved build/test command can still execute arbitrary project-defined scripts. Explain the exact command, working directory, environment exposure, network access and write scope before execution.
+2. **Process output needs consistent redaction and bounds.** The PowerShell helper has a redaction function, but the inventory did not establish that every output path (native and legacy) applies the same redaction and size limits.
+3. **Cancellation must cover process trees.** Verify child/descendant termination and cleanup on Windows, Linux and macOS.
+4. **Workspace scanning needs cross-platform adversarial tests.** Include symlinks, junctions, case sensitivity, permission errors, huge workspaces, nested monorepos and files changing during scan.
+5. **Native analysis should remain metadata-only by default.** Reading arbitrary source files, logs, environment files or secrets is outside the first-run requirement.
+6. **Tool provisioning must be explicit and verifiable.** No silent downloads or execution of install scripts; verify origin, checksum/signature, version, consent and rollback.
+7. **The extension UI must distinguish detected, inferred, supported, unavailable and tested capabilities.** A manifest hit is evidence of a technology, not proof that a build/test adapter works.
+
+## 6. Package and licensing boundaries
+
+Observed package boundaries:
+
+- Root npm workspace: `shared/contracts`, `integrations/vscode`, `integrations/github-app`.
+- Shared contracts package is marked private in npm metadata.
+- GitHub App package uses Probot.
+- Root and VS Code extension declare MIT in the inspected branch.
+
+Implications:
+
+- A private npm package is not the same thing as proprietary intellectual property or a commercial license.
+- Existing MIT grants cannot be retroactively withdrawn from copies already distributed under that license.
+- Do not move code into a folder and assume it has become proprietary.
+- Before any commercial split, audit every file's authorship, license headers, dependencies, copied/generated material and contribution history.
+- Keep the current license unchanged until an explicit, legally reviewed licensing decision is approved.
+- A future proprietary service or module needs an intentional package/repository boundary, independent licensing and documented API contracts; it must not rely on ambiguous ownership of existing MIT code.
+
+## 7. Decisions recommended for the next implementation phase
+
+| Decision | Recommendation | Why |
+|---|---|---|
+| Default experience | Native VS Code path | Keeps first-run independent of PowerShell and remote services |
+| Legacy engine | Optional execution provider during transition | Preserves existing functionality without making it a startup dependency |
+| Contract authority | Versioned TypeScript/JSON contracts with conformance tests | Reduces cross-language drift |
+| Detection | Common evidence schema; provider-specific detectors | Allows native and PowerShell implementations to be compared |
+| Planning | One canonical plan contract; distinguish recommendation from executable pipeline | Prevents misleading UI and unsafe implicit execution |
+| Adapter catalog | Canonical capability catalog with generated/verified projections | Avoids duplicated adapter allowlists |
+| Execution | Separate planning, approval, execution and evidence stages | Approval must be explicit and contextual |
+| Persistence | Local Project Passport first; optional sync later | Avoids premature backend/cloud dependency |
+| Commercial split | No code/license split in this phase | Licensing audit and product validation must precede it |
+
+## 8. Implementation roadmap from this inventory
+
+### Phase A — Contract consolidation (next)
+- Define versioned schemas for workspace evidence, technology capabilities, plans, adapter metadata, approval records, runs and evidence.
+- Map existing TypeScript native plan, shared UPS contract and PowerShell plan into those schemas.
+- Add golden fixtures for Node, Python, Go, Rust, Java/Gradle, .NET, PHP, Docker, mixed-language and empty workspaces.
+- Add conformance tests that compare the native and PowerShell providers without requiring either to be the only implementation.
+- Establish explicit compatibility/versioning rules.
+
+### Phase B — Reliable first-run product
+- Make the dashboard's states useful for empty, unknown, malformed, large and mixed workspaces.
+- Display evidence, confidence, limitations, existing CI and next safe action.
+- Add scan progress/cancellation and diagnostics without auto-opening noisy logs.
+- Validate on Windows, Linux and macOS.
+
+### Phase C — Controlled execution
+- Resolve tool availability and wrappers without executing project code.
+- Show exact proposed commands, inputs, cwd, environment scope and side effects.
+- Require contextual approval for each execution class.
+- Execute through a provider interface with timeouts, output bounds, redaction, cancellation and auditable results.
+- Add an explicit non-sandbox warning unless a real isolation backend is active.
+
+### Phase D — Project Passport and quality/security evidence
+- Persist a local, versioned project record.
+- Store technology evidence, plans, runs, findings, tool versions and timestamps.
+- Export reproducible reports with scope and limitations.
+- Add security and quality providers only when their coverage is tested.
+
+### Phase E — Cloud/team/commercial capabilities
+- Validate demand and operating costs before creating hosted services.
+- Keep local-first and BYOK options.
+- Design identity, synchronization, team permissions, audit and billing as separate services.
+- Perform the full licensing/IP review before introducing proprietary packages.
+
+## 9. Exit criteria for the architecture-consolidation phase
+
+The next phase is not complete until:
+
+- [ ] Native and legacy analysis emit the same versioned evidence shape for shared fixtures.
+- [ ] Native and legacy planning produce compatible canonical plans, or document a deliberate provider limitation.
+- [ ] UPS schema, adapter catalog and runtime registry are checked against one source of truth.
+- [ ] The dashboard clearly labels recommendations versus executable steps.
+- [ ] Missing PowerShell does not block native VS Code analysis/planning.
+- [ ] No project code or secrets are transmitted externally without explicit consent.
+- [ ] Cross-platform scan and process tests are passing with recorded evidence.
+- [ ] The documentation matches the behavior of the built VSIX.
+
+## 10. Explicit non-goals of this inventory
+
+This document does not implement a backend, login, cloud execution, database, billing, AI provider, remote synchronization, sandbox, Marketplace publication, proprietary license, or a new certification scheme. It does not authorize merging the existing draft PRs. Those require separate design, implementation, validation and approval.
