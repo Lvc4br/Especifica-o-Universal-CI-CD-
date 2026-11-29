@@ -144,7 +144,7 @@ test("runner preflight failure revokes the approved but unconsumed grant", async
         executableId: "node-runtime", displayName: "Node",
         effectsKnown: true, knownSideEffects: [], mayRunProjectCode: false,
         async buildInvocation() {
-          return { args: ["-e", "process.exit(0)"], workingDirectory: f.root, environmentKeys: [] };
+          return { executableId: "node-runtime", args: ["-e", "process.exit(0)"], workingDirectory: f.root, environmentKeys: [] };
         }
       }),
       showModal: async () => "approve"
@@ -185,7 +185,7 @@ test("blocked context or stale policy prevents the approval prompt", async () =>
         id: "node-test", version: "1.0.0", catalogDigest: digest,
         executableId: "node-runtime", displayName: "Node",
         effectsKnown: true, knownSideEffects: [], mayRunProjectCode: false,
-        async buildInvocation() { return { args: [], workingDirectory: f.root, environmentKeys: [] }; }
+        async buildInvocation() { return { executableId: "node-runtime", args: [], workingDirectory: f.root, environmentKeys: [] }; }
       }),
       showModal: async () => { prompted = true; return "approve"; }
     });
