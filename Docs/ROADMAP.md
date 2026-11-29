@@ -82,3 +82,11 @@ Uma linguagem só será considerada validada após execução real de fixture re
 - [ ] Validar instalação limpa em Windows e Linux.
 - [ ] Executar campanha final de testes e revisão de segurança antes de convidar testadores.
 - [ ] Publicar primeira beta com notas de versão, matriz de compatibilidade e limitações conhecidas.
+
+## Ecossistema e crescimento do produto
+- [ ] Definir SDK, contratos públicos e template para adaptadores comunitários.
+- [ ] Publicar matriz verificável de linguagens, versões e capacidades.
+- [ ] Criar fluxo opcional de descoberta de colaboradores e oportunidades de contribuição.
+- [ ] Documentar APIs e metadados para descoberta por assistentes de IA, com permissões explícitas.
+- [ ] Preparar guias de contribuição, governança, segurança e moderação comunitária.
+- [ ] Medir adoção e qualidade com métricas transparentes e privacidade por padrão.
