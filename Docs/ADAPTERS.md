@@ -1,5 +1,7 @@
 # Matriz de adaptadores
 
+Consulte também o [catálogo versionado de adaptadores](ADAPTER_CATALOG.md), que registra IDs, estágios, ferramentas, maturidade e as regras de paridade com schema/runtime.
+
 A matriz descreve o que o planejador e o executor reconhecem hoje. Implementado não significa validado em todos os sistemas operacionais ou formatos de projeto. O suporte só deve ser anunciado como validado após fixtures reais e execução repetível.
 
 | Ecossistema | Etapas reconhecidas | Pré-requisitos/limitações |
