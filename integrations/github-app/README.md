@@ -63,11 +63,11 @@ This table describes the permissions required by the current code, not a claim a
 5. When a new delivery refers to an already-known PR head, persist that delivery claim and return `duplicate-job`.
 6. Roll back both writes if the transaction fails; never leave a delivery claimed without the corresponding job when the job insert was expected to succeed.
 
-The orchestration layer maps these outcomes to `accepted`, `duplicate`, and `stale`. It deliberately has no SQL driver or concrete persistence implementation yet. The current tests use an in-memory transactional stub to verify the contract; they do not prove database durability, crash recovery, or cross-process concurrency. A PostgreSQL adapter with unique constraints and transaction-level tests is a separate next step.
+The orchestration layer maps these outcomes to `accepted`, `duplicate`, and `stale`. The PostgreSQL adapter implementing this contract is described below. The orchestration unit tests still use an in-memory transactional stub; PostgreSQL adapter tests use a deterministic client stub and do not prove database durability, crash recovery, or cross-process concurrency.
 
 ## PostgreSQL storage adapter
 
-`src/postgres-orchestration-store.ts` implements the atomic enqueue contract using an injected pool/client interface compatible with node-postgres. The GitHub App workspace does not create or own a database pool: the deployment composition root must supply a correctly configured pool, including TLS, connection limits, timeouts, and secret loading.
+`src/postgres-store.ts` implements the atomic enqueue contract using an injected pool/client interface compatible with node-postgres. The GitHub App workspace does not create or own a database pool: the deployment composition root must supply a correctly configured pool, including TLS, connection limits, timeouts, and secret loading.
 
 Before using the adapter, apply `migrations/001_orchestration.sql` to the target PostgreSQL database. The migration creates delivery and job tables, uniqueness constraints, and queue/PR lookup indexes. Migrations are intentionally not executed automatically by the webhook process.
 
