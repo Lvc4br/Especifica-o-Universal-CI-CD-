@@ -47,6 +47,8 @@ async function fixture() {
       assert.equal(uri, "file:///workspace");
       return root;
     },
+    validateWorkspaceIdentity: async workspace => workspace.identityDigest === digest,
+    validateAdapter: async adapter => adapter.id === "node-test" && adapter.version === "1.0.0" && adapter.catalogDigest === digest,
     resolveEnvironment: async keys => {
       assert.deepEqual(keys, []);
       return {};
