@@ -842,7 +842,7 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   context.subscriptions.push(
-    vscode.workspace.onDidChangeWorkspaceFolders(() => { dashboard?.refresh(); dashboardView?.refresh(); }),
+    vscode.workspace.onDidChangeWorkspaceFolders(() => { latestNativePlan = undefined; dashboard?.refresh(); dashboardView?.refresh(); }),
     vscode.workspace.onDidChangeConfiguration(event => {
       if (event.affectsConfiguration("universalCicd.enginePath")) { dashboard?.refresh(); dashboardView?.refresh(); }
     })
