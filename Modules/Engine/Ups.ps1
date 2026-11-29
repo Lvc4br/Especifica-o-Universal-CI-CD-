@@ -28,9 +28,9 @@ function Resolve-CicdUpsPhysicalPath {
 
     $fullPath = [System.IO.Path]::GetFullPath($Path)
     $pathRoot = [System.IO.Path]::GetPathRoot($fullPath)
+    $separators = [char[]]@([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar)
     $segments = $fullPath.Substring($pathRoot.Length).Split(
-        [System.IO.Path]::DirectorySeparatorChar,
-        [System.IO.Path]::AltDirectorySeparatorChar,
+        $separators,
         [System.StringSplitOptions]::RemoveEmptyEntries
     )
     $current = $pathRoot
