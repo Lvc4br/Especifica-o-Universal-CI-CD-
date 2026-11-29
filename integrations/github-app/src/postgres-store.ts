@@ -70,8 +70,8 @@ export class PostgresOrchestrationStore implements OrchestrationStore {
 
       const jobInsert = await client.query<{ id: string }>(
         `INSERT INTO uci_cd_jobs
-           (id, repository, pull_request_number, head_sha, state, check_run_id, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           (id, repository, pull_request_number, head_sha, state, check_run_id, created_at, updated_at, installation_id, repository_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
          ON CONFLICT (repository, pull_request_number, head_sha) DO NOTHING
          RETURNING id`,
         [
@@ -82,7 +82,9 @@ export class PostgresOrchestrationStore implements OrchestrationStore {
           job.state,
           job.checkRunId ?? null,
           job.createdAt,
-          job.updatedAt
+          job.updatedAt,
+          job.installationId ?? null,
+          job.repositoryId ?? null
         ]
       );
 
