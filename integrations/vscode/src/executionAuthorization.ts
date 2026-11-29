@@ -216,6 +216,14 @@ export class HostApprovalGrantStore {
     return this.consume(matches[0].grantId, request, now);
   }
 
+  revokeForRequest(request: ExecutionRequest): void {
+    let digest: string;
+    try { digest = createExecutionRequestDigest(request); } catch { return; }
+    for (const [grantId, grant] of this.grants) {
+      if (grant.requestDigest === digest) this.grants.delete(grantId);
+    }
+  }
+
   revokeAll(): void {
     this.grants.clear();
   }
