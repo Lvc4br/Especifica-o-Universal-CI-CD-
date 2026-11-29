@@ -65,18 +65,20 @@ export class PostgresCheckRunPublicationAuthorizer implements CheckRunPublicatio
       ) return false;
 
       if (input.intent === "queued") {
-        return row.state === "queued" && row.lease_owner == null;
+        return row.state === "queued" && row.lease_owner == null && row.lease_expires_at == null;
       }
       if (Number(row.lease_generation) !== input.leaseGeneration) return false;
       if (input.intent === "running") {
         const expiry = row.lease_expires_at == null
           ? Number.NaN
-          : new Date(row.lease_expires_at).getTime();
+          : row.lease_expires_at instanceof Date
+            ? row.lease_expires_at.getTime()
+            : Date.parse(row.lease_expires_at);
         return row.state === "running" &&
           row.lease_owner === input.workerId &&
           Number.isFinite(expiry) && expiry > Date.parse(input.now);
       }
-      return row.state === input.job.state && row.lease_owner == null;
+      return row.state === input.job.state && row.lease_owner == null && row.lease_expires_at == null;
     } finally {
       client.release();
     }
@@ -88,12 +90,12 @@ function validJobIdentity(job: PipelineJob): boolean {
     typeof job.repository === "string" && job.repository.trim().length > 0 &&
     Number.isSafeInteger(job.pullRequestNumber) && job.pullRequestNumber > 0 &&
     typeof job.headSha === "string" && /^[a-f0-9]{40}$/i.test(job.headSha) &&
-    Number.isSafeInteger(job.installationId) && Number(job.installationId) > 0 &&
-    Number.isSafeInteger(job.repositoryId) && Number(job.repositoryId) > 0;
+    typeof job.installationId === "number" && Number.isSafeInteger(job.installationId) && job.installationId > 0 &&
+    typeof job.repositoryId === "number" && Number.isSafeInteger(job.repositoryId) && job.repositoryId > 0;
 }
 function validWorkerLease(workerId: string | undefined, generation: number | undefined): boolean {
   return typeof workerId === "string" && workerId.trim().length > 0 &&
-    Number.isSafeInteger(generation) && Number(generation) > 0;
+    typeof generation === "number" && Number.isSafeInteger(generation) && generation > 0;
 }
 function isTerminalState(state: string): boolean {
   return state === "success" || state === "failure" || state === "cancelled";
