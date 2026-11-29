@@ -1,5 +1,10 @@
 # Universal CI/CD
 
+[![CI](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/workflows/ci.yml)
+
+> **Selo de verificação CI:** o badge indica o resultado mais recente do workflow automatizado na branch main. Ele comprova apenas que as verificações configuradas passaram naquele commit; não é certificação independente, auditoria de segurança ou garantia de ausência de bugs.
+
+
 Orquestrador modular de CI/CD para projetos de diferentes linguagens. Núcleo PowerShell 7.2+, multiplataforma, com detecção, planejamento, execução aprovada, timeout, captura de saída e relatórios JSON.
 
 > Estado: 0.5.0-dev. Adaptadores iniciais para Python, JavaScript/TypeScript, Go, Rust, C#/.NET, Java (Maven/Gradle), PHP, Ruby, Lua, C/C++, Kotlin, Swift, Dart, HTML, CSS e SQL. A maturidade varia por ecossistema; consulte a matriz em Docs/ADAPTERS.md e as limitações.
