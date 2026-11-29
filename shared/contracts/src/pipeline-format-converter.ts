@@ -64,7 +64,8 @@ function safeRelativePath(value: unknown): value is string {
 function validateCatalog(value: unknown, issues: PipelineConversionIssue[]): AdapterCatalogDocument | undefined {
   if (!isRecord(value) || value.schemaVersion !== "1.0" ||
       value.kind !== "universal-adapter-catalog" || !Array.isArray(value.adapters) ||
-      value.adapters.length < 1 || value.adapters.length > 500) {
+      value.adapters.length < 1 || value.adapters.length > 500 ||
+      Object.keys(value).some(key => !["schemaVersion", "kind", "description", "adapters"].includes(key))) {
     addIssue(issues, "error", "CONVERSION_CATALOG_INVALID", "catalog", "A valid Adapter Catalog 1.0 is required.");
     return undefined;
   }
@@ -73,9 +74,9 @@ function validateCatalog(value: unknown, issues: PipelineConversionIssue[]): Ada
   for (let index = 0; index < value.adapters.length; index++) {
     const entry = value.adapters[index];
     const path = "catalog.adapters[" + index + "]";
-    if (!isRecord(entry) || typeof entry.id !== "string" ||
-        !/^[a-z][a-z0-9-]{1,63}$/.test(entry.id) || ids.has(entry.id) ||
-        typeof entry.ecosystem !== "string" ||
+    if (!isRecord(entry) || Object.keys(entry).some(key => !["id", "ecosystem", "category", "tool", "arguments", "variants"].includes(key)) ||
+        typeof entry.id !== "string" || !/^[a-z][a-z0-9-]{1,63}$/.test(entry.id) || ids.has(entry.id) ||
+        typeof entry.ecosystem !== "string" || entry.ecosystem.length === 0 ||
         !["quality", "test", "build", "security", "delivery"].includes(String(entry.category))) {
       addIssue(issues, "error", "CONVERSION_CATALOG_ENTRY", path, "Catalog entry is malformed or has a duplicate ID.");
       continue;
@@ -88,7 +89,8 @@ function validateCatalog(value: unknown, issues: PipelineConversionIssue[]): Ada
       continue;
     }
     if (hasStatic) {
-      if (!(entry.arguments as unknown[]).every(argument => typeof argument === "string")) {
+      if (!(entry.tool as string).trim() || (entry.arguments as unknown[]).length > 100 ||
+          !(entry.arguments as unknown[]).every(argument => typeof argument === "string" && argument.length <= 200)) {
         addIssue(issues, "error", "CONVERSION_CATALOG_ARGUMENTS", path + ".arguments", "Adapter arguments must be strings.");
       }
     } else {
@@ -96,9 +98,10 @@ function validateCatalog(value: unknown, issues: PipelineConversionIssue[]): Ada
       let defaults = 0;
       for (let variantIndex = 0; variantIndex < variants.length; variantIndex++) {
         const variant = variants[variantIndex];
-        if (!isRecord(variant) || typeof variant.tool !== "string" ||
-            !Array.isArray(variant.arguments) ||
-            !variant.arguments.every(argument => typeof argument === "string") ||
+        if (!isRecord(variant) || Object.keys(variant).some(key => !["when", "tool", "arguments"].includes(key)) ||
+            typeof variant.tool !== "string" || !variant.tool.trim() ||
+            !Array.isArray(variant.arguments) || variant.arguments.length > 100 ||
+            !variant.arguments.every(argument => typeof argument === "string" && argument.length <= 200) ||
             !isRecord(variant.when)) {
           addIssue(issues, "error", "CONVERSION_CATALOG_VARIANT", path + ".variants[" + variantIndex + "]", "Catalog variant is malformed.");
           continue;
@@ -253,6 +256,9 @@ export function convertWorkflowGraphToUps(
   if (graph.name.length > 120) addIssue(issues, "error", "CONVERSION_PROJECT_NAME", "name", "UPS project.name is limited to 120 characters.");
   if (graph.trigger?.length) addIssue(issues, "error", "CONVERSION_TRIGGER_UNSUPPORTED", "trigger", "UPS Adapter Pipeline 1.0 has no trigger field.");
   if (graph.description !== undefined) addIssue(issues, "warning", "CONVERSION_DESCRIPTION_DROPPED", "description", "UPS 1.0 has no description field; the description will not be copied.");
+  for (const [jobId, job] of Object.entries(graph.jobs)) {
+    if (job.name !== undefined) addIssue(issues, "warning", "CONVERSION_JOB_NAME_DROPPED", "jobs." + jobId + ".name", "UPS 1.0 has no job-level name; the step names are preserved.");
+  }
 
   const projectFiles = new Set(projectFilePaths.map(path => path.replace(/\\/g, "/")));
   const jobs = Object.entries(graph.jobs);
@@ -265,6 +271,8 @@ export function convertWorkflowGraphToUps(
       const step = job.steps[index];
       const stepPath = path + ".steps[" + index + "]";
       if (step.continueOnError === true) addIssue(issues, "error", "CONVERSION_CONTINUE_ON_ERROR_UNSUPPORTED", stepPath + ".continueOnError", "UPS 1.0 has no continue-on-error semantics.");
+      if (step.name !== undefined && step.name.length > 120) addIssue(issues, "error", "CONVERSION_STEP_NAME_LIMIT", stepPath + ".name", "UPS step names are limited to 120 characters.");
+      if (step.run.cwd !== undefined && step.run.cwd !== ".") addIssue(issues, "warning", "CONVERSION_DIRECTORY_RECHECK", stepPath + ".run.cwd", "The relative directory is copied; the PowerShell UPS inspector must verify that it exists and resolves inside the project root.");
       if (step.timeoutSeconds !== undefined && step.timeoutSeconds > 3600) addIssue(issues, "error", "CONVERSION_TIMEOUT_RANGE", stepPath + ".timeoutSeconds", "UPS 1.0 limits per-step timeout to 3600 seconds.");
       if (step.run.cwd !== undefined && !safeRelativePath(step.run.cwd)) addIssue(issues, "error", "CONVERSION_WORKING_DIRECTORY", stepPath + ".run.cwd", "cwd must be a safe project-relative path.");
       if (step.run.env && Object.keys(step.run.env).length) addIssue(issues, "error", "CONVERSION_ENV_UNSUPPORTED", stepPath + ".run.env", "UPS 1.0 cannot preserve per-step environment values.");
