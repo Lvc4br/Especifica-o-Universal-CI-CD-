@@ -57,13 +57,13 @@ export class InMemoryApprovalGrantStore implements ApprovalGrantStore {
     if (this.grants.has(grant.grantId)) {
       throw new Error("Approval grant ID already exists");
     }
-    this.grants.set(grant.grantId, grant);
+    this.grants.set(grant.grantId, cloneGrant(grant));
   }
 
   take(grantId: string): ApprovalGrant | undefined {
     const grant = this.grants.get(grantId);
     this.grants.delete(grantId);
-    return grant;
+    return grant ? cloneGrant(grant) : undefined;
   }
 
   get size(): number {
@@ -230,7 +230,9 @@ function sameActions(left: readonly ExecutionAction[], right: readonly Execution
 
 function stableSerialize(value: unknown): string {
   if (value === null || typeof value === "string" || typeof value === "boolean") {
-    return JSON.stringify(value);
+    const serialized = JSON.stringify(value);
+    if (typeof serialized !== "string") throw new TypeError("Execution request contains a non-JSON value");
+    return serialized;
   }
   if (typeof value === "number") {
     if (!Number.isFinite(value)) throw new TypeError("Non-finite number in execution request");
@@ -247,4 +249,11 @@ function stableSerialize(value: unknown): string {
     ).join(",") + "}";
   }
   throw new TypeError("Execution request contains a non-JSON value");
+}
+
+function cloneGrant(grant: ApprovalGrant): ApprovalGrant {
+  return {
+    ...grant,
+    action: [...grant.action]
+  };
 }
