@@ -287,6 +287,7 @@ test("blocks environment keys that inject code or expose credentials", () => {
   for (const key of [
     "NODE_OPTIONS", "NODE_PATH", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES",
     "PYTHONPATH", "JAVA_TOOL_OPTIONS", "MAVEN_OPTS", "GRADLE_OPTS",
+    "GIT_SSH_COMMAND", "GIT_ASKPASS", "NPM_CONFIG_SCRIPT_SHELL",
     "GITHUB_TOKEN", "AWS_SECRET_ACCESS_KEY", "__proto__", "constructor"
   ]) assert.equal(isForbiddenExecutionEnvironmentKey(key), true, key);
   for (const key of ["PATH", "HOME", "SystemRoot", "TEMP", "CI", "LANG"]) {
