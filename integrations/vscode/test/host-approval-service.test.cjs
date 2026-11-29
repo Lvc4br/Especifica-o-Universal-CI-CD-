@@ -144,3 +144,13 @@ test("blocks oversized exact invocation previews before prompting", async () => 
   assert.deepEqual(await h.service.requestApproval(makeCandidate(request)), { status: "blocked" });
   assert.equal(h.prompts, 0);
 });
+
+test("blocks secret-like environment names even if policy accidentally allowlists them", async () => {
+  const request = makeRequest();
+  request.invocation.environmentKeys = ["CI_TOKEN"];
+  const policy = makePolicy();
+  policy.allowedEnvironmentKeys = ["CI_TOKEN"];
+  const h = setup({ policy });
+  assert.deepEqual(await h.service.requestApproval(makeCandidate(request)), { status: "blocked" });
+  assert.equal(h.prompts, 0);
+});
