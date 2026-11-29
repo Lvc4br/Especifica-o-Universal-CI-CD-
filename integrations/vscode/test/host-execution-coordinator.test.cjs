@@ -62,7 +62,7 @@ async function fixture(choice = "approve") {
     runner,
     getPolicy: () => currentPolicy,
     getCurrentContext: () => context,
-    resolveAdapter: id => id === "test-step" ? ({
+    resolveAdapter: step => step.id === "test-step" ? ({
       id: "node-test", version: "1.0.0", catalogDigest: digest,
       displayName: "Node test adapter",
       effectsKnown: true, knownSideEffects: ["Runs a host-built Node test command"],
