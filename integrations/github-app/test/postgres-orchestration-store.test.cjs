@@ -92,10 +92,14 @@ test("records a new delivery but does not duplicate an existing PR head job", as
     if (sql === "BEGIN" || sql === "COMMIT") return { rows: [], rowCount: null };
     if (sql.startsWith("INSERT INTO uci_cd_deliveries")) return { rows: [{ delivery_id: record.deliveryId }], rowCount: 1 };
     if (sql.startsWith("INSERT INTO uci_cd_jobs")) return { rows: [], rowCount: 0 };
+    if (sql.startsWith("UPDATE uci_cd_jobs")) return { rows: [{ id: job.id }], rowCount: 1 };
     throw new Error("Unexpected SQL: " + sql);
   });
   const store = new PostgresOrchestrationStore(fake.pool);
   assert.equal(await store.enqueueDeliveryAndJob(record, job), "duplicate-job");
+  assert.match(fake.calls[3].sql, /installation_id = COALESCE/);
+  assert.equal(fake.calls[3].values[0], 123);
+  assert.equal(fake.calls[3].values[1], 456);
   assert.equal(fake.calls.at(-1).sql, "COMMIT");
   assert.equal(fake.released, true);
 });
