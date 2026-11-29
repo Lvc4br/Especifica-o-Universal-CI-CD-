@@ -96,7 +96,9 @@ function policyAllows(request: ExecutionRequest, policy: ExecutionPolicy): boole
       request.limits.maxStdoutBytes > policy.maxStdoutBytes ||
       request.limits.maxStderrBytes > policy.maxStderrBytes ||
       request.limits.maxProcesses > policy.maxProcesses) return false;
-  if (request.invocation.environmentKeys.some(key => !policy.allowedEnvironmentKeys.includes(key))) return false;
+  if (request.invocation.environmentKeys.some(key =>
+      !policy.allowedEnvironmentKeys.includes(key) ||
+      /(SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL|PRIVATE|AUTH|API[_-]?KEY)/i.test(key))) return false;
   return true;
 }
 
