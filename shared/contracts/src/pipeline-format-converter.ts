@@ -399,7 +399,7 @@ export function convertUpsToWorkflowGraph(
     for (const issue of graphValidation.issues) addIssue(issues, "error", issue.code, issue.path, issue.message);
     return { success: false, sourceFormat, targetFormat, issues };
   }
-  if (ups.steps.some(step => (step.dependsOn ?? []).length === 0) && ups.steps.length > 1) {
+  if (ups.steps.filter(step => (step.dependsOn ?? []).length === 0).length > 1) {
     addIssue(issues, "warning", "CONVERSION_INDEPENDENT_STEPS", "steps", "Independent UPS steps remain independent Workflow Graph jobs; the original array order is not converted into dependency edges.");
   }
   return { success: true, sourceFormat, targetFormat, document, issues };
