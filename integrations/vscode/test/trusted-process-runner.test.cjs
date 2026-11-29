@@ -327,3 +327,21 @@ test("rejects oversized or malformed host environment values", async () => {
     assert.equal(f.grantStore.pendingCount, 1);
   } finally { await f.cleanup(); }
 });
+
+test("blocks code-injection environment keys even if policy allowlists them", async () => {
+  const f = await fixture();
+  try {
+    const { TrustedProcessRunner } = await runnerModule;
+    const request = makeRequest(f.root);
+    request.invocation.environmentKeys = ["NODE_OPTIONS"];
+    issueGrant(f.grantStore, request);
+    const runner = new TrustedProcessRunner({
+      ...f.dependencies,
+      resolveEnvironment: async () => ({ NODE_OPTIONS: "--require ./evil.js" })
+    });
+    await assert.rejects(() => runner.run({
+      request, policy: makePolicy({ allowedEnvironmentKeys: ["NODE_OPTIONS"] })
+    }), /blocked by host policy/);
+    assert.equal(f.grantStore.pendingCount, 1);
+  } finally { await f.cleanup(); }
+});
