@@ -78,6 +78,8 @@ export class TrustedProcessRunner {
 
   async run(input: TrustedProcessRunInput): Promise<ExecutionReceipt> {
     if (this.running) throw new Error("A trusted process is already running in this host runner.");
+    this.running = true;
+    try {
     const { request, policy } = input;
     const requestValidation = validateExecutionRequest(request);
     const policyValidation = validateExecutionPolicy(policy);
@@ -126,12 +128,10 @@ export class TrustedProcessRunner {
     const grant = this.dependencies.grantStore.consume(input.grantId, request, now);
     if (!grant) throw new Error("Execution approval is missing, expired, mismatched, or already consumed.");
 
-    this.running = true;
-    try {
-      return await this.spawnAndCollect({
-        request, grantId: grant.grantId, executable, workingDirectory,
-        environment, signal: input.signal
-      });
+    return await this.spawnAndCollect({
+      request, grantId: grant.grantId, executable, workingDirectory,
+      environment, signal: input.signal
+    });
     } finally {
       this.running = false;
     }
