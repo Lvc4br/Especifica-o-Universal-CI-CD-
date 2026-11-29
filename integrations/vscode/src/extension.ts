@@ -122,7 +122,11 @@ async function analyzeWorkspace(): Promise<void> {
   output.show(true);
 
   try {
-    const [projectFiles, workflowFiles, circleCiFiles] = await Promise.all([\n      vscode.workspace.findFiles(include, excludes, 2000),\n      vscode.workspace.findFiles("**/.github/workflows/*.{yml,yaml}", excludes, 200),\n      vscode.workspace.findFiles("**/.circleci/config.{yml,yaml}", excludes, 50)\n    ]);\n    const uris = [...new Map([...projectFiles, ...workflowFiles, ...circleCiFiles].map(uri => [uri.toString(), uri])).values()];
+    const [projectFiles, workflowFiles, circleCiFiles] = await Promise.all([
+      vscode.workspace.findFiles(include, excludes, 2000),
+      vscode.workspace.findFiles("**/.github/workflows/*.{yml,yaml}", excludes, 200),
+      vscode.workspace.findFiles("**/.circleci/config.{yml,yaml}", excludes, 50)
+    ]);\n    const uris = [...new Map([...projectFiles, ...workflowFiles, ...circleCiFiles].map(uri => [uri.toString(), uri])).values()];
     const entries: WorkspaceEntry[] = [];
     const workspaceRoot = resolve(root);
     for (const uri of uris) {
