@@ -315,3 +315,17 @@ Each stage should be a separate reviewable commit with tests. No stage authorize
 - Existing PowerShell execution behavior is not silently changed by this protocol.
 - The v1 protocol is additive and local-first.
 - No license, package ownership, commercial boundary or cloud architecture changes are implied.
+
+## 15. Implementation status (2026-11-29)
+
+The first contract-only implementation slice is now present in `shared/contracts`:
+
+- TypeScript interfaces for `ExecutionRequest`, `ExecutionPolicy`, `ApprovalGrant`, and `ExecutionReceipt`.
+- Runtime validators exported from the shared contracts package.
+- Four JSON Schemas: `execution-request.schema.json`, `execution-policy.schema.json`, `approval-grant.schema.json`, and `execution-receipt.schema.json`.
+- Bounded fields, strict unknown-field rejection, SHA-256 digest shape checks, identifier validation, timestamp checks, unique action lists, and bounded process/output limits.
+- Protocol v1 policy validation rejects network, secret, workspace-write, publish and deploy permissions. Only read-only and explicitly approved tool execution can be enabled by the initial policy profile.
+- Environment fields carry key names only; values are not part of the request or policy contract.
+- Tests cover valid documents, malformed roots, raw executable/path injection attempts, environment-value injection, invalid digests, excessive limits, default-deny policy, elevated action rejection, untrusted/reusable/expired grants, and malformed receipts.
+
+This slice is contract validation only. It does not compute cryptographic request digests, issue or consume grants, evaluate a live policy, validate filesystem paths, launch processes, redact real process output, or create VS Code approval UI. Those are separate follow-up slices and remain unavailable until implemented and tested.
