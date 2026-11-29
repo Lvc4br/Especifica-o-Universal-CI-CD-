@@ -43,6 +43,16 @@ The helper intentionally does not call the GitHub API. Before wiring it into web
 
 This is an adapter contract/core only. No GitHub HTTP client, token, webhook, worker, or runtime composition is configured. The GitHub App still must not receive `checks: write` until a separate permission review and explicit activation. The store's publication lock must be durable and cross-process; an in-memory mutex is not sufficient for production.
 
+### PostgreSQL publication store
+
+`src/check-run-publication-store.ts` provides a PostgreSQL implementation for the publisher's persistence contract:
+- Uses a session-level advisory lock keyed by repository + PR + head SHA, held across the remote API callback to serialize multiple app processes.
+- Persists the Check Run ID in the existing `uci_cd_jobs.check_run_id` column.
+- Refuses to replace a different Check Run ID already associated with the job.
+- Validates stored and incoming IDs.
+
+The lock retains one pooled connection while the GitHub request is in progress. Size the pool accordingly and configure bounded connection acquisition/timeouts in the host application. A lost database session releases the PostgreSQL advisory lock automatically. The injected transport remains responsible for API pagination, rate limits, authentication, and response validation; it is not implemented or wired here.
+
 ## Security boundary
 
 Never execute code from a pull request in the GitHub App web process. Do not check out or run untrusted PR content on a persistent application host. The future runner must be isolated and must receive only short-lived, narrowly scoped credentials.
