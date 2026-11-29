@@ -21,7 +21,8 @@ The command:
 
 - `universalCicd.enableTrustedLocalExecution`: boolean, default `false`.
 - `universalCicd.trustedAdapterIds`: explicit adapter ID allowlist, default empty.
-- `universalCicd.trustedExecutablePaths`: map from catalog executable IDs (for example `node`, `npm`, `ruff`) to absolute host binary paths, default empty.
+- `universalCicd.trustedExecutablePaths`: map from catalog executable IDs (for example `node`, `npm`, `ruff`) to absolute host binary paths, default empty. Values may be a path string or `{ "path": "...", "prefixArgs": ["..."] }` for interpreter-based tools such as npm-cli.js via node.exe.
+- `universalCicd.trustedEnvironmentKeys`: explicit list of non-secret host environment key names, default empty. Only those values are passed; credential-like names are rejected.
 
 These settings are machine-scoped. The executable map and adapter allowlist are included in the policy revision so changes while the approval modal is open invalidate the request.
 
