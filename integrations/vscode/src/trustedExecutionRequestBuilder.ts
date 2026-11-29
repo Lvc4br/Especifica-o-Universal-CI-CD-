@@ -62,19 +62,21 @@ export interface TrustedExecutionRequestBuildResult {
 export async function buildTrustedExecutionRequest(
   input: TrustedExecutionRequestBuilderInput
 ): Promise<TrustedExecutionRequestBuildResult> {
-  const graphValidation = validateWorkflowGraph(input.graph);
+  const graphSnapshot = deepFreeze(JSON.parse(canonicalizeExecutionValue(input.graph))) as WorkflowGraph;
+  const policySnapshot = deepFreeze(JSON.parse(canonicalizeExecutionValue(input.policy))) as ExecutionPolicy;
+  const graphValidation = validateWorkflowGraph(graphSnapshot);
   if (!graphValidation.valid) {
     throw new TypeError("Workflow Graph is invalid: " + graphValidation.issues.map(issue => issue.code).join(", "));
   }
-  const policyValidation = validateExecutionPolicy(input.policy);
-  if (!policyValidation.valid || input.policy.revision !== input.policyRevision) {
+  const policyValidation = validateExecutionPolicy(policySnapshot);
+  if (!policyValidation.valid || policySnapshot.revision !== input.policyRevision) {
     throw new TypeError("Host execution policy is invalid or stale.");
   }
-  if (input.policy.defaultEffect !== "deny" || input.policy.allowNetwork ||
-      input.policy.allowSecrets || input.policy.allowWorkspaceWrites ||
-      !input.policy.allowedActions.includes("tool-execution") ||
-      !input.policy.allowedActions.includes("read-only") ||
-      !input.policy.requireApprovalFor.includes("tool-execution")) {
+  if (policySnapshot.defaultEffect !== "deny" || policySnapshot.allowNetwork ||
+      policySnapshot.allowSecrets || policySnapshot.allowWorkspaceWrites ||
+      !policySnapshot.allowedActions.includes("tool-execution") ||
+      !policySnapshot.allowedActions.includes("read-only") ||
+      !policySnapshot.requireApprovalFor.includes("tool-execution")) {
     throw new Error("Host policy does not permit the protocol v1 execution request profile.");
   }
   if (!/^[a-f0-9]{64}$/i.test(input.workspaceIdentityDigest)) {
@@ -85,7 +87,7 @@ export async function buildTrustedExecutionRequest(
     throw new TypeError("canonicalWorkspaceUri is invalid.");
   }
 
-  const graph = input.graph as WorkflowGraph;
+  const graph = graphSnapshot;
   const job = graph.jobs[input.jobId];
   if (!job) throw new Error("Selected job does not exist in the validated graph.");
   const allMatches = Object.entries(graph.jobs).flatMap(([jobId, candidate]) =>
@@ -97,7 +99,7 @@ export async function buildTrustedExecutionRequest(
   const step = allMatches[0].step;
   const adapter = input.resolveAdapter(step.id);
   if (!adapter) throw new Error("No enabled trusted catalog adapter resolves the selected step.");
-  if (!input.policy.allowedAdapterIds.includes(adapter.id)) {
+  if (!policySnapshot.allowedAdapterIds.includes(adapter.id)) {
     throw new Error("The resolved adapter is not allowed by host policy.");
   }
   if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(adapter.id) ||
@@ -118,7 +120,7 @@ export async function buildTrustedExecutionRequest(
       new Set(invocation.environmentKeys).size !== invocation.environmentKeys.length) {
     throw new TypeError("Trusted adapter returned an invalid invocation.");
   }
-  if (invocation.environmentKeys.some(key => !input.policy.allowedEnvironmentKeys.includes(key))) {
+  if (invocation.environmentKeys.some(key => !policySnapshot.allowedEnvironmentKeys.includes(key) || isSensitiveEnvironmentKey(key))) {
     throw new Error("Trusted adapter requested an environment key outside host policy.");
   }
 
@@ -132,7 +134,7 @@ export async function buildTrustedExecutionRequest(
   const now = (input.now ?? (() => new Date()))();
   if (!(now instanceof Date) || !Number.isFinite(now.getTime())) throw new TypeError("Invalid request timestamp.");
   const timeoutSeconds = step.timeoutSeconds ?? job.timeoutSeconds ?? 900;
-  const timeoutMs = Math.min(timeoutSeconds * 1_000, input.policy.maxTimeoutMs);
+  const timeoutMs = Math.min(timeoutSeconds * 1_000, policySnapshot.maxTimeoutMs);
   const request: ExecutionRequest = {
     protocolVersion: "1",
     requestId: randomUUID(),
@@ -162,11 +164,11 @@ export async function buildTrustedExecutionRequest(
     action: ["read-only", "tool-execution"],
     limits: {
       timeoutMs,
-      maxStdoutBytes: input.policy.maxStdoutBytes,
-      maxStderrBytes: input.policy.maxStderrBytes,
-      maxProcesses: Math.min(1, input.policy.maxProcesses)
+      maxStdoutBytes: policySnapshot.maxStdoutBytes,
+      maxStderrBytes: policySnapshot.maxStderrBytes,
+      maxProcesses: Math.min(1, policySnapshot.maxProcesses)
     },
-    policyRevision: input.policy.revision
+    policyRevision: policySnapshot.revision
   };
   const validation = validateExecutionRequest(request);
   if (!validation.valid) {
@@ -174,4 +176,15 @@ export async function buildTrustedExecutionRequest(
   }
   const digest = createHash("sha256").update(canonicalizeExecutionValue(request), "utf8").digest("hex");
   return { request: Object.freeze(request), requestDigest: digest };
+}
+
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const child of Object.values(value as unknown as Record<string, unknown>)) deepFreeze(child);
+  }
+  return value;
+}
+function isSensitiveEnvironmentKey(key: string): boolean {
+  return /(SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL|PRIVATE|AUTH|API[_-]?KEY)/i.test(key);
 }

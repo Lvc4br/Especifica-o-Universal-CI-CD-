@@ -165,3 +165,43 @@ test("caps timeout by host policy and rejects malformed trusted adapter output",
     })), /invalid invocation/);
   } finally { await f.cleanup(); }
 });
+
+test("rejects secret-like environment keys even if host policy lists them", async () => {
+  const f = await fixture();
+  try {
+    const { buildTrustedExecutionRequest } = await builderModule;
+    await assert.rejects(() => buildTrustedExecutionRequest(input(f.root, {
+      policy: policy({ allowedEnvironmentKeys: ["CI_TOKEN"] }),
+      resolveAdapter: () => adapter(f.root, {
+        async buildInvocation() {
+          return { args: [], workingDirectory: f.root, environmentKeys: ["CI_TOKEN"] };
+        }
+      })
+    })), /outside host policy/);
+  } finally { await f.cleanup(); }
+});
+
+test("snapshots the graph before calling asynchronous trusted adapter code", async () => {
+  const f = await fixture();
+  try {
+    const { buildTrustedExecutionRequest } = await builderModule;
+    const candidate = graph();
+    let release;
+    const wait = new Promise(resolve => { release = resolve; });
+    const pending = buildTrustedExecutionRequest(input(f.root, {
+      graph: candidate,
+      resolveAdapter: () => adapter(f.root, {
+        async buildInvocation() {
+          await wait;
+          return { args: [], workingDirectory: f.root, environmentKeys: [] };
+        }
+      })
+    }));
+    candidate.name = "mutated-after-validation";
+    candidate.jobs.test.steps[0].id = "mutated-step";
+    release();
+    const result = await pending;
+    assert.equal(result.request.source.stepId, "test-step");
+    assert.notEqual(result.request.source.documentDigest, digest);
+  } finally { await f.cleanup(); }
+});
