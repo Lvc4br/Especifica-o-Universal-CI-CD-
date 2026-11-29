@@ -1,6 +1,6 @@
 # Host Process Runner v1
 
-Status: **implemented as an isolated Extension Host component; not wired to commands, webviews, GitHub App, or automatic workflows**.
+Status: **implemented as an Extension Host component, invoked only by the opt-in trusted execution coordinator after per-step approval**.
 
 ## Security behavior
 
@@ -34,7 +34,7 @@ This component is not a sandbox. A permitted executable can still access resourc
 
 Process-tree termination is best-effort and platform-specific. Windows uses the operating-system `taskkill.exe` tree operation; POSIX uses a detached process group with TERM/KILL. This does not enforce descendant process counts, CPU/memory quotas, or eliminate path-check TOCTOU races. Production use for untrusted project code requires OS-level isolation (for example a restricted account, Job Object/cgroup, container or VM) and tests on each target OS.
 
-The runner is deliberately not connected to the existing PowerShell engine, GitHub App, webhook handlers, or VS Code commands. A separate integration review must verify adapter catalog integrity, approval UI fidelity, grant consumption, platform termination behavior, and isolation before activation.
+The runner is not connected to the PowerShell engine, GitHub App, webhook handlers, webviews, or remote workers. Its only VS Code entry point is the global opt-in trusted execution command. The command remains disabled by default; production activation still requires review of adapter catalog integrity, approval UI fidelity, grant consumption, platform termination behavior, and OS isolation.
 
 ## Tests
 
