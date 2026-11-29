@@ -133,13 +133,20 @@ export function createHostApprovalService(dependencies: HostApprovalDependencies
         return { status: "blocked" };
       }
 
+      // Execution-critical strings must be displayed losslessly. JSON string literals
+      // preserve whitespace/control characters instead of silently changing argv or cwd.
+      const previewArgs = request.invocation.args.map(arg => JSON.stringify(arg));
+      const previewWorkingDirectory = JSON.stringify(request.invocation.workingDirectory);
+      const previewSize = previewArgs.reduce((total, arg) => total + arg.length, previewWorkingDirectory.length);
+      if (previewSize > 32_768) return { status: "blocked" };
+
       const preview: ApprovalPreview = Object.freeze({
         adapter: boundedDisplay(candidate.adapterDisplayName, 120),
         adapterId: boundedDisplay(request.adapter.id, 128),
         adapterVersion: boundedDisplay(request.adapter.version, 64),
         executableId: boundedDisplay(request.invocation.executableId, 128),
-        args: Object.freeze(request.invocation.args.map(arg => boundedDisplay(arg, 240))) as unknown as string[],
-        workingDirectory: boundedDisplay(request.invocation.workingDirectory, 240),
+        args: Object.freeze(previewArgs) as unknown as string[],
+        workingDirectory: previewWorkingDirectory,
         actions: Object.freeze([...request.action]) as unknown as string[],
         policyRevision: boundedDisplay(request.policyRevision, 128),
         environmentKeys: Object.freeze([...request.invocation.environmentKeys]) as unknown as string[],
