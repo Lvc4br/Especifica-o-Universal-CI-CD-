@@ -1,18 +1,19 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const example = require("../../../Docs/examples/ups-python.json");
+const example = require("../../../Docs/examples/workflow-graph-python.json");
 const {
-  validateUpsPipeline,
-  generateUpsExecutionPlan,
+  validateWorkflowGraph,
+  generateWorkflowGraphPlan,
   analyzePipelineIntelligence
 } = require("../dist/index.js");
 
-test("official UPS Python example passes validation, planning and DAG analysis end to end", () => {
-  const validation = validateUpsPipeline(example);
+test("official Workflow Graph Python example passes validation, planning and DAG analysis end to end", () => {
+  const validation = validateWorkflowGraph(example);
   assert.equal(validation.valid, true, JSON.stringify(validation.issues));
-  const planned = generateUpsExecutionPlan(example);
+  const planned = generateWorkflowGraphPlan(example);
   assert.equal(planned.valid, true);
   assert.equal(planned.plan.executionMode, "plan-only");
+  assert.equal(planned.plan.generatedFrom, "Universal Workflow Graph 1");
   assert.equal(planned.plan.jobs.length, 1);
   assert.equal(planned.plan.jobs[0].steps.length, 2);
   assert.deepEqual(planned.plan.jobs[0].steps.map(step => step.executable), ["ruff", "python"]);
