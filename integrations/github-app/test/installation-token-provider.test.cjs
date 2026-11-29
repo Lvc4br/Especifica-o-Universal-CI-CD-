@@ -103,3 +103,25 @@ test("invalidation and clear prevent an in-flight mint from repopulating the cac
   assert.equal(await provider.getToken(78), "token-4");
   assert.equal(mints, 4);
 });
+
+test("a new request after invalidation does not join the stale in-flight mint", async () => {
+  const { InstallationTokenProvider } = await providerModule;
+  let releaseFirst;
+  let mints = 0;
+  const firstGate = new Promise(resolve => { releaseFirst = resolve; });
+  const provider = new InstallationTokenProvider(async () => {
+    mints += 1;
+    const current = mints;
+    if (current === 1) await firstGate;
+    return { token: `token-${current}`, expiresAt: new Date(Date.now() + 300_000).toISOString() };
+  });
+
+  const stale = provider.getToken(88);
+  await Promise.resolve();
+  provider.invalidate(88);
+  assert.equal(await provider.getToken(88), "token-2");
+  releaseFirst();
+  assert.equal(await stale, "token-1");
+  assert.equal(await provider.getToken(88), "token-2");
+  assert.equal(mints, 2);
+});
