@@ -1,4 +1,4 @@
-import type { UpsExecutionPlan } from "./ups-execution-plan";
+import type { WorkflowGraphPlan } from "./workflow-graph-plan";
 
 export type RunnerStatus = "online" | "offline" | "unknown";
 export interface CapabilityRunner { id:string; capabilities:string[]; status:RunnerStatus; labels?:string[]; }
@@ -20,11 +20,11 @@ function nonEmptyString(value:unknown):value is string {
 }
 
 /** Pure, deterministic capability analysis. Never executes, contacts or authorizes runners. */
-export function resolvePlanCapabilities(plan:UpsExecutionPlan, runners:CapabilityRunner[]):CapabilityResolutionResult {
+export function resolvePlanCapabilities(plan:WorkflowGraphPlan, runners:CapabilityRunner[]):CapabilityResolutionResult {
  const issues:string[]=[];
  if(!isRecord(plan) || plan.executionMode!=="plan-only" || plan.valid!==true ||
-    plan.schemaVersion!=="1" || plan.generatedFrom!=="UPS v1" || !nonEmptyString(plan.pipelineName)) {
-  return {valid:false,issues:["Input must be a structurally valid UPS v1 plan-only execution plan."]};
+    plan.schemaVersion!=="1" || plan.generatedFrom!=="Universal Workflow Graph 1" || !nonEmptyString(plan.pipelineName)) {
+  return {valid:false,issues:["Input must be a structurally valid Universal Workflow Graph 1 plan-only execution plan."]};
  }
  if(!Array.isArray(plan.jobs) || plan.jobs.length===0 || !Array.isArray(runners)) {
   return {valid:false,issues:["Plan jobs and runner inventory must be non-empty arrays (runner inventory may be empty)."]};
