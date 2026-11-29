@@ -5,6 +5,14 @@ import {
 } from "./postgres-store.js";
 import { createGitHubAppIngestionPlugin } from "./event-ingestion.js";
 
+const REQUIRED_CONSTRAINTS = [
+  "uci_cd_deliveries_pkey",
+  "uci_cd_jobs_pkey",
+  "uci_cd_jobs_pr_head_unique",
+  "uci_cd_jobs_installation_id_positive",
+  "uci_cd_jobs_repository_id_positive"
+] as const;
+
 const REQUIRED_COLUMNS = [
   "uci_cd_deliveries.delivery_id",
   "uci_cd_deliveries.received_at",
@@ -45,6 +53,18 @@ export async function assertGitHubAppSchema(pool: PgPoolLike): Promise<void> {
       throw new Error(
         "GitHub App database schema is incomplete. Apply migrations 001 and 003; missing: " +
         missing.join(", ")
+      );
+    }
+    const constraints = await client.query<{ conname: string }>(
+      `SELECT conname FROM pg_constraint
+       WHERE conrelid IN ('uci_cd_deliveries'::regclass, 'uci_cd_jobs'::regclass)`
+    );
+    const foundConstraints = new Set(constraints.rows.map(row => row.conname));
+    const missingConstraints = REQUIRED_CONSTRAINTS.filter(name => !foundConstraints.has(name));
+    if (missingConstraints.length > 0) {
+      throw new Error(
+        "GitHub App database constraints are incomplete. Reapply migrations 001 and 003; missing: " +
+        missingConstraints.join(", ")
       );
     }
   } finally {
