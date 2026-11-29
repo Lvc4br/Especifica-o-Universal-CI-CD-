@@ -91,7 +91,7 @@ function harness(options = {}) {
 
 test("creates a queued Check Run once and persists its ID before updating", async () => {
   const h = harness();
-  const { publisher } = await h;
+  const publisher = await h.publisher;
   const result = await publisher.publish(input());
   assert.equal(result.status, "queued");
   const names = h.calls.map((call) => call[0]);
@@ -108,7 +108,7 @@ test("recovers a remote Check Run by external_id after a lost local save", async
     status: "queued"
   };
   const h = harness({ recovered });
-  const { publisher } = await h;
+  const publisher = await h.publisher;
   await publisher.publish(input());
   assert.equal(h.store.ids.get(job().id), 456);
   assert.equal(h.calls.some((call) => call[0] === "create"), false);
@@ -125,21 +125,21 @@ test("does not regress an already completed Check Run", async () => {
       conclusion: "success"
     }
   });
-  const { publisher } = await h;
+  const publisher = await h.publisher;
   await assert.rejects(() => publisher.publish(input("running")), /already completed/);
   assert.equal(h.calls.some((call) => call[0] === "update"), false);
 });
 
 test("refuses publication when the trusted authorizer denies it", async () => {
   const h = harness({ authorized: false });
-  const { publisher } = await h;
+  const publisher = await h.publisher;
   await assert.rejects(() => publisher.publish(input()), /not authorized/);
   assert.equal(h.calls.some((call) => call[0] === "create"), false);
 });
 
 test("requires the worker authorization path for running updates", async () => {
   const h = harness();
-  const { publisher } = await h;
+  const publisher = await h.publisher;
   await publisher.publish({
     ...input("running"),
     workerId: "worker-a",
