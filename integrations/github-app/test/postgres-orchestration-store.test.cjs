@@ -13,6 +13,8 @@ const job = {
   pullRequestNumber: 7,
   headSha: "a".repeat(40),
   state: "queued",
+  installationId: 123,
+  repositoryId: 456,
   createdAt: "2026-11-29T12:00:00.000Z",
   updatedAt: "2026-11-29T12:00:00.000Z"
 };
@@ -51,6 +53,8 @@ test("commits delivery and job in one transaction", async () => {
   assert.equal(fake.calls[3].sql, "COMMIT");
   assert.match(fake.calls[1].sql, /ON CONFLICT \(delivery_id\) DO NOTHING/);
   assert.match(fake.calls[2].sql, /ON CONFLICT \(repository, pull_request_number, head_sha\) DO NOTHING/);
+  assert.equal(fake.calls[2].values[8], 123);
+  assert.equal(fake.calls[2].values[9], 456);
   assert.equal(fake.released, true);
 });
 
