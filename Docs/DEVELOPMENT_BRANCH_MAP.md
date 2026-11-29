@@ -57,3 +57,16 @@ A inspeção comparativa confirmou que `Modules/Engine/Ups.ps1` e `Schemas/ups.s
 ## Critério para simplificar a árvore
 
 Quando uma cadeia estiver aprovada, integrar pela ordem das dependências e só então rebasear a PR seguinte para que seu diff contenha apenas a mudança própria. Não usar merge commits de conveniência que ocultem duplicações ou mudanças inesperadas.
+
+
+## Consolidação de formatos — PR #45
+
+A PR #45 parte da linha de dashboard VS Code (#43) e consolida contratos compartilhados. Ela também resolve uma ambiguidade histórica: o nome UPS estava sendo usado tanto para o pipeline PowerShell baseado em adaptadores quanto para o grafo TypeScript com jobs e executáveis declarados.
+
+- **UPS Adapter Pipeline 1.0:** preservado em `Schemas/ups.schema.json` e `Modules/Engine/Ups.ps1`; não foi substituído nem teve sua allowlist alterada.
+- **Universal Workflow Graph 1:** nome oficial do contrato TypeScript `version/name/jobs/run.executable`, com schema, validador, planejador e análise DAG próprios.
+- Os exemplos `ups-python.json` e `workflow-graph-python.json` são distintos e validados contra seus próprios contratos.
+- A extensão mantém IDs de comandos existentes por compatibilidade, mas seus títulos distinguem os formatos.
+- Nenhuma conversão automática ou execução direta de executáveis declarados foi introduzida.
+
+A PR #45 não deve ser mesclada até que ambos os workflows CI passem, os testes manuais do Extension Development Host sejam executados e o diff seja revisado. Ela permanece draft.
