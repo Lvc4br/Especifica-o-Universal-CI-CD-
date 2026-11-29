@@ -25,6 +25,8 @@ test("PostgreSQL integration: atomic idempotency and concurrent enqueue", {
 
   const migrationPath = path.join(__dirname, "../migrations/001_orchestration.sql");
   await pool.query(fs.readFileSync(migrationPath, "utf8"));
+  const identityMigrationPath = path.join(__dirname, "../migrations/003_job_installation_identity.sql");
+  await pool.query(fs.readFileSync(identityMigrationPath, "utf8"));
 
   const store = new PostgresOrchestrationStore(pool);
   const now = new Date().toISOString();
