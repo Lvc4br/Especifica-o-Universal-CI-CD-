@@ -47,6 +47,8 @@ async function fixture(choice = "approve") {
       return process.execPath;
     },
     resolveWorkspaceRoot: async () => root,
+    validateWorkspaceIdentity: async workspace => workspace.identityDigest === digest,
+    validateAdapter: async adapter => adapter.id === "node-test" && adapter.version === "1.0.0" && adapter.catalogDigest === digest,
     resolveEnvironment: async keys => {
       assert.deepEqual(keys, []);
       return {};
@@ -124,6 +126,8 @@ test("runner preflight failure revokes the approved but unconsumed grant", async
       grantStore,
       resolveExecutable: async () => process.execPath,
       resolveWorkspaceRoot: async () => path.join(f.root, "missing-root"),
+      validateWorkspaceIdentity: async workspace => workspace.identityDigest === digest,
+      validateAdapter: async adapter => adapter.id === "node-test" && adapter.version === "1.0.0" && adapter.catalogDigest === digest,
       resolveEnvironment: async () => ({}),
       redactOutput: text => text,
       appVersion: "test"
@@ -164,6 +168,8 @@ test("blocked context or stale policy prevents the approval prompt", async () =>
       grantStore,
       resolveExecutable: async () => process.execPath,
       resolveWorkspaceRoot: async () => f.root,
+      validateWorkspaceIdentity: async workspace => workspace.identityDigest === digest,
+      validateAdapter: async adapter => adapter.id === "node-test" && adapter.version === "1.0.0" && adapter.catalogDigest === digest,
       resolveEnvironment: async () => ({}),
       redactOutput: text => text,
       appVersion: "test"
