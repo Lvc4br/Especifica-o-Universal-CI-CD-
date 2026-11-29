@@ -35,6 +35,16 @@ A PR #36 está atualmente baseada em #32 e carrega cópias do schema UPS e do in
 
 **Não mesclar #36 diretamente após #34/#35 sem consolidar as branches.** Antes da integração final, atualizar/rebasear a linha VS Code sobre a linha UPS integrada, remover as cópias redundantes e validar novamente os diffs e workflows. O objetivo é manter uma única fonte de verdade para o contrato e para o inspetor.
 
+## Plano concreto de consolidação
+
+1. Integrar a cadeia da extensão na ordem #29 → #30 → #31 → #32, após revisão e aprovação de cada PR.
+2. Integrar o contrato UPS na ordem #34 → #35, também após revisão e aprovação.
+3. Depois que as duas linhas estiverem na branch principal, atualizar a branch de integração da #36 sobre a principal atualizada (rebase, não merge de conveniência).
+4. Na atualização da #36, preservar as mudanças próprias da extensão e manter as versões já integradas de `Schemas/ups.schema.json`, `Modules/Engine/Ups.ps1`, `cicd.ps1` e dos testes do motor; esses arquivos não devem reaparecer como uma segunda implementação no diff final.
+5. Confirmar que o diff final da #36 contém somente a ponte VS Code, o empacotamento dos contratos, documentação específica e testes da extensão; executar ambos os workflows e revisar o artefato VSIX.
+
+A inspeção comparativa confirmou que `Modules/Engine/Ups.ps1` e `Schemas/ups.schema.json` atualmente têm o mesmo conteúdo (mesmos blobs) nas linhas #35 e #36. A duplicação é de histórico/linhas de trabalho, não uma divergência funcional nesses dois arquivos. A consolidação deve preservar uma única cópia na principal.
+
 ## Regras operacionais
 
 1. Não trabalhar diretamente em `main`.
