@@ -95,4 +95,4 @@ A PR #47 está empilhada sobre #46 e implementa a primeira versão local do Proj
 - Armazena metadados técnicos e histórico limitado; não armazena conteúdo-fonte nem comandos de scripts.
 - Comando de leitura do Passport com validação antes de exibir os dados.
 
-A PR não implementa exportação, backend, login, banco, cloud ou sincronização. Não mesclar antes da revisão e validação das PRs #45 e #46.
+A PR não implementa exportação, backend, login, banco, cloud ou sincronização.\n- CI verde no SHA `bf3d3d3616b04c3ef05f595d6181a9dbdf66ab7c`: Monorepo `46280358995`, VS Code Extension `46280358880`; VSIX artifact `15317319106`.\n- Testes manuais no Extension Development Host ainda pendentes. Não mesclar antes da revisão e validação das PRs #45 e #46.
