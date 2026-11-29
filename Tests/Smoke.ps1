@@ -11,7 +11,7 @@ function Assert-True {
 try {
     New-Item -ItemType Directory -Path $tempRoot | Out-Null
     Copy-Item -LiteralPath (Join-Path $repoRoot "cicd.ps1") -Destination $tempRoot
-    foreach ($folder in @("Core", "Modules")) {
+    foreach ($folder in @("Core", "Modules", "Schemas")) {
         Copy-Item -LiteralPath (Join-Path $repoRoot $folder) -Destination $tempRoot -Recurse
     }
     $scriptPath = Join-Path $tempRoot "cicd.ps1"
@@ -105,6 +105,7 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
 
     . (Join-Path $tempRoot "Core/Process.ps1")
     . (Join-Path $tempRoot "Modules/Adapters/Registry.ps1")
+    . (Join-Path $tempRoot "Modules/Engine/Ups.ps1")
     . (Join-Path $tempRoot "Modules/Engine/Executor.ps1")
     $pwsh = Join-Path $PSHOME $(if ($IsWindows) { "pwsh.exe" } else { "pwsh" })
     $successScript = Join-Path $tempRoot "process-success.ps1"
@@ -128,11 +129,16 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
 
     $redacted = Protect-CicdOutput -Text "token=supersecret authorization: Bearer abcdefghijklmnop"
     Assert-True ($redacted -notmatch "supersecret|abcdefghijklmnop") "report output must redact common secrets"
-    Assert-True ((Get-CicdAdapter -StepId "python-tests" -ProjectRoot $tempRoot).tool -eq "pytest") "known adapter must resolve from fixed allowlist"
+    Assert-True (@(Get-CicdUpsAllowedAdapters).Count -eq 45) "UPS allowlist must load all canonical catalog adapters"
+    Assert-True ((Get-CicdAdapter -StepId "python-tests" -ProjectRoot $tempRoot).tool -eq "pytest") "known adapter must resolve from canonical catalog"
     Assert-True ((Get-CicdAdapter -StepId "go-tests" -ProjectRoot $tempRoot).arguments -join " " -eq "test ./...") "Go test adapter must use canonical test command"
     Assert-True ((Get-CicdAdapter -StepId "rust-tests" -ProjectRoot $tempRoot).arguments -join " " -eq "test --workspace") "Rust test adapter must target workspace"
     Assert-True ((Get-CicdAdapter -StepId "dotnet-tests" -ProjectRoot $tempRoot).arguments -join " " -eq "test") ".NET test adapter must use dotnet test"
     Assert-True ((Get-CicdAdapter -StepId "java-tests" -ProjectRoot $tempRoot).tool -eq "mvn") "Java adapter must select Maven from pom.xml"
+    $gradleProject = Join-Path $tempRoot "gradle-project"
+    New-Item -ItemType Directory -Path $gradleProject | Out-Null
+    Set-Content -LiteralPath (Join-Path $gradleProject "build.gradle.kts") -Value "plugins {}" -Encoding utf8
+    Assert-True ((Get-CicdAdapter -StepId "java-tests" -ProjectRoot $gradleProject).tool -eq "gradle") "Java adapter must select Gradle when Maven marker is absent"
     Assert-True ($null -eq (Get-CicdAdapter -StepId "arbitrary-command" -ProjectRoot $tempRoot)) "unknown command must not resolve to an adapter"
 
     $upsPath = Join-Path $tempRoot ".cicd/pipeline.ups.json"

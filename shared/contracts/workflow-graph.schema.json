@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://universal-cicd.dev/schemas/pipeline-v1.json",
-  "title": "Universal Pipeline Specification v1",
+  "$id": "https://universal-cicd.dev/schemas/workflow-graph-v1.json",
+  "title": "Universal Workflow Graph 1",
   "type": "object",
   "additionalProperties": false,
   "required": [

@@ -1,18 +1,6 @@
 function Get-CicdUpsAllowedAdapters {
-    @(
-        "python-lint","python-tests","python-build","js-lint","js-tests","js-build",
-        "security-secrets","security-vulnerabilities","security-sast","security-supply-chain",
-        "php-lint","php-tests","php-build","ruby-lint","ruby-tests","ruby-build",
-        "lua-lint","lua-tests","html-lint","css-lint","sql-lint",
-        "cpp-configure","cpp-build","cpp-tests",
-        "kotlin-check","kotlin-tests","kotlin-build",
-        "swift-check","swift-tests","swift-build",
-        "dart-check","dart-tests","dart-build",
-        "go-vet","go-tests","go-build",
-        "rust-format","rust-tests","rust-build",
-        "dotnet-format","dotnet-tests","dotnet-build",
-        "java-check","java-tests","java-build"
-    )
+    $catalog = Get-CicdAdapterCatalog
+    return @($catalog.adapters | ForEach-Object { [string]$_.id })
 }
 
 function Test-CicdUpsObjectProperties {

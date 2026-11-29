@@ -1,6 +1,6 @@
 const test=require("node:test");const assert=require("node:assert/strict");
 const {evaluatePipelinePolicy}=require("../dist/policy-engine.js");
-const plan={schemaVersion:"1",generatedFrom:"UPS v1",pipelineName:"fixture",executionMode:"plan-only",valid:true,jobs:[
+const plan={schemaVersion:"1",generatedFrom:"Universal Workflow Graph 1",pipelineName:"fixture",executionMode:"plan-only",valid:true,jobs:[
  {id:"build",requiredCapabilities:["linux","node"],steps:[{executable:"npm",args:[]}]},
  {id:"deploy",requiredCapabilities:["linux"],steps:[{executable:"terraform",args:[]}]}
 ]};

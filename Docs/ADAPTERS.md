@@ -39,3 +39,16 @@ A matriz descreve o que o planejador e o executor reconhecem hoje. Implementado 
 ## Maturidade
 
 Todos os adaptadores adicionais implementados recentemente (PHP, Ruby, Lua, C/C++, Kotlin, Swift, Dart, HTML, CSS e SQL) ainda precisam de fixtures e validação final. Não use a lista como garantia de compatibilidade para qualquer projeto.
+
+
+## Catálogo canônico de adaptadores
+
+O catálogo versionado em `Schemas/adapter-catalog.json` é a fonte de verdade dos IDs permitidos e dos metadados estáveis de execução. Seu contrato está em `Schemas/adapter-catalog.schema.json`.
+
+- A enumeração de adaptadores de `Schemas/ups.schema.json` é uma projeção verificada do catálogo.
+- `Modules/Engine/Ups.ps1` obtém a allowlist do catálogo.
+- `Modules/Adapters/Registry.ps1` resolve ferramenta e argumentos a partir do catálogo.
+- Regras condicionais são explícitas. Os adaptadores Java selecionam Maven quando `pom.xml` existe e usam Gradle como fallback, preservando o comportamento anterior.
+- O CI verifica a paridade entre schema, catálogo e código PowerShell; o smoke test verifica resolução real no PowerShell.
+
+O catálogo é uma lista de comandos permitidos, não uma sandbox. O comando `inspect-ups` apenas valida e inspeciona documentos UPS; ele não executa o arquivo. O comando `run` executa um plano gerado separadamente pelo motor PowerShell e ainda exige aprovação explícita, verificação da ferramenta e os controles de processo existentes. Mudanças nos comandos ou variantes precisam de revisão e testes.

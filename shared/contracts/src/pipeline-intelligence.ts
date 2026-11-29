@@ -1,4 +1,4 @@
-import type { UpsExecutionPlan } from "./ups-execution-plan";
+import type { WorkflowGraphPlan } from "./workflow-graph-plan";
 export interface PipelineIntelligenceDiagnostic { code:string; severity:"error"|"warning"|"info"; jobIds:string[]; message:string; recommendation:string; }
 export interface PipelineIntelligence {
  schemaVersion:"1"; mode:"analysis-only"; pipelineName:string; topologicalOrder:string[];
@@ -14,9 +14,9 @@ function nonEmptyString(v:unknown):v is string{return typeof v==="string"&&v.tri
 function lexical(a:string,b:string):number{return a<b?-1:a>b?1:0;}
 
 /** Static, deterministic DAG analysis. Never executes, contacts or authorizes runners. */
-export function analyzePipelineIntelligence(plan:UpsExecutionPlan):PipelineIntelligenceResult {
- if(!isRecord(plan)||plan.schemaVersion!=="1"||plan.generatedFrom!=="UPS v1"||plan.executionMode!=="plan-only"||plan.valid!==true||!nonEmptyString(plan.pipelineName))
-  return {valid:false,issues:["Input must be a structurally identified, valid UPS v1 plan-only object."]};
+export function analyzePipelineIntelligence(plan:WorkflowGraphPlan):PipelineIntelligenceResult {
+ if(!isRecord(plan)||plan.schemaVersion!=="1"||plan.generatedFrom!=="Universal Workflow Graph 1"||plan.executionMode!=="plan-only"||plan.valid!==true||!nonEmptyString(plan.pipelineName))
+  return {valid:false,issues:["Input must be a structurally identified, valid Universal Workflow Graph 1 plan-only object."]};
  if(!Array.isArray(plan.jobs)||plan.jobs.length===0)return {valid:false,issues:["Plan must contain a non-empty jobs array."]};
  const issues:string[]=[];const byId=new Map<string,JobLike>();
  for(const [i,c] of plan.jobs.entries()){

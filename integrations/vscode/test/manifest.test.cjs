@@ -45,3 +45,10 @@ test("exposes the visual dashboard preview command", () => {
   assert.ok(manifest.activationEvents.includes("onCommand:universalCicd.openDashboard"));
   assert.equal(manifest.version, "0.9.2");
 });
+
+test("contributes a non-executing pipeline format conversion command", () => {
+  const command = manifest.contributes.commands.find(item => item.command === "universalCicd.convertPipelineFormat");
+  assert.ok(command);
+  assert.match(command.title, /sem execução/i);
+  assert.ok(manifest.activationEvents.includes("onCommand:universalCicd.convertPipelineFormat"));
+});

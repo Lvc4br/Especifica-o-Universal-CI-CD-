@@ -12,7 +12,8 @@ const listing = execFileSync("unzip", ["-Z1", path], { encoding: "utf8" }).split
 const required = [
   "extension/package.json",
   "extension/out/extension.js",
-  "extension/out/node_modules/@universal-cicd/contracts/dist/index.js"
+  "extension/out/node_modules/@universal-cicd/contracts/dist/index.js",
+  "extension/out/node_modules/@universal-cicd/contracts/adapter-catalog.json"
 ];
 const missing = required.filter(entry => !listing.includes(entry));
 if (missing.length) {
@@ -24,4 +25,4 @@ if (manifest.name !== "universal-cicd-vscode" || manifest.version !== "0.9.2") {
   console.error("VSIX manifest identity/version mismatch.");
   process.exit(1);
 }
-console.log("VSIX integrity, manifest, extension entrypoint, and shared-contract runtime verified.");
+console.log("VSIX integrity, manifest, extension entrypoint, shared-contract runtime, and adapter catalog verified.");

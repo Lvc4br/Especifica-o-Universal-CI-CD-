@@ -1,6 +1,6 @@
 const test=require("node:test");const assert=require("node:assert/strict");
 const {analyzePipelineIntelligence}=require("../dist/pipeline-intelligence.js");
-const plan=jobs=>({schemaVersion:"1",generatedFrom:"UPS v1",pipelineName:"fixture",executionMode:"plan-only",valid:true,jobs});
+const plan=jobs=>({schemaVersion:"1",generatedFrom:"Universal Workflow Graph 1",pipelineName:"fixture",executionMode:"plan-only",valid:true,jobs});
 const job=(id,dependencies=[])=>({id,dependencies});
 test("analyzes diamond DAG, critical path and parallel wave deterministically",()=>{
  const r=analyzePipelineIntelligence(plan([job("deploy",["test","package"]),job("test",["build"]),job("package",["build"]),job("build")]));

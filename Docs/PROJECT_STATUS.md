@@ -1,6 +1,6 @@
 # Estado consolidado do projeto
 
-Atualizado em 24 de novembro de 2026, com validação das PRs e execuções do GitHub Actions.
+Atualizado em 29 de novembro de 2026. As linhas anteriores registram marcos históricos; a atualização de arquitetura e nomenclatura está na PR #45.
 
 ## Cadeia de Pull Requests
 
@@ -33,6 +33,8 @@ Todas as PRs abaixo permanecem draft/abertas e não foram mescladas; preservar a
 | #23 | Busca, rótulos de ondas e zoom do DAG; extensão 0.9.0 | #22 | Draft; Monorepo CI e VS Code Extension CI passaram |
 | #24 | Verificação de integridade VSIX e checklist de smoke manual | #23 | Draft; CI verificada no último SHA da cadeia |
 | #25 | Extension Development Host (F5) | #24 | Draft; Monorepo CI e VS Code Extension CI passaram no SHA `5f6afdbe` |
+| #44 | Estratégia comercial, licenciamento e fronteiras comerciais | `main` | Draft; documentação estratégica, sem alteração de licença |
+| #45 | Contratos compartilhados e separação UPS/Workflow Graph | #43 | Draft; renomeação de formatos, exemplos e contratos; Monorepo CI e VS Code Extension CI passaram no SHA `6bcdacb` |
 
 ## Marco em desenvolvimento — VS Code 0.9.0 (PR #23)
 
@@ -108,7 +110,7 @@ Todas as PRs abaixo permanecem draft/abertas e não foram mescladas; preservar a
 - Higor: gerenciamento, planejamento e validação.
 - Arthur: design e experiência visual nas próximas etapas.
 
-## Conclusão
+## Conclusão histórica da linha 0.9.x
 
 O projeto avançou até um dashboard VS Code capaz de inspecionar planos locais e abrir um DAG visual UPS v1. A extensão 0.8.0 e a navegação 0.9.0 passaram pelos workflows de CI e geraram VSIX instaláveis como artefatos; ainda não são publicações no Marketplace nem produto pronto para produção. Continua sendo uma prévia em desenvolvimento por PRs empilhadas; não é produto pronto para produção. Revisão, integração ordenada, testes de segurança e validação com usuários continuam necessários.
 
@@ -131,3 +133,14 @@ O projeto avançou até um dashboard VS Code capaz de inspecionar planos locais 
 - Documentação em `Docs/VSCODE_DEVELOPMENT_HOST.md` e README da extensão.
 - CI do monorepo e VS Code Extension passou no SHA `5f6afdbe44ed49cf95001039bc3f6632d3e0489d`.
 - Ainda não é confirmação de teste F5 em desktop real. PR draft, empilhada sobre #24.
+
+
+## Atualização arquitetural — PR #45 (29/11/2026)
+
+A PR #45 corrige a ambiguidade histórica de nomenclatura:
+- **UPS Adapter Pipeline 1.0** permanece como formato de adaptadores do motor PowerShell, definido em `Schemas/ups.schema.json`.
+- **Universal Workflow Graph 1** passa a nomear o contrato TypeScript de jobs/dependências/comandos declarados.
+- O VS Code Graph Inspector lê Workflow Graph 1; o inspetor PowerShell continua lendo UPS Adapter Pipeline 1.0.
+- Os exemplos e schemas agora são separados. Não existe conversão implícita nem execução de `run.executable`.
+- CI da PR #45 passou no commit `6bcdacb1a85ba843c2fe94b56e9c8ba99a248cc0`: Monorepo CI run `46279112511` e VS Code Extension CI run `46279112496`. VSIX `universal-cicd-vscode-0.9.2`, artifact `15317103873`, SHA-256 `66faebf904a82d8a3693e3428c536955bf411f915a7de08966d11c4fad501ae1`. Testes manuais, Windows/macOS e auditoria de segurança continuam pendentes.
+- A PR #45 permanece draft e não foi mesclada. Nenhuma publicação no Marketplace ocorreu.

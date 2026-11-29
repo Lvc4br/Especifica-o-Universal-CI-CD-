@@ -1,25 +1,12 @@
+import type { WorkspaceEvidenceSnapshot, WorkspaceTechnologyEvidence } from "@universal-cicd/contracts";
+
 export interface WorkspaceEntry {
   relativePath: string;
   content?: string;
 }
 
-export interface DetectedTechnology {
-  id: string;
-  label: string;
-  evidence: string[];
-  confidence: "high" | "medium";
-  capabilities: { inspect: true; plan: true; execute: false };
-  notes: string[];
-}
-
-export interface WorkspaceAnalysis {
-  technologies: DetectedTechnology[];
-  ciSystems: string[];
-  packageManager?: string;
-  scripts: Array<{ name: string; command: string }>;
-  filesInspected: number;
-  warnings: string[];
-}
+export type DetectedTechnology = WorkspaceTechnologyEvidence;
+export type WorkspaceAnalysis = WorkspaceEvidenceSnapshot;
 
 const definitions: Array<{ id: string; label: string; match: (path: string, basename: string) => boolean; notes: string[] }> = [
   { id: "node", label: "Node.js / JavaScript / TypeScript", match: (_p, n) => n === "package.json", notes: ["Manifesto detectado; build e testes ainda não foram executados."] },
@@ -82,5 +69,15 @@ export function analyzeWorkspaceEntries(entries: WorkspaceEntry[]): WorkspaceAna
   ];
   if (!packageManager) packageManager = lockfiles.find(([name]) => normalized.some(entry => entry.basename === name))?.[1];
   if (technologies.length === 0) warnings.push("Nenhum manifesto reconhecido foi encontrado dentro dos limites da análise.");
-  return { technologies, ciSystems, packageManager, scripts, filesInspected: normalized.length, warnings };
+  return {
+    schemaVersion: "1",
+    generatedBy: "universal-cicd-workspace-analysis",
+    mode: "read-only",
+    technologies,
+    ciSystems,
+    packageManager,
+    scripts,
+    filesInspected: normalized.length,
+    warnings
+  };
 }

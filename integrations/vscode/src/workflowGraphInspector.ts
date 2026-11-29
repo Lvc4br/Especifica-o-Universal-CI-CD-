@@ -1,10 +1,10 @@
-import type { PipelineIntelligence, UpsExecutionPlan } from "@universal-cicd/contracts";
+import type { PipelineIntelligence, WorkflowGraphPlan } from "@universal-cicd/contracts";
 
-/** Format a validated UPS plan and its static DAG analysis for a read-only report. */
-export function formatUpsAnalysis(plan: UpsExecutionPlan, analysis: PipelineIntelligence): string {
+/** Format a validated Workflow Graph plan and its static DAG analysis for a read-only report. */
+export function formatWorkflowGraphAnalysis(plan: WorkflowGraphPlan, analysis: PipelineIntelligence): string {
   const jobs = new Map(plan.jobs.map(job => [job.id, job]));
   const lines = [
-    "UNIVERSAL CI/CD — UPS INSPECTOR",
+    "UNIVERSAL CI/CD — WORKFLOW GRAPH INSPECTOR",
     "Modo: SOMENTE LEITURA / ANALYSIS-ONLY",
     `Pipeline: ${plan.pipelineName}`,
     `Jobs: ${analysis.summary.jobCount} | Dependências: ${analysis.summary.dependencyCount} | Ondas: ${analysis.summary.groupCount}`,

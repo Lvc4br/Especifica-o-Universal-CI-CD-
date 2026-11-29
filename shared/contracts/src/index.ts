@@ -39,11 +39,29 @@ export interface IntegrationHealth {
   message?: string;
 }
 
-export { validateUpsPipeline } from "./ups-validator";
-export type { UpsValidationIssue, UpsValidationResult } from "./ups-validator";
+export { validateWorkspaceEvidence } from "./workspace-evidence";
+export { validateWorkspacePlan } from "./workspace-plan";
+export type {
+  WorkspaceDeclaredScript,
+  WorkspaceEvidenceIssue,
+  WorkspaceEvidenceSnapshot,
+  WorkspaceEvidenceValidationResult,
+  WorkspaceTechnologyEvidence
+} from "./workspace-evidence";
+export type {
+  WorkspacePlanCategory,
+  WorkspacePlanIssue,
+  WorkspacePlanSnapshot,
+  WorkspacePlanStatus,
+  WorkspacePlanStep,
+  WorkspacePlanValidationResult
+} from "./workspace-plan";
 
-export { generateUpsExecutionPlan } from "./ups-execution-plan";
-export type { UpsExecutionPlan, UpsPlanResult, UpsPlannedJob, UpsPlannedStep } from "./ups-execution-plan";
+export { validateWorkflowGraph } from "./workflow-graph-validator";
+export type { WorkflowGraphValidationIssue, WorkflowGraphValidationResult } from "./workflow-graph-validator";
+
+export { generateWorkflowGraphPlan } from "./workflow-graph-plan";
+export type { WorkflowGraphPlan, WorkflowGraphPlanResult, WorkflowGraphPlannedJob, WorkflowGraphPlannedStep } from "./workflow-graph-plan";
 
 export { resolvePlanCapabilities } from "./capability-resolution";
 export type { CapabilityRunner, CapabilityResolution, CapabilityResolutionResult, JobResolution, RunnerStatus } from "./capability-resolution";
@@ -53,3 +71,12 @@ export type { PipelineIntelligence, PipelineIntelligenceDiagnostic, PipelineInte
 
 export { evaluatePipelinePolicy } from "./policy-engine";
 export type { PipelinePolicyRule, PipelinePolicySet, PolicyAssessment, PolicyEvaluationResult, PolicyEffect, PolicyFinding } from "./policy-engine";
+
+export { convertUpsToWorkflowGraph, convertWorkflowGraphToUps } from "./pipeline-format-converter";
+export type {
+  AdapterCatalogDocument,
+  AdapterCatalogEntry,
+  AdapterCatalogVariant,
+  PipelineConversionIssue,
+  PipelineConversionResult
+} from "./pipeline-format-converter";

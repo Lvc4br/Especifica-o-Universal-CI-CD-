@@ -40,7 +40,8 @@
     "onCommand:universalCicd.inspectUpsWithEngine",
     "onCommand:universalCicd.createNativePlan",
     "onView:universalCicd.overview",
-    "onCommand:universalCicd.showTutorial"
+    "onCommand:universalCicd.showTutorial",
+    "onCommand:universalCicd.convertPipelineFormat"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -62,11 +63,11 @@
     "commands": [
       {
         "command": "universalCicd.inspectUps",
-        "title": "Universal CI/CD: Inspecionar pipeline UPS (somente leitura)"
+        "title": "Universal CI/CD: Inspecionar Workflow Graph (somente leitura)"
       },
       {
         "command": "universalCicd.inspectUpsWithEngine",
-        "title": "Universal CI/CD: Inspecionar UPS v1 pelo motor PowerShell (somente leitura)"
+        "title": "Universal CI/CD: Inspecionar UPS Adapter Pipeline 1.0 pelo motor PowerShell (somente leitura)"
       },
       {
         "command": "universalCicd.openDashboard",
@@ -159,6 +160,10 @@
       {
         "command": "universalCicd.showTutorial",
         "title": "Universal CI/CD: Reabrir tutorial"
+      },
+      {
+        "command": "universalCicd.convertPipelineFormat",
+        "title": "Universal CI/CD: Converter formato de pipeline (sem execução)"
       }
     ],
     "configuration": {

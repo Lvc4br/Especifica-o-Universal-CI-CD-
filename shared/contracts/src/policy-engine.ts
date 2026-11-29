@@ -1,4 +1,4 @@
-import type { UpsExecutionPlan } from "./ups-execution-plan";
+import type { WorkflowGraphPlan } from "./workflow-graph-plan";
 
 export type PolicyEffect = "block" | "require-review" | "warn";
 export type PipelinePolicyRule =
@@ -23,8 +23,8 @@ function normalized(v:string):string{return v.trim().toLowerCase();}
 /** Evaluates declarative policy against a plan. This is not an execution authorization. */
 export function evaluatePipelinePolicy(planInput:unknown, policyInput:unknown):PolicyEvaluationResult {
  const issues:string[]=[];
- if(!isRecord(planInput)||planInput.schemaVersion!=="1"||planInput.generatedFrom!=="UPS v1"||planInput.executionMode!=="plan-only"||planInput.valid!==true||!nonEmpty(planInput.pipelineName)||!Array.isArray(planInput.jobs)||planInput.jobs.length===0)
-  return {valid:false,issues:["Input must be a non-empty, structurally identified UPS v1 plan-only object."]};
+ if(!isRecord(planInput)||planInput.schemaVersion!=="1"||planInput.generatedFrom!=="Universal Workflow Graph 1"||planInput.executionMode!=="plan-only"||planInput.valid!==true||!nonEmpty(planInput.pipelineName)||!Array.isArray(planInput.jobs)||planInput.jobs.length===0)
+  return {valid:false,issues:["Input must be a non-empty, structurally identified Universal Workflow Graph 1 plan-only object."]};
  const jobIds=new Set<string>();
  for(const [index,job] of (planInput.jobs as unknown[]).entries()){
   if(!isRecord(job)||!nonEmpty(job.id)||!stringList(job.requiredCapabilities)&&!Array.isArray(job.requiredCapabilities)||!Array.isArray(job.steps)){
@@ -53,7 +53,7 @@ export function evaluatePipelinePolicy(planInput:unknown, policyInput:unknown):P
   } else issues.push("Rule "+id+" has an unsupported type.");
  }
  if(issues.length)return {valid:false,issues};
- const plan=planInput as unknown as UpsExecutionPlan;
+ const plan=planInput as unknown as WorkflowGraphPlan;
  const policy=policyInput as unknown as PipelinePolicySet;
  const findings:PolicyFinding[]=[];
  for(const rule of policy.rules){

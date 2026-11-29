@@ -1,7 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {resolvePlanCapabilities}=require('../dist/capability-resolution.js');
-const plan={schemaVersion:'1',generatedFrom:'UPS v1',pipelineName:'fixture',executionMode:'plan-only',valid:true,jobs:[
+const plan={schemaVersion:'1',generatedFrom:'Universal Workflow Graph 1',pipelineName:'fixture',executionMode:'plan-only',valid:true,jobs:[
  {id:'build',requiredCapabilities:['node','linux']},
  {id:'test',requiredCapabilities:['node']},
  {id:'deploy',requiredCapabilities:['cloud','credential']}

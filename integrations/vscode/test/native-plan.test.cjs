@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { analyzeWorkspaceEntries } = require("../out/workspaceAnalysis.js");
 const { createNativeWorkspacePlan } = require("../out/nativePlan.js");
+const { validateWorkspacePlan } = require("@universal-cicd/contracts");
 
 test("creates review-only steps for mixed technologies", () => {
   const analysis = analyzeWorkspaceEntries([
@@ -15,6 +16,7 @@ test("creates review-only steps for mixed technologies", () => {
   assert.ok(plan.steps.length >= 5);
   assert.ok(plan.steps.every(step => step.executionEnabled === false && step.approvalRequired === true));
   assert.ok(plan.steps.some(step => step.requiredTools.includes("Go toolchain")));
+  assert.equal(validateWorkspacePlan(plan).valid, true);
 });
 
 test("preserves existing CI instead of recommending a replacement", () => {
@@ -26,6 +28,7 @@ test("preserves existing CI instead of recommending a replacement", () => {
   assert.deepEqual(plan.existingCi, ["GitHub Actions"]);
   assert.ok(plan.steps.some(step => step.id === "existing-ci-review"));
   assert.ok(!plan.steps.some(step => step.id === "ci-design-review"));
+  assert.equal(validateWorkspacePlan(plan).valid, true);
 });
 
 test("returns a safe empty plan for an unknown workspace", () => {
@@ -34,6 +37,7 @@ test("returns a safe empty plan for an unknown workspace", () => {
   assert.equal(plan.technologyCount, 0);
   assert.equal(plan.steps.length, 0);
   assert.ok(plan.warnings.length >= 2);
+  assert.equal(validateWorkspacePlan(plan).valid, true);
 });
 
 test("does not expose package scripts as executable plan commands", () => {

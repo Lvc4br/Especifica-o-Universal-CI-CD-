@@ -4,9 +4,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "../src/extension.ts"), "utf8");
-const inspector = source.split("async function inspectUpsFile(")[1]?.split("async function inspectUpsWithEngine(")[0] ?? "";
+const inspector = source.split("async function inspectWorkflowGraphFile(")[1]?.split("async function inspectAdapterUpsWithEngine(")[0] ?? "";
 
-test("UPS inspector is bounded and does not invoke the process executor", () => {
+test("Workflow Graph inspector is bounded and does not invoke the process executor", () => {
   assert.ok(inspector.length > 0);
   assert.match(inspector, /showOpenDialog/);
   assert.match(inspector, /bytes\.byteLength > 1_000_000/);
@@ -15,8 +15,8 @@ test("UPS inspector is bounded and does not invoke the process executor", () => 
   assert.doesNotMatch(inspector, /runEngineCommand|executeCommand\(/);
 });
 
-test("UPS inspector uses shared validation, planning and DAG analysis contracts", () => {
-  assert.match(inspector, /validateUpsPipeline\(document\)/);
-  assert.match(inspector, /generateUpsExecutionPlan\(document\)/);
+test("Workflow Graph inspector uses shared validation, planning and DAG analysis contracts", () => {
+  assert.match(inspector, /validateWorkflowGraph\(document\)/);
+  assert.match(inspector, /generateWorkflowGraphPlan\(document\)/);
   assert.match(inspector, /analyzePipelineIntelligence\(planned\.plan\)/);
 });
