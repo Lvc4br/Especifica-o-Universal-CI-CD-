@@ -28,7 +28,8 @@
         "name": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 120
+          "maxLength": 120,
+          "pattern": "^(?=.*\\S).{1,120}$"
         }
       }
     },
@@ -51,7 +52,8 @@
           "name": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 120
+            "maxLength": 120,
+            "pattern": "^(?=.*\\S).{1,120}$"
           },
           "adapter": {
             "type": "string",
