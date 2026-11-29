@@ -11,6 +11,10 @@ interface PullRequestWebhookPayload {
     head: { sha: string };
   };
 }
+interface ProbotIngestionContext {
+  payload: unknown;
+  log: { info(fields: object, message: string): void };
+}
 export interface GitHubAppIngestionDependencies {
   store: OrchestrationStore;
   now?: () => string;
@@ -101,18 +105,13 @@ export function createGitHubAppIngestionPlugin(
 ): (app: Probot) => void {
   const now = dependencies.now ?? (() => new Date().toISOString());
   return (app: Probot): void => {
-    const handle = async (context: Parameters<Parameters<Probot["on"]>[1]>[0]): Promise<void> => {
+    const handle = async (context: ProbotIngestionContext): Promise<void> => {
       const disposition = await ingestPullRequestWebhook(
         dependencies.store,
         context.payload,
         now()
       );
-      context.log.info({
-        disposition,
-        repository: context.payload.repository.full_name,
-        pullRequest: context.payload.pull_request.number,
-        headSha: context.payload.pull_request.head.sha
-      }, "Universal CI/CD queued pull request metadata");
+      context.log.info({ disposition }, "Universal CI/CD queued pull request metadata");
     };
     app.on("pull_request.opened", handle);
     app.on("pull_request.synchronize", handle);
