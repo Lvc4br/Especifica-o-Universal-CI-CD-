@@ -203,7 +203,9 @@ function renderPlan(plan) {
  }
 }
 window.addEventListener("message", event => {
- const state=event.data;if(!state||state.type!=="state")return;
+ const state=event.data;
+ if(state?.type==="native-plan"){renderNativePlan(state.nativePlan);return;}
+ if(!state||state.type!=="state")return;
  renderPlan(state.plan);
  renderNativePlan(state.nativePlan);
  const found=Boolean(state.engineFound);
