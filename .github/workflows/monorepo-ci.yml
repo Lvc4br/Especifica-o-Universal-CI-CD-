@@ -25,6 +25,20 @@ jobs:
   build-and-test:
     name: Typecheck, build and integration tests
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: universal_cicd_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d universal_cicd_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -37,6 +51,9 @@ jobs:
       - name: Install workspace dependencies
         run: npm install --ignore-scripts
 
+      - name: Install PostgreSQL test driver
+        run: npm install --no-save --package-lock=false pg@8.16.3
+
       - name: Typecheck all workspaces
         run: npm run typecheck
 
@@ -48,6 +65,8 @@ jobs:
 
       - name: Test GitHub App
         run: npm run test --workspace=@universal-cicd/github-app
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/universal_cicd_test
 
       - name: Smoke test PowerShell engine
         run: pwsh -NoProfile -File ./Tests/Smoke.ps1

@@ -24,7 +24,7 @@ Probot's webhook adapter is responsible for validating GitHub webhook signatures
 
 The helper intentionally does not call the GitHub API. Before wiring it into webhook handlers, the integration must have:
 
-1. Durable webhook-delivery deduplication (the correlation identifier is not an idempotency guarantee).
+1. A durable storage adapter implementing the atomic delivery-and-job transaction described below.
 2. A persistent job state machine with retry and cancellation semantics.
 3. A trusted execution provider using isolated, ephemeral runners.
 4. A lifecycle that updates or completes each Check Run and handles stale head SHAs.
@@ -50,3 +50,34 @@ For the currently implemented passive webhook listeners, configure the GitHub Ap
 Do not grant `Checks: write`, `Contents: write`, `Actions: write`, Administration, or other write permissions for this milestone. The current handlers only log event metadata and do not call write APIs. Reassess permissions in a separate reviewed change before enabling Check Run creation or any repository mutation. GitHub may require existing installations to approve permission increases.
 
 This table describes the permissions required by the current code, not a claim about the settings of any already-registered GitHub App. Verify the actual registration and installation configuration in GitHub before deployment.
+
+## Atomic orchestration storage contract
+
+`src/orchestration.ts` now requires the storage adapter to implement
+`enqueueDeliveryAndJob(record, job)` as one atomic transaction. The adapter must:
+
+1. Enforce a unique constraint on the webhook delivery ID.
+2. Enforce a unique constraint on the deterministic job ID (repository, PR number, head SHA).
+3. Insert the delivery claim and the queued job in the same database transaction.
+4. Return `duplicate-delivery` when the delivery ID already exists.
+5. When a new delivery refers to an already-known PR head, persist that delivery claim and return `duplicate-job`.
+6. Roll back both writes if the transaction fails; never leave a delivery claimed without the corresponding job when the job insert was expected to succeed.
+
+The orchestration layer maps these outcomes to `accepted`, `duplicate`, and `stale`. The PostgreSQL adapter implementing this contract is described below. The orchestration unit tests still use an in-memory transactional stub; PostgreSQL adapter tests use a deterministic client stub and do not prove database durability, crash recovery, or cross-process concurrency.
+
+## PostgreSQL storage adapter
+
+`src/postgres-store.ts` implements the atomic enqueue contract using an injected pool/client interface compatible with node-postgres. The GitHub App workspace does not create or own a database pool: the deployment composition root must supply a correctly configured pool, including TLS, connection limits, timeouts, and secret loading.
+
+Before using the adapter, apply `migrations/001_orchestration.sql` to the target PostgreSQL database. The migration creates delivery and job tables, uniqueness constraints, and queue/PR lookup indexes. Migrations are intentionally not executed automatically by the webhook process.
+
+The adapter performs one transaction:
+
+1. Begin.
+2. Insert the webhook delivery using its unique delivery ID.
+3. If the delivery already exists, compare the stored payload digest. Matching digest returns `duplicate-delivery`; a different digest is treated as an integrity error.
+4. Insert the job with a unique repository + PR number + head SHA constraint.
+5. Commit both writes. If the job already exists, the new delivery claim is still committed and the result is `duplicate-job`.
+6. Roll back on any transaction error and always release the checked-out client.
+
+The automated adapter tests use a deterministic PostgreSQL client stub to verify SQL ordering, commit/rollback behavior, duplicate paths, and client release. A separate integration suite runs when `DATABASE_URL` is configured: it applies the migration to a disposable database and checks delivery replay, concurrent enqueue across eight connections, rollback of the delivery claim after a constraint failure, and digest mismatch handling. The Monorepo CI provisions PostgreSQL 16 for this suite. Crash/restart and process-level recovery testing remain future work.
