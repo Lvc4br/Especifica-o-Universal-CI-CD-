@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { PostgresOrchestrationStore } = require("../dist/postgres-orchestration-store.js");
+const { PostgresOrchestrationStore } = require("../dist/postgres-store.js");
 
 const record = {
   deliveryId: "delivery-1",
