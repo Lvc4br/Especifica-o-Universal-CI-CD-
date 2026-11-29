@@ -3,6 +3,11 @@ on:
   pull_request:
     paths:
       - "integrations/**"
+      - "Core/**"
+      - "Modules/**"
+      - "Tests/**"
+      - "Schemas/**"
+      - "cicd.ps1"
       - "Docs/VSCODE_UPS_INSPECTOR.md"
       - "Docs/VSCODE_VISUAL_PIPELINE_INTELLIGENCE.md"
       - "Docs/PROJECT_STATUS.md"
