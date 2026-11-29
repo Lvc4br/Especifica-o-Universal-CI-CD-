@@ -41,10 +41,18 @@ export type ExecutionCoordinatorResult =
  * reviewed and attested by the deployment host before it can be injected.
  */
 export class ExecutionCoordinator {
+  private readonly capabilities: IsolatedExecutionProviderCapabilities;
+
   constructor(
     private readonly approvalBroker: ExecutionApprovalBroker,
     private readonly provider: IsolatedExecutionProvider
-  ) {}
+  ) {
+    if (!provider || typeof provider.execute !== "function" ||
+        !provider.capabilities || typeof provider.capabilities !== "object") {
+      throw new TypeError("An isolated execution provider is required");
+    }
+    this.capabilities = Object.freeze({ ...provider.capabilities });
+  }
 
   async executeApproved(
     request: ExecutionRequest,
@@ -63,7 +71,7 @@ export class ExecutionCoordinator {
     }
 
     const capabilityIssue = validateProviderCapabilities(
-      this.provider.capabilities,
+      this.capabilities,
       request.limits.maxProcesses
     );
     if (capabilityIssue) return { status: "blocked", reason: capabilityIssue };
