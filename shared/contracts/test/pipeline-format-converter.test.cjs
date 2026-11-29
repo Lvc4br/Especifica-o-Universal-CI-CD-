@@ -94,6 +94,7 @@ test("resolves conditional Java adapters using supplied project file evidence", 
   assert.equal(maven.document.jobs["java-tests"].steps[0].run.executable, "mvn");
   assert.equal(gradle.success, true);
   assert.equal(gradle.document.jobs["java-tests"].steps[0].run.executable, "gradle");
+  assert.ok(gradle.issues.some(issue => issue.code === "CONVERSION_ADAPTER_FALLBACK"));
 });
 
 test("rejects unsafe working directories and unknown UPS adapters", () => {
