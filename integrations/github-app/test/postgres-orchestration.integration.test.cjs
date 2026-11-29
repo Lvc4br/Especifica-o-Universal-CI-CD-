@@ -37,6 +37,8 @@ test("PostgreSQL integration: atomic idempotency and concurrent enqueue", {
     pullRequestNumber: 12,
     headSha: sha,
     state,
+    installationId: 321,
+    repositoryId: 654,
     createdAt: now,
     updatedAt: now
   });
