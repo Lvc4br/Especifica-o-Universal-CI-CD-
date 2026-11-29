@@ -24,7 +24,6 @@ export interface TrustedProcessRunnerDependencies {
 }
 export interface TrustedProcessRunInput {
   request: ExecutionRequest;
-  grantId: string;
   policy: ExecutionPolicy;
   signal?: AbortSignal;
 }
@@ -129,7 +128,7 @@ export class TrustedProcessRunner {
     if (input.signal?.aborted) throw new Error("Execution was cancelled before authorization.");
     const now = this.dependencies.now?.() ?? Date.now();
     if (!Number.isSafeInteger(now) || now < 0) throw new TypeError("Invalid host clock.");
-    const grant = this.dependencies.grantStore.consume(input.grantId, request, now);
+    const grant = this.dependencies.grantStore.consumeForRequest(request, now);
     if (!grant) throw new Error("Execution approval is missing, expired, mismatched, or already consumed.");
 
     return await this.spawnAndCollect({
