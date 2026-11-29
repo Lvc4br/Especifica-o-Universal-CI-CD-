@@ -1,0 +1,218 @@
+import type {
+  CheckRunTransport,
+  RemoteCheckRun
+} from "./check-run-publisher.js";
+import type {
+  CheckRunLifecyclePayload
+} from "./check-run-lifecycle.js";
+import type { PendingCheckRunPayload } from "./check-runs.js";
+
+interface GitHubCheckRunRecord {
+  id?: unknown;
+  name?: unknown;
+  head_sha?: unknown;
+  external_id?: unknown;
+  status?: unknown;
+  conclusion?: unknown;
+  completed_at?: unknown;
+  output?: { title?: unknown; summary?: unknown } | null;
+}
+
+interface GitHubResponse<T> {
+  data: T;
+}
+
+interface GitHubChecksApi {
+  rest: {
+    checks: {
+      listForRef(input: {
+        owner: string;
+        repo: string;
+        ref: string;
+        per_page: 100;
+      }): Promise<GitHubResponse<{ check_runs: GitHubCheckRunRecord[] }>>;
+      create(input: {
+        owner: string;
+        repo: string;
+        name: string;
+        head_sha: string;
+        status: "queued";
+        external_id: string;
+      }): Promise<GitHubResponse<GitHubCheckRunRecord>>;
+      get(input: {
+        owner: string;
+        repo: string;
+        check_run_id: number;
+      }): Promise<GitHubResponse<GitHubCheckRunRecord>>;
+      update(input: {
+        owner: string;
+        repo: string;
+        check_run_id: number;
+        status: CheckRunLifecyclePayload["status"];
+        conclusion?: CheckRunLifecyclePayload["conclusion"];
+        completed_at?: string;
+        output: CheckRunLifecyclePayload["output"];
+      }): Promise<GitHubResponse<GitHubCheckRunRecord>>;
+    };
+  };
+  paginate: {
+    iterator(
+      method: GitHubChecksApi["rest"]["checks"]["listForRef"],
+      parameters: {
+        owner: string;
+        repo: string;
+        ref: string;
+        per_page: 100;
+      }
+    ): AsyncIterable<{ data: { check_runs: GitHubCheckRunRecord[] } }>;
+  };
+}
+
+/**
+ * Thin Octokit-compatible adapter. Authentication is supplied by the host
+ * through the injected client; this class never creates tokens or clients.
+ * Octokit's paginate iterator is used to inspect every page during recovery.
+ */
+export class GitHubCheckRunHttpTransport implements CheckRunTransport {
+  constructor(private readonly client: GitHubChecksApi) {}
+
+  async findByExternalId(input: {
+    repository: string;
+    headSha: string;
+    name: string;
+    externalId: string;
+  }): Promise<RemoteCheckRun | undefined> {
+    const { owner, repo } = splitRepository(input.repository);
+    for await (const page of this.client.paginate.iterator(
+      this.client.rest.checks.listForRef,
+      { owner, repo, ref: input.headSha, per_page: 100 }
+    )) {
+      for (const item of page.data.check_runs) {
+        if (
+          item.name === input.name &&
+          item.external_id === input.externalId &&
+          typeof item.head_sha === "string" &&
+          item.head_sha.toLowerCase() === input.headSha.toLowerCase()
+        ) {
+          return toRemoteCheckRun(item);
+        }
+      }
+    }
+    return undefined;
+  }
+
+  async create(input: {
+    repository: string;
+    payload: PendingCheckRunPayload;
+  }): Promise<RemoteCheckRun> {
+    const { owner, repo } = splitRepository(input.repository);
+    const response = await this.client.rest.checks.create({
+      owner,
+      repo,
+      name: input.payload.name,
+      head_sha: input.payload.head_sha,
+      status: input.payload.status,
+      external_id: input.payload.external_id
+    });
+    return toRemoteCheckRun(response.data);
+  }
+
+  async getById(input: {
+    repository: string;
+    checkRunId: number;
+  }): Promise<RemoteCheckRun> {
+    assertCheckRunId(input.checkRunId);
+    const { owner, repo } = splitRepository(input.repository);
+    const response = await this.client.rest.checks.get({
+      owner,
+      repo,
+      check_run_id: input.checkRunId
+    });
+    return toRemoteCheckRun(response.data);
+  }
+
+  async update(input: {
+    repository: string;
+    checkRunId: number;
+    payload: CheckRunLifecyclePayload;
+  }): Promise<RemoteCheckRun> {
+    assertCheckRunId(input.checkRunId);
+    const { owner, repo } = splitRepository(input.repository);
+    const response = await this.client.rest.checks.update({
+      owner,
+      repo,
+      check_run_id: input.checkRunId,
+      status: input.payload.status,
+      ...(input.payload.conclusion ? { conclusion: input.payload.conclusion } : {}),
+      ...(input.payload.completed_at ? { completed_at: input.payload.completed_at } : {}),
+      output: input.payload.output
+    });
+    return toRemoteCheckRun(response.data);
+  }
+}
+
+function splitRepository(repository: string): { owner: string; repo: string } {
+  const parts = repository.split("/");
+  if (
+    parts.length !== 2 ||
+    !parts[0] ||
+    !parts[1] ||
+    parts.some((part) => part.trim() !== part || !part.trim())
+  ) {
+    throw new TypeError("repository must use the owner/repository format");
+  }
+  return { owner: parts[0], repo: parts[1] };
+}
+
+function assertCheckRunId(value: number): void {
+  if (!Number.isSafeInteger(value) || value <= 0) {
+    throw new TypeError("checkRunId must be a positive safe integer");
+  }
+}
+
+function toRemoteCheckRun(value: GitHubCheckRunRecord): RemoteCheckRun {
+  if (
+    !Number.isSafeInteger(value.id) ||
+    typeof value.name !== "string" ||
+    typeof value.head_sha !== "string" ||
+    typeof value.external_id !== "string" ||
+    (value.status !== "queued" && value.status !== "in_progress" && value.status !== "completed")
+  ) {
+    throw new TypeError("GitHub returned a malformed Check Run response");
+  }
+  const output = value.output;
+  const lifecycle: CheckRunLifecyclePayload = {
+    status: value.status,
+    ...(value.status === "completed"
+      ? { conclusion: assertConclusion(value.conclusion) }
+      : {}),
+    ...(typeof value.completed_at === "string" ? { completed_at: value.completed_at } : {}),
+    output: {
+      title: typeof output?.title === "string" ? output.title : "Universal CI/CD",
+      summary: typeof output?.summary === "string" ? output.summary : ""
+    }
+  };
+  return {
+    id: value.id as number,
+    name: value.name,
+    head_sha: value.head_sha,
+    external_id: value.external_id,
+    ...lifecycle
+  };
+}
+
+function assertConclusion(value: unknown): NonNullable<CheckRunLifecyclePayload["conclusion"]> {
+  const allowed = [
+    "success",
+    "failure",
+    "cancelled",
+    "neutral",
+    "skipped",
+    "timed_out",
+    "action_required"
+  ] as const;
+  if (typeof value !== "string" || !allowed.includes(value as (typeof allowed)[number])) {
+    throw new TypeError("GitHub returned an invalid completed Check Run conclusion");
+  }
+  return value as (typeof allowed)[number];
+}
