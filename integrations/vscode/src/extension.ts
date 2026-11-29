@@ -825,8 +825,7 @@ export function activate(context: vscode.ExtensionContext): void {
       webviewOptions: { retainContextWhenHidden: true }
     })
   );
-  // Keep the Explorer entry for users who prefer the workspace sidebar,
-  // and expose the same live tree in a dedicated Activity Bar container.
+  // Keep the detailed command tree in Explorer; the Activity Bar is reserved for the guided overview.
   context.subscriptions.push(
     vscode.window.createTreeView("universalCicd.dashboard", {
       treeDataProvider: dashboard,
