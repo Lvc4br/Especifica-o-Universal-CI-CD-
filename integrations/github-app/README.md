@@ -41,7 +41,17 @@ The helper intentionally does not call the GitHub API. Before wiring it into web
 - Reads the existing Check Run before updating and refuses to mutate a completed Check Run.
 - Depends on an injected transport whose `findByExternalId` implementation must paginate all matching Check Runs.
 
-This is an adapter contract/core only. No GitHub HTTP client, token, webhook, worker, or runtime composition is configured. The GitHub App still must not receive `checks: write` until a separate permission review and explicit activation. The store's publication lock must be durable and cross-process; an in-memory mutex is not sufficient for production.
+This is not wired into the Probot runtime. The GitHub App still must not receive `checks: write` until a separate permission review and explicit activation. The store's publication lock must be durable and cross-process; an in-memory mutex is not sufficient for production.
+
+### GitHub Checks API transport (injected, not wired)
+
+`src/github-check-run-http-transport.ts` implements the publisher transport against an injected Octokit-compatible client:
+- Uses the Checks API list/create/get/update endpoints and splits validated `owner/repository` names.
+- Uses Octokit's pagination iterator (`per_page: 100`) and inspects every page when recovering a Check Run by exact name, `external_id`, and head SHA.
+- Validates API response shape, positive Check Run IDs, completed conclusions, and repository identifiers before returning data to the publisher.
+- Leaves API errors intact so callers can inspect HTTP status and response headers (including rate-limit metadata).
+
+The host must inject an authenticated Octokit client configured for the intended GitHub App installation, bounded request timeouts, and an explicit retry/rate-limit policy. This adapter does not mint tokens, configure permissions, retry writes, or register webhooks. The adapter tests use a fake client; they do not make live GitHub API calls.
 
 ### PostgreSQL publication store
 
