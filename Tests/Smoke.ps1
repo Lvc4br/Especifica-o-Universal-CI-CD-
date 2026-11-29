@@ -156,6 +156,66 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $relativeUpsInspection = & pwsh -NoProfile -File $scriptPath inspect-ups -ProjectPath $tempRoot 2>&1 | Out-String
     Assert-True ($LASTEXITCODE -eq 0) "inspect-ups must resolve its default relative UPS path from ProjectPath; output: $relativeUpsInspection"
 
+
+    # run-ups without approval must remain a pure simulation and must not create a run report.
+    $reportsDirectory = Join-Path $tempRoot ".cicd/reports"
+    $reportsBefore = if (Test-Path -LiteralPath $reportsDirectory) { @(Get-ChildItem -LiteralPath $reportsDirectory -File).Count } else { 0 }
+    $upsSimulation = & pwsh -NoProfile -File $scriptPath run-ups -ProjectPath $tempRoot -UpsPath $upsPath 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 0) "run-ups without approval must simulate successfully; output: $upsSimulation"
+    Assert-True ($upsSimulation -match "Modo de simulação") "run-ups must state that approval is required"
+    Assert-True ($upsSimulation -match "Execução realizada: não") "run-ups simulation must confirm no execution"
+    $reportsAfter = if (Test-Path -LiteralPath $reportsDirectory) { @(Get-ChildItem -LiteralPath $reportsDirectory -File).Count } else { 0 }
+    Assert-True ($reportsAfter -eq $reportsBefore) "simulation must not write execution reports"
+
+    # Exercise the approved path with a controlled local PowerShell test double, never a real project tool.
+    . (Join-Path $tempRoot "Modules/Engine/Ups.ps1")
+    $script:mockAdapterOrder = [System.Collections.Generic.List[string]]::new()
+    function Get-CicdAdapter {
+        param([Parameter(Mandatory)][string]$StepId, [Parameter(Mandatory)][string]$ProjectRoot)
+        $script:mockAdapterOrder.Add($StepId)
+        $commandText = if ($StepId -eq "python-lint") { 'Write-Output "adapter-lint-ok"; exit 0' } else { 'Write-Output "adapter-tests-ok"; exit 0' }
+        return [pscustomobject]@{ tool = $pwsh; arguments = @("-NoProfile", "-Command", $commandText) }
+    }
+    $approvedUps = @{
+        schemaVersion = "1.0"
+        kind = "universal-pipeline"
+        project = @{ name = "smoke-approved" }
+        steps = @(
+            @{ id = "python-tests"; name = "Pytest"; adapter = "python-tests"; dependsOn = @("python-lint"); workingDirectory = "." },
+            @{ id = "python-lint"; name = "Ruff lint"; adapter = "python-lint"; workingDirectory = "." }
+        )
+    }
+    $approvedUps | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $upsPath -Encoding utf8
+    $approvedExecution = Invoke-CicdUpsPipeline -ProjectRoot $tempRoot -UpsPath $upsPath -Approve -TimeoutSeconds 15
+    Assert-True ($approvedExecution.approved -and $approvedExecution.performed) "explicit approval must enter the controlled UPS execution path"
+    Assert-True (($script:mockAdapterOrder -join ",") -eq "python-lint,python-tests") "UPS execution must respect dependency order"
+    Assert-True (@($approvedExecution.results | Where-Object { $_.status -eq "PASSED" }).Count -eq 2) "mocked adapter steps must pass"
+    Assert-True (Test-Path -LiteralPath $approvedExecution.reportPath) "approved UPS execution must write a report"
+    $approvedReport = Get-Content -LiteralPath $approvedExecution.reportPath -Raw | ConvertFrom-Json
+    Assert-True ($approvedReport.approved -and $approvedReport.performed) "report must record explicit approval and performed execution"
+
+    $script:mockAdapterOrder.Clear()
+    $failedUps = @{
+        schemaVersion = "1.0"
+        kind = "universal-pipeline"
+        project = @{ name = "smoke-dependency-failure" }
+        steps = @(
+            @{ id = "python-lint"; name = "Ruff lint"; adapter = "python-lint"; workingDirectory = "." },
+            @{ id = "python-tests"; name = "Pytest"; adapter = "python-tests"; dependsOn = @("python-lint"); workingDirectory = "." }
+        )
+    }
+    $failedUps | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $upsPath -Encoding utf8
+    function Get-CicdAdapter {
+        param([Parameter(Mandatory)][string]$StepId, [Parameter(Mandatory)][string]$ProjectRoot)
+        $script:mockAdapterOrder.Add($StepId)
+        $commandText = if ($StepId -eq "python-lint") { 'Write-Output "expected-failure"; exit 7' } else { 'Write-Output "must-not-run"; exit 0' }
+        return [pscustomobject]@{ tool = $pwsh; arguments = @("-NoProfile", "-Command", $commandText) }
+    }
+    $failedExecution = Invoke-CicdUpsPipeline -ProjectRoot $tempRoot -UpsPath $upsPath -Approve -TimeoutSeconds 15
+    Assert-True (@($failedExecution.results | Where-Object { $_.status -eq "FAILED" }).Count -eq 1) "failed adapter must be recorded as FAILED"
+    Assert-True (@($failedExecution.results | Where-Object { $_.status -eq "BLOCKED" }).Count -eq 1) "dependent adapter must be BLOCKED after failure"
+    Assert-True (($script:mockAdapterOrder -join ",") -eq "python-lint") "blocked dependent adapter must never be started"
+
     # A working-directory symlink/junction must not escape the physical project root.
     $outsideDirectory = Join-Path ([System.IO.Path]::GetTempPath()) ("universal-cicd-ups-outside-" + [guid]::NewGuid().ToString("N"))
     $linkedDirectory = Join-Path $tempRoot "linked-outside"
