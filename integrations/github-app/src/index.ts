@@ -8,7 +8,7 @@ import type { Probot } from "probot";
  * or trigger deployments until the engine-to-GitHub contract and
  * permission model have been reviewed.
  */
-export = (app: Probot): void => {
+export default (app: Probot): void => {
   app.on("pull_request.opened", async (context) => {
     context.log.info(
       {
