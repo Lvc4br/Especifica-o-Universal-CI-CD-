@@ -123,3 +123,12 @@ A PR #50 está empilhada sobre #49 e adiciona o fluxo de revisão e aprovação 
 - Modal de aprovação explícita com aviso de que o motor não é sandbox.
 - Hash SHA-256 sobre os bytes revisados, revalidado pelo PowerShell imediatamente antes da execução.
 - Cancelamento não inicia o executor.
+
+
+### Validação da PR #50
+
+- CI verde no SHA `c3245a007d313afea251c31af9b21be3826bedaa`.
+- Monorepo CI `46283284091`: sucesso, inclusive smoke PowerShell.
+- VS Code Extension CI `46283284090`: sucesso e VSIX artifact `15319046054`.
+- Mergeability reportada pelo GitHub: true; PR permanece draft e não mesclada.
+- Validação manual de UX e execução controlada no VS Code ainda pendente.
