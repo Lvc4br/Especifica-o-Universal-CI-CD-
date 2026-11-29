@@ -100,4 +100,4 @@ A PR não implementa exportação, backend, login, banco, cloud ou sincronizaç�
 
 ## Inspector nativo UPS Adapter Pipeline 1.0 — PR #48
 
-A PR #48 está empilhada sobre #47. Ela adiciona um validador TypeScript do formato UPS Adapter Pipeline 1.0, usando a lista de IDs gerada a partir do catálogo, e um comando nativo do VS Code para inspeção local somente leitura. O inspetor não inicia PowerShell nem executa adaptadores; o motor PowerShell continua sendo o runtime de execução aprovado.
+A PR #48 está empilhada sobre #47. Ela adiciona um validador TypeScript do formato UPS Adapter Pipeline 1.0, usando a lista de IDs gerada a partir do catálogo, e um comando nativo do VS Code para inspeção local somente leitura. O inspetor não inicia PowerShell nem executa adaptadores; o motor PowerShell continua sendo o runtime de execução aprovado.\n- CI verde no SHA `83cac6f9d2199a369440f278bf2b74c049cd507a`: Monorepo `46280957904`, VS Code Extension `46280957924`; VSIX artifact `15317782273`.
