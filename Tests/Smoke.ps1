@@ -2,7 +2,7 @@
 param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
-$repoRoot = $PSScriptRoot
+$repoRoot = Split-Path -Parent $PSScriptRoot
 $tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("universal-cicd-smoke-" + [guid]::NewGuid().ToString("N"))
 function Assert-True {
     param([bool]$Condition, [string]$Message)
@@ -16,7 +16,7 @@ try {
     }
     $scriptPath = Join-Path $tempRoot "cicd.ps1"
     $version = & pwsh -NoProfile -File $scriptPath version -ProjectPath $tempRoot 2>&1 | Out-String
-    Assert-True ($version -match "0[.]5[.]0-dev") "version must report 0.5.0-dev"
+    Assert-True ($version -match "0[.]5[.]0-dev") "version must report 0.5.0-dev; actual output: $version"
     & pwsh -NoProfile -File $scriptPath init -ProjectPath $tempRoot
     $configPath = Join-Path $tempRoot ".cicd/config.json"
     Assert-True (Test-Path -LiteralPath $configPath) "init must create config"
