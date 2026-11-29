@@ -29,7 +29,7 @@ The `-Approve` switch is mandatory for execution. The VS Code command `Universal
 - Working directories are resolved physically and must remain inside the project root.
 - Per-step timeout is capped at 3600 seconds; the global timeout is bounded by the CLI.
 - Processes use argument vectors with shell execution disabled; stdout/stderr are bounded by the existing process layer and pass through heuristic secret masking.
-- Execution reports are written to `.cicd/reports/*-ups-run.json`.
+- Execution reports are written to `.cicd/reports/*-ups-run.json` and include the SHA-256 digest of the exact bytes parsed and executed.
 
 ## Trust boundary
 
