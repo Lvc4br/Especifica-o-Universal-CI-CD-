@@ -1,5 +1,8 @@
 
 import * as vscode from "vscode";
+import { createHash } from "node:crypto";
+import { createProjectPassportSnapshot, validateProjectPassport } from "@universal-cicd/contracts";
+import type { ProjectPassportSnapshot } from "@universal-cicd/contracts";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { open, realpath } from "node:fs/promises";
 import { analyzeWorkspaceEntries, WorkspaceEntry } from "./workspaceAnalysis";
@@ -8,6 +11,7 @@ import type { NativeWorkspacePlan } from "./nativePlan";
 
 const INCLUDE = "**/{package.json,pyproject.toml,requirements.txt,Pipfile,setup.py,go.mod,Cargo.toml,pom.xml,build.gradle,build.gradle.kts,*.sln,*.csproj,*.fsproj,*.vbproj,global.json,composer.json,Dockerfile,compose.yaml,compose.yml,.gitlab-ci.yml,azure-pipelines.yml,Jenkinsfile,pnpm-lock.yaml,yarn.lock,package-lock.json,bun.lock,bun.lockb}";
 const EXCLUDE = "**/{node_modules,.git,.hg,.svn,dist,build,out,.next,.venv,venv,vendor,coverage}/**";
+const PASSPORT_STORAGE_KEY = "universalCicd.projectPassport.v1";
 
 async function readWorkspaceManifest(
   uri: vscode.Uri,
@@ -153,6 +157,28 @@ export function registerNativePlanningCommand(
         const analysis = analyzeWorkspaceEntries(entries);
         const plan = createNativeWorkspacePlan(analysis);
 
+        const storedPassport = context.workspaceState.get<unknown>(PASSPORT_STORAGE_KEY);
+        const previousPassport = validateProjectPassport(storedPassport).valid
+          ? storedPassport as ProjectPassportSnapshot
+          : undefined;
+        const canonicalRoot = await realpath(root).catch(() => root);
+        const workspaceFingerprint = createHash("sha256").update(canonicalRoot).digest("hex");
+        const passport = createProjectPassportSnapshot({
+          projectName: workspace.name,
+          workspaceFingerprint,
+          evidence: analysis,
+          plan,
+          previous: previousPassport,
+          now: new Date().toISOString()
+        });
+        let passportSaved = false;
+        try {
+          await context.workspaceState.update(PASSPORT_STORAGE_KEY, passport);
+          passportSaved = true;
+        } catch {
+          output.appendLine("Aviso: não foi possível persistir o Project Passport no armazenamento local do VS Code.");
+        }
+
         // Atualiza o estado do dashboard sem exigir que ele seja reaberto.
         onPlan?.(plan);
 
@@ -171,6 +197,9 @@ export function registerNativePlanningCommand(
             (plan.existingCi.join(", ") || "não reconhecida")
         );
         output.appendLine("- Etapas sugeridas: " + plan.steps.length);
+        output.appendLine(
+          "- Project Passport: " + (passportSaved ? "atualizado localmente (revisão " + passport.revision + ")" : "não salvo")
+        );
         output.appendLine("");
 
         for (const step of plan.steps) {
@@ -204,7 +233,7 @@ export function registerNativePlanningCommand(
         }
 
         void vscode.window.showInformationMessage(
-          "Universal CI/CD: plano nativo preparado para revisão."
+          "Universal CI/CD: plano preparado; Project Passport " + (passportSaved ? "atualizado localmente." : "não pôde ser salvo.")
         );
       } catch (error) {
         const message =
