@@ -80,6 +80,6 @@ A PR #46 está empilhada sobre a PR #45 e introduz `feat/adapter-catalog-v1`.
 - `npm run adapters:generate` atualiza as projeções do JSON Schema UPS e da allowlist do motor PowerShell.
 - `npm run adapters:check` verifica que as projeções continuam sincronizadas sem modificar arquivos.
 - O teste de contratos também compara o catálogo com o registry de runtime; o registry continua definindo executáveis e argumentos.
-- A PR não altera a política de aprovação nem executa comandos durante a análise.
+- A PR não altera a política de aprovação nem executa comandos durante a análise.\n- CI verde no SHA `f1f4c542e8ea57396647d126b14d7397316ef209`: Monorepo `46279698178`, VS Code Extension `46279698207`; VSIX artifact `15317242304`.
 
-Não mesclar #46 antes da revisão e validação da #45; preservar a dependência da cadeia.
+Não mesclar #46 antes da revisão e validação da #45; preservar a dependência da cadeia. A validação automatizada desta PR passou, mas testes manuais e revisão do diff ainda são necessários.
