@@ -3,7 +3,8 @@ const assert = require("node:assert/strict");
 const {
   canonicalizeExecutionValue,
   createExecutionRequestDigest,
-  HostApprovalGrantStore
+  HostApprovalGrantStore,
+  isForbiddenExecutionEnvironmentKey
 } = require("../out/executionAuthorization.js");
 
 const digest = "a".repeat(64);
@@ -280,4 +281,15 @@ test("revokeForRequest removes only the matching pending grant", () => {
   assert.equal(store.consumeForRequest(firstRequest), undefined);
   assert.equal(store.consumeForRequest(secondRequest).grantId, second.grantId);
   assert.notEqual(first.grantId, second.grantId);
+});
+
+test("blocks environment keys that inject code or expose credentials", () => {
+  for (const key of [
+    "NODE_OPTIONS", "NODE_PATH", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES",
+    "PYTHONPATH", "JAVA_TOOL_OPTIONS", "MAVEN_OPTS", "GRADLE_OPTS",
+    "GITHUB_TOKEN", "AWS_SECRET_ACCESS_KEY", "__proto__", "constructor"
+  ]) assert.equal(isForbiddenExecutionEnvironmentKey(key), true, key);
+  for (const key of ["PATH", "HOME", "SystemRoot", "TEMP", "CI", "LANG"]) {
+    assert.equal(isForbiddenExecutionEnvironmentKey(key), false, key);
+  }
 });
