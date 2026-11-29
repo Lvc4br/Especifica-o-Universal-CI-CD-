@@ -838,6 +838,14 @@ export function activate(context: vscode.ExtensionContext): void {
     })
   );
 
+  const planWatcher = vscode.workspace.createFileSystemWatcher("**/.cicd/plans/latest-plan.json");
+  context.subscriptions.push(
+    planWatcher,
+    planWatcher.onDidCreate(() => dashboardView?.refresh()),
+    planWatcher.onDidChange(() => dashboardView?.refresh()),
+    planWatcher.onDidDelete(() => dashboardView?.refresh())
+  );
+
   context.subscriptions.push(
     vscode.workspace.onDidChangeWorkspaceFolders(() => { dashboard?.refresh(); dashboardView?.refresh(); }),
     vscode.workspace.onDidChangeConfiguration(event => {
