@@ -32,6 +32,7 @@ export interface CheckRunTransport {
     repository: string;
     payload: PendingCheckRunPayload;
   }): Promise<RemoteCheckRun>;
+  getById(input: { repository: string; checkRunId: number }): Promise<RemoteCheckRun>;
   update(input: {
     repository: string;
     checkRunId: number;
@@ -142,14 +143,19 @@ export class CheckRunPublisher {
         await this.store.saveCheckRunId(job.id, checkRunId);
       }
 
+      const current = await this.transport.getById({ repository: job.repository, checkRunId });
+      if (isCheckRunTerminal(current.status)) {
+        if (lifecycle.status !== "completed" || current.conclusion !== lifecycle.conclusion) {
+          throw new Error("Refusing to modify an already completed Check Run");
+        }
+        return current;
+      }
+
       const updated = await this.transport.update({
         repository: job.repository,
         checkRunId,
         payload: lifecycle
       });
-      if (isCheckRunTerminal(updated.status) && lifecycle.status !== "completed") {
-        throw new Error("Refusing to regress a completed Check Run");
-      }
       return updated;
     });
   }
