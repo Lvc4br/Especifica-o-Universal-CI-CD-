@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { randomBytes } from "node:crypto";
 import type { PlanSnapshot } from "./planSnapshot";
+import type { NativeWorkspacePlan } from "./nativePlan";
 
 export interface DashboardState {
   workspaceName: string;
@@ -8,6 +9,7 @@ export interface DashboardState {
   engineFound: boolean;
   enginePath: string;
   plan?: PlanSnapshot;
+  nativePlan?: NativeWorkspacePlan;
 }
 
 const COMMANDS = new Set([
@@ -19,7 +21,8 @@ const COMMANDS = new Set([
   "universalCicd.exportReport",
   "universalCicd.refreshDashboard",
   "universalCicd.openOutput",
-  "universalCicd.inspectUps"
+  "universalCicd.inspectUps",
+  "universalCicd.createNativePlan"
 ]);
 
 function nonce(): string {
@@ -103,7 +106,7 @@ button{font:inherit;cursor:pointer}.shell{max-width:1180px;margin:0 auto;padding
 <div class="shell">
 <header class="top"><div class="brand"><div class="mark">U</div><div><div class="brandname">UNIVERSAL CI/CD</div><div class="subbrand">Developer workflow intelligence</div></div></div><div class="version">PREVIEW · 0.5.0</div></header>
 <section class="hero">
-<div class="hero-main"><div class="eyebrow">Seu centro de engenharia</div><h1>Do código ao pipeline.<br>Com clareza em cada etapa.</h1><p>Analise projetos, entenda dependências e prepare fluxos de CI/CD em um único espaço de trabalho — com decisões transparentes e controle humano.</p><div class="actions"><button class="btn primary" data-command="universalCicd.plan">⌁ Gerar plano</button><button class="btn" data-command="universalCicd.detect">Detectar projeto</button><button class="btn" data-command="universalCicd.showStatus">Ver status</button></div></div>
+<div class="hero-main"><div class="eyebrow">Seu centro de engenharia</div><h1>Do código ao pipeline.<br>Com clareza em cada etapa.</h1><p>Analise projetos, entenda dependências e prepare fluxos de CI/CD em um único espaço de trabalho — com decisões transparentes e controle humano.</p><div class="actions"><button class="btn primary" data-command="universalCicd.createNativePlan">Preparar plano nativo</button><button class="btn" data-command="universalCicd.plan">Gerar plano do motor</button><button class="btn" data-command="universalCicd.detect">Detectar projeto</button><button class="btn" data-command="universalCicd.showStatus">Ver status</button></div></div>
 <aside class="hero-side"><div><div class="eyebrow">Conexão local</div><div class="statusline"><span id="engine-dot" class="dot"></span><span id="engine-status">Verificando motor…</span></div><div id="engine-path" class="path">Aguardando informações do workspace</div></div><div class="workspace"><small>WORKSPACE ATIVO</small><strong id="workspace-name">Nenhuma pasta aberta</strong><div id="workspace-path" class="path"></div></div></aside>
 </section>
 <div class="section-head"><h2>Visão geral</h2><span>Estado da integração local</span></div>
@@ -115,6 +118,8 @@ button{font:inherit;cursor:pointer}.shell{max-width:1180px;margin:0 auto;padding
 </section>
 <div class="section-head"><h2>Plano local mais recente</h2><span id="plan-generated">Aguardando plano</span></div>
 <section class="card plan-panel"><div class="plan-meta" id="plan-meta"></div><div class="plan-list" id="plan-steps"><div class="plan-empty">Gere um plano para visualizar as etapas identificadas pelo motor PowerShell.</div></div></section>
+<div class="section-head"><h2>Plano nativo do workspace</h2><span id="native-plan-summary">Análise local, sem PowerShell</span></div>
+<section class="card plan-panel"><div class="plan-meta" id="native-plan-meta"></div><div class="plan-list" id="native-plan-steps"><div class="plan-empty">Prepare um plano nativo para ver recomendações baseadas nas tecnologias detectadas.</div></div><div class="notice-copy" id="native-plan-warnings">Nenhum comando, script, build, teste, instalação ou deploy será executado nesta etapa.</div></section>
 <div class="section-head"><h2>Central de ferramentas</h2><span>Ações conectadas ao motor existente</span></div>
 <section class="grid">
 <article class="card"><div class="card-top"><div class="glyph">⌕</div><span class="tag ready">Disponível</span></div><h3>Descoberta & análise</h3><p>Identifique tecnologias e componentes do projeto aberto.</p><button data-command="universalCicd.detect">INICIAR DETECÇÃO ↗</button></article>
@@ -137,6 +142,35 @@ button{font:inherit;cursor:pointer}.shell{max-width:1180px;margin:0 auto;padding
 <script nonce="${token}">
 const vscode = acquireVsCodeApi();
 document.querySelectorAll("[data-command]").forEach(button => button.addEventListener("click", () => vscode.postMessage({command:button.dataset.command})));
+function renderNativePlan(plan) {
+ const meta=document.getElementById("native-plan-meta");
+ const list=document.getElementById("native-plan-steps");
+ const summary=document.getElementById("native-plan-summary");
+ const warnings=document.getElementById("native-plan-warnings");
+ meta.replaceChildren();list.replaceChildren();
+ if(!plan||plan.schemaVersion!==1||!Array.isArray(plan.steps)){
+  summary.textContent="Nenhum plano preparado";
+  const empty=document.createElement("div");empty.className="plan-empty";
+  empty.textContent="Prepare um plano nativo para visualizar recomendações locais.";
+  list.appendChild(empty);
+  warnings.textContent="A análise é somente leitura. Nenhuma ferramenta ou comando será executado.";
+  return;
+ }
+ summary.textContent=plan.technologyCount+" tecnologia(s) · "+plan.steps.length+" etapa(s) · execução desabilitada";
+ const chips=["Tecnologias: "+plan.technologyCount,"CI existente: "+(plan.existingCi.length?plan.existingCi.join(", "):"não identificada"),"Etapas: "+plan.steps.length];
+ for(const value of chips){const chip=document.createElement("span");chip.className="plan-chip";chip.textContent=value;meta.appendChild(chip);}
+ for(const step of plan.steps){
+  const article=document.createElement("article");article.className="plan-step";
+  const head=document.createElement("div");head.className="plan-step-head";
+  const name=document.createElement("strong");name.textContent=step.title;
+  const status=document.createElement("span");status.className="plan-status DISABLED";status.textContent="REVISÃO NECESSÁRIA";
+  const reason=document.createElement("p");reason.textContent=step.rationale;
+  const evidence=document.createElement("p");evidence.textContent=step.evidence.length?"Evidências: "+step.evidence.join(", "):"Sem evidência adicional";
+  const tools=document.createElement("p");tools.textContent=step.requiredTools.length?"Ferramentas: "+step.requiredTools.join(", "):"Sem ferramenta adicional indicada";
+  head.append(name,status);article.append(head,reason,evidence,tools);list.appendChild(article);
+ }
+ warnings.textContent=plan.warnings.join(" ");
+}
 function renderPlan(plan) {
  const meta=document.getElementById("plan-meta");
  const list=document.getElementById("plan-steps");
@@ -171,6 +205,7 @@ function renderPlan(plan) {
 window.addEventListener("message", event => {
  const state=event.data;if(!state||state.type!=="state")return;
  renderPlan(state.plan);
+ renderNativePlan(state.nativePlan);
  const found=Boolean(state.engineFound);
  document.getElementById("engine-dot").classList.toggle("ok",found);
  document.getElementById("engine-status").textContent=found?"Motor PowerShell localizado":"Motor não localizado";
