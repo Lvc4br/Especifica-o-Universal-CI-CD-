@@ -243,13 +243,3 @@ export class TrustedProcessRunner {
   }
 }
 
-function createHashDigest(request: ExecutionRequest): string {
-  // Keep digest semantics identical to the host approval service.
-  const { createExecutionRequestDigest } = requireExecutionAuthorization();
-  return createExecutionRequestDigest(request);
-}
-function requireExecutionAuthorization(): typeof import("./executionAuthorization.js") {
-  // Static import is used by the module loader; this indirection keeps the runner API narrow.
-  return executionAuthorizationModule;
-}
-import * as executionAuthorizationModule from "./executionAuthorization.js";
