@@ -253,3 +253,20 @@ These formats are not wire-compatible. A document valid under the PowerShell UPS
 5. **Applied in this branch:** the VS Code graph inspector labels/docs identify Workflow Graph 1; the PowerShell inspector identifies UPS Adapter Pipeline 1.0.
 
 No existing PowerShell UPS document or adapter execution behavior was changed. The TypeScript validator, plan generator, pipeline intelligence, capability resolver, VS Code inspector and schema/docs were renamed to Workflow Graph 1. Conversion remains future work.
+
+
+## 13. Applied format separation
+
+The approved naming decision is implemented in this branch:
+
+- Preserved `Schemas/ups.schema.json` and `Modules/Engine/Ups.ps1` as **UPS Adapter Pipeline 1.0**. The PowerShell engine's adapter allowlist and runtime were not changed.
+- Renamed the TypeScript jobs/raw-executable model, validator, plan generator, capability resolver, policy evaluation, graph intelligence and VS Code inspector to **Universal Workflow Graph 1**.
+- Added `shared/contracts/workflow-graph.schema.json`, `Docs/WORKFLOW_GRAPH_V1.md` and `Docs/WORKFLOW_GRAPH_INSPECTOR.md`.
+- Removed the old TypeScript UPS-named validator/plan/schema and obsolete inspector modules so the two formats are no longer exported or presented under the same UPS name.
+- Updated the VS Code command titles while retaining existing command IDs for compatibility.
+- Reclassified the examples: `Docs/examples/ups-python.json` now demonstrates adapter-based UPS 1.0; `Docs/examples/workflow-graph-python.json` demonstrates Workflow Graph 1.
+- Added a cross-format contract test proving that the Workflow Graph validator accepts its own fixture and rejects the UPS Adapter Pipeline fixture, while both JSON Schemas expose distinct root contracts.
+
+**Important remaining boundary:** Workflow Graph 1 is still analysis/planning metadata. Its `run.executable` fields must not be sent to a process runner directly. No conversion layer exists yet, and no automatic execution has been enabled.
+
+Validation after this refactor: the first VS Code CI run exposed a stale import in `policy-engine.ts`; that dependency and its fixtures were updated to the new Workflow Graph type. A fresh CI run is required before this migration can be considered green.
