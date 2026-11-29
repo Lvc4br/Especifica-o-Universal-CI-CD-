@@ -1,6 +1,6 @@
 # Execution Authorization Protocol v1
 
-Status: **v1 host-side components implemented; activation remains restricted**. The repository now contains the request builder, explicit approval service, one-use grant store, host process runner, and host execution coordinator. They are not registered as ordinary VS Code commands or connected to GitHub App webhooks/remote workers. The local runner is not a sandbox; production use for untrusted project code still requires OS-level isolation and platform-specific review.
+Status: **v1 host-side components implemented; activation remains restricted**. The repository now contains the request builder, explicit approval service, one-use grant store, host process runner, and host execution coordinator. They are exposed through one global opt-in VS Code command that is disabled by default and requires per-step approval. They are not connected to GitHub App webhooks or remote workers. The local runner is not a sandbox; production use for untrusted project code still requires OS-level isolation and platform-specific review.
 
 ## 1. Purpose
 

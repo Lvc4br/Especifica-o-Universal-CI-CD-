@@ -1,6 +1,6 @@
 # Host Execution Coordinator v1
 
-Status: **implemented as a host-only composition layer; not registered as a VS Code command or automatic workflow**.
+Status: **implemented and registered behind a global opt-in VS Code command; not connected to GitHub App/webhooks or remote workers**.
 
 ## Flow
 
@@ -22,9 +22,9 @@ Status: **implemented as a host-only composition layer; not registered as a VS C
 - The coordinator reads policy again before the runner starts. If runner preflight fails, pending grants are revoked.
 - The coordinator exposes only status and the resulting execution receipt; it does not expose grant issuance or grant IDs as capabilities.
 
-## Not enabled automatically
+## Activation boundary
 
-The coordinator is not wired to existing `run` commands, webviews, the PowerShell engine, GitHub App webhooks, or remote workers. It is an internal host API that requires a deliberate command/UI integration and a separate security review.
+The coordinator is reachable only through `Universal CI/CD: Executar etapa com adapter confiável (aprovação explícita)`. The command is disabled by default and requires global machine-scoped opt-in, an explicit adapter allowlist, absolute executable paths, a validated graph, and a per-step modal approval. It is not wired to webviews, the PowerShell engine, GitHub App webhooks, or remote workers.
 
 ## Remaining launch controls
 

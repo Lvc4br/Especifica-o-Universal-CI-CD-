@@ -74,10 +74,27 @@ Além do relatório textual no canal Output, a extensão abre um painel gráfico
 
 O inspector usa os contratos compartilhados Universal Workflow Graph 1, aceita arquivos de até 1 MB, até 500 jobs e até 100 steps por job, e limita o relatório a 100.000 caracteres. Ele não executa steps, não contata runners e não concede aprovação ou autorização. O caminho crítico é contado em jobs, não em duração.
 
+## Execução local com adapter confiável (opt-in)
+
+A Command Palette inclui **Universal CI/CD: Executar etapa com adapter confiável (aprovação explícita)**. Esse caminho é separado do motor PowerShell legado e permanece desativado por padrão.
+
+Para habilitar, configure nas configurações globais do usuário (não em `.vscode/settings.json`):
+
+- `universalCicd.enableTrustedLocalExecution`: `true` para habilitar explicitamente.
+- `universalCicd.trustedAdapterIds`: allowlist dos IDs de adapters permitidos, por exemplo `python-lint` ou `js-tests`.
+- `universalCicd.trustedExecutablePaths`: mapa dos IDs de executáveis do catálogo para caminhos absolutos, por exemplo `node`, `npm`, `ruff`.
+
+O comando seleciona um Workflow Graph dentro do workspace, valida o grafo e permite escolher uma etapa. A etapa só é aceita se ferramenta e argumentos corresponderem exatamente a uma entrada do catálogo empacotado. O preview modal mostra executable ID, argumentos JSON exatos, diretório, efeitos e limites. Cada execução exige **Aprovar uma vez**.
+
+O v1 não passa variáveis de ambiente ao processo e não faz busca no PATH. A allowlist e o mapa de binários são globais e entram na revisão da política; alterações enquanto o modal está aberto invalidam a aprovação. A execução fica no Extension Host local: não é disparada por webhooks, GitHub Actions ou pull requests remotos.
+
+**Atenção:** aprovação não é sandbox. O runner limita timeout e saída e tenta encerrar a árvore de processos, mas não impõe quotas de CPU/memória nem conta processos descendentes. Não use para código não confiável sem isolamento no sistema operacional, container ou VM. Consulte [Trusted Local Execution Command v1](../../Docs/VSCODE_TRUSTED_EXECUTION_COMMAND_V1.md), [Host Process Runner v1](../../Docs/HOST_PROCESS_RUNNER_V1.md) e [Trusted Executable Resolver v1](../../Docs/TRUSTED_EXECUTABLE_RESOLVER_V1.md).
+
 ## Segurança
-- O processo é iniciado com argumentos separados e `shell: false`.
+- O processo do motor legado e o runner de adapters confiáveis usam argumentos separados e `shell: false`.
+- O runner de adapters confiáveis permanece desativado por padrão e usa somente binários absolutos configurados globalmente.
 - A extensão não executa código remoto nem faz dispatch de workflows GitHub.
-- A execução local exige geração bem-sucedida do plano e confirmação explícita.
+- O motor legado exige geração bem-sucedida do plano e confirmação explícita; o runner de adapters confiáveis exige opt-in global e aprovação individual.
 - O timeout padrão é 600 segundos e pode ser ajustado nas configurações.
 
 ## Testes

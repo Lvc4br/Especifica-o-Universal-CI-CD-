@@ -80,7 +80,7 @@ test("resolves Java Maven/Gradle variants from physical project markers", async 
     }, root);
     assert.equal(gradle.id, "java-check");
     assert.equal((await gradle.buildInvocation({
-      id: "check", run: { executable: "gradle", args: ["check"] }
+      id: "java-check", run: { executable: "gradle", args: ["check"] }
     }, root)).executableId, "gradle");
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });

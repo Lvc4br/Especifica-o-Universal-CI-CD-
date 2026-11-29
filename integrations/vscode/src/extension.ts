@@ -14,6 +14,7 @@ import { openWorkflowGraphPanel } from "./workflowGraph";
 import { analyzeWorkspaceEntries, WorkspaceEntry } from "./workspaceAnalysis";
 import { registerNativePlanningCommand } from "./nativePlanningCommand";
 import type { NativeWorkspacePlan } from "./nativePlan";
+import { registerTrustedExecutionCommand } from "./trustedExecutionCommand";
 
 const output = vscode.window.createOutputChannel("Universal CI/CD");
 const MAX_DISPLAY_CHARS = 1_000_000;
@@ -934,6 +935,7 @@ async function executeWithApproval(command: "run" | "run-workspaces"): Promise<v
 
 export function activate(context: vscode.ExtensionContext): void {
   output.appendLine("Universal CI/CD extension activated.");
+  registerTrustedExecutionCommand(context, output);
   context.subscriptions.push(output);
 
   registerNativePlanningCommand(context, plan => {
