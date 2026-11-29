@@ -47,11 +47,28 @@ This is not wired into the Probot runtime. The GitHub App still must not receive
 
 `src/github-check-run-http-transport.ts` implements the publisher transport against an injected Octokit-compatible client:
 - Uses the Checks API list/create/get/update endpoints and splits validated `owner/repository` names.
-- Uses Octokit's pagination iterator (`per_page: 100`) and inspects every page when recovering a Check Run by exact name, `external_id`, and head SHA.
+- Uses explicit page-based pagination (`per_page: 100`) and inspects every page when recovering a Check Run by exact name, `external_id`, and head SHA.
 - Validates API response shape, positive Check Run IDs, completed conclusions, and repository identifiers before returning data to the publisher.
 - Leaves API errors intact so callers can inspect HTTP status and response headers (including rate-limit metadata).
 
 The host must inject an authenticated Octokit client configured for the intended GitHub App installation and bounded request timeouts. The retry policy defaults to three attempts with capped exponential delays for safe operations; callers can inject a clock and sleep function for deterministic tests. If a server-directed `Retry-After` exceeds the configured delay bound, the adapter surfaces the original error instead of retrying early. This adapter does not mint tokens, configure permissions, or register webhooks. The adapter tests use a fake client; they do not make live GitHub API calls.
+
+### Installation-scoped API client provider
+
+`src/installation-client-provider.ts` wraps the host's installation client factory and validates installation IDs before requesting a client. The provider returns only the scoped API client; it never exposes or persists installation tokens. Probot/Octokit remains responsible for token creation, refresh, and caching.
+
+A host can compose it without binding the Probot method incorrectly:
+
+```ts
+const installationClients = new InstallationClientProvider({
+  getInstallationOctokit: (installationId) =>
+    app.getInstallationOctokit(installationId)
+});
+const octokit = await installationClients.forInstallation(installationId);
+const transport = new GitHubCheckRunHttpTransport(octokit);
+```
+
+This provider does not grant permissions or enable Check Run publication. The GitHub App must still be explicitly configured and reviewed for the minimum required permissions before any write path is activated.
 
 ### PostgreSQL publication store
 

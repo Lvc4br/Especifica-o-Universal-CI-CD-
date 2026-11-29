@@ -40,3 +40,6 @@ export default (app: Probot): void => {
 };
 
 export { GitHubCheckRunHttpTransport } from "./github-check-run-http-transport.js";
+
+export { InstallationClientProvider } from "./installation-client-provider.js";
+export type { InstallationOctokitFactory } from "./installation-client-provider.js";
