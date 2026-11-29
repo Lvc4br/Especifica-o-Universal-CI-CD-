@@ -654,7 +654,7 @@ async function convertPipelineFormat(context: vscode.ExtensionContext): Promise<
 
   try {
     await vscode.workspace.fs.createDirectory(vscode.Uri.file(dirname(destination.fsPath)));
-    await vscode.workspace.fs.writeFile(destination, Buffer.from(JSON.stringify(result.document, null, 2) + "\\n", "utf8"));
+    writeFileSync(destination.fsPath, JSON.stringify(result.document, null, 2) + "\n", { encoding: "utf8", flag: "wx" });
     output.appendLine("Documento convertido salvo: " + destination.fsPath);
     output.appendLine("A conversão não executa o documento. UPS 1.0 continua sendo inspecionado em modo somente leitura.");
     void vscode.window.showInformationMessage("Documento convertido salvo. Nenhum comando foi executado.");
