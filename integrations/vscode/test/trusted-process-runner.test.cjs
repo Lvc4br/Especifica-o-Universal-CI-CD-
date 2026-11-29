@@ -286,3 +286,44 @@ test("revalidates workspace identity and adapter catalog after approval", async 
     assert.ok(workspaceGrant.grantId);
   } finally { await f.cleanup(); }
 });
+
+test("passes only requested allowlisted host environment keys", async () => {
+  const f = await fixture();
+  try {
+    const { TrustedProcessRunner } = await runnerModule;
+    const request = makeRequest(f.root, ["-e", "process.stdout.write((process.env.CI || 'missing') + ':' + (process.env.HOME || 'absent'))"]);
+    request.invocation.environmentKeys = ["CI"];
+    const grant = issueGrant(f.grantStore, request);
+    const runner = new TrustedProcessRunner({
+      ...f.dependencies,
+      resolveEnvironment: async keys => {
+        assert.deepEqual(keys, ["CI"]);
+        return { CI: "enabled" };
+      }
+    });
+    const receipt = await runner.run({
+      request, policy: makePolicy({ allowedEnvironmentKeys: ["CI"] })
+    });
+    assert.equal(receipt.outcome, "succeeded");
+    assert.equal(receipt.stdout.redactedPreview, "enabled:absent");
+    assert.ok(grant.grantId);
+  } finally { await f.cleanup(); }
+});
+
+test("rejects oversized or malformed host environment values", async () => {
+  const f = await fixture();
+  try {
+    const { TrustedProcessRunner } = await runnerModule;
+    const request = makeRequest(f.root);
+    request.invocation.environmentKeys = ["CI"];
+    issueGrant(f.grantStore, request);
+    const runner = new TrustedProcessRunner({
+      ...f.dependencies,
+      resolveEnvironment: async () => ({ CI: "x".repeat(32_769) })
+    });
+    await assert.rejects(() => runner.run({
+      request, policy: makePolicy({ allowedEnvironmentKeys: ["CI"] })
+    }), /environment resolver/);
+    assert.equal(f.grantStore.pendingCount, 1);
+  } finally { await f.cleanup(); }
+});
