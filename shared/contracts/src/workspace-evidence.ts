@@ -131,8 +131,10 @@ export function validateWorkspaceEvidence(value: unknown): WorkspaceEvidenceVali
   } else {
     value.scripts.forEach((script, index) => {
       const path = "scripts[" + index + "]";
+      const commandIsBounded = isRecord(script) && typeof script.command === "string" &&
+        script.command.length <= 180 && !/[\\u0000-\\u001f\\u007f]/.test(script.command);
       if (!isRecord(script) || !hasOnlyKeys(script, ["name", "command"]) ||
-          !isBoundedString(script.name, 80) || !isBoundedString(script.command, 180)) {
+          !isBoundedString(script.name, 80) || !commandIsBounded) {
         issue(issues, "WORKSPACE_EVIDENCE_SCRIPT", path, "Each declared script requires a bounded name and command.");
       }
     });
