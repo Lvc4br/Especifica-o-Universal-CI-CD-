@@ -3,7 +3,6 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
-const { Pool } = require("pg");
 const { PostgresOrchestrationStore } = require("../dist/postgres-store.js");
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -11,8 +10,16 @@ const databaseUrl = process.env.DATABASE_URL;
 test("PostgreSQL integration: atomic idempotency and concurrent enqueue", {
   skip: !databaseUrl && "DATABASE_URL is not configured"
 }, async (t) => {
+  const { Pool } = require("pg");
   const pool = new Pool({ connectionString: databaseUrl, max: 12 });
-  t.after(async () => pool.end());
+  const usedDeliveryIds = [];
+  t.after(async () => {
+    if (usedDeliveryIds.length) {
+      await pool.query("DELETE FROM uci_cd_jobs WHERE repository = $1", [repository]);
+      await pool.query("DELETE FROM uci_cd_deliveries WHERE delivery_id = ANY($1::text[])", [usedDeliveryIds]);
+    }
+    await pool.end();
+  });
 
   const migrationPath = path.join(__dirname, "../migrations/001_orchestration.sql");
   await pool.query(fs.readFileSync(migrationPath, "utf8"));
