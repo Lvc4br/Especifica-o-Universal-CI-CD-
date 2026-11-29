@@ -71,3 +71,12 @@ export type { PipelineIntelligence, PipelineIntelligenceDiagnostic, PipelineInte
 
 export { evaluatePipelinePolicy } from "./policy-engine";
 export type { PipelinePolicyRule, PipelinePolicySet, PolicyAssessment, PolicyEvaluationResult, PolicyEffect, PolicyFinding } from "./policy-engine";
+
+export { convertUpsToWorkflowGraph, convertWorkflowGraphToUps } from "./pipeline-format-converter";
+export type {
+  AdapterCatalogDocument,
+  AdapterCatalogEntry,
+  AdapterCatalogVariant,
+  PipelineConversionIssue,
+  PipelineConversionResult
+} from "./pipeline-format-converter";
