@@ -47,8 +47,9 @@ test("command requires a workspace-contained graph and exact catalog resolution"
   assert.match(commandSource, /Aprovar uma vez/);
 });
 
-test("command does not pass ambient environment variables to the child process", () => {
-  assert.match(commandSource, /keys\.length !== 0/);
-  assert.match(commandSource, /return \{\};/);
-  assert.doesNotMatch(commandSource, /env:\s*process\.env/);
+test("command passes only allowlisted host environment variables", () => {
+  assert.match(commandSource, /for \\(const key of keys\\)/);
+  assert.match(commandSource, /process\\.env\\[key\\]/);
+  assert.match(commandSource, /isForbiddenExecutionEnvironmentKey\\(key\\)/);
+  assert.doesNotMatch(commandSource, /env:\\s*process\\.env/);
 });
