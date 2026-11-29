@@ -192,13 +192,16 @@ export function parseTrustedAdapterCatalog(raw: string): TrustedAdapterCatalog {
     adapters: document.adapters,
     async resolveAdapter(step, workspaceRoot): Promise<TrustedExecutionAdapter | undefined> {
       const matches: CatalogAdapter[] = [];
-      const selectedById = new Map<string, { tool: string; args: string[] }>();
       for (const adapter of document.adapters) {
-        const selected = await selectCommand(adapter, workspaceRoot);
-        if (selected && stepMatches(step, selected.tool, selected.args)) {
-          matches.push(adapter);
-          selectedById.set(adapter.id, selected);
+        if (adapter.variants) {
+          const run = step.run as Record<string, unknown>;
+          const args = Array.isArray(run.args) ? run.args as string[] : [];
+          if (!adapter.variants.some(variant => variant.tool === run.executable && sameArguments(variant.arguments, args))) continue;
+        } else if (!stepMatches(step, adapter.tool as string, adapter.arguments as string[])) {
+          continue;
         }
+        const selected = await selectCommand(adapter, workspaceRoot);
+        if (selected && stepMatches(step, selected.tool, selected.args)) matches.push(adapter);
       }
       if (matches.length > 1) {
         throw new Error("Workflow step matches multiple trusted catalog adapters; refusing ambiguous resolution.");
