@@ -156,6 +156,9 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $upsRoot ".cicd"))) "inspect-ups must not create project files"
 
     . (Join-Path $tempRoot "Modules/Engine/Ups.ps1")
+    $sampleUps = Get-CicdUpsInspection -Path (Join-Path $repoRoot "Docs/examples/ups-python.json") -ProjectRoot $repoRoot
+    Assert-True ($sampleUps.stepCount -eq 3 -and $sampleUps.projectName -eq "python-api") "repository UPS example must pass semantic inspection"
+
     $invalidUps = $upsDocument | ConvertTo-Json -Depth 8 | ConvertFrom-Json -AsHashtable
     $invalidUps.steps[1].dependsOn = @("missing-step")
     Set-Content -LiteralPath $upsFile -Value ($invalidUps | ConvertTo-Json -Depth 8) -Encoding utf8
