@@ -13,7 +13,8 @@ export type EngineCommand =
   | "run-workspaces"
   | "history"
   | "export-report"
-  | "inspect-ups";
+  | "inspect-ups"
+  | "run-ups";
 
 export interface EngineRunOptions {
   executable: string;
@@ -64,9 +65,9 @@ export function buildEngineArgs(
     projectPath
   ];
 
-  if (command === "inspect-ups" && upsPath) args.push("-UpsPath", upsPath);
+  if ((command === "inspect-ups" || command === "run-ups") && upsPath) args.push("-UpsPath", upsPath);
 
-  if (command === "run" || command === "run-workspaces") {
+  if (command === "run" || command === "run-workspaces" || command === "run-ups") {
     args.push("-TimeoutSeconds", String(Math.min(86400, Math.max(1, Math.floor(timeoutSeconds)))));
     if (approve) args.push("-Approve");
   }

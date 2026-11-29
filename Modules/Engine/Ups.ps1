@@ -229,3 +229,153 @@ function Get-CicdUpsInspection {
         readOnly = $true
     }
 }
+
+
+function Invoke-CicdUpsPipeline {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$ProjectRoot,
+        [Parameter(Mandatory)][string]$UpsPath,
+        [switch]$Approve,
+        [ValidateRange(1,86400)][int]$TimeoutSeconds = 600
+    )
+
+    # Re-validate the selected document immediately before planning/execution.
+    $inspection = Get-CicdUpsInspection -Path $UpsPath -ProjectRoot $ProjectRoot
+    $fullRoot = Resolve-CicdUpsPhysicalPath -Path $ProjectRoot
+    $stepById = @{}
+    foreach ($step in $inspection.steps) { $stepById[$step.id.ToLowerInvariant()] = $step }
+
+    # Produce a deterministic dependency-first order without invoking any tool.
+    $ordered = [System.Collections.Generic.List[object]]::new()
+    $visited = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $visiting = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $visit = $null
+    $visit = {
+        param([string]$Id)
+        if ($visiting.Contains($Id)) { throw "UPS inválida: dependência circular detectada envolvendo '$Id'." }
+        if ($visited.Contains($Id)) { return }
+        [void]$visiting.Add($Id)
+        $current = $stepById[$Id.ToLowerInvariant()]
+        foreach ($dependency in $current.dependsOn) { & $visit $dependency }
+        [void]$visiting.Remove($Id)
+        [void]$visited.Add($Id)
+        $ordered.Add($current)
+    }
+    foreach ($step in $inspection.steps) { & $visit $step.id }
+
+    $results = [System.Collections.Generic.List[object]]::new()
+    if (-not $Approve) {
+        foreach ($step in $ordered) {
+            $status = if ($step.enabled) { "SKIPPED" } else { "SKIPPED" }
+            $summary = if ($step.enabled) { "Aguardando aprovação explícita; nenhuma ferramenta foi iniciada." } else { "Etapa desabilitada no documento UPS." }
+            $results.Add((New-CicdResult -Id $step.id -Name $step.name -Status $status -Summary $summary -Tool $step.adapter))
+        }
+        return [pscustomobject]@{
+            approved = $false
+            performed = $false
+            plan = $inspection
+            results = @($results)
+            exitCode = 0
+            reportPath = $null
+        }
+    }
+
+    $statusById = @{}
+    foreach ($step in $ordered) {
+        $stepKey = $step.id.ToLowerInvariant()
+        if (-not $step.enabled) {
+            $result = New-CicdResult -Id $step.id -Name $step.name -Status "SKIPPED" -Summary "Etapa desabilitada no documento UPS." -Tool $step.adapter
+            $results.Add($result)
+            $statusById[$stepKey] = "SKIPPED"
+            continue
+        }
+
+        $failedDependency = @($step.dependsOn | Where-Object {
+            -not $statusById.ContainsKey($_.ToLowerInvariant()) -or $statusById[$_.ToLowerInvariant()] -ne "PASSED"
+        })
+        if ($failedDependency.Count -gt 0) {
+            $result = New-CicdResult -Id $step.id -Name $step.name -Status "BLOCKED" -Summary ("Dependência não concluída com sucesso: " + ($failedDependency -join ", ")) -Tool $step.adapter
+            $results.Add($result)
+            $statusById[$stepKey] = "BLOCKED"
+            continue
+        }
+
+        try {
+            $directoryCandidate = Join-Path $fullRoot $step.workingDirectory
+            $workingDirectory = Resolve-CicdUpsPhysicalPath -Path $directoryCandidate
+            if (-not (Test-CicdUpsPathWithinRoot -Candidate $workingDirectory -Root $fullRoot)) {
+                throw "Diretório de trabalho saiu da raiz física do projeto."
+            }
+
+            $adapter = Get-CicdAdapter -StepId $step.adapter -ProjectRoot $fullRoot
+            if ($null -eq $adapter) {
+                $result = New-CicdResult -Id $step.id -Name $step.name -Status "NOT_IMPLEMENTED" -Summary "Adaptador não registrado no runtime." -Tool $step.adapter
+                $results.Add($result)
+                $statusById[$stepKey] = "NOT_IMPLEMENTED"
+                continue
+            }
+
+            $command = Get-Command -Name $adapter.tool -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($null -eq $command) {
+                $result = New-CicdResult -Id $step.id -Name $step.name -Status "BLOCKED" -Summary "Executável '$($adapter.tool)' não encontrado." -Tool $adapter.tool
+                $results.Add($result)
+                $statusById[$stepKey] = "BLOCKED"
+                continue
+            }
+
+            $stepTimeout = if ($null -ne $step.timeoutSeconds) { [int]$step.timeoutSeconds } else { $TimeoutSeconds }
+            $processResult = Invoke-CicdProcess -Executable $command.Source -Arguments $adapter.arguments -WorkingDirectory $workingDirectory -TimeoutSeconds $stepTimeout
+            $status = if ($processResult.timedOut -or $processResult.exitCode -ne 0) { "FAILED" } else { "PASSED" }
+            $summary = if ($processResult.timedOut) {
+                "Tempo limite excedido após $stepTimeout segundo(s)."
+            } elseif ($status -eq "PASSED") {
+                "Processo concluído com código 0."
+            } else {
+                "Processo terminou com código $($processResult.exitCode)."
+            }
+            $result = New-CicdResult -Id $step.id -Name $step.name -Status $status -Summary $summary -Tool $adapter.tool -ExitCode $processResult.exitCode -Command ($adapter.tool + " " + ($adapter.arguments -join " "))
+            $result.startedAt = $processResult.startedAt
+            $result.finishedAt = $processResult.finishedAt
+            $result.durationMs = $processResult.durationMs
+            $result | Add-Member -NotePropertyName stdout -NotePropertyValue (Protect-CicdOutput -Text $processResult.stdout)
+            $result | Add-Member -NotePropertyName stderr -NotePropertyValue (Protect-CicdOutput -Text $processResult.stderr)
+            $results.Add($result)
+            $statusById[$stepKey] = $status
+        } catch {
+            $result = New-CicdResult -Id $step.id -Name $step.name -Status "FAILED" -Summary ("Falha ao preparar/executar etapa: " + $_.Exception.Message) -Tool $step.adapter
+            $results.Add($result)
+            $statusById[$stepKey] = "FAILED"
+        }
+    }
+
+    $exitCode = Get-CicdExitCode -Results @($results)
+    $reportDirectory = Join-Path $fullRoot ".cicd/reports"
+    if (-not (Test-Path -LiteralPath $reportDirectory -PathType Container)) {
+        New-Item -ItemType Directory -Path $reportDirectory -Force | Out-Null
+    }
+    $stamp = Get-Date -Format "yyyyMMdd-HHmmss-fff"
+    $reportPath = Join-Path $reportDirectory "$stamp-ups-run.json"
+    $report = [pscustomobject]@{
+        schemaVersion = "1.0"
+        format = "UPS Adapter Pipeline 1.0"
+        project = $inspection.projectName
+        projectRoot = $fullRoot
+        pipelinePath = $inspection.sourcePath
+        generatedAt = (Get-Date).ToString("o")
+        approved = $true
+        performed = $true
+        exitCode = $exitCode
+        results = @($results)
+    }
+    $report | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $reportPath -Encoding utf8
+
+    return [pscustomobject]@{
+        approved = $true
+        performed = $true
+        plan = $inspection
+        results = @($results)
+        exitCode = $exitCode
+        reportPath = $reportPath
+    }
+}
