@@ -88,9 +88,28 @@ export class PostgresOrchestrationStore implements OrchestrationStore {
         ]
       );
 
-      const result: AtomicEnqueueResult = jobInsert.rows.length > 0
-        ? "accepted"
-        : "duplicate-job";
+      const inserted = jobInsert.rows.length > 0;
+      if (!inserted) {
+        const refreshed = await client.query(
+          `UPDATE uci_cd_jobs
+           SET installation_id = COALESCE($1, installation_id),
+               repository_id = COALESCE($2, repository_id),
+               updated_at = $3
+           WHERE repository = $4 AND pull_request_number = $5 AND head_sha = $6`,
+          [
+            job.installationId ?? null,
+            job.repositoryId ?? null,
+            job.updatedAt,
+            job.repository,
+            job.pullRequestNumber,
+            job.headSha
+          ]
+        );
+        if (refreshed.rowCount === 0) {
+          throw new Error("Existing PR head job disappeared during identity refresh");
+        }
+      }
+      const result: AtomicEnqueueResult = inserted ? "accepted" : "duplicate-job";
 
       await client.query("COMMIT");
       transactionOpen = false;
