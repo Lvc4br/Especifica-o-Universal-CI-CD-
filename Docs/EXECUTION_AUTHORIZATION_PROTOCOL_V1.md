@@ -329,3 +329,16 @@ The first contract-only implementation slice is now present in `shared/contracts
 - Tests cover valid documents, malformed roots, raw executable/path injection attempts, environment-value injection, invalid digests, excessive limits, default-deny policy, elevated action rejection, untrusted/reusable/expired grants, and malformed receipts.
 
 This slice is contract validation only. It does not compute cryptographic request digests, issue or consume grants, evaluate a live policy, validate filesystem paths, launch processes, redact real process output, or create VS Code approval UI. Those are separate follow-up slices and remain unavailable until implemented and tested.
+
+## 16. Host digest and grant-store implementation slice (2026-11-29)
+
+The VS Code Extension Host now contains an initial implementation of the second delivery stage:
+
+- Deterministic canonical JSON serialization for JSON primitives, dense arrays and plain data objects. Object keys are sorted; array order and exact argument strings are preserved.
+- Canonicalization rejects cycles, sparse arrays, accessors, symbol keys, custom array properties, non-enumerable data properties, non-finite numbers and non-JSON objects.
+- SHA-256 request digest generation validates the complete `ExecutionRequest` first. The digest covers the complete request object, including workspace identity, Workflow Graph source digest and references, adapter/version/catalog digest, executable ID, structured arguments, working directory, environment key names, action classes, limits and policy revision.
+- An in-memory host-owned grant store issues short-lived (maximum five-minute), single-use grants only when given an explicit trusted-host approval confirmation bound to the exact request digest.
+- Grant consumption is synchronous and deletes the grant before returning it to the caller. Expired, replayed, malformed, or mismatched requests fail closed; a failed consume attempt burns the pending grant.
+- Tests cover canonical key ordering, argument ordering, digest sensitivity, malformed canonical values, explicit approval, tampering, workspace/adapter/policy/action changes, expiry, replay, elevated-action rejection and revocation.
+
+This is an authorization primitive, not a complete execution path. It does not yet display the approval UI, independently evaluate the effective host policy, resolve and pin an adapter at runtime, validate physical paths or symlink/junction boundaries, launch a process, enforce process/output limits, redact real process output, or create receipts. No new runner is enabled by this slice, and existing execution commands must not be treated as using this grant store. The implementation must pass local build and test validation before it is considered verified.
