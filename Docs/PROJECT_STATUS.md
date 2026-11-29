@@ -35,6 +35,7 @@ Todas as PRs abaixo permanecem draft/abertas e não foram mescladas; preservar a
 | #25 | Extension Development Host (F5) | #24 | Draft; Monorepo CI e VS Code Extension CI passaram no SHA `5f6afdbe` |
 | #44 | Estratégia comercial, licenciamento e fronteiras comerciais | `main` | Draft; documentação estratégica, sem alteração de licença |
 | #45 | Contratos compartilhados e separação UPS/Workflow Graph | #43 | Draft; renomeação de formatos, exemplos e contratos; Monorepo CI e VS Code Extension CI passaram no SHA `6bcdacb` |
+| #46 | Catálogo versionado de adaptadores e geração de projeções | #45 | Draft; 45 IDs, geração do schema/allowlist e teste de paridade; CI em validação |
 
 ## Marco em desenvolvimento — VS Code 0.9.0 (PR #23)
 
@@ -144,3 +145,14 @@ A PR #45 corrige a ambiguidade histórica de nomenclatura:
 - Os exemplos e schemas agora são separados. Não existe conversão implícita nem execução de `run.executable`.
 - CI da PR #45 passou no commit `6bcdacb1a85ba843c2fe94b56e9c8ba99a248cc0`: Monorepo CI run `46279112511` e VS Code Extension CI run `46279112496`. VSIX `universal-cicd-vscode-0.9.2`, artifact `15317103873`, SHA-256 `66faebf904a82d8a3693e3428c536955bf411f915a7de08966d11c4fad501ae1`. Testes manuais, Windows/macOS e auditoria de segurança continuam pendentes.
 - A PR #45 permanece draft e não foi mesclada. Nenhuma publicação no Marketplace ocorreu.
+
+
+## Catálogo de adaptadores — PR #46
+
+A PR #46 adiciona o catálogo versionado dos 45 IDs de adaptadores do UPS Adapter Pipeline 1.0. O catálogo é a fonte de verdade para IDs e metadados; um gerador atualiza o enum do JSON Schema e a allowlist PowerShell. O registry continua definindo os executáveis e argumentos reais.
+
+- Comandos de desenvolvimento: `npm run adapters:generate` e `npm run adapters:check`.
+- Teste de contratos executa o modo `--check`, comparando catálogo, schema, allowlist e registry.
+- A maturidade é explicitamente `not-universally-validated`; nenhum adaptador recebe garantia universal.
+- Execução local permanece dependente de aprovação e desabilitada por padrão.
+- PR #46 está draft e empilhada sobre #45; não mesclada.
