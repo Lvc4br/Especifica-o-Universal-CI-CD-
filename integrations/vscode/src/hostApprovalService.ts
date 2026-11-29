@@ -162,13 +162,22 @@ export function createHostApprovalService(dependencies: HostApprovalDependencies
       if (choice !== "approve") return { status: choice === "deny" ? "denied" : "cancelled" };
 
       // Re-read both policy and host context after the asynchronous user prompt.
-      const currentPolicy = dependencies.getPolicy();
+      let currentPolicy: ExecutionPolicy;
+      let requestStillMatches = false;
+      let policyStillMatches = false;
+      try {
+        currentPolicy = dependencies.getPolicy();
+        requestStillMatches = createExecutionRequestDigest(request) === digest &&
+          createExecutionRequestDigest(candidate.request) === digest;
+        policyStillMatches = canonicalizeExecutionValue(currentPolicy) === policyDigest;
+      } catch {
+        return { status: "blocked" };
+      }
       if (!policyAllows(request, currentPolicy) ||
           currentPolicy.revision !== policy.revision ||
-          canonicalizeExecutionValue(currentPolicy) !== policyDigest ||
-          !matchesContext(request, dependencies.getCurrentContext()) ||
-          createExecutionRequestDigest(request) !== digest ||
-          createExecutionRequestDigest(candidate.request) !== digest) {
+          !policyStillMatches ||
+          !requestStillMatches ||
+          !matchesContext(request, dependencies.getCurrentContext())) {
         return { status: "blocked" };
       }
 
