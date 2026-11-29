@@ -121,16 +121,16 @@ function validateCatalog(value: unknown, issues: PipelineConversionIssue[]): Ada
   return value as unknown as AdapterCatalogDocument;
 }
 
-function resolveAdapter(entry: AdapterCatalogEntry, projectFiles: ReadonlySet<string>): { tool: string; arguments: string[] } | undefined {
-  if (entry.tool !== undefined && entry.arguments !== undefined) return { tool: entry.tool, arguments: entry.arguments };
+function resolveAdapter(entry: AdapterCatalogEntry, projectFiles: ReadonlySet<string>): { tool: string; arguments: string[]; usedDefault: boolean } | undefined {
+  if (entry.tool !== undefined && entry.arguments !== undefined) return { tool: entry.tool, arguments: entry.arguments, usedDefault: false };
   let fallback: AdapterCatalogVariant | undefined;
   for (const variant of entry.variants ?? []) {
     if (variant.when.fileExists !== undefined && projectFiles.has(variant.when.fileExists.replace(/\\/g, "/"))) {
-      return { tool: variant.tool, arguments: variant.arguments };
+      return { tool: variant.tool, arguments: variant.arguments, usedDefault: false };
     }
     if (variant.when.default === true) fallback = variant;
   }
-  return fallback ? { tool: fallback.tool, arguments: fallback.arguments } : undefined;
+  return fallback ? { tool: fallback.tool, arguments: fallback.arguments, usedDefault: true } : undefined;
 }
 
 function matchesCommand(
@@ -390,6 +390,9 @@ export function convertUpsToWorkflowGraph(
     if (!adapter || !resolved) {
       addIssue(issues, "error", "CONVERSION_ADAPTER_UNRESOLVED", path + ".adapter", "Adapter could not be resolved from the supplied project evidence.");
       continue;
+    }
+    if (resolved.usedDefault) {
+      addIssue(issues, "warning", "CONVERSION_ADAPTER_FALLBACK", path + ".adapter", "No matching project marker was supplied; the catalog default variant was selected.");
     }
     const run: RecordValue = { executable: resolved.tool, args: [...resolved.arguments] };
     if (step.workingDirectory && step.workingDirectory !== ".") run.cwd = step.workingDirectory.replace(/\\/g, "/");
