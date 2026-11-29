@@ -14,7 +14,7 @@ import {
 type ApprovalChoice = "approve" | "deny" | undefined;
 type ApprovalStatus = "approved" | "denied" | "blocked" | "cancelled";
 
-interface HostContext {
+export interface HostContext {
   workspaceIdentityDigest: string;
   policyRevision: string;
   adapterId: string;
@@ -22,7 +22,7 @@ interface HostContext {
   catalogDigest: string;
 }
 
-interface HostConstructedCandidate {
+export interface HostConstructedCandidate {
   request: ExecutionRequest;
   adapterDisplayName: string;
   effectsKnown: boolean;
@@ -30,7 +30,7 @@ interface HostConstructedCandidate {
   mayRunProjectCode: boolean;
 }
 
-interface ApprovalPreview {
+export interface ApprovalPreview {
   adapter: string;
   adapterId: string;
   adapterVersion: string;
@@ -48,13 +48,14 @@ interface ApprovalPreview {
   warning: string;
 }
 
-interface HostApprovalDependencies {
+export interface HostApprovalDependencies {
+  grantStore?: HostApprovalGrantStore;
   getPolicy(): ExecutionPolicy;
   getCurrentContext(): HostContext | undefined;
   showModal(preview: ApprovalPreview): Promise<ApprovalChoice>;
 }
 
-interface ApprovalDecision {
+export interface ApprovalDecision {
   status: ApprovalStatus;
 }
 
@@ -104,11 +105,16 @@ function policyAllows(request: ExecutionRequest, policy: ExecutionPolicy): boole
  * This module intentionally exports no grant, grant ID, or issuer operation.
  * It never launches a process and must not be connected to a process runner.
  */
-export function createHostApprovalService(dependencies: HostApprovalDependencies): {
+export interface HostApprovalService {
+  requestApproval(candidate: HostConstructedCandidate): Promise<ApprovalDecision>;
+  revokePending(): void;
+}
+
+export function createHostApprovalService(dependencies: HostApprovalDependencies): HostApprovalService {
   requestApproval(candidate: HostConstructedCandidate): Promise<ApprovalDecision>;
   revokePending(): void;
 } {
-  const grants = new HostApprovalGrantStore();
+  const grants = dependencies.grantStore ?? new HostApprovalGrantStore();
 
   return {
     async requestApproval(candidate): Promise<ApprovalDecision> {
