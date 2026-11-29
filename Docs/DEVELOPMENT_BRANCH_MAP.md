@@ -83,3 +83,16 @@ A PR #46 está empilhada sobre a PR #45 e introduz `feat/adapter-catalog-v1`.
 - A PR não altera a política de aprovação nem executa comandos durante a análise.\n- CI verde no SHA `f1f4c542e8ea57396647d126b14d7397316ef209`: Monorepo `46279698178`, VS Code Extension `46279698207`; VSIX artifact `15317242304`.
 
 Não mesclar #46 antes da revisão e validação da #45; preservar a dependência da cadeia. A validação automatizada desta PR passou, mas testes manuais e revisão do diff ainda são necessários.
+
+
+## Project Passport — PR #47
+
+A PR #47 está empilhada sobre #46 e implementa a primeira versão local do Project Passport.
+
+- Contrato versionado e validador em `shared/contracts`.
+- Persistência no `workspaceState` local do VS Code, sem alterar arquivos do projeto.
+- Fingerprint SHA-256 do caminho canônico sem persistir o caminho original.
+- Armazena metadados técnicos e histórico limitado; não armazena conteúdo-fonte nem comandos de scripts.
+- Comando de leitura do Passport com validação antes de exibir os dados.
+
+A PR não implementa exportação, backend, login, banco, cloud ou sincronização. Não mesclar antes da revisão e validação das PRs #45 e #46.
