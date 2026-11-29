@@ -8,7 +8,7 @@ param(
     [string]$ProjectPath = ".",
     [string]$ReportPath,
     [string]$UpsPath = ".cicd/pipeline.ups.json",
-    [ValidatePattern('^[a-fA-F0-9]{64}
+    [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$ExpectedUpsSha256,
     [ValidateSet("html","markdown")][string]$ReportFormat = "html"
 )
 Set-StrictMode -Version Latest
@@ -211,9 +211,7 @@ try {
 } catch {
     Write-CicdLog -Level ERROR -Message "Falha ao executar '$Command': $($_.Exception.Message)"
     exit 1
-})][string]$ExpectedUpsSha256,
-    [ValidateSet("html","markdown")][string]$ReportFormat = "html"
-)
+}
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 $script:ToolRoot = $PSScriptRoot
