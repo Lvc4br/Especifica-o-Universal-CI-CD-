@@ -3,7 +3,7 @@ import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, writeFi
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { EngineCommand, runEngineCommand } from "./engineClient";
 import { DashboardProvider } from "./dashboard";
-import { openDashboardPanel } from "./webviewDashboard";
+import { DashboardWebviewViewProvider, openDashboardPanel } from "./webviewDashboard";
 import { normalizePlanSnapshot } from "./planSnapshot";
 import { analyzePipelineIntelligence, generateUpsExecutionPlan, validateUpsPipeline } from "@universal-cicd/contracts";
 import { formatUpsAnalysis } from "./upsInspector";
@@ -19,6 +19,7 @@ const output = vscode.window.createOutputChannel("Universal CI/CD");
 const MAX_DISPLAY_CHARS = 1_000_000;
 let dashboard: DashboardProvider | undefined;
 let dashboardPanel: vscode.WebviewPanel | undefined;
+let dashboardView: DashboardWebviewViewProvider | undefined;
 let latestNativePlan: NativeWorkspacePlan | undefined;
 
 interface EngineLocation {
@@ -798,11 +799,31 @@ export function activate(context: vscode.ExtensionContext): void {
 
   registerNativePlanningCommand(context, plan => {
     latestNativePlan = plan;
+    dashboardView?.postNativePlan(plan);
     void dashboardPanel?.webview.postMessage({ type: "native-plan", nativePlan: plan });
   });
 
   dashboard = new DashboardProvider();
   context.subscriptions.push(dashboard);
+  dashboardView = new DashboardWebviewViewProvider(context, () => {
+    const workspace = vscode.workspace.workspaceFolders?.[0];
+    const engine = resolveEngine();
+    const configuredPath = vscode.workspace.getConfiguration("universalCicd").get<string>("enginePath", "").trim();
+    return {
+      workspaceName: workspace?.name ?? "",
+      workspacePath: workspace?.uri.fsPath ?? "",
+      engineFound: Boolean(engine),
+      enginePath: engine?.scriptPath ?? configuredPath,
+      plan: readLatestPlan(workspace?.uri.fsPath),
+      nativePlan: latestNativePlan,
+      onboardingCompleted: context.globalState.get<boolean>("universalCicd.onboardingCompleted", false)
+    };
+  });
+  context.subscriptions.push(
+    vscode.window.registerWebviewViewProvider("universalCicd.overview", dashboardView, {
+      webviewOptions: { retainContextWhenHidden: true }
+    })
+  );
   // Keep the Explorer entry for users who prefer the workspace sidebar,
   // and expose the same live tree in a dedicated Activity Bar container.
   context.subscriptions.push(
@@ -817,9 +838,9 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   context.subscriptions.push(
-    vscode.workspace.onDidChangeWorkspaceFolders(() => dashboard?.refresh()),
+    vscode.workspace.onDidChangeWorkspaceFolders(() => { dashboard?.refresh(); dashboardView?.refresh(); }),
     vscode.workspace.onDidChangeConfiguration(event => {
-      if (event.affectsConfiguration("universalCicd.enginePath")) dashboard?.refresh();
+      if (event.affectsConfiguration("universalCicd.enginePath")) { dashboard?.refresh(); dashboardView?.refresh(); }
     })
   );
 
@@ -863,7 +884,8 @@ export function activate(context: vscode.ExtensionContext): void {
           engineFound: Boolean(engine),
           enginePath: engine?.scriptPath ?? configuredPath,
           plan: readLatestPlan(workspace?.uri.fsPath),
-          nativePlan: latestNativePlan
+          nativePlan: latestNativePlan,
+          onboardingCompleted: context.globalState.get<boolean>("universalCicd.onboardingCompleted", false)
         };
       });
       context.subscriptions.push(dashboardPanel);
@@ -880,7 +902,8 @@ export function activate(context: vscode.ExtensionContext): void {
     ["universalCicd.run", () => executeWithApproval("run")],
     ["universalCicd.runWorkspaces", () => executeWithApproval("run-workspaces")],
     ["universalCicd.refreshDashboard", () => dashboard?.refresh()],
-    ["universalCicd.openOutput", () => output.show(true)]
+    ["universalCicd.openOutput", () => output.show(true)],
+    ["universalCicd.showTutorial", () => dashboardView?.showTutorial()]
   ];
 
   for (const [id, callback] of commands) {
