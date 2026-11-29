@@ -1,59 +1,25 @@
-# Universal Pipeline Specification (UPS) v1
+# UPS Adapter Pipeline 1.0
 
-Status: **Draft contract**. Not yet wired to the engine or remote orchestrator.
-
-## Goals
-- Platform-neutral, machine-readable pipeline representation.
-- Explicit dependency graph and execution requirements.
-- Commands expressed as executable + argument array (never shell-concatenated).
-- Capability-based runner selection.
-- Human-readable plan before execution; approval policy remains outside this schema.
-- Portable subset with provider-specific capabilities clearly marked.
+Status: **Draft contract**. This is the canonical format consumed by the existing PowerShell engine.
 
 ## Format
-The JSON Schema lives at `shared/contracts/universal-pipeline.schema.json`.
 
-Top-level fields:
-- `version`: currently `1`.
-- `name`, optional `description`.
-- `trigger`: descriptive trigger declarations (provider adapter interpretation).
-- `jobs`: map of job IDs to jobs.
+JSON Schema: `Schemas/ups.schema.json`.
 
-Job fields:
-- `needs`: dependency job IDs.
-- `runsOn`: required runner capability labels.
-- `timeoutSeconds`: upper bound.
-- `steps`: ordered steps.
-- `continueOnError`: explicit non-blocking behavior.
+Required root fields:
+- `schemaVersion`: `"1.0"`.
+- `kind`: `"universal-pipeline"`.
+- `project.name`: project name.
+- `steps`: ordered adapter steps.
 
-Step fields:
-- `id`, optional `name`.
-- `run.executable`: executable name/path.
-- `run.args`: argument list, each element separate; no shell expansion.
-- `run.cwd`: optional working directory.
-- `run.env`: environment overrides.
-- `timeoutSeconds`, `continueOnError`.
+Each step requires `id`, `name` and `adapter`. The adapter must be present in the PowerShell engine allowlist in `Modules/Engine/Ups.ps1`. Optional properties include `enabled`, `dependsOn`, `workingDirectory` and `timeoutSeconds`.
 
-## Safety invariants
-1. Providers must validate the document and reject unknown fields.
-2. Do not interpolate executable/arguments into a shell command string.
-3. Resolve executable and working-directory policy before execution.
-4. Environment overrides must be allowlisted or policy-reviewed; secrets are not stored in pipeline documents.
-5. Approval, secret injection, network access, sandboxing and deployment permissions are external policy decisions.
-6. Pipeline specification alone is **not** a sandbox or trust boundary.
-7. Never execute untrusted pull-request code in the app/webhook process.
-8. Provider adapters must report unsupported semantics rather than silently ignore them.
+## Execution model
 
-## Dependency graph
-- Job IDs are keys in `jobs`.
-- `needs` forms a DAG; cycles and unknown dependencies must be rejected by validators.
-- Execution order and parallelism are provider/engine decisions, respecting dependencies.
+The engine validates the document, resolves each adapter through its allowlist, checks dependencies and project-relative working directories, then executes supported adapter operations through the existing engine process controls. Approval and the engine's existing safeguards still apply.
 
-## Compatibility
-The schema defines a portable subset. Providers may advertise capabilities; they must disclose unsupported features. A provider-specific extension mechanism is intentionally deferred pending design review.
+## Compatibility boundary
 
-## Example
-See `Docs/examples/ups-python.json`.
+This format is **not** Universal Workflow Graph 1. It does not accept `version/name/jobs/run.executable`. The two schemas, validators and execution paths remain separate. No implicit conversion is performed.
 
-## Status
-Schema and illustrative fixture are committed as a first contract. Runtime validation, DAG validator, converters and engine integration remain subsequent work.
+Use `Docs/WORKFLOW_GRAPH_V1.md` for the separate graph-analysis format.
