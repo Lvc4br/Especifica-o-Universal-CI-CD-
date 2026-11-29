@@ -42,7 +42,7 @@ export interface ExecutionApprovalBrokerOptions {
 export type ExecutionApprovalResult =
   | { status: "approved"; grant: ApprovalGrant }
   | { status: "denied" }
-  | { status: "not-required" };
+  | { status: "not-required"; grant: ApprovalGrant };
 
 export interface GrantConsumptionResult {
   authorized: boolean;
@@ -103,10 +103,10 @@ export class ExecutionApprovalBroker {
     const requiresApproval = request.action.some(action =>
       policy.requireApprovalFor.includes(action) || action === "tool-execution"
     );
-    if (!requiresApproval) return { status: "not-required" };
-
-    const approved = await this.options.prompt(toApprovalSummary(request));
-    if (!approved) return { status: "denied" };
+    if (requiresApproval) {
+      const approved = await this.options.prompt(toApprovalSummary(request));
+      if (!approved) return { status: "denied" };
+    }
 
     const now = this.now();
     if (!(now instanceof Date) || !Number.isFinite(now.getTime())) {
@@ -132,7 +132,9 @@ export class ExecutionApprovalBroker {
         validation.issues.map(issue => issue.code).join(", "));
     }
     this.store.save(grant);
-    return { status: "approved", grant };
+    return requiresApproval
+      ? { status: "approved", grant }
+      : { status: "not-required", grant };
   }
 
   /**
