@@ -73,7 +73,7 @@ test("runs trusted executable without shell and returns a bounded redacted recei
     request.limits.maxStdoutBytes = 12;
     const grant = issueGrant(f.grantStore, request);
     const runner = new TrustedProcessRunner(f.dependencies);
-    const receipt = await runner.run({ request, grantId: grant.grantId, policy: makePolicy() });
+    const receipt = await runner.run({ request, policy: makePolicy() });
     assert.equal(receipt.outcome, "succeeded");
     assert.equal(receipt.exitCode, 0);
     assert.equal(receipt.stdout.bytes, 18);
@@ -92,7 +92,7 @@ test("passes shell metacharacters as a literal argument, never through a shell",
     const request = makeRequest(f.root, ["-e", "process.stdout.write(process.argv[1])", literal]);
     const grant = issueGrant(f.grantStore, request);
     const runner = new TrustedProcessRunner(f.dependencies);
-    const receipt = await runner.run({ request, grantId: grant.grantId, policy: makePolicy() });
+    const receipt = await runner.run({ request, policy: makePolicy() });
     assert.equal(receipt.outcome, "succeeded");
     assert.equal(receipt.stdout.redactedPreview, literal);
   } finally { await f.cleanup(); }
@@ -111,10 +111,10 @@ test("rejects missing or already consumed grants before spawning", async () => {
       }
     });
     const request = makeRequest(f.root);
-    await assert.rejects(() => runner.run({ request, grantId: "missing", policy: makePolicy() }), /approval is missing/);
+    await assert.rejects(() => runner.run({ request, policy: makePolicy() }), /approval is missing/);
     assert.equal(spawnCalls, 0);
     const grant = issueGrant(f.grantStore, request);
-    const input = { request, grantId: grant.grantId, policy: makePolicy() };
+    const input = { request, policy: makePolicy() };
     await runner.run(input);
     await assert.rejects(() => runner.run(input), /approval is missing/);
     assert.equal(spawnCalls, 1);
@@ -129,7 +129,7 @@ test("rejects elevated or stale policy before consuming the grant", async () => 
     const grant = issueGrant(f.grantStore, request);
     const runner = new TrustedProcessRunner(f.dependencies);
     await assert.rejects(() => runner.run({
-      request, grantId: grant.grantId,
+      request,
       policy: makePolicy({ allowNetwork: true })
     }), /blocked by host policy/);
     assert.equal(f.grantStore.pendingCount, 1);
@@ -146,7 +146,7 @@ test("rejects physical workspace escapes and relative executable paths", async (
     const grant = issueGrant(f.grantStore, request);
     const runner = new TrustedProcessRunner(f.dependencies);
     await assert.rejects(() => runner.run({
-      request, grantId: grant.grantId, policy: makePolicy()
+      request, policy: makePolicy()
     }), /outside the physical workspace/);
     assert.equal(f.grantStore.pendingCount, 1);
 
@@ -157,7 +157,7 @@ test("rejects physical workspace escapes and relative executable paths", async (
       resolveExecutable: async () => "node"
     });
     await assert.rejects(() => badExecutable.run({
-      request: validRequest, grantId: validGrant.grantId, policy: makePolicy()
+      request: validRequest, policy: makePolicy()
     }), /absolute path/);
   } finally {
     await f.cleanup();
@@ -176,7 +176,7 @@ test("kills a timed-out child and records timed-out outcome", async () => {
       ...f.dependencies,
       terminateProcessTree: async child => { child.kill("SIGKILL"); }
     });
-    const receipt = await runner.run({ request, grantId: grant.grantId, policy: makePolicy() });
+    const receipt = await runner.run({ request, policy: makePolicy() });
     assert.equal(receipt.outcome, "timed-out");
   } finally { await f.cleanup(); }
 });
@@ -192,7 +192,7 @@ test("does not inherit ambient environment and rejects extra environment values"
       resolveEnvironment: async () => ({ PATH: "/attacker/path" })
     });
     await assert.rejects(() => runner.run({
-      request, grantId: grant.grantId, policy: makePolicy()
+      request, policy: makePolicy()
     }), /environment resolver/);
     assert.equal(f.grantStore.pendingCount, 1);
   } finally { await f.cleanup(); }
@@ -205,12 +205,12 @@ test("serializes runs per runner instance", async () => {
     const request = makeRequest(f.root, ["-e", "setTimeout(() => process.stdout.write('done'), 250)"]);
     const grant = issueGrant(f.grantStore, request);
     const runner = new TrustedProcessRunner(f.dependencies);
-    const first = runner.run({ request, grantId: grant.grantId, policy: makePolicy() });
+    const first = runner.run({ request, policy: makePolicy() });
     await new Promise(resolve => setTimeout(resolve, 50));
     const secondRequest = makeRequest(f.root);
     const secondGrant = issueGrant(f.grantStore, secondRequest);
     await assert.rejects(() => runner.run({
-      request: secondRequest, grantId: secondGrant.grantId, policy: makePolicy()
+      request: secondRequest, policy: makePolicy()
     }), /already running/);
     await first;
   } finally { await f.cleanup(); }
@@ -229,7 +229,7 @@ test("rejects secret-like environment keys even when accidentally allowlisted", 
       resolveEnvironment: async () => ({ CI_TOKEN: "must-not-enter-child" })
     });
     await assert.rejects(() => runner.run({
-      request, grantId: grant.grantId, policy
+      request, policy
     }), /environment resolver/);
     assert.equal(f.grantStore.pendingCount, 1);
   } finally { await f.cleanup(); }
