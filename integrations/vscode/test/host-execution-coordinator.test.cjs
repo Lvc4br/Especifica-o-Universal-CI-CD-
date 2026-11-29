@@ -62,13 +62,14 @@ async function fixture(choice = "approve") {
     runner,
     getPolicy: () => currentPolicy,
     getCurrentContext: () => context,
-    resolveAdapter: id => id === "test-step" ? ({
+    resolveAdapter: step => step.id === "test-step" ? ({
       id: "node-test", version: "1.0.0", catalogDigest: digest,
-      executableId: "node-runtime", displayName: "Node test adapter",
+      displayName: "Node test adapter",
       effectsKnown: true, knownSideEffects: ["Runs a host-built Node test command"],
       mayRunProjectCode: true,
       async buildInvocation() {
         return {
+          executableId: "node-runtime",
           args: ["-e", "process.stdout.write('coordinated')"],
           workingDirectory: root,
           environmentKeys: []
@@ -141,10 +142,10 @@ test("runner preflight failure revokes the approved but unconsumed grant", async
       }),
       resolveAdapter: () => ({
         id: "node-test", version: "1.0.0", catalogDigest: digest,
-        executableId: "node-runtime", displayName: "Node",
+        displayName: "Node",
         effectsKnown: true, knownSideEffects: [], mayRunProjectCode: false,
         async buildInvocation() {
-          return { args: ["-e", "process.exit(0)"], workingDirectory: f.root, environmentKeys: [] };
+          return { executableId: "node-runtime", args: ["-e", "process.exit(0)"], workingDirectory: f.root, environmentKeys: [] };
         }
       }),
       showModal: async () => "approve"
@@ -183,9 +184,9 @@ test("blocked context or stale policy prevents the approval prompt", async () =>
       }),
       resolveAdapter: () => ({
         id: "node-test", version: "1.0.0", catalogDigest: digest,
-        executableId: "node-runtime", displayName: "Node",
+        displayName: "Node",
         effectsKnown: true, knownSideEffects: [], mayRunProjectCode: false,
-        async buildInvocation() { return { args: [], workingDirectory: f.root, environmentKeys: [] }; }
+        async buildInvocation() { return { executableId: "node-runtime", args: [], workingDirectory: f.root, environmentKeys: [] }; }
       }),
       showModal: async () => { prompted = true; return "approve"; }
     });

@@ -5,7 +5,7 @@ Status: **implemented as a host-only composition layer; not registered as a VS C
 ## Flow
 
 1. The host snapshots and validates the untrusted Workflow Graph.
-2. It resolves exactly one selected step through a trusted adapter resolver.
+2. It resolves exactly one selected step through the packaged trusted adapter catalog, matching exact executable/argument pairs and rejecting ambiguity.
 3. The adapter supplies its executable ID, immutable version/catalog digest, argument construction, working directory, environment key names, and side-effect metadata.
 4. The builder creates a canonical, digest-bound ExecutionRequest.
 5. The approval service revalidates policy and workspace/catalog context, displays an exact preview, and asks the user.
@@ -28,7 +28,7 @@ The coordinator is not wired to existing `run` commands, webviews, the PowerShel
 
 ## Remaining launch controls
 
-- A production adapter catalog loader must verify catalog digest and immutable versions.
+- The packaged adapter catalog loader verifies schema, unique IDs, safe variant markers, exact command/argument mappings, and a SHA-256 digest. The host must still resolve executable IDs through an explicit trusted binary map.
 - The approval UI must be manually reviewed in the VS Code Extension Development Host.
 - The executable resolver must map IDs only to trusted, absolute binaries.
 - Environment providers must expose only non-secret allowlisted keys.

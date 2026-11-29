@@ -10,13 +10,13 @@ import {
 } from "@universal-cicd/contracts";
 import { canonicalizeExecutionValue } from "./executionAuthorization.js";
 
-interface WorkflowStep {
+export interface TrustedWorkflowStep {
   id: string;
   timeoutSeconds?: number;
   run: Record<string, unknown>;
 }
 interface WorkflowJob {
-  steps: WorkflowStep[];
+  steps: TrustedWorkflowStep[];
   timeoutSeconds?: number;
 }
 interface WorkflowGraph {
@@ -25,6 +25,7 @@ interface WorkflowGraph {
   jobs: Record<string, WorkflowJob>;
 }
 export interface TrustedAdapterInvocation {
+  executableId: string;
   args: string[];
   workingDirectory: string;
   environmentKeys: string[];
@@ -33,13 +34,12 @@ export interface TrustedExecutionAdapter {
   readonly id: string;
   readonly version: string;
   readonly catalogDigest: string;
-  readonly executableId: string;
   readonly displayName: string;
   readonly effectsKnown: boolean;
   readonly knownSideEffects: readonly string[];
   readonly mayRunProjectCode: boolean;
   /** Host-owned adapter code builds argv; graph run.executable/args/env are never forwarded. */
-  buildInvocation(step: Readonly<WorkflowStep>, workspaceRoot: string): Promise<TrustedAdapterInvocation>;
+  buildInvocation(step: Readonly<TrustedWorkflowStep>, workspaceRoot: string): Promise<TrustedAdapterInvocation>;
 }
 export interface TrustedExecutionRequestBuilderInput {
   graph: unknown;
@@ -50,7 +50,7 @@ export interface TrustedExecutionRequestBuilderInput {
   workspaceIdentityDigest: string;
   policy: ExecutionPolicy;
   policyRevision: string;
-  resolveAdapter(stepId: string): TrustedExecutionAdapter | undefined;
+  resolveAdapter(step: Readonly<TrustedWorkflowStep>, workspaceRoot: string): Promise<TrustedExecutionAdapter | undefined> | TrustedExecutionAdapter | undefined;
   now?: () => Date;
 }
 export interface TrustedExecutionRequestBuildResult {
@@ -107,15 +107,16 @@ export async function buildTrustedExecutionRequest(
     throw new Error("The selected step ID must resolve to exactly one step in the entire graph and selected job.");
   }
   const step = allMatches[0].step;
-  const adapter = input.resolveAdapter(step.id);
-  if (!adapter) throw new Error("No enabled trusted catalog adapter resolves the selected step.");
+  const workspaceRoot = await realpath(input.workspaceRoot);
+  if (!(await stat(workspaceRoot)).isDirectory()) throw new TypeError("Workspace root must be a directory.");
+  const adapter = await input.resolveAdapter(step, workspaceRoot);
+  if (!adapter) throw new Error("No unique enabled trusted catalog adapter resolves the selected step.");
   if (!policySnapshot.allowedAdapterIds.includes(adapter.id)) {
     throw new Error("The resolved adapter is not allowed by host policy.");
   }
   if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(adapter.id) ||
       !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(adapter.version) ||
       !/^[a-f0-9]{64}$/i.test(adapter.catalogDigest) ||
-      !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(adapter.executableId) ||
       typeof adapter.displayName !== "string" || !adapter.displayName.trim() || adapter.displayName.length > 120 ||
       typeof adapter.effectsKnown !== "boolean" ||
       !Array.isArray(adapter.knownSideEffects) || adapter.knownSideEffects.length > 20 ||
@@ -124,10 +125,10 @@ export async function buildTrustedExecutionRequest(
     throw new TypeError("Trusted adapter metadata is malformed.");
   }
 
-  const workspaceRoot = await realpath(input.workspaceRoot);
-  if (!(await stat(workspaceRoot)).isDirectory()) throw new TypeError("Workspace root must be a directory.");
   const invocation = await adapter.buildInvocation(step, workspaceRoot);
-  if (!invocation || !Array.isArray(invocation.args) ||
+  if (!invocation || typeof invocation.executableId !== "string" ||
+      !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(invocation.executableId) ||
+      !Array.isArray(invocation.args) ||
       !invocation.args.every(arg => typeof arg === "string" && arg.length <= 4096 && !/[\u0000]/.test(arg)) ||
       invocation.args.length > 256 ||
       !Array.isArray(invocation.environmentKeys) ||
@@ -171,7 +172,7 @@ export async function buildTrustedExecutionRequest(
       catalogDigest: adapter.catalogDigest.toLowerCase()
     },
     invocation: {
-      executableId: adapter.executableId,
+      executableId: invocation.executableId,
       args: [...invocation.args],
       workingDirectory,
       environmentKeys: [...invocation.environmentKeys]
