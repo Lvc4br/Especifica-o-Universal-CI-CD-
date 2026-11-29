@@ -206,10 +206,14 @@ export function parseTrustedAdapterCatalog(raw: string): TrustedAdapterCatalog {
         const selected = await selectCommand(adapter, workspaceRoot);
         if (selected && stepMatches(step, selected.tool, selected.args)) matches.push(adapter);
       }
+      let selectedAdapter = matches[0];
       if (matches.length > 1) {
-        throw new Error("Workflow step matches multiple trusted catalog adapters; refusing ambiguous resolution.");
+        const explicitIdMatch = matches.filter(adapter => adapter.id === step.id);
+        if (explicitIdMatch.length !== 1) {
+          throw new Error("Workflow step matches multiple trusted catalog adapters; set its step ID to one exact catalog adapter ID or make the command unique.");
+        }
+        selectedAdapter = explicitIdMatch[0];
       }
-      const selectedAdapter = matches[0];
       if (!selectedAdapter) return undefined;
 
       const sideEffects = [
