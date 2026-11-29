@@ -96,19 +96,19 @@ export class CheckRunPublisher {
         ? "running"
         : "terminal";
 
-    const authorized = await this.authorizer.canPublish({
-      job,
-      intent,
-      ...(input.workerId ? { workerId: input.workerId } : {}),
-      ...(input.leaseGeneration !== undefined
-        ? { leaseGeneration: input.leaseGeneration }
-        : {}),
-      now: input.now
-    });
-    if (!authorized) throw new Error("Check Run publication is not authorized");
-
     const key = [job.repository.toLowerCase(), job.pullRequestNumber, job.headSha.toLowerCase()].join(":");
     return this.store.withPublicationLock(key, async () => {
+      // Re-check durable lease/authorization after acquiring the cross-process lock.
+      const authorized = await this.authorizer.canPublish({
+        job,
+        intent,
+        ...(input.workerId ? { workerId: input.workerId } : {}),
+        ...(input.leaseGeneration !== undefined
+          ? { leaseGeneration: input.leaseGeneration }
+          : {}),
+        now: input.now
+      });
+      if (!authorized) throw new Error("Check Run publication is not authorized");
       const correlation = buildPendingCheckRunPayload({
         headSha: job.headSha,
         installationId: input.installationId,
