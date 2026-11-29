@@ -13,7 +13,7 @@ import {
 } from "./executionAuthorization.js";
 import { createHostExecutionCoordinator } from "./hostExecutionCoordinator.js";
 import { loadTrustedAdapterCatalog } from "./trustedAdapterCatalog.js";
-import { TrustedExecutableResolver } from "./trustedExecutableResolver.js";
+import { TrustedExecutableResolver, type TrustedExecutablePathMap } from "./trustedExecutableResolver.js";
 import { TrustedProcessRunner } from "./trustedProcessRunner.js";
 
 const MAX_GRAPH_BYTES = 1_000_000;
@@ -152,7 +152,7 @@ export function registerTrustedExecutionCommand(
         throw new Error("Configure trustedEnvironmentKeys como uma lista global de nomes de variáveis.");
       }
       const environmentKeysSnapshot = canonicalizeExecutionValue(configuredEnvironmentKeys);
-      const executableResolver = new TrustedExecutableResolver(executablePaths as Record<string, string>);
+      const executableResolver = new TrustedExecutableResolver(executablePaths as TrustedExecutablePathMap);
       const { graph, workspaceRoot } = await readWorkspaceGraph(workspace);
       const workflow = graph as {
         jobs: Record<string, { name?: string; steps: Array<{ id: string; name?: string; run: Record<string, unknown> }> }>;
