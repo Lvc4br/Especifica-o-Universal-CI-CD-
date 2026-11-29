@@ -27,7 +27,7 @@ function readLatestPlan(workspacePath: string | undefined) {
     const workspaceRoot = realpathSync(workspacePath);
     const candidate = join(workspaceRoot, ".cicd", "plans", "latest-plan.json");
     const resolved = realpathSync(candidate);
-      const relativePath = relative(workspaceRoot, resolve(uri.fsPath)).split(sep).join("/");
+      const relativePath = relative(workspaceRoot, resolve(uri.fsPath)).replace(/\\/g, "/");
       if (relativePath === ".." || relativePath.startsWith("../") || isAbsolute(relativePath)) continue;
     const info = lstatSync(candidate);
       if (relativePath.split("/").pop()?.toLowerCase() === "package.json") {
