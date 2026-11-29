@@ -1,0 +1,457 @@
+import { spawn } from "node:child_process";
+import { promises as fs } from "node:fs";
+import { isAbsolute, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  validateExecutionRequest,
+  type ExecutionReceipt,
+  type ExecutionRequest
+} from "@universal-cicd/contracts";
+import { digestExecutionRequest } from "./executionApproval";
+import type {
+  IsolatedExecutionProvider,
+  IsolatedExecutionProviderCapabilities
+} from "./executionCoordinator";
+
+export interface DockerAdapterRuntime {
+  version: string;
+  /** Absolute executable path inside the pinned runtime image. */
+  entrypoint: string;
+}
+
+export interface DockerSandboxCommandOptions {
+  timeoutMs: number;
+  maxStdoutBytes: number;
+  maxStderrBytes: number;
+  capturePreviewBytes?: number;
+}
+
+export interface DockerSandboxCommandResult {
+  exitCode: number | null;
+  stdoutBytes: number;
+  stderrBytes: number;
+  stdoutPreview: string;
+  stderrPreview: string;
+  timedOut: boolean;
+  stdoutLimitExceeded: boolean;
+  stderrLimitExceeded: boolean;
+}
+
+export interface DockerSandboxCommandRunner {
+  run(
+    executable: string,
+    args: readonly string[],
+    options: DockerSandboxCommandOptions
+  ): Promise<DockerSandboxCommandResult>;
+}
+
+export interface DockerSandboxProviderOptions {
+  dockerExecutable?: string;
+  /** Must be a locally available image reference pinned by sha256 digest. */
+  runtimeImage: string;
+  adapters: Readonly<Record<string, DockerAdapterRuntime>>;
+  appVersion: string;
+  createReceiptId: () => string;
+  now?: () => Date;
+  runner?: DockerSandboxCommandRunner;
+  memoryBytes?: number;
+  cpuCount?: number;
+  tmpfsBytes?: number;
+  maxProcesses?: number;
+}
+
+/**
+ * Executes a trusted catalog adapter in a disposable, networkless Docker
+ * container. The repository workspace is mounted read-only; scratch writes
+ * are confined to a small tmpfs. No user environment values or secrets are
+ * passed to the container.
+ */
+export class DockerSandboxProvider implements IsolatedExecutionProvider {
+  readonly capabilities: IsolatedExecutionProviderCapabilities;
+  private readonly dockerExecutable: string;
+  private readonly runtimeImage: string;
+  private readonly memoryBytes: number;
+  private readonly cpuCount: number;
+  private readonly tmpfsBytes: number;
+  private readonly maxProcesses: number;
+  private readonly now: () => Date;
+  private readonly runner: DockerSandboxCommandRunner;
+
+  constructor(private readonly options: DockerSandboxProviderOptions) {
+    this.dockerExecutable = options.dockerExecutable ?? "docker";
+    this.runtimeImage = options.runtimeImage;
+    this.memoryBytes = options.memoryBytes ?? 512 * 1024 * 1024;
+    this.cpuCount = options.cpuCount ?? 1;
+    this.tmpfsBytes = options.tmpfsBytes ?? 64 * 1024 * 1024;
+    this.maxProcesses = options.maxProcesses ?? 32;
+    this.now = options.now ?? (() => new Date());
+    this.runner = options.runner ?? new NodeDockerSandboxCommandRunner();
+
+    if (!this.dockerExecutable.trim() || /[\r\n\0]/.test(this.dockerExecutable)) {
+      throw new TypeError("dockerExecutable is invalid");
+    }
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:/-]+@sha256:[a-f0-9]{64}$/i.test(this.runtimeImage)) {
+      throw new TypeError("runtimeImage must be pinned by a sha256 digest");
+    }
+    if (!Number.isSafeInteger(this.memoryBytes) ||
+        this.memoryBytes < 64 * 1024 * 1024 || this.memoryBytes > 8 * 1024 * 1024 * 1024) {
+      throw new TypeError("memoryBytes must be between 64 MiB and 8 GiB");
+    }
+    if (!Number.isFinite(this.cpuCount) || this.cpuCount < 0.1 || this.cpuCount > 8) {
+      throw new TypeError("cpuCount must be between 0.1 and 8");
+    }
+    if (!Number.isSafeInteger(this.tmpfsBytes) ||
+        this.tmpfsBytes < 1024 * 1024 || this.tmpfsBytes > 1024 * 1024 * 1024) {
+      throw new TypeError("tmpfsBytes must be between 1 MiB and 1 GiB");
+    }
+    if (!Number.isSafeInteger(this.maxProcesses) || this.maxProcesses < 1 || this.maxProcesses > 32) {
+      throw new TypeError("maxProcesses must be between 1 and 32");
+    }
+    if (typeof options.createReceiptId !== "function" ||
+        typeof options.appVersion !== "string" || !options.appVersion.trim()) {
+      throw new TypeError("appVersion and receipt ID factory are required");
+    }
+
+    this.capabilities = Object.freeze({
+      isolation: "ephemeral",
+      workspaceAccess: "read-only",
+      networkAccess: "disabled",
+      secretAccess: "disabled",
+      hostFilesystemAccess: "disabled",
+      timeoutEnforced: true,
+      outputCapsEnforced: true,
+      cleanupGuaranteed: true,
+      maxProcesses: this.maxProcesses
+    });
+  }
+
+  async execute(input: {
+    request: ExecutionRequest;
+    grantId: string;
+  }): Promise<ExecutionReceipt> {
+    const request = input.request;
+    const validation = validateExecutionRequest(request);
+    if (!validation.valid) {
+      throw new TypeError("Docker provider received an invalid execution request");
+    }
+    if (!input.grantId || input.grantId.trim() !== input.grantId) {
+      throw new TypeError("grantId is required");
+    }
+    if (request.limits.maxProcesses > this.maxProcesses) {
+      throw new Error("Request process limit exceeds Docker provider capability");
+    }
+
+    const adapter = Object.prototype.hasOwnProperty.call(this.options.adapters, request.adapter.id)
+      ? this.options.adapters[request.adapter.id]
+      : undefined;
+    if (!adapter || adapter.version !== request.adapter.version) {
+      throw new Error("Adapter is not registered in the trusted Docker runtime catalog");
+    }
+    if (request.invocation.executableId !== request.adapter.id) {
+      throw new Error("Execution identity does not match the trusted adapter ID");
+    }
+    if (!isSafeContainerEntrypoint(adapter.entrypoint)) {
+      throw new Error("Trusted adapter entrypoint is invalid");
+    }
+
+    const { workspaceRoot, containerWorkingDirectory } =
+      await resolveWorkspacePaths(request);
+    if (workspaceRoot.includes(",") || /[\r\n\0]/.test(workspaceRoot)) {
+      throw new Error("Workspace path cannot be represented safely in Docker mount syntax");
+    }
+
+    const requestDigest = digestExecutionRequest(request);
+    const containerName = "uci-" + requestDigest.slice(0, 24);
+    const dockerArgs = buildDockerRunArgs({
+      containerName,
+      workspaceRoot,
+      containerWorkingDirectory,
+      runtimeImage: this.runtimeImage,
+      entrypoint: adapter.entrypoint,
+      args: request.invocation.args,
+      memoryBytes: this.memoryBytes,
+      cpuCount: this.cpuCount,
+      tmpfsBytes: this.tmpfsBytes,
+      maxProcesses: request.limits.maxProcesses
+    });
+
+    const startedAt = this.readClock().toISOString();
+    let result: DockerSandboxCommandResult | undefined;
+    let executionError: unknown;
+    try {
+      result = await this.runner.run(this.dockerExecutable, dockerArgs, {
+        timeoutMs: request.limits.timeoutMs,
+        maxStdoutBytes: request.limits.maxStdoutBytes,
+        maxStderrBytes: request.limits.maxStderrBytes
+      });
+    } catch (error) {
+      executionError = error;
+    }
+    const completedAt = this.readClock().toISOString();
+
+    try {
+      await this.cleanupContainer(containerName);
+    } catch (cleanupError) {
+      if (executionError) {
+        throw new AggregateError(
+          [executionError, cleanupError],
+          "Docker execution and container cleanup both failed"
+        );
+      }
+      throw cleanupError;
+    }
+    if (executionError) throw executionError;
+    if (!result) throw new Error("Docker runner returned no result");
+
+    const stdoutExceeded = result.stdoutLimitExceeded;
+    const stderrExceeded = result.stderrLimitExceeded;
+    const warnings: string[] = [];
+    if (result.timedOut) warnings.push("execution_timeout_reached");
+    if (stdoutExceeded) warnings.push("stdout_limit_exceeded");
+    if (stderrExceeded) warnings.push("stderr_limit_exceeded");
+
+    const outcome = result.timedOut
+      ? "timed-out"
+      : stdoutExceeded || stderrExceeded
+        ? "failed"
+        : result.exitCode === 0
+          ? "succeeded"
+          : "failed";
+
+    return {
+      receiptVersion: "1",
+      receiptId: this.options.createReceiptId(),
+      requestDigest,
+      workspaceIdentityDigest: request.workspace.identityDigest,
+      adapterId: request.adapter.id,
+      adapterVersion: request.adapter.version,
+      policyRevision: request.policyRevision,
+      grantId: input.grantId,
+      startedAt,
+      completedAt,
+      outcome,
+      ...(result.exitCode === null ? {} : { exitCode: result.exitCode }),
+      stdout: {
+        bytes: Math.min(result.stdoutBytes, request.limits.maxStdoutBytes),
+        truncated: stdoutExceeded
+      },
+      stderr: {
+        bytes: Math.min(result.stderrBytes, request.limits.maxStderrBytes),
+        truncated: stderrExceeded
+      },
+      warnings,
+      host: {
+        platform: process.platform,
+        appVersion: this.options.appVersion
+      }
+    };
+  }
+
+  private readClock(): Date {
+    const value = this.now();
+    if (!(value instanceof Date) || !Number.isFinite(value.getTime())) {
+      throw new TypeError("Docker provider clock returned an invalid date");
+    }
+    return value;
+  }
+
+  private async cleanupContainer(containerName: string): Promise<void> {
+    const list = await this.runner.run(
+      this.dockerExecutable,
+      ["ps", "-aq", "--filter", `name=^/${containerName}$`],
+      { timeoutMs: 10_000, maxStdoutBytes: 1024, maxStderrBytes: 4096, capturePreviewBytes: 1024 }
+    );
+    if (list.exitCode !== 0 || list.timedOut) {
+      throw new Error("Could not verify Docker sandbox container cleanup");
+    }
+    const containerId = list.stdoutPreview.trim().split(/\s+/)[0];
+    if (!containerId) return;
+
+    const removed = await this.runner.run(
+      this.dockerExecutable,
+      ["rm", "-f", containerId],
+      { timeoutMs: 10_000, maxStdoutBytes: 1024, maxStderrBytes: 4096, capturePreviewBytes: 1024 }
+    );
+    if (removed.exitCode !== 0 || removed.timedOut) {
+      throw new Error("Docker sandbox container could not be removed");
+    }
+  }
+}
+
+export class NodeDockerSandboxCommandRunner implements DockerSandboxCommandRunner {
+  run(
+    executable: string,
+    args: readonly string[],
+    options: DockerSandboxCommandOptions
+  ): Promise<DockerSandboxCommandResult> {
+    if (!Number.isSafeInteger(options.timeoutMs) || options.timeoutMs < 1 ||
+        !Number.isSafeInteger(options.maxStdoutBytes) || options.maxStdoutBytes < 0 ||
+        !Number.isSafeInteger(options.maxStderrBytes) || options.maxStderrBytes < 0) {
+      return Promise.reject(new TypeError("Docker command limits are invalid"));
+    }
+
+    return new Promise((resolvePromise, rejectPromise) => {
+      const child = spawn(executable, [...args], {
+        shell: false,
+        windowsHide: true,
+        stdio: ["ignore", "pipe", "pipe"]
+      });
+      let stdoutBytes = 0;
+      let stderrBytes = 0;
+      let stdoutPreview = "";
+      let stderrPreview = "";
+      let timedOut = false;
+      let stdoutLimitExceeded = false;
+      let stderrLimitExceeded = false;
+      let terminating = false;
+      let settled = false;
+      const previewLimit = Math.max(0, Math.min(options.capturePreviewBytes ?? 0, 4096));
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      let forceKill: ReturnType<typeof setTimeout> | undefined;
+
+      const terminate = (): void => {
+        if (terminating) return;
+        terminating = true;
+        child.kill("SIGTERM");
+        forceKill = setTimeout(() => child.kill("SIGKILL"), 1_000);
+      };
+      const appendPreview = (current: string, chunk: Buffer): string => {
+        if (Buffer.byteLength(current) >= previewLimit) return current;
+        const remaining = previewLimit - Buffer.byteLength(current);
+        return current + chunk.subarray(0, remaining).toString("utf8");
+      };
+      const clearTimers = (): void => {
+        if (timeout) clearTimeout(timeout);
+        if (forceKill) clearTimeout(forceKill);
+      };
+
+      child.stdout.on("data", (chunk: Buffer) => {
+        stdoutBytes += chunk.length;
+        stdoutPreview = appendPreview(stdoutPreview, chunk);
+        if (stdoutBytes > options.maxStdoutBytes) {
+          stdoutLimitExceeded = true;
+          terminate();
+        }
+      });
+      child.stderr.on("data", (chunk: Buffer) => {
+        stderrBytes += chunk.length;
+        stderrPreview = appendPreview(stderrPreview, chunk);
+        if (stderrBytes > options.maxStderrBytes) {
+          stderrLimitExceeded = true;
+          terminate();
+        }
+      });
+      child.once("error", error => {
+        if (settled) return;
+        settled = true;
+        clearTimers();
+        rejectPromise(error);
+      });
+      child.once("close", code => {
+        if (settled) return;
+        settled = true;
+        clearTimers();
+        resolvePromise({
+          exitCode: code,
+          stdoutBytes,
+          stderrBytes,
+          stdoutPreview,
+          stderrPreview,
+          timedOut,
+          stdoutLimitExceeded,
+          stderrLimitExceeded
+        });
+      });
+
+      timeout = setTimeout(() => {
+        timedOut = true;
+        terminate();
+      }, options.timeoutMs);
+    });
+  }
+}
+
+function buildDockerRunArgs(input: {
+  containerName: string;
+  workspaceRoot: string;
+  containerWorkingDirectory: string;
+  runtimeImage: string;
+  entrypoint: string;
+  args: readonly string[];
+  memoryBytes: number;
+  cpuCount: number;
+  tmpfsBytes: number;
+  maxProcesses: number;
+}): string[] {
+  return [
+    "run",
+    "--rm",
+    "--pull=never",
+    "--name", input.containerName,
+    "--network=none",
+    "--read-only",
+    "--user=65532:65532",
+    "--cap-drop=ALL",
+    "--security-opt=no-new-privileges:true",
+    "--pids-limit", String(input.maxProcesses),
+    "--memory", String(input.memoryBytes),
+    "--memory-swap", String(input.memoryBytes),
+    "--cpus", String(input.cpuCount),
+    "--log-driver=none",
+    "--ipc=private",
+    "--pid=private",
+    "--uts=private",
+    "--tmpfs", `/tmp:rw,noexec,nosuid,nodev,size=${input.tmpfsBytes}`,
+    "--env", "HOME=/tmp",
+    "--env", "TMPDIR=/tmp",
+    "--mount", `type=bind,source=${input.workspaceRoot},target=/workspace,readonly`,
+    "--workdir", input.containerWorkingDirectory,
+    "--entrypoint", input.entrypoint,
+    input.runtimeImage,
+    ...input.args
+  ];
+}
+
+async function resolveWorkspacePaths(
+  request: ExecutionRequest
+): Promise<{ workspaceRoot: string; containerWorkingDirectory: string }> {
+  let workspaceRoot: string;
+  try {
+    const workspaceUrl = new URL(request.workspace.canonicalUri);
+    if (workspaceUrl.protocol !== "file:") {
+      throw new TypeError("Only local file workspaces are supported by Docker provider");
+    }
+    workspaceRoot = await fs.realpath(fileURLToPath(workspaceUrl));
+  } catch {
+    throw new TypeError("Workspace URI must resolve to an existing local directory");
+  }
+  const workspaceInfo = await fs.stat(workspaceRoot);
+  if (!workspaceInfo.isDirectory()) {
+    throw new TypeError("Workspace URI must identify a directory");
+  }
+
+  if (!isAbsolute(request.invocation.workingDirectory)) {
+    throw new TypeError("Execution working directory must be an absolute host path");
+  }
+  const workingDirectory = await fs.realpath(resolve(request.invocation.workingDirectory));
+  const workingInfo = await fs.stat(workingDirectory);
+  if (!workingInfo.isDirectory()) {
+    throw new TypeError("Execution working directory must be a directory");
+  }
+
+  const relativePath = relative(workspaceRoot, workingDirectory);
+  if (relativePath === ".." || relativePath.startsWith(".." + sep) || isAbsolute(relativePath)) {
+    throw new Error("Execution working directory escapes the canonical workspace");
+  }
+  const containerWorkingDirectory = relativePath
+    ? "/workspace/" + relativePath.split(sep).join("/")
+    : "/workspace";
+
+  return { workspaceRoot, containerWorkingDirectory };
+}
+
+function isSafeContainerEntrypoint(value: string): boolean {
+  if (typeof value !== "string" || !value.startsWith("/") ||
+      value.length > 256 || /[\r\n\0]/.test(value)) return false;
+  return value.split("/").slice(1).every(segment => segment.length > 0 && segment !== "." && segment !== "..");
+}
