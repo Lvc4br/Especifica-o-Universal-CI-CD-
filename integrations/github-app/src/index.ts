@@ -40,3 +40,10 @@ export default (app: Probot): void => {
 };
 
 export { GitHubCheckRunHttpTransport } from "./github-check-run-http-transport.js";
+
+export { InstallationTokenProvider } from "./installation-token-provider.js";
+export type {
+  InstallationTokenGrant,
+  InstallationTokenMinter,
+  InstallationTokenProviderOptions
+} from "./installation-token-provider.js";

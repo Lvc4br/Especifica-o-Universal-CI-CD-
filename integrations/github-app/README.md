@@ -47,7 +47,7 @@ This is not wired into the Probot runtime. The GitHub App still must not receive
 
 `src/github-check-run-http-transport.ts` implements the publisher transport against an injected Octokit-compatible client:
 - Uses the Checks API list/create/get/update endpoints and splits validated `owner/repository` names.
-- Uses Octokit's pagination iterator (`per_page: 100`) and inspects every page when recovering a Check Run by exact name, `external_id`, and head SHA.
+- Uses explicit bounded page-by-page pagination (`per_page: 100`) and inspects every page when recovering a Check Run by exact name, `external_id`, and head SHA.
 - Validates API response shape, positive Check Run IDs, completed conclusions, and repository identifiers before returning data to the publisher.
 - Leaves API errors intact so callers can inspect HTTP status and response headers (including rate-limit metadata).
 
@@ -132,3 +132,8 @@ Renewal and completion require the current worker ID, current fencing token, run
 The PostgreSQL 16 integration suite covers initial claim, concurrent workers, lease expiry and reassignment, stale-owner rejection, and retry exhaustion. The CI provisions PostgreSQL 16 and runs these tests alongside the existing atomic enqueue suite.
 
 This is persistence and coordination only. It does not start workers, execute pull-request code, create Check Runs, or authorize deployment. Clock values are supplied by the caller; production workers must use a synchronized clock and a bounded lease duration.
+
+
+### Installation token provider (injected, not wired)
+
+`src/installation-token-provider.ts` provides an in-memory, per-installation cache for short-lived installation access tokens. The host injects the token minter; this module does not read the App private key, environment variables, filesystem, or secret manager, and it never persists or logs token values. Concurrent requests for the same installation share one mint operation. Tokens are refreshed inside a configurable expiry safety window (60 seconds by default), and callers can invalidate one installation or clear the cache during shutdown. Invalid installation IDs, malformed grants, and expired/nearly-expired tokens are rejected. The deployment host remains responsible for obtaining the App private key from a secret manager, validating installation ownership, enforcing bounded network timeouts, and requesting only reviewed permissions. No real credentials or additional GitHub permissions are included in this change.
