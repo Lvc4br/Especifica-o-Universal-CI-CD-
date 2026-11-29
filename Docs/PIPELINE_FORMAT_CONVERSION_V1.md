@@ -1,6 +1,6 @@
 # Pipeline Format Conversion — v1
 
-Status: **Implemented as an in-memory contract utility; not wired into the VS Code UI or executor.**
+Status: **Implemented as an in-memory contract utility and exposed through a VS Code command; not wired into the executor.**
 
 ## Formats
 
@@ -15,7 +15,7 @@ The shared package exports:
 - `convertWorkflowGraphToUps(value, catalog, projectFilePaths?)`
 - `convertUpsToWorkflowGraph(value, catalog, projectFilePaths?)`
 
-Both return a structured result with `success`, source/target format names, an optional converted document and structured warnings/errors. They are pure functions and do not write files, invoke tools, approve actions or execute anything.
+Both return a structured result with `success`, source/target format names, an optional converted document and structured warnings/errors. The VS Code command `Universal CI/CD: Converter formato de pipeline (sem execução)` reads a JSON file, loads the bundled catalog, displays the conversion report and asks before saving a new copy. Existing files are not overwritten. The pure functions themselves do not write files, invoke tools, approve actions or execute anything.
 
 ## Mapping rules
 
