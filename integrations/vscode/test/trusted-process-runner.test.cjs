@@ -232,7 +232,7 @@ test("rejects secret-like environment keys even when accidentally allowlisted", 
     });
     await assert.rejects(() => runner.run({
       request, policy
-    }), /environment resolver/);
+    }), /blocked by host policy/);
     assert.equal(f.grantStore.pendingCount, 1);
   } finally { await f.cleanup(); }
 });
