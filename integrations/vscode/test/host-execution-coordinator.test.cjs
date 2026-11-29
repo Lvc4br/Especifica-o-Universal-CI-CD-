@@ -69,6 +69,7 @@ async function fixture(choice = "approve") {
       mayRunProjectCode: true,
       async buildInvocation() {
         return {
+          executableId: "node-runtime",
           args: ["-e", "process.stdout.write('coordinated')"],
           workingDirectory: root,
           environmentKeys: []
