@@ -120,6 +120,7 @@ test("ignores unrelated event types and unsupported pull request actions", async
 test("rejects malformed JSON, repository, PR number, SHA and event headers", async () => {
   const { ingestGitHubWebhook } = await ingressModule;
   const store = storeStub();
+  let invalidCase = 0;
   const malformedJson = Buffer.from("{");
   const malformedSignature = `sha256=${createHmac("sha256", secret).update(malformedJson).digest("hex")}`;
   await assert.rejects(() => ingestGitHubWebhook({
@@ -132,7 +133,7 @@ test("rejects malformed JSON, repository, PR number, SHA and event headers", asy
     { ...payload(), pull_request: { number: 1, head: { sha: "bad" } } }
   ]) {
     await assert.rejects(() => ingestGitHubWebhook({
-      ...makeRequest(invalid), deliveryId: `delivery-${Math.random()}`, store
+      ...makeRequest(invalid), deliveryId: `delivery-invalid-${++invalidCase}`, store
     }));
   }
   await assert.rejects(() => ingestGitHubWebhook({
