@@ -286,3 +286,21 @@ This closes an earlier gap: schema/allowlist parity alone did not prove that the
 **Still not a canonical catalog:** the schema enum, allowlist and runtime registry remain separate representations, now protected by a conformance test. The next architectural improvement is to move stable adapter metadata into one versioned catalog and make the PowerShell registry and JSON Schema verifiable projections of that catalog. The Java toolchain selection must remain an explicit conditional rule, not a silent fallback.
 
 No PowerShell runtime behavior, adapter command, UPS document, or Workflow Graph document was changed in this increment. No conversion or automatic execution was added.
+
+
+## 15. Canonical adapter catalog increment
+
+A versioned adapter catalog is now introduced at `Schemas/adapter-catalog.json`, with its JSON Schema at `Schemas/adapter-catalog.schema.json`.
+
+The PowerShell runtime now consumes that catalog:
+- `Modules/Adapters/Registry.ps1` loads and validates catalog metadata, rejects duplicate/malformed adapter definitions and resolves static or conditional tool/argument variants.
+- `Modules/Engine/Ups.ps1` derives its UPS allowlist from the same catalog instead of maintaining a separate list.
+- `Schemas/ups.schema.json` remains a published UPS contract projection; automated tests require its adapter enum to match the catalog exactly.
+- The Java adapter variants explicitly choose Maven when `pom.xml` exists and retain Gradle as the previous fallback when it does not.
+- `Tests/Smoke.ps1` now copies the schema/catalog assets into its isolated fixture and verifies that the catalog resolves all 45 adapter IDs, that Maven/Gradle selection remains correct, and that unknown adapter IDs remain rejected.
+
+The catalog contains adapter IDs, ecosystem/category metadata, executable names and structured argument arrays. It is not a sandbox or permission grant. Existing execution approval and process controls remain in place.
+
+**Compatibility:** adapter IDs and command definitions were preserved. This increment changes where the PowerShell runtime reads them, not what the adapters execute. The adapter catalog is now the authoritative runtime list; the UPS JSON Schema is kept in sync through CI conformance tests. The catalog JSON Schema and runtime validation provide separate format checks.
+
+Validation status for this latest increment is pending the current GitHub Actions runs. No converter, cloud execution, new runner, or automatic execution was added.
