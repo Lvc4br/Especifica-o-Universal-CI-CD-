@@ -116,12 +116,42 @@ test("denial and cancellation never launch a process", async () => {
   }
 });
 
-test("revokePending clears grants held between approval and runner use", async () => {
+test("runner preflight failure revokes the approved but unconsumed grant", async () => {
   const f = await fixture("approve");
   try {
-    // The coordinator owns the approval store; the public API exposes revocation only.
-    f.coordinator.revokePending();
-    assert.equal(f.grantStore.pendingCount, 0);
+    const grantStore = new HostApprovalGrantStore();
+    const runner = new TrustedProcessRunner({
+      grantStore,
+      resolveExecutable: async () => process.execPath,
+      resolveWorkspaceRoot: async () => path.dirname(f.root),
+      resolveEnvironment: async () => ({}),
+      redactOutput: text => text,
+      appVersion: "test"
+    });
+    const coordinator = createHostExecutionCoordinator({
+      grantStore, runner,
+      getPolicy: policy,
+      getCurrentContext: () => ({
+        workspaceIdentityDigest: digest, policyRevision: "policy-1",
+        adapterId: "node-test", adapterVersion: "1.0.0", catalogDigest: digest
+      }),
+      resolveAdapter: () => ({
+        id: "node-test", version: "1.0.0", catalogDigest: digest,
+        executableId: "node-runtime", displayName: "Node",
+        effectsKnown: true, knownSideEffects: [], mayRunProjectCode: false,
+        async buildInvocation() {
+          return { args: ["-e", "process.exit(0)"], workingDirectory: f.root, environmentKeys: [] };
+        }
+      }),
+      showModal: async () => "approve"
+    });
+    const result = await coordinator.execute({
+      graph: graph(), jobId: "test", stepId: "test-step",
+      canonicalWorkspaceUri: "file:///workspace", workspaceRoot: f.root,
+      workspaceIdentityDigest: digest
+    });
+    assert.equal(result.status, "blocked");
+    assert.equal(grantStore.pendingCount, 0);
   } finally { await f.cleanup(); }
 });
 
