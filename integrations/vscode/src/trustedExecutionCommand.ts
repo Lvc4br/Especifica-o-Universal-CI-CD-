@@ -9,7 +9,8 @@ import {
 } from "@universal-cicd/contracts";
 import {
   canonicalizeExecutionValue,
-  HostApprovalGrantStore
+  HostApprovalGrantStore,
+  isForbiddenExecutionEnvironmentKey
 } from "./executionAuthorization.js";
 import { createHostExecutionCoordinator } from "./hostExecutionCoordinator.js";
 import { loadTrustedAdapterCatalog } from "./trustedAdapterCatalog.js";
@@ -61,7 +62,7 @@ function createPolicy(
   if (!Array.isArray(configuredEnvironmentKeys) ||
       !configuredEnvironmentKeys.every(key => typeof key === "string" &&
         /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(key) &&
-        !/(SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL|PRIVATE|AUTH|API[_-]?KEY)/i.test(key)) ||
+        !isForbiddenExecutionEnvironmentKey(key)) ||
       new Set(configuredEnvironmentKeys).size !== configuredEnvironmentKeys.length) {
     throw new Error("trustedEnvironmentKeys must contain unique, non-secret global environment key names.");
   }
@@ -234,7 +235,7 @@ export function registerTrustedExecutionCommand(
         resolveEnvironment: async keys => {
           const environment: Record<string, string> = Object.create(null) as Record<string, string>;
           for (const key of keys) {
-            if (/(SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL|PRIVATE|AUTH|API[_-]?KEY)/i.test(key)) {
+            if (isForbiddenExecutionEnvironmentKey(key)) {
               throw new Error("Secret-like environment keys are not available to trusted adapters.");
             }
             const value = process.env[key];
