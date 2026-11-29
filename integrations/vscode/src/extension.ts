@@ -5,12 +5,12 @@ import { EngineCommand, runEngineCommand } from "./engineClient";
 import { DashboardProvider } from "./dashboard";
 import { DashboardWebviewViewProvider, openDashboardPanel } from "./webviewDashboard";
 import { normalizePlanSnapshot } from "./planSnapshot";
-import { analyzePipelineIntelligence, generateUpsExecutionPlan, validateUpsPipeline } from "@universal-cicd/contracts";
-import { formatUpsAnalysis } from "./upsInspector";
+import { analyzePipelineIntelligence, generateWorkflowGraphPlan, validateWorkflowGraph } from "@universal-cicd/contracts";
+import { formatWorkflowGraphAnalysis } from "./workflowGraphInspector";
 import { createStaticSiteWorkflow, normalizeStaticSiteDirectory } from "./staticSiteWorkflow";
 import { createVercelStaticWorkflow } from "./vercelWorkflow";
 import { createNetlifyWorkflow } from "./netlifyWorkflow";
-import { openUpsGraphPanel } from "./upsGraph";
+import { openWorkflowGraphPanel } from "./workflowGraph";
 import { analyzeWorkspaceEntries, WorkspaceEntry } from "./workspaceAnalysis";
 import { registerNativePlanningCommand } from "./nativePlanningCommand";
 import type { NativeWorkspacePlan } from "./nativePlan";
@@ -482,7 +482,7 @@ async function createPipelineFromWorkspace(): Promise<void> {
       picked: /^(test|lint|build|typecheck|check)$/i.test(name),
       name
     })),
-    { canPickMany: true, title: "Selecione scripts para incluir no pipeline", placeHolder: "Os scripts serão declarados no UPS; nenhum será executado agora." }
+    { canPickMany: true, title: "Selecione scripts para incluir no pipeline", placeHolder: "Os scripts serão declarados no Workflow Graph; nenhum será executado agora." }
   );
   if (!selected?.length) return;
 
@@ -503,10 +503,10 @@ async function createPipelineFromWorkspace(): Promise<void> {
     trigger: ["manual"],
     jobs
   };
-  const validation = validateUpsPipeline(pipeline);
+  const validation = validateWorkflowGraph(pipeline);
   if (!validation.valid) {
     output.clear();
-    output.appendLine("O pipeline gerado não passou na validação UPS:");
+    output.appendLine("O pipeline gerado não passou na validação Workflow Graph:");
     for (const issue of validation.issues) output.appendLine(`[${issue.code}] ${issue.path}: ${issue.message}`);
     output.show(true);
     void vscode.window.showErrorMessage("O pipeline gerado não passou na validação UPS. Consulte Output.");
@@ -514,9 +514,9 @@ async function createPipelineFromWorkspace(): Promise<void> {
   }
 
   const destination = await vscode.window.showSaveDialog({
-    defaultUri: vscode.Uri.joinPath(workspace.uri, ".cicd", "pipeline.ups.json"),
-    saveLabel: "Salvar pipeline UPS",
-    filters: { "UPS JSON": ["json"] }
+    defaultUri: vscode.Uri.joinPath(workspace.uri, ".cicd", "workflow.graph.json"),
+    saveLabel: "Salvar Workflow Graph",
+    filters: { "Workflow Graph JSON": ["json"] }
   });
   if (!destination) return;
 
@@ -530,27 +530,27 @@ async function createPipelineFromWorkspace(): Promise<void> {
   await vscode.workspace.fs.createDirectory(vscode.Uri.file(resolve(destination.fsPath, "..")));
   await vscode.workspace.fs.writeFile(destination, Buffer.from(JSON.stringify(pipeline, null, 2) + "\n", "utf8"));
   output.clear();
-  output.appendLine("Pipeline UPS criado e validado.");
+  output.appendLine("Pipeline Workflow Graph criado e validado.");
   output.appendLine("Arquivo: " + destination.fsPath);
   output.appendLine("Scripts selecionados:");
   for (const item of selected) output.appendLine("• npm run " + item.name + " — não executado");
-  output.appendLine("Revise o conteúdo e use o UPS Inspector para gerar um plano somente leitura.");
+  output.appendLine("Revise o conteúdo e use o Workflow Graph Inspector para gerar um plano somente leitura.");
   output.show(true);
   const document = await vscode.workspace.openTextDocument(destination);
   await vscode.window.showTextDocument(document);
-  void vscode.window.showInformationMessage("Pipeline UPS criado. Nenhum script foi executado.");
+  void vscode.window.showInformationMessage("Pipeline Workflow Graph criado. Nenhum script foi executado.");
 }
 
 async function inspectUpsFile(context: vscode.ExtensionContext): Promise<void> {
   const selected = await vscode.window.showOpenDialog({
     canSelectMany: false,
     openLabel: "Inspecionar UPS (somente leitura)",
-    filters: { "Universal Pipeline Specification": ["json"] }
+    filters: { "Universal Workflow Graph": ["json"] }
   });
   if (!selected?.[0]) return;
 
   output.clear();
-  output.appendLine("Universal CI/CD — UPS Inspector");
+  output.appendLine("Universal CI/CD — Workflow Graph Inspector");
   output.appendLine(`Arquivo selecionado: ${selected[0].fsPath}`);
   output.appendLine("Leitura limitada a 1 MB; nenhum comando será executado.");
   output.show(true);
@@ -559,7 +559,7 @@ async function inspectUpsFile(context: vscode.ExtensionContext): Promise<void> {
     const bytes = await vscode.workspace.fs.readFile(selected[0]);
     if (bytes.byteLength > 1_000_000) {
       output.appendLine("ERRO: arquivo excede o limite de 1 MB.");
-      void vscode.window.showErrorMessage("UPS Inspector: o arquivo excede 1 MB.");
+      void vscode.window.showErrorMessage("Workflow Graph Inspector: o arquivo excede 1 MB.");
       return;
     }
 
@@ -567,21 +567,21 @@ async function inspectUpsFile(context: vscode.ExtensionContext): Promise<void> {
     const jobs = (document as { jobs?: unknown } | null)?.jobs;
     if (!jobs || typeof jobs !== "object" || Array.isArray(jobs) || Object.keys(jobs).length > 500) {
       output.appendLine("ERRO: o documento deve conter um mapa jobs com no máximo 500 jobs.");
-      void vscode.window.showErrorMessage("UPS Inspector: limite de 500 jobs ou estrutura inválida.");
+      void vscode.window.showErrorMessage("Workflow Graph Inspector: limite de 500 jobs ou estrutura inválida.");
       return;
     }
-    const validation = validateUpsPipeline(document);
+    const validation = validateWorkflowGraph(document);
     if (!validation.valid) {
-      output.appendLine("VALIDAÇÃO UPS: REPROVADA");
+      output.appendLine("VALIDAÇÃO Workflow Graph: REPROVADA");
       for (const issue of validation.issues.slice(0, 100)) {
         output.appendLine(`[${issue.code}] ${issue.path}: ${issue.message}`);
       }
       if (validation.issues.length > 100) output.appendLine("Demais problemas omitidos pelo limite de saída.");
-      void vscode.window.showWarningMessage("UPS Inspector: documento inválido. Consulte o canal Output.");
+      void vscode.window.showWarningMessage("Workflow Graph Inspector: documento inválido. Consulte o canal Output.");
       return;
     }
 
-    const planned = generateUpsExecutionPlan(document);
+    const planned = generateWorkflowGraphPlan(document);
     if (!planned.valid || !planned.plan) {
       output.appendLine("Não foi possível gerar o plano declarativo.");
       for (const issue of planned.issues.slice(0, 100)) {
@@ -597,8 +597,8 @@ async function inspectUpsFile(context: vscode.ExtensionContext): Promise<void> {
       return;
     }
 
-    const report = formatUpsAnalysis(planned.plan, intelligence.analysis);
-    openUpsGraphPanel(context, {
+    const report = formatWorkflowGraphAnalysis(planned.plan, intelligence.analysis);
+    openWorkflowGraphPanel(context, {
       pipelineName: planned.plan.pipelineName,
       jobs: planned.plan.jobs.map(job => ({
         id: job.id,
@@ -613,11 +613,11 @@ async function inspectUpsFile(context: vscode.ExtensionContext): Promise<void> {
 
     output.append(report.slice(0, 100_000));
     if (report.length > 100_000) output.appendLine("\nRelatório truncado no limite de 100.000 caracteres.");
-    void vscode.window.showInformationMessage("UPS Inspector: análise somente leitura concluída.");
+    void vscode.window.showInformationMessage("Workflow Graph Inspector: análise somente leitura concluída.");
   } catch (error) {
     const message = error instanceof Error ? error.message : "Não foi possível ler o documento.";
     output.appendLine(`ERRO: ${message}`);
-    void vscode.window.showErrorMessage(`UPS Inspector: ${message}`);
+    void vscode.window.showErrorMessage(`Workflow Graph Inspector: ${message}`);
   }
 }
 
@@ -625,8 +625,8 @@ async function inspectUpsFile(context: vscode.ExtensionContext): Promise<void> {
 async function inspectUpsWithEngine(): Promise<void> {
   const selected = await vscode.window.showOpenDialog({
     canSelectMany: false,
-    openLabel: "Inspecionar UPS v1 pelo motor (somente leitura)",
-    filters: { "Universal Pipeline Specification v1": ["json"] }
+    openLabel: "Inspecionar Universal Workflow Graph 1 pelo motor (somente leitura)",
+    filters: { "Universal Workflow Graph v1": ["json"] }
   });
   if (!selected?.[0]) return;
 
@@ -648,7 +648,7 @@ async function inspectUpsWithEngine(): Promise<void> {
   const executable = config.get<string>("powershellExecutable", "pwsh").trim() || "pwsh";
   const timeoutSeconds = config.get<number>("timeoutSeconds", 600);
   output.clear();
-  output.appendLine("Universal CI/CD — inspeção UPS v1 pelo motor PowerShell");
+  output.appendLine("Universal CI/CD — inspeção Universal Workflow Graph 1 pelo motor PowerShell");
   output.appendLine(`Arquivo: ${selected[0].fsPath}`);
   output.appendLine("Modo: somente leitura. Nenhuma etapa será executada.");
   output.show(true);
@@ -668,17 +668,17 @@ async function inspectUpsWithEngine(): Promise<void> {
     });
     if (result.timedOut) {
       output.appendLine("\nTempo limite atingido; processo encerrado.");
-      void vscode.window.showWarningMessage("UPS Inspector: o motor excedeu o tempo limite.");
+      void vscode.window.showWarningMessage("Workflow Graph Inspector: o motor excedeu o tempo limite.");
     } else if (result.exitCode === 0) {
-      void vscode.window.showInformationMessage("UPS Inspector: validação do motor concluída em modo somente leitura.");
+      void vscode.window.showInformationMessage("Workflow Graph Inspector: validação do motor concluída em modo somente leitura.");
     } else {
       output.appendLine(`\nInspeção finalizada com código ${result.exitCode ?? "desconhecido"}.`);
-      void vscode.window.showErrorMessage("UPS Inspector: o motor rejeitou o documento. Consulte o canal Output.");
+      void vscode.window.showErrorMessage("Workflow Graph Inspector: o motor rejeitou o documento. Consulte o canal Output.");
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : "Falha ao iniciar o motor PowerShell.";
     output.appendLine(`ERRO: ${message}`);
-    void vscode.window.showErrorMessage(`UPS Inspector: ${message}`);
+    void vscode.window.showErrorMessage(`Workflow Graph Inspector: ${message}`);
   }
 }
 
