@@ -23,11 +23,16 @@ export interface PipelineJob {
   updatedAt: string;
 }
 
+export type AtomicEnqueueResult = "accepted" | "duplicate-delivery" | "duplicate-job";
+
 export interface OrchestrationStore {
-  /** Atomically claims deliveryId, returning false if it has already been claimed. */
-  claimDelivery(record: DeliveryRecord): Promise<boolean>;
-  getJob(id: string): Promise<PipelineJob | undefined>;
-  putJob(job: PipelineJob): Promise<void>;
+  /**
+   * Must atomically persist the delivery claim and insert the job in one
+   * transaction. If the job already exists, the delivery claim must still be
+   * committed so a redelivery cannot repeatedly contend for the same job.
+   * On storage failure, neither write may become visible.
+   */
+  enqueueDeliveryAndJob(record: DeliveryRecord, job: PipelineJob): Promise<AtomicEnqueueResult>;
 }
 
 export interface CreateJobInput {
@@ -38,31 +43,43 @@ export interface CreateJobInput {
   now: string;
 }
 
+function requireNonBlank(value: string, field: string): void {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new TypeError(`${field} is required`);
+  }
+}
+
 export function validateCreateJobInput(input: CreateJobInput): void {
-  if (!input.delivery.deliveryId.trim()) throw new TypeError("deliveryId is required");
-  if (!input.repository.trim()) throw new TypeError("repository is required");
+  if (!input || typeof input !== "object") throw new TypeError("input is required");
+  requireNonBlank(input.delivery?.deliveryId, "deliveryId");
+  requireNonBlank(input.delivery?.receivedAt, "receivedAt");
+  requireNonBlank(input.delivery?.payloadDigest, "payloadDigest");
+  requireNonBlank(input.repository, "repository");
   if (!Number.isSafeInteger(input.pullRequestNumber) || input.pullRequestNumber <= 0) {
     throw new TypeError("pullRequestNumber must be a positive safe integer");
   }
-  if (!/^[a-f0-9]{40}$/i.test(input.headSha)) throw new TypeError("headSha must be a full SHA");
-  if (!input.now.trim()) throw new TypeError("now is required");
+  if (typeof input.headSha !== "string" || !/^[a-f0-9]{40}$/i.test(input.headSha)) {
+    throw new TypeError("headSha must be a full SHA");
+  }
+  requireNonBlank(input.now, "now");
 }
 
 export function makeJobId(repository: string, pullRequestNumber: number, headSha: string): string {
   return [repository.toLowerCase(), pullRequestNumber, headSha.toLowerCase()].join(":");
 }
 
-/** Delivery dedupe is performed atomically by the storage implementation. */
-export async function enqueueJob(store: OrchestrationStore, input: CreateJobInput): Promise<DeliveryDisposition> {
+/**
+ * The store owns the transaction boundary. Delivery deduplication and job
+ * insertion must never be implemented as separate read/write operations.
+ */
+export async function enqueueJob(
+  store: OrchestrationStore,
+  input: CreateJobInput
+): Promise<DeliveryDisposition> {
   validateCreateJobInput(input);
-  const claimed = await store.claimDelivery(input.delivery);
-  if (!claimed) return "duplicate";
 
   const id = makeJobId(input.repository, input.pullRequestNumber, input.headSha);
-  const prior = await store.getJob(id);
-  if (prior) return "stale";
-
-  await store.putJob({
+  const job: PipelineJob = {
     id,
     repository: input.repository,
     pullRequestNumber: input.pullRequestNumber,
@@ -70,8 +87,13 @@ export async function enqueueJob(store: OrchestrationStore, input: CreateJobInpu
     state: "queued",
     createdAt: input.now,
     updatedAt: input.now
-  });
-  return "accepted";
+  };
+
+  const result = await store.enqueueDeliveryAndJob(input.delivery, job);
+  if (result === "accepted") return "accepted";
+  if (result === "duplicate-delivery") return "duplicate";
+  if (result === "duplicate-job") return "stale";
+  throw new TypeError("Orchestration store returned an invalid enqueue result");
 }
 
 const transitions: Record<JobState, readonly JobState[]> = {
