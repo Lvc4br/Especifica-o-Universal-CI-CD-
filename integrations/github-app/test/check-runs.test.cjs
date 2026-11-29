@@ -1,9 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const {
-  UNIVERSAL_CICD_CHECK_NAME,
-  buildPendingCheckRunPayload
-} = require("../dist/check-runs.js");
+const checkRuns = import("../dist/check-runs.js");
 
 const validInput = {
   headSha: "A".repeat(40),
@@ -12,7 +9,8 @@ const validInput = {
   pullRequestNumber: 56
 };
 
-test("builds a queued Check Run payload with normalized SHA", () => {
+test("builds a queued Check Run payload with normalized SHA", async () => {
+  const { UNIVERSAL_CICD_CHECK_NAME, buildPendingCheckRunPayload } = await checkRuns;
   assert.deepEqual(buildPendingCheckRunPayload(validInput), {
     name: UNIVERSAL_CICD_CHECK_NAME,
     head_sha: "a".repeat(40),
@@ -21,14 +19,16 @@ test("builds a queued Check Run payload with normalized SHA", () => {
   });
 });
 
-test("rejects malformed commit SHAs", () => {
+test("rejects malformed commit SHAs", async () => {
+  const { buildPendingCheckRunPayload } = await checkRuns;
   assert.throws(
     () => buildPendingCheckRunPayload({ ...validInput, headSha: "main" }),
     /40-character Git commit SHA/
   );
 });
 
-test("rejects invalid identifiers", () => {
+test("rejects invalid identifiers", async () => {
+  const { buildPendingCheckRunPayload } = await checkRuns;
   assert.throws(
     () => buildPendingCheckRunPayload({ ...validInput, installationId: 0 }),
     /installationId/
@@ -43,7 +43,8 @@ test("rejects invalid identifiers", () => {
   );
 });
 
-test("uses the same correlation key for the same PR head", () => {
+test("uses the same correlation key for the same PR head", async () => {
+  const { buildPendingCheckRunPayload } = await checkRuns;
   const first = buildPendingCheckRunPayload(validInput);
   const second = buildPendingCheckRunPayload(validInput);
   assert.equal(first.external_id, second.external_id);

@@ -1,5 +1,11 @@
 # Universal CI/CD GitHub App
 
+## Runtime and dependencies
+
+The GitHub App uses Probot 14.3.x as a native ESM application. Its runtime requires Node.js `^20.18.1 || >=22`.
+
+The Probot 14 dependency line replaces the older Probot 13 / `@probot/pino@3` chain. That older chain pulled `@sentry/node@8` and vulnerable OpenTelemetry 1.x packages into the application dependency tree. Probot 14 uses `@probot/pino@5`, which no longer installs Sentry as a production dependency. Keep the workspace lockfile in sync with the root manifest and verify the complete monorepo with `npm audit --workspaces --include-workspace-root`.
+
 ## Current behavior
 
 The Probot entry point observes these events:
@@ -29,3 +35,18 @@ The helper intentionally does not call the GitHub API. Before wiring it into web
 Never execute code from a pull request in the GitHub App web process. Do not check out or run untrusted PR content on a persistent application host. The future runner must be isolated and must receive only short-lived, narrowly scoped credentials.
 
 AI remains optional and cannot approve execution or initiate deployment.
+
+## GitHub App registration: minimum permissions
+
+For the currently implemented passive webhook listeners, configure the GitHub App with the following minimum repository permissions and event subscriptions:
+
+| Setting | Minimum | Reason |
+| --- | --- | --- |
+| Metadata | Read-only (GitHub default) | Repository metadata included in webhook context |
+| Pull requests | Read-only | Required to subscribe to the `pull_request` webhook event |
+| Webhook events | `pull_request` | The app listens to `opened` and `synchronize` actions |
+| Installation events | `installation` / `created` | Observes app installation creation; this is an app-level event |
+
+Do not grant `Checks: write`, `Contents: write`, `Actions: write`, Administration, or other write permissions for this milestone. The current handlers only log event metadata and do not call write APIs. Reassess permissions in a separate reviewed change before enabling Check Run creation or any repository mutation. GitHub may require existing installations to approve permission increases.
+
+This table describes the permissions required by the current code, not a claim about the settings of any already-registered GitHub App. Verify the actual registration and installation configuration in GitHub before deployment.
