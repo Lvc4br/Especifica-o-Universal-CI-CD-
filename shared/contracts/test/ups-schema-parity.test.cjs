@@ -31,7 +31,7 @@ const registryDefinitions = [...registrySource.matchAll(/^\s*"([^"]+)"\s*=\s*@\{
 test("every UPS schema adapter has a concrete PowerShell registry definition", () => {
   assert.ok(registryDefinitions.length > 0, "PowerShell adapter registry definitions must be discoverable");
   const schemaIds = new Set(schema.properties.steps.items.properties.adapter.enum);
-  const registryIds = new Set(registryDefinitions.map(match => match[1]));
+  const registryIds = new Set(registryDefinitions.map(match => match[1] || match[2]));
 
   assert.deepEqual(
     [...schemaIds].filter(id => !registryIds.has(id)).sort(),
@@ -46,7 +46,10 @@ test("every UPS schema adapter has a concrete PowerShell registry definition", (
 });
 
 test("each static PowerShell adapter definition has an executable tool and argument array", () => {
-  for (const [, adapterId, tool, rawArguments] of registryDefinitions) {
+  for (const match of registryDefinitions) {
+    const adapterId = match[1] || match[2];
+    const tool = match[3];
+    const rawArguments = match[4];
     assert.ok(adapterId, "Adapter ID must be present");
     assert.ok(tool.trim(), adapterId + " must declare a tool");
     assert.ok(rawArguments.trim() === "" || /^\s*(?:"[^"]*"\s*,?\s*)+$/.test(rawArguments),
