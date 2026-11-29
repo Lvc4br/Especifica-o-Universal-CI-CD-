@@ -63,16 +63,16 @@ O dashboard inclui um atalho **Inspecionar UPS** na seção Inteligência de pip
 
 Detalhes do fluxo de dados, validação, fronteiras de confiança e limitações: [VS Code Dashboard — Local Plan Inspector](../../Docs/VSCODE_DASHBOARD_PLAN_INSPECTOR.md) e [VS Code UPS Inspector](../../Docs/VSCODE_UPS_INSPECTOR.md).
 
-## Inspecionar uma especificação UPS v1
+## Inspecionar Universal Workflow Graph 1
 
 Além do relatório textual no canal Output, a extensão abre um painel gráfico ao lado com as ondas de dependência, arestas, jobs paralelizáveis, caminho crítico estrutural e diagnósticos. Selecione um nó para consultar dependências, capabilities e quantidade de steps. O grafo é somente leitura e não representa execução em tempo real.
 
 1. Abra a Command Palette (`Ctrl+Shift+P`).
-2. Execute **Universal CI/CD: Inspecionar pipeline UPS (somente leitura)**.
-3. Selecione um arquivo JSON UPS v1.
+2. Execute **Universal CI/CD: Inspecionar Workflow Graph (somente leitura)**.
+3. Selecione um arquivo JSON Universal Workflow Graph 1.
 4. Consulte o canal **Universal CI/CD** no painel Output para ver validação, ondas de dependência, ordem topológica, caminho crítico estrutural e diagnósticos.
 
-O inspector usa os contratos compartilhados UPS v1, aceita arquivos de até 1 MB, até 500 jobs e até 100 steps por job, e limita o relatório a 100.000 caracteres. Ele não executa steps, não contata runners e não concede aprovação ou autorização. O caminho crítico é contado em jobs, não em duração.
+O inspector usa os contratos compartilhados Universal Workflow Graph 1, aceita arquivos de até 1 MB, até 500 jobs e até 100 steps por job, e limita o relatório a 100.000 caracteres. Ele não executa steps, não contata runners e não concede aprovação ou autorização. O caminho crítico é contado em jobs, não em duração.
 
 ## Segurança
 - O processo é iniciado com argumentos separados e `shell: false`.
@@ -109,7 +109,7 @@ O pacote da extensão contém a integração VS Code; o motor PowerShell continu
 
 
 ### Validação do pacote VSIX
-O CI verifica integridade ZIP e confirma que o manifesto, entrypoint compilado e runtime dos contratos compartilhados estão presentes no pacote 0.9.0.
+O CI verifica integridade ZIP e confirma que o manifesto, entrypoint compilado, runtime dos contratos compartilhados e catálogo canônico de adaptadores estão presentes no pacote 0.9.2.
 
 
 ## Desenvolvimento sem VSIX
@@ -117,6 +117,21 @@ O CI verifica integridade ZIP e confirma que o manifesto, entrypoint compilado e
 Abra a raiz do monorepo no VS Code e pressione F5 com **Universal CI/CD: Extension Development Host** selecionado em Run and Debug. A configuração em `.vscode/launch.json` prepara os contratos compartilhados e compila a extensão antes de abrir uma janela separada de desenvolvimento. Consulte [Development Host](../../Docs/VSCODE_DEVELOPMENT_HOST.md). Esse fluxo não instala a extensão no perfil normal nem publica no Marketplace.
 
 
-## Inspeção UPS v1 pelo motor PowerShell
+## Inspeção UPS Adapter Pipeline 1.0 pelo motor PowerShell
 
-A versão 0.9.2 adiciona o comando **Universal CI/CD: Inspecionar UPS v1 pelo motor PowerShell (somente leitura)**. Ele encaminha o arquivo selecionado ao `cicd.ps1 inspect-ups`, sem shell intermediário e sem executar qualquer etapa. Consulte [a documentação da ponte UPS v1](../../Docs/VSCODE_UPS_ENGINE_BRIDGE.md).
+A versão 0.9.2 adiciona o comando **Universal CI/CD: Inspecionar UPS Adapter Pipeline 1.0 pelo motor PowerShell (somente leitura)**. Ele encaminha o arquivo selecionado ao `cicd.ps1 inspect-ups`, sem shell intermediário e sem executar qualquer etapa. Consulte [a documentação da ponte UPS v1](../../Docs/VSCODE_UPS_ENGINE_BRIDGE.md).
+
+
+## Converter formatos de pipeline
+
+A Command Palette também oferece **Universal CI/CD: Converter formato de pipeline (sem execução)**.
+
+1. Selecione um arquivo JSON de origem.
+2. A extensão identifica Universal Workflow Graph 1 ou UPS Adapter Pipeline 1.0.
+3. O conversor usa o catálogo de adaptadores empacotado e as evidências de marcadores do workspace.
+4. Consulte warnings e incompatibilidades no canal Output.
+5. Se a conversão for válida, revise a prévia e escolha **Salvar cópia** para criar um novo arquivo.
+
+O conversor preserva dependências quando representáveis e rejeita comandos que não correspondem exatamente a um adaptador único. Ele não executa nada, não modifica o arquivo original e não sobrescreve arquivos existentes. UPS Adapter Pipeline 1.0 continua sendo inspecionado em modo somente leitura; o comando `run` do motor PowerShell executa um plano gerado separadamente.
+
+Consulte [Pipeline Format Conversion v1](../../Docs/PIPELINE_FORMAT_CONVERSION_V1.md) para os limites e regras de conversão.
