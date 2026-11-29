@@ -1,11 +1,11 @@
 import * as vscode from "vscode";
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { EngineCommand, runEngineCommand } from "./engineClient";
 import { DashboardProvider } from "./dashboard";
 import { DashboardWebviewViewProvider, openDashboardPanel } from "./webviewDashboard";
 import { normalizePlanSnapshot } from "./planSnapshot";
-import { analyzePipelineIntelligence, generateWorkflowGraphPlan, validateWorkflowGraph } from "@universal-cicd/contracts";
+import { analyzePipelineIntelligence, convertUpsToWorkflowGraph, convertWorkflowGraphToUps, generateWorkflowGraphPlan, validateWorkflowGraph } from "@universal-cicd/contracts";
 import { formatWorkflowGraphAnalysis } from "./workflowGraphInspector";
 import { createStaticSiteWorkflow, normalizeStaticSiteDirectory } from "./staticSiteWorkflow";
 import { createVercelStaticWorkflow } from "./vercelWorkflow";
@@ -541,6 +541,130 @@ async function createPipelineFromWorkspace(): Promise<void> {
   void vscode.window.showInformationMessage("Pipeline Workflow Graph criado. Nenhum script foi executado.");
 }
 
+
+async function convertPipelineFormat(context: vscode.ExtensionContext): Promise<void> {
+  const selected = await vscode.window.showOpenDialog({
+    canSelectMany: false,
+    openLabel: "Converter formato de pipeline (sem execução)",
+    filters: { "Documentos de pipeline JSON": ["json"] }
+  });
+  if (!selected?.[0]) return;
+
+  let input: unknown;
+  try {
+    const stat = await vscode.workspace.fs.stat(selected[0]);
+    if (stat.size > 1_000_000) throw new Error("O arquivo excede 1 MB.");
+    input = JSON.parse(Buffer.from(await vscode.workspace.fs.readFile(selected[0])).toString("utf8")) as unknown;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Não foi possível ler o JSON.";
+    void vscode.window.showErrorMessage("Conversor de pipeline: " + message);
+    return;
+  }
+
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    void vscode.window.showErrorMessage("Conversor de pipeline: a raiz do JSON deve ser um objeto.");
+    return;
+  }
+  const source = "version" in input ? "Universal Workflow Graph 1"
+    : "schemaVersion" in input ? "UPS Adapter Pipeline 1.0" : undefined;
+  if (!source) {
+    void vscode.window.showErrorMessage("Formato não reconhecido. Selecione Workflow Graph 1 ou UPS Adapter Pipeline 1.0.");
+    return;
+  }
+
+  const catalogPaths = [
+    join(context.extensionPath, "out", "node_modules", "@universal-cicd", "contracts", "adapter-catalog.json"),
+    resolve(context.extensionPath, "..", "..", "Schemas", "adapter-catalog.json")
+  ];
+  const catalogPath = catalogPaths.find(path => existsSync(path));
+  if (!catalogPath) {
+    void vscode.window.showErrorMessage("Catálogo de adaptadores não encontrado na instalação da extensão.");
+    return;
+  }
+
+  let catalog: unknown;
+  try {
+    const stat = lstatSync(catalogPath);
+    if (!stat.isFile() || stat.size > 1_000_000) throw new Error("Catálogo ausente, inválido ou maior que 1 MB.");
+    catalog = JSON.parse(readFileSync(catalogPath, "utf8")) as unknown;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Falha ao carregar o catálogo.";
+    void vscode.window.showErrorMessage("Conversor de pipeline: " + message);
+    return;
+  }
+
+  const target = source === "Universal Workflow Graph 1"
+    ? "UPS Adapter Pipeline 1.0"
+    : "Universal Workflow Graph 1";
+  const workspace = vscode.workspace.workspaceFolders?.[0];
+  let projectFiles: string[] = [];
+  if (workspace) {
+    try {
+      const markers = await vscode.workspace.findFiles(
+        "**/{pom.xml,build.gradle,build.gradle.kts}",
+        "**/{node_modules,.git,.venv,build,dist}/**",
+        2000
+      );
+      projectFiles = markers
+        .map(uri => relative(workspace.uri.fsPath, uri.fsPath).replace(/\\\\/g, "/"))
+        .filter(path => !path.startsWith("..") && !isAbsolute(path));
+    } catch {
+      projectFiles = [];
+    }
+  }
+
+  const result = source === "Universal Workflow Graph 1"
+    ? convertWorkflowGraphToUps(input, catalog, projectFiles)
+    : convertUpsToWorkflowGraph(input, catalog, projectFiles);
+
+  output.clear();
+  output.appendLine("Universal CI/CD — Conversor de formatos");
+  output.appendLine("Origem: " + source);
+  output.appendLine("Destino: " + target);
+  output.appendLine("Modo: transformação de dados em memória; nenhum comando será executado.");
+  output.appendLine("Evidências de arquivos do projeto: " + projectFiles.length);
+  for (const issue of result.issues) {
+    output.appendLine("[" + issue.severity.toUpperCase() + "][" + issue.code + "] " + issue.path + ": " + issue.message);
+  }
+  output.show(true);
+
+  if (!result.success || !result.document) {
+    void vscode.window.showWarningMessage("Conversão não realizada: há incompatibilidades. Consulte o canal Output.");
+    return;
+  }
+
+  const confirmation = await vscode.window.showInformationMessage(
+    "Conversão validada. Nenhum arquivo foi alterado. Deseja salvar uma cópia do documento convertido?",
+    "Salvar cópia", "Cancelar"
+  );
+  if (confirmation !== "Salvar cópia") return;
+
+  const suffix = target === "UPS Adapter Pipeline 1.0" ? "ups" : "workflow-graph";
+  const defaultName = basename(selected[0].fsPath, extname(selected[0].fsPath)) + "." + suffix + ".json";
+  const destination = await vscode.window.showSaveDialog({
+    defaultUri: vscode.Uri.file(join(dirname(selected[0].fsPath), defaultName)),
+    saveLabel: "Salvar documento convertido",
+    filters: { "JSON": ["json"] }
+  });
+  if (!destination) return;
+  if (existsSync(destination.fsPath)) {
+    void vscode.window.showWarningMessage("O destino já existe. Nenhum arquivo foi sobrescrito.");
+    return;
+  }
+
+  try {
+    await vscode.workspace.fs.createDirectory(vscode.Uri.file(dirname(destination.fsPath)));
+    await vscode.workspace.fs.writeFile(destination, Buffer.from(JSON.stringify(result.document, null, 2) + "\\n", "utf8"));
+    output.appendLine("Documento convertido salvo: " + destination.fsPath);
+    output.appendLine("A conversão não executa o documento. UPS 1.0 continua sendo inspecionado em modo somente leitura.");
+    void vscode.window.showInformationMessage("Documento convertido salvo. Nenhum comando foi executado.");
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Falha ao salvar o documento.";
+    output.appendLine("ERRO AO SALVAR: " + message);
+    void vscode.window.showErrorMessage("Conversor de pipeline: " + message);
+  }
+}
+
 async function inspectWorkflowGraphFile(context: vscode.ExtensionContext): Promise<void> {
   const selected = await vscode.window.showOpenDialog({
     canSelectMany: false,
@@ -877,6 +1001,7 @@ export function activate(context: vscode.ExtensionContext): void {
     ["universalCicd.createVercelStaticWorkflow", () => createVercelStaticWorkflowFile()],
     ["universalCicd.createNetlifyWorkflow", () => createNetlifyWorkflowFile()],
     ["universalCicd.inspectUps", () => inspectWorkflowGraphFile(context)],
+    ["universalCicd.convertPipelineFormat", () => convertPipelineFormat(context)],
     ["universalCicd.inspectUpsWithEngine", () => inspectAdapterUpsWithEngine()],
     ["universalCicd.openDashboard", () => {
       dashboardPanel = openDashboardPanel(context, () => {
