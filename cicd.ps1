@@ -1,7 +1,7 @@
  [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("version", "init", "detect", "status", "validate-config", "plan", "run", "discover-projects", "run-workspaces", "history", "export-report", "inspect-ups", "help")]
+    [ValidateSet("version", "init", "detect", "status", "validate-config", "plan", "run", "discover-projects", "run-workspaces", "history", "export-report", "inspect-ups", "run-ups", "help")]
     [string]$Command = "help",
     [switch]$Approve,
     [ValidateRange(1, 86400)][int]$TimeoutSeconds = 600,
@@ -46,7 +46,8 @@ Uso: pwsh ./cicd.ps1 <comando> [-ProjectPath <diretório>]
   run-workspaces   Planeja ou executa projetos encontrados
   history          Lista o histórico de execuções
   export-report    Exporta relatório para HTML ou Markdown
-  inspect-ups      Inspeciona UPS v1 sem executar etapas
+  inspect-ups      Inspeciona UPS Adapter Pipeline 1.0 sem executar etapas
+  run-ups          Executa UPS Adapter Pipeline 1.0 (exige -Approve)
   -ProjectPath     Diretório do projeto-alvo (padrão: diretório atual)
   status           Exibe estado da configuração e relatórios
   help             Exibe esta ajuda
@@ -157,6 +158,20 @@ function Inspect-Ups {
     Write-Host "Execução realizada: não"
     Write-Host "Arquivos alterados: não"
 }
+function Invoke-UpsRun {
+    $execution = Invoke-CicdUpsPipeline -ProjectRoot $script:ProjectRoot -UpsPath $UpsPath -Approve:$Approve -TimeoutSeconds $TimeoutSeconds
+    if (-not $execution.approved) {
+        Write-CicdLog -Level WARN -Message "Modo de simulação: nenhuma etapa UPS foi executada. Revise o documento e use -Approve para autorizar."
+        foreach ($result in $execution.results) { Write-Host ("  [{0}] {1}" -f $result.status, $result.name) }
+        Write-Host "Execução realizada: não"
+        return
+    }
+    foreach ($result in $execution.results) {
+        Write-Host ("  [{0}] {1} — {2}" -f $result.status, $result.name, $result.summary)
+    }
+    Write-Host "Relatório: $($execution.reportPath)"
+    if ($execution.exitCode -ne 0) { exit $execution.exitCode }
+}
 function Show-Status {
     Write-Host "Universal CI/CD - status local"
     Write-Host "Raiz: $script:ProjectRoot"
@@ -188,6 +203,7 @@ try {
         "history" { Show-RunHistory }
         "export-report" { Export-LatestReport }
         "inspect-ups" { Inspect-Ups }
+        "run-ups" { Invoke-UpsRun }
         "status" { Show-Status }
         default { Show-Help }
     }
