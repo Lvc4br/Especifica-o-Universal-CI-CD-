@@ -125,6 +125,7 @@ export class CheckRunPublisher {
           externalId: correlation.external_id
         });
         if (recovered) {
+          assertCorrelatedCheckRun(recovered, correlation.head_sha, correlation.external_id);
           checkRunId = recovered.id;
           await this.store.saveCheckRunId(job.id, checkRunId);
         }
@@ -138,12 +139,14 @@ export class CheckRunPublisher {
         if (!Number.isSafeInteger(created.id) || created.id <= 0) {
           throw new TypeError("GitHub returned an invalid Check Run ID");
         }
+        assertCorrelatedCheckRun(created, correlation.head_sha, correlation.external_id);
         checkRunId = created.id;
         // If this write fails, the next attempt reconciles by external_id.
         await this.store.saveCheckRunId(job.id, checkRunId);
       }
 
       const current = await this.transport.getById({ repository: job.repository, checkRunId });
+      assertCorrelatedCheckRun(current, correlation.head_sha, correlation.external_id);
       if (isCheckRunTerminal(current.status)) {
         if (lifecycle.status !== "completed" || current.conclusion !== lifecycle.conclusion) {
           throw new Error("Refusing to modify an already completed Check Run");
@@ -158,5 +161,22 @@ export class CheckRunPublisher {
       });
       return updated;
     });
+  }
+}
+
+function assertCorrelatedCheckRun(
+  checkRun: RemoteCheckRun,
+  expectedHeadSha: string,
+  expectedExternalId: string
+): void {
+  if (!Number.isSafeInteger(checkRun.id) || checkRun.id <= 0) {
+    throw new TypeError("GitHub returned an invalid Check Run ID");
+  }
+  if (
+    checkRun.head_sha.toLowerCase() !== expectedHeadSha.toLowerCase() ||
+    checkRun.external_id !== expectedExternalId ||
+    checkRun.name !== "Universal CI/CD"
+  ) {
+    throw new Error("Remote Check Run correlation does not match this job");
   }
 }
