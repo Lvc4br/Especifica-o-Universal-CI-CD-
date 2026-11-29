@@ -36,7 +36,8 @@
     "onCommand:universalCicd.createStaticSiteWorkflow",
     "onCommand:universalCicd.createVercelStaticWorkflow",
     "onCommand:universalCicd.createNetlifyWorkflow",
-    "onView:universalCicd.activityDashboard"
+    "onView:universalCicd.activityDashboard",
+    "onCommand:universalCicd.inspectUpsWithEngine"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -60,6 +61,10 @@
       {
         "command": "universalCicd.inspectUps",
         "title": "Universal CI/CD: Inspecionar pipeline UPS (somente leitura)"
+      },
+      {
+        "command": "universalCicd.inspectUpsWithEngine",
+        "title": "Universal CI/CD: Inspecionar UPS v1 pelo motor PowerShell (somente leitura)"
       },
       {
         "command": "universalCicd.openDashboard",
