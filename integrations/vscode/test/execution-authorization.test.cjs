@@ -262,3 +262,22 @@ test("duplicate pending grants for the same immutable request are refused", () =
   );
   assert.equal(store.pendingCount, 1);
 });
+
+test("revokeForRequest removes only the matching pending grant", () => {
+  const store = new HostApprovalGrantStore();
+  const firstRequest = makeRequest();
+  const secondRequest = makeRequest();
+  secondRequest.requestId = "req-authorization-other";
+  const issue = request => store.issueAfterExplicitApproval(request, {
+    confirmed: true,
+    source: "trusted-host-ui",
+    requestDigest: createExecutionRequestDigest(request)
+  });
+  const first = issue(firstRequest);
+  const second = issue(secondRequest);
+  store.revokeForRequest(firstRequest);
+  assert.equal(store.pendingCount, 1);
+  assert.equal(store.consumeForRequest(firstRequest), undefined);
+  assert.equal(store.consumeForRequest(secondRequest).grantId, second.grantId);
+  assert.notEqual(first.grantId, second.grantId);
+});
