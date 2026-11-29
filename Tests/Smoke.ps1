@@ -181,6 +181,42 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     try { Get-CicdUpsInspection -Path $upsFile -ProjectRoot $upsRoot | Out-Null } catch { $cycleRejected = $_.Exception.Message -match "circular" }
     Assert-True $cycleRejected "UPS inspector must reject dependency cycles"
 
+
+    $invalidUps = $upsDocument | ConvertTo-Json -Depth 8 | ConvertFrom-Json -AsHashtable
+    $invalidUps.steps[1].id = "PYTHON-LINT"
+    Set-Content -LiteralPath $upsFile -Value ($invalidUps | ConvertTo-Json -Depth 8) -Encoding utf8
+    $duplicateIdRejected = $false
+    try { Get-CicdUpsInspection -Path $upsFile -ProjectRoot $upsRoot | Out-Null } catch { $duplicateIdRejected = $_.Exception.Message -match "duplicado" }
+    Assert-True $duplicateIdRejected "UPS inspector must reject case-insensitive duplicate step IDs"
+
+    $invalidUps = $upsDocument | ConvertTo-Json -Depth 8 | ConvertFrom-Json -AsHashtable
+    $invalidUps.steps[0].workingDirectory = "../outside"
+    Set-Content -LiteralPath $upsFile -Value ($invalidUps | ConvertTo-Json -Depth 8) -Encoding utf8
+    $pathTraversalRejected = $false
+    try { Get-CicdUpsInspection -Path $upsFile -ProjectRoot $upsRoot | Out-Null } catch { $pathTraversalRejected = $_.Exception.Message -match "relativo e permanecer dentro" }
+    Assert-True $pathTraversalRejected "UPS inspector must reject parent-directory traversal"
+
+    $invalidUps = $upsDocument | ConvertTo-Json -Depth 8 | ConvertFrom-Json -AsHashtable
+    $invalidUps.steps[0].timeoutSeconds = 3601
+    Set-Content -LiteralPath $upsFile -Value ($invalidUps | ConvertTo-Json -Depth 8) -Encoding utf8
+    $timeoutRejected = $false
+    try { Get-CicdUpsInspection -Path $upsFile -ProjectRoot $upsRoot | Out-Null } catch { $timeoutRejected = $_.Exception.Message -match "timeoutSeconds" }
+    Assert-True $timeoutRejected "UPS inspector must reject timeouts above 3600 seconds"
+
+    $invalidUps = $upsDocument | ConvertTo-Json -Depth 8 | ConvertFrom-Json -AsHashtable
+    $invalidUps.steps[0].enabled = $false
+    Set-Content -LiteralPath $upsFile -Value ($invalidUps | ConvertTo-Json -Depth 8) -Encoding utf8
+    $disabledDependencyRejected = $false
+    try { Get-CicdUpsInspection -Path $upsFile -ProjectRoot $upsRoot | Out-Null } catch { $disabledDependencyRejected = $_.Exception.Message -match "depende da etapa desabilitada" }
+    Assert-True $disabledDependencyRejected "UPS inspector must reject enabled steps depending on disabled steps"
+
+    $invalidUps = $upsDocument | ConvertTo-Json -Depth 8 | ConvertFrom-Json -AsHashtable
+    $invalidUps.steps[0].name = ("x" * 121)
+    Set-Content -LiteralPath $upsFile -Value ($invalidUps | ConvertTo-Json -Depth 8) -Encoding utf8
+    $longNameRejected = $false
+    try { Get-CicdUpsInspection -Path $upsFile -ProjectRoot $upsRoot | Out-Null } catch { $longNameRejected = $_.Exception.Message -match "no máximo 120" }
+    Assert-True $longNameRejected "UPS inspector must enforce the schema step-name length limit"
+
     Write-Host "Smoke tests: PASSED"
 } finally {
     if (Test-Path -LiteralPath $tempRoot) { Remove-Item -LiteralPath $tempRoot -Recurse -Force }
