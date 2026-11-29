@@ -36,7 +36,10 @@ function redactCommonCredentials(value: string): string {
 function getGlobal<T>(configuration: vscode.WorkspaceConfiguration, key: string): T | undefined {
   return configuration.inspect<T>(key)?.globalValue;
 }
-function createPolicy(configuration: vscode.WorkspaceConfiguration): ExecutionPolicy {
+function createPolicy(
+  configuration: vscode.WorkspaceConfiguration,
+  expectedExecutablePathsSnapshot: string
+): ExecutionPolicy {
   if (getGlobal<boolean>(configuration, "enableTrustedLocalExecution") !== true) {
     throw new Error("Trusted local execution is disabled in global settings.");
   }
@@ -49,6 +52,9 @@ function createPolicy(configuration: vscode.WorkspaceConfiguration): ExecutionPo
   const executablePaths = getGlobal<unknown>(configuration, "trustedExecutablePaths");
   if (!executablePaths || typeof executablePaths !== "object" || Array.isArray(executablePaths)) {
     throw new Error("Configure trustedExecutablePaths como um mapa global de IDs para caminhos absolutos.");
+  }
+  if (canonicalizeExecutionValue(executablePaths) !== expectedExecutablePathsSnapshot) {
+    throw new Error("A configuração global de executáveis mudou durante a execução; inicie novamente.");
   }
   const policyBody = {
     protocolVersion: "1" as const,
@@ -129,6 +135,7 @@ export function registerTrustedExecutionCommand(
       if (!executablePaths || typeof executablePaths !== "object" || Array.isArray(executablePaths)) {
         throw new Error("Configure trustedExecutablePaths como um mapa global de IDs para caminhos absolutos.");
       }
+      const executablePathsSnapshot = canonicalizeExecutionValue(executablePaths);
       const executableResolver = new TrustedExecutableResolver(executablePaths as Record<string, string>);
       const { graph, workspaceRoot } = await readWorkspaceGraph(workspace);
       const workflow = graph as {
@@ -157,7 +164,7 @@ export function registerTrustedExecutionCommand(
       const grantStore = new HostApprovalGrantStore();
       let selectedAdapter: Awaited<ReturnType<typeof catalog.resolveAdapter>> = undefined;
 
-      const getPolicy = () => createPolicy(configuration);
+      const getPolicy = () => createPolicy(configuration, executablePathsSnapshot);
       const getCurrentContext = () => {
         try {
           const currentWorkspace = (vscode.workspace.workspaceFolders ?? [])
