@@ -191,6 +191,28 @@ test("grant lifetime is bounded to five minutes", () => {
   }, { ttlMs: 300_001 }), /between 1 ms and 5 minutes/);
 });
 
+test("grant expiry rejects timestamps that overflow the safe date range", () => {
+  const request = makeRequest();
+  const store = new HostApprovalGrantStore();
+  const requestDigest = createExecutionRequestDigest(request);
+  assert.throws(() => store.issueAfterExplicitApproval(request, {
+    confirmed: true,
+    source: "trusted-host-ui",
+    requestDigest
+  }, { now: Number.MAX_SAFE_INTEGER - 10, ttlMs: 60_000 }), /expiry must remain/);
+  assert.equal(store.pendingCount, 0);
+});
+
+test("grant can be consumed only once under back-to-back competing attempts", () => {
+  const request = makeRequest();
+  const { store, grant } = approve(request);
+  const first = store.consume(grant.grantId, request);
+  const second = store.consume(grant.grantId, request);
+  assert.ok(first);
+  assert.equal(second, undefined);
+  assert.equal(store.pendingCount, 0);
+});
+
 test("v1 grant store refuses elevated actions", () => {
   const request = makeRequest();
   request.action = ["network-access"];
