@@ -63,11 +63,13 @@ test("PostgreSQL integration: atomic idempotency and concurrent enqueue", {
       [delivery.deliveryId]
     );
     const jobs = await pool.query(
-      "SELECT id FROM uci_cd_jobs WHERE repository = $1 AND pull_request_number = $2 AND head_sha = $3",
+      "SELECT id, installation_id, repository_id FROM uci_cd_jobs WHERE repository = $1 AND pull_request_number = $2 AND head_sha = $3",
       [repository, 12, headSha]
     );
     assert.equal(deliveries.rowCount, 1);
     assert.equal(jobs.rowCount, 1);
+    assert.equal(jobs.rows[0].installation_id, "321");
+    assert.equal(jobs.rows[0].repository_id, "654");
   });
 
   await t.test("parallel deliveries create exactly one job", async () => {
