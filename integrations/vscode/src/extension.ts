@@ -27,10 +27,10 @@ function readLatestPlan(workspacePath: string | undefined) {
     const workspaceRoot = realpathSync(workspacePath);
     const candidate = join(workspaceRoot, ".cicd", "plans", "latest-plan.json");
     const resolved = realpathSync(candidate);
-    const relativePath = relative(workspaceRoot, resolved);
-    if (relativePath.startsWith("..") || isAbsolute(relativePath)) return undefined;
+      const relativePath = relative(workspaceRoot, resolve(uri.fsPath)).split(sep).join("/");
+      if (relativePath === ".." || relativePath.startsWith("../") || isAbsolute(relativePath)) continue;
     const info = lstatSync(candidate);
-    if (!info.isFile() || info.isSymbolicLink() || info.size > 1_000_000) return undefined;
+      if (relativePath.split("/").pop()?.toLowerCase() === "package.json") {
     return normalizePlanSnapshot(JSON.parse(readFileSync(resolved, "utf8")) as unknown);
   } catch {
     return undefined;
