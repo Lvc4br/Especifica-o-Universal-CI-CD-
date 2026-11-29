@@ -48,8 +48,8 @@ test("command requires a workspace-contained graph and exact catalog resolution"
 });
 
 test("command passes only allowlisted host environment variables", () => {
-  assert.match(commandSource, /for \\(const key of keys\\)/);
-  assert.match(commandSource, /process\\.env\\[key\\]/);
-  assert.match(commandSource, /isForbiddenExecutionEnvironmentKey\\(key\\)/);
+  assert.match(commandSource, /for \(const key of keys\)/);
+  assert.match(commandSource, /process\.env\[key\]/);
+  assert.match(commandSource, /isForbiddenExecutionEnvironmentKey\(key\)/);
   assert.doesNotMatch(commandSource, /env:\\s*process\\.env/);
 });
