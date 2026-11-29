@@ -160,7 +160,7 @@ A PR #46 adiciona o catálogo versionado dos 45 IDs de adaptadores do UPS Adapte
 - CI PR #46: Monorepo run `46279698178` e VS Code Extension run `46279698207` passaram no SHA `f1f4c542e8ea57396647d126b14d7397316ef209`. VSIX artifact `15317242304`, SHA-256 `8761b07fc909c2b6edc04acec708e56aca85559fafed7a66fdc047cedcc0abeb`.\n- PR #46 está draft e empilhada sobre #45; não mesclada.
 
 
-| #49 | Execução UPS com aprovação explícita | #48 | Draft; simulação padrão, executor allowlisted, ordem de dependências e relatórios; ambos CIs passaram no SHA `0637765` |\n\n## Project Passport local — PR #47
+| #49 | Execução UPS com aprovação explícita | #48 | Draft; simulação padrão, executor allowlisted, ordem de dependências e relatórios; ambos CIs passaram no SHA `0637765` |\n| #50 | Aprovação contextual VS Code para execução UPS | #49 | Draft; modal, prévia de adaptadores e hash SHA-256 vinculado à aprovação; CI pendente |\n\n## Project Passport local — PR #47
 
 A PR #47 inicia o Project Passport 1.0 com armazenamento local no `workspaceState` do VS Code:
 - Registra tecnologias, evidências relativas, CI, gerenciador de pacotes, nomes de scripts, plano atual e revisões.
@@ -191,3 +191,13 @@ A PR #49 conecta UPS Adapter Pipeline 1.0 ao executor PowerShell:
 - Relatórios são salvos em `.cicd/reports`.
 - Monorepo CI e VS Code Extension CI passaram no SHA `06377655fa72baa14112598b73249777e37f3b8e`.
 - A confirmação contextual na UI VS Code ainda será implementada; a aprovação nesta PR é via CLI `-Approve`.
+
+
+## Aprovação contextual de execução — PR #50
+
+A PR #50 conecta a execução UPS à interface do VS Code:
+- O usuário seleciona o arquivo e vê as etapas, IDs dos adaptadores e ferramentas registradas.
+- A extensão exige arquivo local regular, até 1 MB, sem symlink e dentro da raiz física do workspace.
+- A confirmação é modal e descreve os riscos de executar código local sem sandbox.
+- A aprovação é vinculada ao SHA-256 exato do arquivo; a extensão e o motor PowerShell verificam que o conteúdo não mudou após a revisão.
+- Cancelar ou fechar a confirmação não inicia execução.
