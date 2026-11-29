@@ -113,3 +113,13 @@ A PR #49 está empilhada sobre #48 e adiciona `run-ups` ao motor PowerShell.
 - CI verde no SHA `06377655fa72baa14112598b73249777e37f3b8e`: Monorepo run `46281789142`, VS Code Extension run `46281789273`; VSIX artifact `15318167691`.
 - A confirmação modal do VS Code será uma etapa seguinte; esta PR oferece aprovação via CLI.
 
+
+
+## Aprovação contextual VS Code — PR #50
+
+A PR #50 está empilhada sobre #49 e adiciona o fluxo de revisão e aprovação para executar UPS Adapter Pipeline 1.0:
+- Prévia de etapas e ferramentas do catálogo.
+- Seleção de arquivo limitada à raiz física do workspace, arquivo regular até 1 MB, sem symlink.
+- Modal de aprovação explícita com aviso de que o motor não é sandbox.
+- Hash SHA-256 sobre os bytes revisados, revalidado pelo PowerShell imediatamente antes da execução.
+- Cancelamento não inicia o executor.
