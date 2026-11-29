@@ -177,3 +177,14 @@ export async function buildTrustedExecutionRequest(
   const digest = createHash("sha256").update(canonicalizeExecutionValue(request), "utf8").digest("hex");
   return { request: Object.freeze(request), requestDigest: digest };
 }
+
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const child of Object.values(value as unknown as Record<string, unknown>)) deepFreeze(child);
+  }
+  return value;
+}
+function isSensitiveEnvironmentKey(key: string): boolean {
+  return /(SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL|PRIVATE|AUTH|API[_-]?KEY)/i.test(key);
+}
