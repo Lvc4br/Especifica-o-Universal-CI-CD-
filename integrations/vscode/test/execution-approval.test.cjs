@@ -64,9 +64,14 @@ test("denied prompt issues no grant", async () => {
 test("read-only requests that do not require approval do not prompt", async () => {
   const readOnlyRequest = { ...request, action: ["read-only"] };
   const { instance, prompts } = broker();
-  assert.deepEqual(await instance.requestApproval(readOnlyRequest, {
+  const result = await instance.requestApproval(readOnlyRequest, {
     ...policy, allowedActions: ["read-only"], requireApprovalFor: []
-  }), { status: "not-required" });
+  });
+  assert.equal(result.status, "not-required");
+  assert.equal(result.grant.issuer, "trusted-host");
+  assert.equal(instance.consumeGrant(result.grant.grantId, readOnlyRequest, {
+    ...policy, allowedActions: ["read-only"], requireApprovalFor: []
+  }).authorized, true);
   assert.equal(prompts.length, 0);
 });
 
