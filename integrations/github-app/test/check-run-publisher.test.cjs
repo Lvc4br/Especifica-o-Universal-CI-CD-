@@ -48,7 +48,7 @@ function harness(options = {}) {
         id: args.checkRunId,
         name: "Universal CI/CD",
         head_sha: sha,
-        external_id: "external",
+        external_id: "universal-cicd:11:22:7:" + sha,
         status: "queued"
       };
     },
@@ -58,7 +58,7 @@ function harness(options = {}) {
         id: args.checkRunId,
         name: "Universal CI/CD",
         head_sha: sha,
-        external_id: "external",
+        external_id: "universal-cicd:11:22:7:" + sha,
         ...args.payload
       };
       rows.set(row.id, row);
@@ -120,7 +120,7 @@ test("does not regress an already completed Check Run", async () => {
       id: 321,
       name: "Universal CI/CD",
       head_sha: sha,
-      external_id: "external",
+      external_id: "universal-cicd:11:22:7:" + sha,
       status: "completed",
       conclusion: "success"
     }
@@ -147,4 +147,17 @@ test("requires the worker authorization path for running updates", async () => {
   });
   const authorization = h.calls.find((call) => call[0] === "authorize");
   assert.equal(authorization[1], "running");
+});
+
+test("rejects a recovered Check Run whose SHA or correlation ID differs", async () => {
+  const h = harness({ recovered: {
+    id: 900,
+    name: "Universal CI/CD",
+    head_sha: "b".repeat(40),
+    external_id: "universal-cicd:11:22:7:" + sha,
+    status: "queued"
+  }});
+  const publisher = await h.publisher;
+  await assert.rejects(() => publisher.publish(input()), /correlation does not match/);
+  assert.equal(h.calls.some((call) => call[0] === "update"), false);
 });
