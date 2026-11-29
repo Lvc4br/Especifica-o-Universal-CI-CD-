@@ -260,8 +260,17 @@ export function convertWorkflowGraphToUps(
     if (job.name !== undefined) addIssue(issues, "warning", "CONVERSION_JOB_NAME_DROPPED", "jobs." + jobId + ".name", "UPS 1.0 has no job-level name; the step names are preserved.");
   }
 
-  const projectFiles = new Set(projectFilePaths.map(path => path.replace(/\\/g, "/")));
+  if (projectFilePaths.length > 10000) {
+    addIssue(issues, "error", "CONVERSION_PROJECT_EVIDENCE_LIMIT", "projectFilePaths", "At most 10000 project marker paths may be supplied.");
+    return { success: false, sourceFormat, targetFormat, issues };
+  }
   const jobs = Object.entries(graph.jobs);
+  const totalSteps = jobs.reduce((count, [, job]) => count + job.steps.length, 0);
+  if (totalSteps > 500) {
+    addIssue(issues, "error", "CONVERSION_STEP_LIMIT", "jobs", "UPS Adapter Pipeline 1.0 supports at most 500 steps.");
+    return { success: false, sourceFormat, targetFormat, issues };
+  }
+  const projectFiles = new Set(projectFilePaths.map(path => path.replace(/\\/g, "/")));
   for (const [jobId, job] of jobs) {
     const path = "jobs." + jobId;
     if (job.runsOn?.length) addIssue(issues, "error", "CONVERSION_RUNNER_UNSUPPORTED", path + ".runsOn", "UPS 1.0 does not represent runner/capability requirements.");
@@ -376,6 +385,10 @@ export function convertUpsToWorkflowGraph(
     project: { name: string };
     steps: Array<{ id: string; name: string; adapter: string; enabled?: boolean; dependsOn?: string[]; workingDirectory?: string; timeoutSeconds?: number }>;
   };
+  if (projectFilePaths.length > 10000) {
+    addIssue(issues, "error", "CONVERSION_PROJECT_EVIDENCE_LIMIT", "projectFilePaths", "At most 10000 project marker paths may be supplied.");
+    return { success: false, sourceFormat, targetFormat, issues };
+  }
   const projectFiles = new Set(projectFilePaths.map(path => path.replace(/\\/g, "/")));
   const jobs: RecordValue = {};
   for (let index = 0; index < ups.steps.length; index++) {
