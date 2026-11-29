@@ -154,6 +154,7 @@ export function validateExecutionPolicy(v: unknown): ExecutionAuthorizationValid
   if (v.defaultEffect !== "deny") add(issues,"AUTH_DEFAULT_EFFECT","defaultEffect","Policy must use default deny.");
   if (!stringArray(v.allowedAdapterIds,500,128) || new Set(Array.isArray(v.allowedAdapterIds)?v.allowedAdapterIds:[]).size !== (Array.isArray(v.allowedAdapterIds)?v.allowedAdapterIds.length:0)) add(issues,"AUTH_ADAPTER_ALLOWLIST","allowedAdapterIds","Adapter IDs must be unique bounded strings.");
   if (!Array.isArray(v.allowedActions) || v.allowedActions.some(x => typeof x !== "string" || !ACTIONS.has(x as ExecutionAction)) || new Set(v.allowedActions).size !== v.allowedActions.length) add(issues,"AUTH_ALLOWED_ACTIONS","allowedActions","Allowed actions must be unique known action classes.");
+  else if (v.allowedActions.some(x => x !== "read-only" && x !== "tool-execution")) add(issues,"AUTH_V1_ACTION_DENY","allowedActions","Protocol v1 policy may allow only read-only and explicitly approved tool execution.");
   if (!integer(v.maxTimeoutMs,1,86_400_000)) add(issues,"AUTH_LIMIT_TIMEOUT","maxTimeoutMs","Maximum timeout must be between 1 ms and 24 hours.");
   if (!integer(v.maxStdoutBytes,0,10_485_760)) add(issues,"AUTH_LIMIT_STDOUT","maxStdoutBytes","stdout cap must be at most 10 MiB.");
   if (!integer(v.maxStderrBytes,0,10_485_760)) add(issues,"AUTH_LIMIT_STDERR","maxStderrBytes","stderr cap must be at most 10 MiB.");
