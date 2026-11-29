@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { execFileSync } = require("node:child_process");
 
 const root = path.resolve(__dirname, "../../..");
 const catalog = JSON.parse(fs.readFileSync(path.join(root, "shared/contracts/adapters/adapter-catalog.v1.json"), "utf8"));
@@ -41,6 +42,11 @@ test("catalog IDs and metadata are unique, complete and bounded", () => {
     assert.equal(adapter.approvalRequired, true);
     assert.ok(adapter.notes.length > 0);
   }
+});
+
+test("generated schema and PowerShell allowlist projections are synchronized", () => {
+  const generator = path.join(root, "scripts/generate-adapter-projections.mjs");
+  assert.doesNotThrow(() => execFileSync(process.execPath, [generator, "--check"], { cwd: root, stdio: "pipe" }));
 });
 
 test("catalog does not grant default execution permission", () => {
