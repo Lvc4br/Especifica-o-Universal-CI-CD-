@@ -93,17 +93,19 @@ npm run build
 
 Esta versão combina a Tree View nativa do VS Code com um painel Webview responsivo. O painel exibe o plano local mais recente; a o comando de inspeção UPS abre também um DAG gráfico interativo, com seleção de jobs, dependências, ondas e caminho crítico estrutural.
 
-## Abrir o dashboard visual
+## Abrir o dashboard em uma aba do editor (alternativa)
 
-1. Instale a extensão Universal CI/CD no VS Code.
-2. Abra uma pasta de projeto.
-3. Abra a Command Palette com `Ctrl+Shift+P`.
-4. Execute **Universal CI/CD: Abrir dashboard**.
-5. Configure `universalCicd.enginePath` com a pasta que contém `cicd.ps1`, caso o motor não esteja na raiz do workspace.
+O fluxo recomendado é a visão persistente na Activity Bar. Se preferir uma aba no editor:
+
+1. Abra uma pasta de projeto.
+2. Abra a Command Palette com `Ctrl+Shift+P`.
+3. Execute **Universal CI/CD: Abrir dashboard em aba do editor**.
+
+A configuração `universalCicd.enginePath` só é necessária para conectar o motor PowerShell legado; ela não é requisito para análise e planejamento nativos.
 
 A validação e o empacotamento da extensão são executados pelo workflow **VS Code Extension CI** em Pull Requests que alterem a extensão. O artefato VSIX fica disponível na seção Artifacts da execução do GitHub Actions por 14 dias. Para instalar um pacote baixado, use **Extensions: Install from VSIX...** na Command Palette.
 
-O pacote da extensão contém a integração VS Code; o motor PowerShell continua sendo distribuído/configurado separadamente nesta preview. A versão 0.8.0 ainda não é uma publicação no Marketplace.
+O pacote da extensão contém a integração VS Code; o motor PowerShell continua sendo distribuído/configurado separadamente nesta preview. A versão 0.9.2 ainda não é uma publicação no Marketplace.
 
 
 ### Validação do pacote VSIX
