@@ -53,6 +53,13 @@ test("PostgreSQL integration: worker leases, fencing and retry limit", {
     assert.equal(claim.leaseOwner, "worker-a");
     assert.equal(claim.leaseGeneration, 1);
     assert.equal(claim.attemptCount, 1);
+    assert.equal(await store.completeJob({
+      jobId: id,
+      workerId: "worker-a",
+      leaseGeneration: claim.leaseGeneration,
+      now: "2026-11-29T10:01:01.000Z",
+      state: "success"
+    }), true);
   });
 
   await t.test("expired lease is reclaimed and stale worker is fenced out", async () => {
