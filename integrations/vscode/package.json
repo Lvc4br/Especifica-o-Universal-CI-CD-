@@ -38,7 +38,9 @@
     "onCommand:universalCicd.createNetlifyWorkflow",
     "onView:universalCicd.activityDashboard",
     "onCommand:universalCicd.inspectUpsWithEngine",
-    "onCommand:universalCicd.createNativePlan"
+    "onCommand:universalCicd.createNativePlan",
+    "onView:universalCicd.overview",
+    "onCommand:universalCicd.showTutorial"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -50,6 +52,11 @@
         }
       ],
       "universalCicd": [
+        {
+          "type": "webview",
+          "id": "universalCicd.overview",
+          "name": "Visão geral"
+        },
         {
           "id": "universalCicd.activityDashboard",
           "name": "Workspace",
@@ -154,6 +161,10 @@
       {
         "command": "universalCicd.createNativePlan",
         "title": "Universal CI/CD: Preparar plano nativo do workspace"
+      },
+      {
+        "command": "universalCicd.showTutorial",
+        "title": "Universal CI/CD: Reabrir tutorial"
       }
     ],
     "configuration": {
