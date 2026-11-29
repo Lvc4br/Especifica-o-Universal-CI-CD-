@@ -10,7 +10,8 @@ import {
 } from "./hostApprovalService.js";
 import {
   buildTrustedExecutionRequest,
-  type TrustedExecutionAdapter
+  type TrustedExecutionAdapter,
+  type TrustedWorkflowStep
 } from "./trustedExecutionRequestBuilder.js";
 import { TrustedProcessRunner } from "./trustedProcessRunner.js";
 
@@ -28,7 +29,7 @@ export interface HostExecutionCoordinatorDependencies {
   runner: TrustedProcessRunner;
   getPolicy(): ExecutionPolicy;
   getCurrentContext(): HostContext | undefined;
-  resolveAdapter(stepId: string): TrustedExecutionAdapter | undefined;
+  resolveAdapter(step: Readonly<TrustedWorkflowStep>, workspaceRoot: string): Promise<TrustedExecutionAdapter | undefined> | TrustedExecutionAdapter | undefined;
   showModal(preview: ApprovalPreview): Promise<ApprovalChoice>;
 }
 export type HostExecutionCoordinatorResult =
