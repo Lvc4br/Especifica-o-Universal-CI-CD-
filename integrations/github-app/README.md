@@ -157,3 +157,8 @@ This is persistence and coordination only. It does not start workers, execute pu
 ### Injected Probot handler composition (not enabled by default)
 
 `src/probot-runtime.ts` exposes `registerGitHubAppHandlers` and `createGitHubApp`. The host may inject an `OrchestrationStore` (for example, `PostgresOrchestrationStore`) and a clock. Probot's signature middleware runs before the registered handlers. With a store configured, `pull_request.opened` and `pull_request.synchronize` flow through the Probot verified-event adapter and the atomic delivery/job transaction. Storage failures intentionally propagate so Probot can return an error and GitHub can redeliver. Without a store, the default app remains passive and only logs the delivery identifier. The module does not create a pool, read environment secrets, enable a listener, mint installation tokens, publish Check Runs, or start an executor. A deployment composition root must own those resources and must not enable writes until permission review.
+
+
+### Installation-authenticated Checks API facade (not wired)
+
+`src/installation-checks-api.ts` creates an Octokit-compatible Checks API facade that obtains an installation-scoped short-lived token from the injected `InstallationTokenProvider` for each API call, then asks the host factory to create a client bound to that installation. A 401 invalidates the cached token for the next call and is surfaced; this layer does not replay the failed operation, so a Check Run create POST is never repeated here. The host factory must enforce installation ownership, least-privilege permissions, bounded timeouts, and must not log tokens. No private key, token, permission change, network client, or live GitHub API call is included.
