@@ -100,7 +100,8 @@ export function runEngineCommand(options: EngineRunOptions): Promise<EngineRunRe
         options.projectPath,
         options.approve ?? false,
         options.timeoutSeconds ?? 600,
-        options.upsPath
+        options.upsPath,
+        options.expectedUpsSha256
       ),
       {
         cwd: dirname(options.scriptPath),
