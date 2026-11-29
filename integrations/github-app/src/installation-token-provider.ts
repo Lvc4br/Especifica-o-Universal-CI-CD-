@@ -28,6 +28,8 @@ interface CachedToken {
 export class InstallationTokenProvider {
   private readonly cache = new Map<number, CachedToken>();
   private readonly inFlight = new Map<number, Promise<string>>();
+  private readonly generations = new Map<number, number>();
+  private generation = 0;
   private readonly now: () => number;
   private readonly refreshSkewMs: number;
 
@@ -67,14 +69,18 @@ export class InstallationTokenProvider {
   invalidate(installationId: number): void {
     assertInstallationId(installationId);
     this.cache.delete(installationId);
+    this.generations.set(installationId, (this.generations.get(installationId) ?? 0) + 1);
   }
 
   /** Clear in-memory credentials, for example during graceful shutdown. */
   clear(): void {
     this.cache.clear();
+    this.generation += 1;
   }
 
   private async mintAndCache(installationId: number): Promise<string> {
+    const globalGeneration = this.generation;
+    const installationGeneration = this.generations.get(installationId) ?? 0;
     const grant = await this.mint(installationId);
     if (!grant || typeof grant.token !== "string" ||
         !grant.token || grant.token.trim() !== grant.token ||
@@ -90,7 +96,10 @@ export class InstallationTokenProvider {
       throw new TypeError("Installation token is expired or too close to expiry");
     }
 
-    this.cache.set(installationId, { token: grant.token, expiresAtMs });
+    if (globalGeneration === this.generation &&
+        installationGeneration === (this.generations.get(installationId) ?? 0)) {
+      this.cache.set(installationId, { token: grant.token, expiresAtMs });
+    }
     return grant.token;
   }
 }
