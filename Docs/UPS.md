@@ -11,8 +11,8 @@ A UPS é um documento declarativo para descrever um pipeline Universal CI/CD de 
 
 - `schemaVersion`: versão do contrato, atualmente `1.0`.
 - `kind`: literal `universal-pipeline`.
-- `project.name`: nome lógico do projeto.
-- `steps`: etapas ordenadas; cada etapa declara um `id`, `name` e `adapter`.
+- `project.name`: nome lógico do projeto, com 1 a 120 caracteres e pelo menos um caractere não branco.
+- `steps`: etapas ordenadas; cada etapa declara um `id`, `name` e `adapter`. O nome deve ter de 1 a 120 caracteres e não pode conter apenas espaços em branco.
 - `enabled`: habilita/desabilita a etapa; omitido equivale a habilitado.
 - `dependsOn`: IDs de etapas que devem preceder a etapa.
 - `workingDirectory`: diretório relativo à raiz do projeto. Caminhos absolutos e segmentos `..` não fazem parte do contrato.
