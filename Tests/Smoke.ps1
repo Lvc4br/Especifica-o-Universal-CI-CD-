@@ -134,6 +134,36 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True ((Get-CicdAdapter -StepId "java-tests" -ProjectRoot $tempRoot).tool -eq "mvn") "Java adapter must select Maven from pom.xml"
     Assert-True ($null -eq (Get-CicdAdapter -StepId "arbitrary-command" -ProjectRoot $tempRoot)) "unknown command must not resolve to an adapter"
 
+    $upsPath = Join-Path $tempRoot ".cicd/pipeline.ups.json"
+    $upsFixture = @{
+        schemaVersion = "1.0"
+        kind = "universal-pipeline"
+        project = @{ name = "smoke-python" }
+        steps = @(
+            @{ id = "python-lint"; name = "Ruff lint"; adapter = "python-lint"; workingDirectory = "." },
+            @{ id = "python-tests"; name = "Pytest"; adapter = "python-tests"; dependsOn = @("python-lint"); workingDirectory = "." }
+        )
+    }
+    $upsFixture | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $upsPath -Encoding utf8
+    $upsInspection = & pwsh -NoProfile -File $scriptPath inspect-ups -ProjectPath $tempRoot -UpsPath $upsPath 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 0) "inspect-ups must accept a valid UPS v1 document; output: $upsInspection"
+    Assert-True ($upsInspection -match "somente leitura") "inspect-ups must explicitly report read-only mode"
+    Assert-True ($upsInspection -match "Execução realizada: não") "inspect-ups must confirm no execution"
+    Assert-True ($upsInspection -match "Ruff lint") "inspect-ups must list declared steps"
+
+    $invalidUps = @{
+        schemaVersion = "1.0"
+        kind = "universal-pipeline"
+        project = @{ name = "smoke-python" }
+        steps = @(
+            @{ id = "python-lint"; name = "Ruff lint"; adapter = "python-lint"; dependsOn = @("python-tests") },
+            @{ id = "python-tests"; name = "Pytest"; adapter = "python-tests"; dependsOn = @("python-lint") }
+        )
+    }
+    $invalidUps | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $upsPath -Encoding utf8
+    $null = & pwsh -NoProfile -File $scriptPath inspect-ups -ProjectPath $tempRoot -UpsPath $upsPath 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -ne 0) "inspect-ups must reject cyclic dependencies"
+
     Write-Host "Smoke tests: PASSED"
 } finally {
     if (Test-Path -LiteralPath $tempRoot) { Remove-Item -LiteralPath $tempRoot -Recurse -Force }
