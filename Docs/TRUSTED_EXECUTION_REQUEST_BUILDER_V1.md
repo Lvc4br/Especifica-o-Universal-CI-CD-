@@ -1,6 +1,6 @@
 # Trusted Execution Request Builder v1
 
-Status: **implemented as a host-side request builder; not connected to a process runner**.
+Status: **implemented as a host-side request builder used by the opt-in host execution coordinator**.
 
 ## Purpose
 
@@ -23,7 +23,7 @@ The builder creates an immutable authorization request from one selected step in
 
 `buildTrustedExecutionRequest` accepts the validated graph candidate, selected job/step IDs, host workspace identity, host policy, and a trusted adapter resolver. The adapter resolver and adapter implementation must be supplied by the Extension Host; workspace JSON and webviews must never provide these functions.
 
-The result contains an `ExecutionRequest` and its digest. The builder does not issue an approval grant, display an approval dialog, spawn a process, or connect to the PowerShell engine.
+The result contains an `ExecutionRequest` and its digest. The builder itself does not issue an approval grant or spawn a process. The host execution coordinator supplies the approval dialog and invokes the local runner after approval; neither is connected to the PowerShell engine or remote GitHub workflows.
 
 ## Required next controls
 
