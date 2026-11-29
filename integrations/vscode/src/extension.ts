@@ -606,7 +606,7 @@ async function convertPipelineFormat(context: vscode.ExtensionContext): Promise<
         2000
       );
       projectFiles = markers
-        .map(uri => relative(workspace.uri.fsPath, uri.fsPath).replace(/\\\\/g, "/"))
+        .map(uri => relative(workspace.uri.fsPath, uri.fsPath).replace(/\\/g, "/"))
         .filter(path => !path.startsWith("..") && !isAbsolute(path));
     } catch {
       projectFiles = [];
