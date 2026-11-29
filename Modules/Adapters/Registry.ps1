@@ -1,3 +1,5 @@
+$script:CicdAdapterCatalog = $null
+
 function Get-CicdAdapterCatalog {
     [CmdletBinding()]
     param()
