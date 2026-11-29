@@ -95,7 +95,7 @@ test("creates a queued Check Run once and persists its ID before updating", asyn
   const result = await publisher.publish(input());
   assert.equal(result.status, "queued");
   const names = h.calls.map((call) => call[0]);
-  assert.deepEqual(names, ["authorize", "lock", "find", "create", "save", "get", "update"]);
+  assert.deepEqual(names, ["lock", "authorize", "find", "create", "save", "get", "update"]);
   assert.equal(h.store.ids.get(job().id), 100);
 });
 
