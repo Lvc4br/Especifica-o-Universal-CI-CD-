@@ -45,7 +45,7 @@ export function canonicalizeExecutionValue(value: unknown): string {
             throw new TypeError("Canonical JSON does not support sparse arrays.");
           }
           const descriptor = Object.getOwnPropertyDescriptor(current, String(index));
-          if (!descriptor || !("value" in descriptor)) {
+          if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
             throw new TypeError("Canonical JSON does not support accessor properties.");
           }
           values.push(visit(descriptor.value));
