@@ -190,7 +190,10 @@ export function parseTrustedAdapterCatalog(raw: string): TrustedAdapterCatalog {
     schemaVersion: document.schemaVersion,
     digest,
     adapters: document.adapters,
-    async resolveAdapter(step, workspaceRoot): Promise<TrustedExecutionAdapter | undefined> {
+    async resolveAdapter(
+      step: Readonly<TrustedWorkflowStep>,
+      workspaceRoot: string
+    ): Promise<TrustedExecutionAdapter | undefined> {
       const matches: CatalogAdapter[] = [];
       for (const adapter of document.adapters) {
         if (adapter.variants) {
