@@ -108,7 +108,7 @@ test("coordinates trusted request, exact approval preview, private grant consump
 });
 
 test("denial and cancellation never launch a process", async () => {
-  for (const choice of ["deny", undefined]) {
+  for (const choice of ["deny", "dismiss"]) {
     const f = await fixture(choice);
     try {
       const result = await f.execute();
