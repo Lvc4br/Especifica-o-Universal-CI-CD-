@@ -270,3 +270,19 @@ The approved naming decision is implemented in this branch:
 **Important remaining boundary:** Workflow Graph 1 is still analysis/planning metadata. Its `run.executable` fields must not be sent to a process runner directly. No conversion layer exists yet, and no automatic execution has been enabled.
 
 Validation after this refactor: an initial run exposed a stale import in `policy-engine.ts`, legacy tests still pointing to renamed files, and a missing `maxItems: 500` declaration in the UPS Adapter Pipeline schema. Those were corrected. On commit `6bcdacb1a85ba843c2fe94b56e9c8ba99a248cc0`, VS Code Extension CI run `46279112496` and Monorepo CI run `46279112511` both completed successfully. The VSIX artifact is `universal-cicd-vscode-0.9.2`, artifact ID `15317103873`, SHA-256 `66faebf904a82d8a3693e3428c536955bf411f915a7de08966d11c4fad501ae1` (expires 13 Dec 2026). Manual Extension Development Host UX validation, Windows/macOS validation and security review remain outstanding.
+
+
+## 14. UPS adapter contract-to-runtime conformance increment
+
+The UPS Adapter Pipeline 1.0 compatibility boundary now has a further automated guard:
+
+- The existing schema enum is compared with the allowlist exposed by `Get-CicdUpsAllowedAdapters`.
+- The same test now reads `Modules/Adapters/Registry.ps1` and checks that every schema-approved adapter ID has a concrete runtime registry definition.
+- It also rejects runtime registry IDs that are not accepted by the UPS schema and checks that each discovered static definition declares a tool and a literal argument array.
+- The Java/Maven-vs-Gradle conditional registry entries remain supported as multiple runtime definitions for the same public adapter IDs.
+
+This closes an earlier gap: schema/allowlist parity alone did not prove that the executor registry actually resolved every approved adapter.
+
+**Still not a canonical catalog:** the schema enum, allowlist and runtime registry remain separate representations, now protected by a conformance test. The next architectural improvement is to move stable adapter metadata into one versioned catalog and make the PowerShell registry and JSON Schema verifiable projections of that catalog. The Java toolchain selection must remain an explicit conditional rule, not a silent fallback.
+
+No PowerShell runtime behavior, adapter command, UPS document, or Workflow Graph document was changed in this increment. No conversion or automatic execution was added.
