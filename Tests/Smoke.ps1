@@ -184,6 +184,21 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
         if (Test-Path -LiteralPath $outsideDirectory) { Remove-Item -LiteralPath $outsideDirectory -Recurse -Force }
     }
 
+    $oversizedUps = @{
+        schemaVersion = "1.0"
+        kind = "universal-pipeline"
+        project = @{ name = "smoke-python" }
+        steps = @(
+            1..501 | ForEach-Object {
+                $stepId = "step-" + $_.ToString("000")
+                @{ id = $stepId; name = "Step $_"; adapter = "python-lint" }
+            }
+        )
+    }
+    $oversizedUps | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $upsPath -Encoding utf8
+    $null = & pwsh -NoProfile -File $scriptPath inspect-ups -ProjectPath $tempRoot 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -ne 0) "inspect-ups must reject pipelines with more than 500 steps"
+
     $invalidUps = @{
         schemaVersion = "1.0"
         kind = "universal-pipeline"
