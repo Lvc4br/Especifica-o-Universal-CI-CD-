@@ -150,3 +150,13 @@ test("blocks policy mismatches without calling the provider", async () => {
   }, "grant-001"), { status: "blocked", reason: "policy-denied" });
   assert.equal(called, false);
 });
+
+test("accepts a provider with stricter read-only workspace access", async () => {
+  const broker = await createApprovedBroker();
+  const coordinator = new ExecutionCoordinator(broker, provider(
+    async input => receipt(input.grantId),
+    { ...capabilities, workspaceAccess: "read-only" }
+  ));
+  const result = await coordinator.executeApproved(request, policy, "grant-001");
+  assert.equal(result.status, "completed");
+});
