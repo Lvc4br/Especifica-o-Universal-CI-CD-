@@ -5,9 +5,10 @@ import { EngineCommand, runEngineCommand } from "./engineClient";
 import { DashboardProvider } from "./dashboard";
 import { DashboardWebviewViewProvider, openDashboardPanel } from "./webviewDashboard";
 import { normalizePlanSnapshot } from "./planSnapshot";
-import { analyzePipelineIntelligence, generateWorkflowGraphPlan, validateWorkflowGraph, validateProjectPassport } from "@universal-cicd/contracts";
+import { analyzePipelineIntelligence, generateWorkflowGraphPlan, validateWorkflowGraph, validateProjectPassport, validateUpsAdapterPipeline } from "@universal-cicd/contracts";
 import type { ProjectPassportSnapshot } from "@universal-cicd/contracts";
 import { formatWorkflowGraphAnalysis } from "./workflowGraphInspector";
+import { formatUpsAdapterPipelineInspection } from "./upsAdapterInspector";
 import { createStaticSiteWorkflow, normalizeStaticSiteDirectory } from "./staticSiteWorkflow";
 import { createVercelStaticWorkflow } from "./vercelWorkflow";
 import { createNetlifyWorkflow } from "./netlifyWorkflow";
@@ -572,6 +573,50 @@ async function createPipelineFromWorkspace(): Promise<void> {
   void vscode.window.showInformationMessage("Pipeline Workflow Graph criado. Nenhum script foi executado.");
 }
 
+
+async function inspectUpsAdapterPipelineFile(): Promise<void> {
+  const selection = await vscode.window.showOpenDialog({
+    canSelectMany: false,
+    openLabel: "Inspecionar UPS Adapter Pipeline 1.0 (somente leitura)",
+    filters: { "UPS Adapter Pipeline 1.0": ["json"] }
+  });
+  if (!selection?.length) return;
+
+  const uri = selection[0];
+  output.clear();
+  output.appendLine("Universal CI/CD — UPS Adapter Pipeline 1.0 Inspector");
+  output.appendLine("Inspeção nativa, local e somente leitura.");
+  try {
+    if (uri.scheme !== "file") throw new Error("Somente arquivos locais podem ser inspecionados.");
+    const info = lstatSync(uri.fsPath);
+    if (!info.isFile() || info.isSymbolicLink() || info.size > 1_000_000) {
+      throw new Error("Selecione um arquivo regular de até 1 MB; links simbólicos não são aceitos.");
+    }
+    const document = JSON.parse(readFileSync(uri.fsPath, "utf8")) as unknown;
+    const validation = validateUpsAdapterPipeline(document);
+    if (!validation.valid) {
+      output.appendLine("");
+      output.appendLine("VALIDAÇÃO: REPROVADA");
+      for (const issue of validation.issues.slice(0, 100)) {
+        output.appendLine("- [" + issue.code + "] " + issue.path + ": " + issue.message);
+      }
+      void vscode.window.showWarningMessage("UPS Adapter Pipeline 1.0 inválido. Consulte Output.");
+      output.show(true);
+      return;
+    }
+
+    output.appendLine("");
+    output.appendLine(formatUpsAdapterPipelineInspection(document as Parameters<typeof formatUpsAdapterPipelineInspection>[0]));
+    void vscode.window.showInformationMessage("UPS Adapter Pipeline 1.0 validado em modo somente leitura.");
+    output.show(true);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    output.appendLine("Falha na inspeção: " + message);
+    void vscode.window.showErrorMessage("Não foi possível inspecionar o UPS Adapter Pipeline 1.0.");
+    output.show(true);
+  }
+}
+
 async function inspectWorkflowGraphFile(context: vscode.ExtensionContext): Promise<void> {
   const selected = await vscode.window.showOpenDialog({
     canSelectMany: false,
@@ -908,6 +953,7 @@ export function activate(context: vscode.ExtensionContext): void {
     ["universalCicd.createVercelStaticWorkflow", () => createVercelStaticWorkflowFile()],
     ["universalCicd.createNetlifyWorkflow", () => createNetlifyWorkflowFile()],
     ["universalCicd.inspectUps", () => inspectWorkflowGraphFile(context)],
+    ["universalCicd.inspectAdapterUps", () => inspectUpsAdapterPipelineFile()],
     ["universalCicd.inspectUpsWithEngine", () => inspectAdapterUpsWithEngine()],
     ["universalCicd.openDashboard", () => {
       dashboardPanel = openDashboardPanel(context, () => {
