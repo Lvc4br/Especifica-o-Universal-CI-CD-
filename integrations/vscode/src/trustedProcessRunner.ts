@@ -9,7 +9,7 @@ import {
   type ExecutionReceipt,
   type ExecutionRequest
 } from "@universal-cicd/contracts";
-import { createExecutionRequestDigest, type HostApprovalGrantStore } from "./executionAuthorization.js";
+import { canonicalizeExecutionValue, createExecutionRequestDigest, type HostApprovalGrantStore } from "./executionAuthorization.js";
 
 export interface TrustedProcessRunnerDependencies {
   grantStore: HostApprovalGrantStore;
@@ -30,6 +30,9 @@ export interface TrustedProcessRunInput {
 }
 interface CapturedOutput { chunks: Buffer[]; bytes: number; truncated: boolean; }
 
+function isSensitiveEnvironmentKey(key: string): boolean {
+  return /(SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL|PRIVATE|AUTH|API[_-]?KEY)/i.test(key);
+}
 function isWithin(root: string, candidate: string): boolean {
   const relative = path.relative(root, candidate);
   return relative === "" || (relative !== ".." &&
@@ -80,7 +83,8 @@ export class TrustedProcessRunner {
     if (this.running) throw new Error("A trusted process is already running in this host runner.");
     this.running = true;
     try {
-    const { request, policy } = input;
+    const request = JSON.parse(canonicalizeExecutionValue(input.request)) as ExecutionRequest;
+    const policy = JSON.parse(canonicalizeExecutionValue(input.policy)) as ExecutionPolicy;
     const requestValidation = validateExecutionRequest(request);
     const policyValidation = validateExecutionPolicy(policy);
     if (!requestValidation.valid || !policyValidation.valid ||
@@ -115,7 +119,7 @@ export class TrustedProcessRunner {
     const environment = await this.dependencies.resolveEnvironment(request.invocation.environmentKeys);
     if (!environment || typeof environment !== "object" || Array.isArray(environment) ||
         Object.keys(environment).length !== request.invocation.environmentKeys.length ||
-        Object.keys(environment).some(key => !request.invocation.environmentKeys.includes(key)) ||
+        Object.keys(environment).some(key => !request.invocation.environmentKeys.includes(key) || isSensitiveEnvironmentKey(key)) ||
         Object.entries(environment).some(([key, value]) =>
           !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || typeof value !== "string" ||
           value.length > 32_768 || /[\u0000]/.test(value))) {
@@ -188,7 +192,7 @@ export class TrustedProcessRunner {
       input.signal?.removeEventListener("abort", onAbort);
     });
 
-    if (termination) await termination;
+    if (termination) await termination.catch(() => undefined);
     if (timedOut) outcome = "timed-out";
     else if (cancelled) outcome = "cancelled";
     else if (!result.error && result.code === 0) outcome = "succeeded";
