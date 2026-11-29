@@ -9,6 +9,11 @@ Orquestrador modular de CI/CD para projetos de diferentes linguagens. Núcleo Po
 
 > Estado: 0.5.0-dev. Adaptadores iniciais para Python, JavaScript/TypeScript, Go, Rust, C#/.NET, Java (Maven/Gradle), PHP, Ruby, Lua, C/C++, Kotlin, Swift, Dart, HTML, CSS e SQL. A maturidade varia por ecossistema; consulte a matriz em Docs/ADAPTERS.md e as limitações.
 
+## Comece aqui
+
+- [Guia para iniciantes: CI/CD e primeiro uso](Docs/GETTING_STARTED.md)
+- [Fundamentos de CI/CD e estratégia para remover a dependência obrigatória de PowerShell](Docs/CI_CD_FUNDAMENTALS.md)
+
 ## Uso em qualquer diretório
 O script pode ficar em uma pasta central e operar em outro projeto:
 
