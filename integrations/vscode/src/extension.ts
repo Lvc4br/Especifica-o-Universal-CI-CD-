@@ -1,12 +1,13 @@
 import * as vscode from "vscode";
+import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { EngineCommand, runEngineCommand } from "./engineClient";
 import { DashboardProvider } from "./dashboard";
 import { DashboardWebviewViewProvider, openDashboardPanel } from "./webviewDashboard";
 import { normalizePlanSnapshot } from "./planSnapshot";
-import { analyzePipelineIntelligence, generateWorkflowGraphPlan, validateWorkflowGraph, validateProjectPassport, validateUpsAdapterPipeline } from "@universal-cicd/contracts";
-import type { ProjectPassportSnapshot } from "@universal-cicd/contracts";
+import { analyzePipelineIntelligence, generateWorkflowGraphPlan, validateWorkflowGraph, validateProjectPassport, validateUpsAdapterPipeline, UPS_ADAPTER_CATALOG } from "@universal-cicd/contracts";
+import type { ProjectPassportSnapshot, UpsAdapterPipeline } from "@universal-cicd/contracts";
 import { formatWorkflowGraphAnalysis } from "./workflowGraphInspector";
 import { formatUpsAdapterPipelineInspection } from "./upsAdapterInspector";
 import { createStaticSiteWorkflow, normalizeStaticSiteDirectory } from "./staticSiteWorkflow";
@@ -758,7 +759,12 @@ async function inspectAdapterUpsWithEngine(): Promise<void> {
   }
 }
 
-async function execute(command: EngineCommand, approved = false): Promise<boolean> {
+async function execute(
+  command: EngineCommand,
+  approved = false,
+  upsPath?: string,
+  expectedUpsSha256?: string
+): Promise<boolean> {
   const workspace = vscode.workspace.workspaceFolders?.[0];
   if (!workspace) {
     void vscode.window.showWarningMessage("Abra uma pasta de projeto para usar o Universal CI/CD.");
@@ -813,6 +819,8 @@ async function execute(command: EngineCommand, approved = false): Promise<boolea
           projectPath: workspace.uri.fsPath,
           timeoutMs: timeoutSeconds * 1000,
           timeoutSeconds,
+          upsPath,
+          expectedUpsSha256,
           approve: approved,
           shouldCancel: () => token.isCancellationRequested,
           onOutput: (stream, chunk) => {
@@ -852,6 +860,105 @@ async function execute(command: EngineCommand, approved = false): Promise<boolea
       }
     }
   );
+}
+
+
+async function runUpsWithApproval(): Promise<void> {
+  const workspace = vscode.workspace.workspaceFolders?.[0];
+  if (!workspace || workspace.uri.scheme !== "file") {
+    void vscode.window.showWarningMessage("Abra um workspace local para executar um UPS Adapter Pipeline.");
+    return;
+  }
+
+  const engine = resolveEngine();
+  if (!engine) {
+    void vscode.window.showErrorMessage("Não encontrei cicd.ps1. Configure universalCicd.enginePath com a pasta do motor PowerShell.");
+    return;
+  }
+
+  const selected = await vscode.window.showOpenDialog({
+    canSelectMany: false,
+    openLabel: "Revisar UPS Adapter Pipeline 1.0 antes de executar",
+    filters: { "UPS Adapter Pipeline 1.0": ["json"] }
+  });
+  if (!selected?.[0] || selected[0].scheme !== "file") return;
+
+  let approvedFilePath: string;
+  let approvedDigest: string;
+  let pipeline: UpsAdapterPipeline;
+  try {
+    const workspaceRoot = realpathSync(workspace.uri.fsPath);
+    const fileInfo = lstatSync(selected[0].fsPath);
+    if (!fileInfo.isFile() || fileInfo.isSymbolicLink() || fileInfo.size > 1_000_000) {
+      throw new Error("Selecione um arquivo regular de até 1 MB; links simbólicos não são aceitos.");
+    }
+    approvedFilePath = realpathSync(selected[0].fsPath);
+    const relativePath = relative(workspaceRoot, approvedFilePath);
+    if (relativePath === ".." || /^\.\.(?:[\\/]|$)/.test(relativePath) || isAbsolute(relativePath)) {
+      throw new Error("O pipeline precisa estar dentro da raiz física do workspace.");
+    }
+
+    const bytes = readFileSync(approvedFilePath);
+    const document = JSON.parse(bytes.toString("utf8")) as unknown;
+    const validation = validateUpsAdapterPipeline(document);
+    if (!validation.valid) {
+      output.clear();
+      output.appendLine("UPS Adapter Pipeline 1.0 — VALIDAÇÃO REPROVADA");
+      for (const issue of validation.issues.slice(0, 100)) {
+        output.appendLine("- [" + issue.code + "] " + issue.path + ": " + issue.message);
+      }
+      output.show(true);
+      void vscode.window.showWarningMessage("UPS inválido. Nenhuma etapa foi executada; consulte Output.");
+      return;
+    }
+    pipeline = document as UpsAdapterPipeline;
+    approvedDigest = createHash("sha256").update(bytes).digest("hex");
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    void vscode.window.showErrorMessage("Não foi possível preparar a revisão do UPS: " + message);
+    return;
+  }
+
+  output.clear();
+  output.appendLine(formatUpsAdapterPipelineInspection(pipeline));
+  output.appendLine("");
+  output.appendLine("Revisão de execução — ainda não aprovada.");
+  output.show(true);
+
+  const enabledSteps = pipeline.steps.filter(step => step.enabled !== false);
+  const executionSummary = enabledSteps.map(step => {
+    const metadata = UPS_ADAPTER_CATALOG.find(adapter => adapter.id === step.adapter);
+    return "- " + step.id + ": " + step.name + " → " + step.adapter + " (" + (metadata?.tool ?? "ferramenta indisponível") + ")";
+  }).join("\n");
+  const choice = await vscode.window.showWarningMessage(
+    "Você está prestes a executar " + enabledSteps.length + " etapa(s) locais do projeto " + pipeline.project.name + ".\n\n" +
+    executionSummary + "\n\n" +
+    "Os adaptadores executarão ferramentas locais com as permissões do seu usuário. O motor não é sandbox; scripts, builds e plugins podem executar código do projeto. Aprove apenas se confiar no repositório e nas dependências.",
+    { modal: true },
+    "Aprovar e executar",
+    "Cancelar"
+  );
+  if (choice !== "Aprovar e executar") return;
+
+  try {
+    const currentInfo = lstatSync(approvedFilePath);
+    if (!currentInfo.isFile() || currentInfo.isSymbolicLink() || currentInfo.size > 1_000_000) {
+      throw new Error("O arquivo UPS mudou de tipo ou excedeu o limite após a revisão.");
+    }
+    const currentBytes = readFileSync(approvedFilePath);
+    const currentDigest = createHash("sha256").update(currentBytes).digest("hex");
+    if (currentDigest !== approvedDigest) {
+      throw new Error("O arquivo UPS foi alterado após a revisão. Revise novamente antes de executar.");
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    void vscode.window.showWarningMessage(message);
+    return;
+  }
+
+  output.appendLine("");
+  output.appendLine("Aprovação explícita registrada para o hash SHA-256: " + approvedDigest);
+  await execute("run-ups", true, approvedFilePath, approvedDigest);
 }
 
 async function executeWithApproval(command: "run" | "run-workspaces"): Promise<void> {
@@ -954,6 +1061,7 @@ export function activate(context: vscode.ExtensionContext): void {
     ["universalCicd.createNetlifyWorkflow", () => createNetlifyWorkflowFile()],
     ["universalCicd.inspectUps", () => inspectWorkflowGraphFile(context)],
     ["universalCicd.inspectAdapterUps", () => inspectUpsAdapterPipelineFile()],
+    ["universalCicd.runUpsWithApproval", () => runUpsWithApproval()],
     ["universalCicd.inspectUpsWithEngine", () => inspectAdapterUpsWithEngine()],
     ["universalCicd.openDashboard", () => {
       dashboardPanel = openDashboardPanel(context, () => {
