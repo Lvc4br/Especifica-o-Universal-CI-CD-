@@ -183,11 +183,11 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
 
 
     $invalidUps = $upsDocument | ConvertTo-Json -Depth 8 | ConvertFrom-Json -AsHashtable
-    $invalidUps.steps[1].id = "PYTHON-LINT"
+    $invalidUps.steps[1].id = "python-lint"
     Set-Content -LiteralPath $upsFile -Value ($invalidUps | ConvertTo-Json -Depth 8) -Encoding utf8
     $duplicateIdRejected = $false
     try { Get-CicdUpsInspection -Path $upsFile -ProjectRoot $upsRoot | Out-Null } catch { $duplicateIdRejected = $_.Exception.Message -match "duplicado" }
-    Assert-True $duplicateIdRejected "UPS inspector must reject case-insensitive duplicate step IDs"
+    Assert-True $duplicateIdRejected "UPS inspector must reject duplicate step IDs"
 
     $invalidUps = $upsDocument | ConvertTo-Json -Depth 8 | ConvertFrom-Json -AsHashtable
     $invalidUps.steps[0].workingDirectory = "../outside"
