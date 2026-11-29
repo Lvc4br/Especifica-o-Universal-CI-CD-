@@ -38,7 +38,9 @@
     "onCommand:universalCicd.createNetlifyWorkflow",
     "onView:universalCicd.activityDashboard",
     "onCommand:universalCicd.inspectUpsWithEngine",
-    "onCommand:universalCicd.createNativePlan"
+    "onCommand:universalCicd.createNativePlan",
+    "onView:universalCicd.overview",
+    "onCommand:universalCicd.showTutorial"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -51,10 +53,9 @@
       ],
       "universalCicd": [
         {
-          "id": "universalCicd.activityDashboard",
-          "name": "Workspace",
-          "icon": "$(rocket)",
-          "visibility": "visible"
+          "type": "webview",
+          "id": "universalCicd.overview",
+          "name": "Visão geral"
         }
       ]
     },
@@ -69,7 +70,7 @@
       },
       {
         "command": "universalCicd.openDashboard",
-        "title": "Universal CI/CD: Abrir dashboard"
+        "title": "Universal CI/CD: Abrir dashboard em aba do editor"
       },
       {
         "command": "universalCicd.version",
@@ -154,6 +155,10 @@
       {
         "command": "universalCicd.createNativePlan",
         "title": "Universal CI/CD: Preparar plano nativo do workspace"
+      },
+      {
+        "command": "universalCicd.showTutorial",
+        "title": "Universal CI/CD: Reabrir tutorial"
       }
     ],
     "configuration": {
@@ -191,12 +196,12 @@
       "view/title": [
         {
           "command": "universalCicd.refreshDashboard",
-          "when": "view == universalCicd.activityDashboard",
+          "when": "view == universalCicd.overview",
           "group": "navigation"
         },
         {
-          "command": "universalCicd.openDashboard",
-          "when": "view == universalCicd.activityDashboard",
+          "command": "universalCicd.showTutorial",
+          "when": "view == universalCicd.overview",
           "group": "navigation"
         }
       ]

@@ -1,7 +1,27 @@
 # VS Code Guided Experience — UX Specification
 
 ## Status
-Proposal for the next product phase. This document defines the intended experience; it does not claim that the interface has already been implemented.
+Partially implemented in PR #43 on `feat/vscode-guided-dashboard-implementation`. The persistent Activity Bar overview, native read-only planning entry point, dismissible/replayable onboarding, local onboarding persistence, optional advanced sections, and VS Code theme tokens have implementation work in progress. This document remains the acceptance specification; it does not claim the entire guided experience is complete.
+
+### Implemented in this phase
+- Persistent Activity Bar Webview overview; the editor-tab dashboard is now an optional alternative.
+- Workspace-first landing copy and a single primary native-planning action.
+- Four-step interactive tutorial (workspace context, local discovery, recommendation vs execution, user approval), with progress, Back/Next/Finish, dismiss and replay from the Command Palette.
+- Local tutorial completion state via VS Code global state.
+- Native planning results remain in the overview; detailed Output is opened only on request.
+- Previous in-memory native plan is cleared when the active workspace changes.
+- Legacy motor plan and advanced integrations moved into collapsible sections.
+- Main colors use VS Code theme tokens.
+- README updated to distinguish first-run use from optional engine integration.
+
+### Still required before this specification can be considered complete
+- Dedicated Project, Plan, Runs, Reports, and Settings navigation/sections.
+- Explicit loading, empty, warning, error, and success states with actionable recovery.
+- Accessible keyboard/focus/screen-reader validation in a real VS Code host.
+- Structured plan detail and contextual approvals; no execution is enabled by this phase.
+- Copyable terminal guidance for actual supported commands, without implying terminal use is required.
+- Automated and manual tests for empty, unsupported, mixed, existing-CI, large, and offline workspaces.
+- Responsive validation at narrow sidebar widths and high-contrast themes.
 
 ## Product objective
 Make Universal CI/CD feel like one coherent VS Code product, not a collection of commands. A new user should understand what the extension detected, what they can do next, what is safe, and how to get help without reading external documentation first.

@@ -1,23 +1,63 @@
 # Universal CI/CD — extensão VS Code
 
-A extensão conecta o VS Code ao motor PowerShell existente. O motor permanece responsável por detecção, planejamento e execução; a extensão fornece comandos e uma interface nativa no Explorer.
+A extensão oferece análise e planejamento nativos do workspace diretamente no VS Code. A experiência básica funciona sem PowerShell, sem GitHub CLI, sem conta remota e sem instalar ferramentas adicionais. O motor PowerShell é uma integração opcional para recursos legados e fluxos adicionais.
 
 ## Requisitos
+
+### Para começar
 - Visual Studio Code 1.90 ou superior
-- PowerShell 7.2+
-- Workspace local aberto
+- Uma pasta de projeto aberta no VS Code
+
+### Para desenvolvimento da extensão
+- Node.js compatível com o monorepo
+- npm
+
+### Integração opcional com o motor legado
+- PowerShell 7.2+ (executável `pwsh`)
 - Motor Universal CI/CD disponível no workspace ou configurado em `universalCicd.enginePath`
 
-## Primeiros passos
-1. Abra a pasta do projeto no VS Code.
-2. Garanta que o PowerShell 7 esteja instalado e acessível como `pwsh`.
-3. Se `cicd.ps1` não estiver na raiz do workspace, defina `Universal CI/CD: Engine Path` para a pasta que contém o script.
-4. Abra a seção **Universal CI/CD** no Explorer.
-5. Execute primeiro **Detectar tecnologias**, **Validar configuração** e **Gerar plano**.
-6. Só use os comandos de execução depois de revisar o plano e confirmar a aprovação modal.
+A ausência do motor não impede abrir a Visão geral, analisar tecnologias nem preparar um plano nativo somente de leitura.
+
+## Primeiros passos — sem terminal
+
+1. Instale ou habilite a extensão e abra uma pasta de projeto.
+2. Clique no ícone **Universal CI/CD** na Activity Bar.
+3. Na visão **Visão geral**, confira o workspace e abra o tutorial, se necessário.
+4. Clique em **Analisar meu projeto**.
+5. Revise tecnologias, evidências, CI existente, recomendações e limitações.
+6. Use a Command Palette para encontrar ações adicionais. A análise inicial não executa scripts, builds, testes, instalações ou deploys.
+
+O tutorial pode ser dispensado e reaberto com **Universal CI/CD: Reabrir tutorial**.
+
+## Command Palette e terminal integrado
+
+Abra a Command Palette com `Ctrl+Shift+P` (Windows/Linux) ou `Cmd+Shift+P` (macOS), digite `Universal CI/CD:` e escolha a ação. Atalhos principais:
+
+| Comando | Finalidade |
+|---|---|
+| `Universal CI/CD: Preparar plano nativo do workspace` | Análise e planejamento declarativo, somente leitura |
+| `Universal CI/CD: Analisar tecnologias do projeto` | Ver evidências de detecção |
+| `Universal CI/CD: Atualizar painel` | Atualizar o estado da interface |
+| `Universal CI/CD: Reabrir tutorial` | Abrir novamente o guia inicial |
+| `Universal CI/CD: Abrir saída` | Consultar mensagens e diagnósticos |
+
+O terminal integrado é opcional para o uso normal. Não existe dependência de um comando CLI externo para abrir a interface, detectar o projeto ou preparar o plano nativo.
+
+### Comandos de terminal para quem desenvolve a extensão
+
+Execute na raiz do monorepo. Eles validam o código da extensão; não são necessários para usuários da extensão:
+
+```bash
+npm install
+npm run typecheck --workspace universal-cicd-vscode
+npm test --workspace universal-cicd-vscode
+npm run build --workspace universal-cicd-vscode
+```
+
+Para abrir o ambiente de desenvolvimento, carregue a raiz do monorepo no VS Code e pressione `F5`, selecionando **Universal CI/CD: Extension Development Host**. A task de preparação compila os contratos e a extensão antes de iniciar a janela de desenvolvimento.
 
 ## Interface
-A Tree View nativa organiza os comandos em Workspace, Análise, Execução e Relatórios. O comando **Universal CI/CD: Abrir dashboard** abre o painel visual com estado do workspace, detecção do motor, atalhos operacionais e áreas de inteligência. O item Motor também informa se a extensão encontrou o script `cicd.ps1`. A saída detalhada fica no canal **Universal CI/CD** do painel Output.
+A Activity Bar apresenta uma visão geral persistente, com uma ação principal para analisar o workspace e um tutorial de primeiro uso. O plano legado do motor e as ferramentas avançadas ficam em seções opcionais/recolhíveis. A árvore de comandos detalhada permanece no Explorer para quem prefere navegação por comandos. O painel de editor continua disponível como alternativa, não como requisito para o fluxo principal.
 
 O dashboard inclui um atalho **Inspecionar UPS** na seção Inteligência de pipeline, que abre o seletor de especificação e o DAG visual, com busca de jobs, rótulos de ondas e zoom controlável. O dashboard é uma preview local. Ele lê `.cicd/plans/latest-plan.json` do workspace e apresenta as etapas, tecnologias, status e motivos registrados pelo motor PowerShell. A visualização também se atualiza quando esse arquivo é criado, alterado ou removido por um comando externo, inclusive pela CLI, enquanto o painel está aberto. A leitura é limitada a 1 MB, valida o schema `1.0`, normaliza os campos e rejeita caminhos que escapem do workspace. Os cartões de inteligência e políticas descrevem capacidades existentes no Core, mas não representam serviços remotos conectados. Indicadores de GitHub, runners distribuídos e métricas em tempo real não são simulados.
 
@@ -53,17 +93,19 @@ npm run build
 
 Esta versão combina a Tree View nativa do VS Code com um painel Webview responsivo. O painel exibe o plano local mais recente; a o comando de inspeção UPS abre também um DAG gráfico interativo, com seleção de jobs, dependências, ondas e caminho crítico estrutural.
 
-## Abrir o dashboard visual
+## Abrir o dashboard em uma aba do editor (alternativa)
 
-1. Instale a extensão Universal CI/CD no VS Code.
-2. Abra uma pasta de projeto.
-3. Abra a Command Palette com `Ctrl+Shift+P`.
-4. Execute **Universal CI/CD: Abrir dashboard**.
-5. Configure `universalCicd.enginePath` com a pasta que contém `cicd.ps1`, caso o motor não esteja na raiz do workspace.
+O fluxo recomendado é a visão persistente na Activity Bar. Se preferir uma aba no editor:
+
+1. Abra uma pasta de projeto.
+2. Abra a Command Palette com `Ctrl+Shift+P`.
+3. Execute **Universal CI/CD: Abrir dashboard em aba do editor**.
+
+A configuração `universalCicd.enginePath` só é necessária para conectar o motor PowerShell legado; ela não é requisito para análise e planejamento nativos.
 
 A validação e o empacotamento da extensão são executados pelo workflow **VS Code Extension CI** em Pull Requests que alterem a extensão. O artefato VSIX fica disponível na seção Artifacts da execução do GitHub Actions por 14 dias. Para instalar um pacote baixado, use **Extensions: Install from VSIX...** na Command Palette.
 
-O pacote da extensão contém a integração VS Code; o motor PowerShell continua sendo distribuído/configurado separadamente nesta preview. A versão 0.8.0 ainda não é uma publicação no Marketplace.
+O pacote da extensão contém a integração VS Code; o motor PowerShell continua sendo distribuído/configurado separadamente nesta preview. A versão 0.9.2 ainda não é uma publicação no Marketplace.
 
 
 ### Validação do pacote VSIX

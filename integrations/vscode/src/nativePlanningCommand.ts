@@ -95,7 +95,8 @@ export function registerNativePlanningCommand(
       output.appendLine(
         "Análise somente leitura. Nenhum comando, script, build ou instalação será executado."
       );
-      output.show(true);
+      // Keep the user in the guided overview; detailed logs remain available
+      // through the explicit "Universal CI/CD: Abrir saída" command.
 
       try {
         const [projectFiles, workflowFiles, circleCiFiles] =
