@@ -1,3 +1,4 @@
+export { createInstallationCheckRunPublisherFactory, InstallationCheckRunPublisherFactory } from "./installation-check-run-publisher.js";
 export { assertGitHubAppSchema, registerGitHubAppRuntime } from "./runtime.js";
 export { createGitHubAppIngestionPlugin, ingestPullRequestWebhook } from "./event-ingestion.js";
 import type { Probot } from "probot";
