@@ -30,7 +30,7 @@ export function registerNativePlanningCommand(context: vscode.ExtensionContext):
       const unique = new Map([...projectFiles, ...workflowFiles, ...circleCiFiles].map(uri => [uri.toString(), uri]));
       const entries: WorkspaceEntry[] = [];
       for (const uri of unique.values()) {
-        const relativePath = relative(root, resolve(uri.fsPath)).replace(/\\\\/g, "/");
+        const relativePath = relative(root, resolve(uri.fsPath)).replace(/\\/g, "/");
         if (relativePath === ".." || relativePath.startsWith("../") || isAbsolute(relativePath)) continue;
         const entry: WorkspaceEntry = { relativePath };
         if (relativePath.split("/").pop()?.toLowerCase() === "package.json") {
