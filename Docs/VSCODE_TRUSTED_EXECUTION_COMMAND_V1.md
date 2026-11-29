@@ -26,6 +26,25 @@ The command:
 
 These settings are machine-scoped. The executable map and adapter allowlist are included in the policy revision so changes while the approval modal is open invalidate the request.
 
+Example for the global User Settings JSON (adapt the absolute paths to the machine):
+
+```json
+{
+  "universalCicd.enableTrustedLocalExecution": true,
+  "universalCicd.trustedAdapterIds": ["python-lint", "js-tests"],
+  "universalCicd.trustedExecutablePaths": {
+    "ruff": "C:/Tools/ruff.exe",
+    "npm": {
+      "path": "C:/Program Files/nodejs/node.exe",
+      "prefixArgs": ["C:/Program Files/nodejs/node_modules/npm/bin/npm-cli.js"]
+    }
+  },
+  "universalCicd.trustedEnvironmentKeys": ["PATH", "SystemRoot", "TEMP", "TMP"]
+}
+```
+
+The npm CLI path is installation-specific. The executable path map and prefix arguments are host-owned settings and appear, directly or through the final argument preview, in the approval flow. Do not place these values in workspace settings.
+
 ## Security limits
 
 - No environment variables are passed to child processes in this v1 command.

@@ -63,7 +63,7 @@ test("returns host-owned prefix arguments for interpreter-based executables", as
 
 test("rejects unsafe prefix argument definitions", () => {
   assert.throws(() => new TrustedExecutableResolver({
-    npm: { path: process.execPath, prefixArgs: ["--ok", "\\u0000bad"] }
+    npm: { path: process.execPath, prefixArgs: ["--ok", "\u0000bad"] }
   }), /prefix arguments/);
   assert.throws(() => new TrustedExecutableResolver({
     npm: { path: process.execPath, prefixArgs: Array(33).fill("x") }
