@@ -124,6 +124,7 @@ export class TrustedProcessRunner {
 
     const environment = await this.dependencies.resolveEnvironment(request.invocation.environmentKeys);
     if (!environment || typeof environment !== "object" || Array.isArray(environment) ||
+        (Object.getPrototypeOf(environment) !== Object.prototype && Object.getPrototypeOf(environment) !== null) ||
         Object.keys(environment).length !== request.invocation.environmentKeys.length ||
         Object.keys(environment).some(key => !request.invocation.environmentKeys.includes(key) || isForbiddenExecutionEnvironmentKey(key)) ||
         Object.entries(environment).some(([key, value]) =>
