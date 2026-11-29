@@ -26,8 +26,8 @@ test("leased job retains installation and repository identity for downstream Git
         async query(sql) {
           calls.push(sql.trim());
           if (sql.trim() === "BEGIN" || sql.trim() === "COMMIT") return { rows: [], rowCount: null };
-          if (sql.includes("UPDATE uci_cd_jobs")) return { rows: [], rowCount: 0 };
           if (sql.includes("WITH candidate")) return { rows: [row], rowCount: 1 };
+          if (sql.includes("UPDATE uci_cd_jobs")) return { rows: [], rowCount: 0 };
           throw new Error("Unexpected SQL: " + sql);
         },
         release() { released = true; }
