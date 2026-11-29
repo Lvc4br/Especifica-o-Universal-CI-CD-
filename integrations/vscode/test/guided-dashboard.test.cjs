@@ -47,3 +47,10 @@ test("overview adapts to narrow sidebars and supports keyboard focus", () => {
   assert.match(source, /prefers-reduced-motion:reduce/);
   assert.match(source, /var\(--vscode-sideBar-background/);
 });
+
+test("native planning keeps the dashboard in focus and leaves detailed output optional", () => {
+  const planning = fs.readFileSync(path.join(root, "src", "nativePlanningCommand.ts"), "utf8");
+  assert.match(planning, /onPlan\?\.\(plan\)/);
+  assert.doesNotMatch(planning, /output\.show\(true\)/);
+  assert.match(planning, /Abrir saída/);
+});
