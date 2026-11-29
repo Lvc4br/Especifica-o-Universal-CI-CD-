@@ -224,7 +224,11 @@ The branch now contains the first additive implementation step:
 
 This is deliberately an **evidence contract**, not yet the canonical execution-plan contract. The native planner and UPS/PowerShell execution plan remain separate until a migration can preserve existing behavior and be tested end-to-end. No PowerShell behavior or UPS schema has been changed in this increment.
 
-Validation status: code and test sources were committed, but this environment did not return a GitHub Actions run for the latest commits. Therefore TypeScript compilation, test execution and VSIX packaging remain **pending CI evidence** and must not be described as passing.
+Validation evidence for commit `2503037b0273bffc37148a7c6176e759fe2075fe`:
+- VS Code Extension CI run `46277404503`: **success** — contract build, extension typecheck, extension tests, shared-contract staging, VSIX file-list verification, package creation, VSIX integrity verification and artifact upload.
+- Monorepo CI run `46277404356`: **success** — all-workspace typecheck, shared-contract tests, VS Code tests, GitHub App tests, PowerShell smoke test and all-workspace build.
+
+This confirms automated CI for the code at that SHA. It does not replace manual VS Code UX validation, cross-platform testing on Windows/macOS, threat modeling, or a security audit.
 
 
 ## 12. Critical compatibility finding: two incompatible documents are both called UPS v1
