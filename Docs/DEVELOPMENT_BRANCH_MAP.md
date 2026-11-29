@@ -1,0 +1,59 @@
+# Mapa de branches e Pull Requests
+
+Este documento registra a topologia de desenvolvimento observada em 2026-11-29. Ele existe para evitar merges fora de ordem, duplicação de funcionalidades e conflitos entre linhas de trabalho.
+
+## Cadeia da extensão VS Code
+
+```text
+PR #29  feat/vscode-static-site-cicd
+  └─ PR #30  feat/vscode-vercel-static-deploy
+       └─ PR #31  feat/vscode-netlify-deploy
+            └─ PR #32  feat/vscode-native-activity-bar
+                 └─ PR #36  feat/vscode-ups-engine-bridge
+```
+
+Cada PR dessa cadeia usa a branch anterior como base. A revisão deve respeitar essa ordem; uma PR empilhada não deve ser avaliada como se seu diff fosse independente da base.
+
+## Cadeia do contrato UPS v1
+
+```text
+main
+  └─ PR #34  feat/ups-contract-v1
+       └─ PR #35  feat/ups-readonly-inspector
+```
+
+- #34 define o contrato e o schema UPS v1.
+- #35 adiciona a inspeção read-only no motor PowerShell.
+
+## Trabalho independente
+
+- PR #33 (`fix/powershell-plan-command-quoting`) tem como base `main` e trata quoting de comandos no planejador PowerShell.
+
+## Atenção à integração #36
+
+A PR #36 está atualmente baseada em #32 e carrega cópias do schema UPS e do inspetor PowerShell para manter a integração testável nessa linha da extensão. Esses arquivos também são desenvolvidos nas PRs #34 e #35.
+
+**Não mesclar #36 diretamente após #34/#35 sem consolidar as branches.** Antes da integração final, atualizar/rebasear a linha VS Code sobre a linha UPS integrada, remover as cópias redundantes e validar novamente os diffs e workflows. O objetivo é manter uma única fonte de verdade para o contrato e para o inspetor.
+
+## Plano concreto de consolidação
+
+1. Integrar a cadeia da extensão na ordem #29 → #30 → #31 → #32, após revisão e aprovação de cada PR.
+2. Integrar o contrato UPS na ordem #34 → #35, também após revisão e aprovação.
+3. Depois que as duas linhas estiverem na branch principal, atualizar a branch de integração da #36 sobre a principal atualizada (rebase, não merge de conveniência).
+4. Na atualização da #36, preservar as mudanças próprias da extensão e manter as versões já integradas de `Schemas/ups.schema.json`, `Modules/Engine/Ups.ps1`, `cicd.ps1` e dos testes do motor; esses arquivos não devem reaparecer como uma segunda implementação no diff final.
+5. Confirmar que o diff final da #36 contém somente a ponte VS Code, o empacotamento dos contratos, documentação específica e testes da extensão; executar ambos os workflows e revisar o artefato VSIX.
+
+A inspeção comparativa confirmou que `Modules/Engine/Ups.ps1` e `Schemas/ups.schema.json` atualmente têm o mesmo conteúdo (mesmos blobs) nas linhas #35 e #36. A duplicação é de histórico/linhas de trabalho, não uma divergência funcional nesses dois arquivos. A consolidação deve preservar uma única cópia na principal.
+
+## Regras operacionais
+
+1. Não trabalhar diretamente em `main`.
+2. Não mesclar PRs draft sem revisão e autorização do mantenedor.
+3. Não fechar ou apagar branches de outras pessoas como forma de “limpeza”.
+4. Antes de alterar a base de uma PR empilhada, verificar a ancestralidade e comparar o diff completo.
+5. Depois de cada consolidação, executar os testes da extensão e o Smoke test PowerShell; não declarar sucesso antes dos checks concluírem.
+6. Preservar artefatos locais não rastreados, especialmente `.artifacts/`.
+
+## Critério para simplificar a árvore
+
+Quando uma cadeia estiver aprovada, integrar pela ordem das dependências e só então rebasear a PR seguinte para que seu diff contenha apenas a mudança própria. Não usar merge commits de conveniência que ocultem duplicações ou mudanças inesperadas.

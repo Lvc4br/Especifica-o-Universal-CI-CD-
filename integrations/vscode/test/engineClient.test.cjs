@@ -40,3 +40,19 @@ test("does not add approval to read-only commands", () => {
   const args = buildEngineArgs("/opt/engine/cicd.ps1", "plan", "/workspace", true);
   assert.equal(args.includes("-Approve"), false);
 });
+
+
+test("buildEngineArgs passes UPS path as a separate argument", () => {
+  const args = buildEngineArgs(
+    "C:/Universal CI-CD/cicd.ps1",
+    "inspect-ups",
+    "C:/workspace/project",
+    false,
+    600,
+    "C:/workspace/project/.cicd/pipeline.ups.json"
+  );
+  assert.deepEqual(args.slice(-2), [
+    "-UpsPath",
+    "C:/workspace/project/.cicd/pipeline.ups.json"
+  ]);
+});

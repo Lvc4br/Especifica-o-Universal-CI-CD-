@@ -16,7 +16,7 @@ try {
     }
     $scriptPath = Join-Path $tempRoot "cicd.ps1"
     $version = & pwsh -NoProfile -File $scriptPath version -ProjectPath $tempRoot 2>&1 | Out-String
-    Assert-True ($version -match "0[.]5[.]0-dev") "version must report 0.5.0-dev"
+    Assert-True ($version -match "0[.]5[.]0-dev") "version must report 0.5.0-dev; actual output: $version"
     & pwsh -NoProfile -File $scriptPath init -ProjectPath $tempRoot
     $configPath = Join-Path $tempRoot ".cicd/config.json"
     Assert-True (Test-Path -LiteralPath $configPath) "init must create config"
@@ -104,6 +104,7 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True ((Get-CicdExitCode -Results @($blockedResult)) -eq 3) "blocked result must not look successful"
 
     . (Join-Path $tempRoot "Core/Process.ps1")
+    . (Join-Path $tempRoot "Modules/Adapters/Registry.ps1")
     . (Join-Path $tempRoot "Modules/Engine/Executor.ps1")
     $pwsh = Join-Path $PSHOME $(if ($IsWindows) { "pwsh.exe" } else { "pwsh" })
     $successScript = Join-Path $tempRoot "process-success.ps1"
@@ -133,6 +134,89 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True ((Get-CicdAdapter -StepId "dotnet-tests" -ProjectRoot $tempRoot).arguments -join " " -eq "test") ".NET test adapter must use dotnet test"
     Assert-True ((Get-CicdAdapter -StepId "java-tests" -ProjectRoot $tempRoot).tool -eq "mvn") "Java adapter must select Maven from pom.xml"
     Assert-True ($null -eq (Get-CicdAdapter -StepId "arbitrary-command" -ProjectRoot $tempRoot)) "unknown command must not resolve to an adapter"
+
+    $upsPath = Join-Path $tempRoot ".cicd/pipeline.ups.json"
+    $upsFixture = @{
+        schemaVersion = "1.0"
+        kind = "universal-pipeline"
+        project = @{ name = "smoke-python" }
+        steps = @(
+            @{ id = "python-lint"; name = "Ruff lint"; adapter = "python-lint"; workingDirectory = "." },
+            @{ id = "python-tests"; name = "Pytest"; adapter = "python-tests"; dependsOn = @("python-lint"); workingDirectory = "." }
+        )
+    }
+    $upsFixture | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $upsPath -Encoding utf8
+    $upsInspection = & pwsh -NoProfile -File $scriptPath inspect-ups -ProjectPath $tempRoot -UpsPath $upsPath 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 0) "inspect-ups must accept a valid UPS v1 document; output: $upsInspection"
+    Assert-True ($upsInspection -match "somente leitura") "inspect-ups must explicitly report read-only mode"
+    Assert-True ($upsInspection -match "Execução realizada: não") "inspect-ups must confirm no execution"
+    Assert-True ($upsInspection -match "Ruff lint") "inspect-ups must list declared steps"
+
+    # Relative UPS paths must resolve from ProjectPath even when the engine process runs elsewhere.
+    $relativeUpsInspection = & pwsh -NoProfile -File $scriptPath inspect-ups -ProjectPath $tempRoot 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 0) "inspect-ups must resolve its default relative UPS path from ProjectPath; output: $relativeUpsInspection"
+
+    # A working-directory symlink/junction must not escape the physical project root.
+    $outsideDirectory = Join-Path ([System.IO.Path]::GetTempPath()) ("universal-cicd-ups-outside-" + [guid]::NewGuid().ToString("N"))
+    $linkedDirectory = Join-Path $tempRoot "linked-outside"
+    New-Item -ItemType Directory -Path $outsideDirectory -Force | Out-Null
+    try {
+        New-Item -ItemType SymbolicLink -Path $linkedDirectory -Target $outsideDirectory -ErrorAction Stop | Out-Null
+        $linkedUps = @{
+            schemaVersion = "1.0"
+            kind = "universal-pipeline"
+            project = @{ name = "smoke-python" }
+            steps = @(
+                @{ id = "python-lint"; name = "Ruff lint"; adapter = "python-lint"; workingDirectory = "linked-outside" }
+            )
+        }
+        $linkedUps | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $upsPath -Encoding utf8
+        $null = & pwsh -NoProfile -File $scriptPath inspect-ups -ProjectPath $tempRoot 2>&1 | Out-String
+        Assert-True ($LASTEXITCODE -ne 0) "inspect-ups must reject a working directory symlink that escapes the project root"
+    } catch {
+        # PowerShell localizes exception messages; classify the error instead of matching English text.
+        $permissionDenied = (
+            $_.CategoryInfo.Category -eq [System.Management.Automation.ErrorCategory]::PermissionDenied -or
+            $_.Exception -is [System.UnauthorizedAccessException] -or
+            $_.Exception -is [System.Security.SecurityException]
+        )
+        if ($permissionDenied) {
+            Write-Warning "Symlink security smoke test skipped: the current account or environment does not permit creating symbolic links."
+        } else {
+            throw
+        }
+    } finally {
+        if (Test-Path -LiteralPath $linkedDirectory) { Remove-Item -LiteralPath $linkedDirectory -Force }
+        if (Test-Path -LiteralPath $outsideDirectory) { Remove-Item -LiteralPath $outsideDirectory -Recurse -Force }
+    }
+
+    $oversizedUps = @{
+        schemaVersion = "1.0"
+        kind = "universal-pipeline"
+        project = @{ name = "smoke-python" }
+        steps = @(
+            1..501 | ForEach-Object {
+                $stepId = "step-" + $_.ToString("000")
+                @{ id = $stepId; name = "Step $_"; adapter = "python-lint" }
+            }
+        )
+    }
+    $oversizedUps | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $upsPath -Encoding utf8
+    $null = & pwsh -NoProfile -File $scriptPath inspect-ups -ProjectPath $tempRoot 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -ne 0) "inspect-ups must reject pipelines with more than 500 steps"
+
+    $invalidUps = @{
+        schemaVersion = "1.0"
+        kind = "universal-pipeline"
+        project = @{ name = "smoke-python" }
+        steps = @(
+            @{ id = "python-lint"; name = "Ruff lint"; adapter = "python-lint"; dependsOn = @("python-tests") },
+            @{ id = "python-tests"; name = "Pytest"; adapter = "python-tests"; dependsOn = @("python-lint") }
+        )
+    }
+    $invalidUps | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $upsPath -Encoding utf8
+    $null = & pwsh -NoProfile -File $scriptPath inspect-ups -ProjectPath $tempRoot -UpsPath $upsPath 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -ne 0) "inspect-ups must reject cyclic dependencies"
 
     Write-Host "Smoke tests: PASSED"
 } finally {

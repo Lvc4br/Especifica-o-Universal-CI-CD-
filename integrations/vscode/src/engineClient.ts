@@ -12,7 +12,8 @@ export type EngineCommand =
   | "discover-projects"
   | "run-workspaces"
   | "history"
-  | "export-report";
+  | "export-report"
+  | "inspect-ups";
 
 export interface EngineRunOptions {
   executable: string;
@@ -21,6 +22,7 @@ export interface EngineRunOptions {
   projectPath: string;
   timeoutMs: number;
   timeoutSeconds?: number;
+  upsPath?: string;
   approve?: boolean;
   onOutput?: (stream: "stdout" | "stderr", chunk: string) => void;
   shouldCancel?: () => boolean;
@@ -48,7 +50,8 @@ export function buildEngineArgs(
   command: EngineCommand,
   projectPath: string,
   approve = false,
-  timeoutSeconds = 600
+  timeoutSeconds = 600,
+  upsPath?: string
 ): string[] {
   const args = [
     "-NoLogo",
@@ -60,6 +63,8 @@ export function buildEngineArgs(
     "-ProjectPath",
     projectPath
   ];
+
+  if (command === "inspect-ups" && upsPath) args.push("-UpsPath", upsPath);
 
   if (command === "run" || command === "run-workspaces") {
     args.push("-TimeoutSeconds", String(Math.min(86400, Math.max(1, Math.floor(timeoutSeconds)))));
@@ -90,7 +95,8 @@ export function runEngineCommand(options: EngineRunOptions): Promise<EngineRunRe
         options.command,
         options.projectPath,
         options.approve ?? false,
-        options.timeoutSeconds ?? 600
+        options.timeoutSeconds ?? 600,
+        options.upsPath
       ),
       {
         cwd: dirname(options.scriptPath),

@@ -20,7 +20,7 @@ if (missing.length) {
   process.exit(1);
 }
 const manifest = JSON.parse(execFileSync("unzip", ["-p", path, "extension/package.json"], { encoding: "utf8" }));
-if (manifest.name !== "universal-cicd-vscode" || manifest.version !== "0.9.1") {
+if (manifest.name !== "universal-cicd-vscode" || manifest.version !== "0.9.2") {
   console.error("VSIX manifest identity/version mismatch.");
   process.exit(1);
 }

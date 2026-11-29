@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lvc4br.github.io/Especifica-o-Universal-CI-CD-/schemas/ups.schema.json",
+  "title": "Universal Pipeline Specification (UPS)",
+  "description": "Declarative, reviewable pipeline document for Universal CI/CD. Adapter identifiers are resolved through the engine allowlist.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "kind",
+    "project",
+    "steps"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "kind": {
+      "const": "universal-pipeline"
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^(?=.*\\S).{1,120}$"
+        }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "adapter"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,63}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^(?=.*\\S).{1,120}$"
+          },
+          "adapter": {
+            "type": "string",
+            "enum": [
+              "python-lint",
+              "python-tests",
+              "python-build",
+              "js-lint",
+              "js-tests",
+              "js-build",
+              "security-secrets",
+              "security-vulnerabilities",
+              "security-sast",
+              "security-supply-chain",
+              "php-lint",
+              "php-tests",
+              "php-build",
+              "ruby-lint",
+              "ruby-tests",
+              "ruby-build",
+              "lua-lint",
+              "lua-tests",
+              "html-lint",
+              "css-lint",
+              "sql-lint",
+              "cpp-configure",
+              "cpp-build",
+              "cpp-tests",
+              "kotlin-check",
+              "kotlin-tests",
+              "kotlin-build",
+              "swift-check",
+              "swift-tests",
+              "swift-build",
+              "dart-check",
+              "dart-tests",
+              "dart-build",
+              "go-vet",
+              "go-tests",
+              "go-build",
+              "rust-format",
+              "rust-tests",
+              "rust-build",
+              "dotnet-format",
+              "dotnet-tests",
+              "dotnet-build",
+              "java-check",
+              "java-tests",
+              "java-build"
+            ]
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "dependsOn": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{1,63}$"
+            }
+          },
+          "workingDirectory": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!/)(?![A-Za-z]:)(?!.*(?:^|[/\\\\])\\.\\.(?:[/\\\\]|$)).+$"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3600
+          }
+        }
+      }
+    }
+  }
+}

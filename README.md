@@ -72,12 +72,17 @@ O projeto está em desenvolvimento e ainda não deve ser usado em produção. Co
 - [Exemplo](Docs/examples/ups-python.json)
 - [Matriz de fixtures e validação](Docs/VALIDATION_FIXTURE_MATRIX.md)
 
-Contrato em fase de draft: ainda não integrado ao motor PowerShell, VS Code ou providers remotos.
+Contrato em fase de draft. O motor PowerShell já oferece inspeção UPS v1 em modo somente leitura, e a extensão VS Code possui uma ponte para esse inspetor na branch/PR de integração. Execução de etapas UPS e providers remotos ainda não estão implementados.
 
 ## Licença
 
 Este projeto é distribuído sob a licença [MIT](LICENSE). Consulte o arquivo `LICENSE` para os termos completos.
 
+
+## Desenvolvimento e organização
+
+- [Mapa de branches e Pull Requests](Docs/DEVELOPMENT_BRANCH_MAP.md)
+- [Regras para agentes e colaboradores](AGENTS.md)
 
 ## Documentação do produto e arquitetura
 

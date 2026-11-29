@@ -73,3 +73,8 @@ O CI verifica integridade ZIP e confirma que o manifesto, entrypoint compilado e
 ## Desenvolvimento sem VSIX
 
 Abra a raiz do monorepo no VS Code e pressione F5 com **Universal CI/CD: Extension Development Host** selecionado em Run and Debug. A configuração em `.vscode/launch.json` prepara os contratos compartilhados e compila a extensão antes de abrir uma janela separada de desenvolvimento. Consulte [Development Host](../../Docs/VSCODE_DEVELOPMENT_HOST.md). Esse fluxo não instala a extensão no perfil normal nem publica no Marketplace.
+
+
+## Inspeção UPS v1 pelo motor PowerShell
+
+A versão 0.9.2 adiciona o comando **Universal CI/CD: Inspecionar UPS v1 pelo motor PowerShell (somente leitura)**. Ele encaminha o arquivo selecionado ao `cicd.ps1 inspect-ups`, sem shell intermediário e sem executar qualquer etapa. Consulte [a documentação da ponte UPS v1](../../Docs/VSCODE_UPS_ENGINE_BRIDGE.md).
