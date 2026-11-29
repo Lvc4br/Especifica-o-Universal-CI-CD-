@@ -172,6 +172,7 @@ function assertCheckRunId(value: number): void {
 
 function toRemoteCheckRun(value: GitHubCheckRunRecord): RemoteCheckRun {
   if (
+    typeof value.id !== "number" ||
     !Number.isSafeInteger(value.id) ||
     typeof value.name !== "string" ||
     typeof value.head_sha !== "string" ||
