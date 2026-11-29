@@ -129,3 +129,31 @@ test("rejects duplicate/ambiguous catalog mappings and malformed catalogs", asyn
         { when: { default: true }, tool: "gradle", arguments: [] }] }]
   })), /unsafe fileExists marker/);
 });
+
+test("loads the catalog only from the installed extension package", async () => {
+  const { loadTrustedAdapterCatalog } = await catalogModule;
+  const extensionRoot = await fs.mkdtemp(path.join(os.tmpdir(), "uci-extension-root-"));
+  const staged = path.join(extensionRoot, "out", "node_modules", "@universal-cicd", "contracts");
+  try {
+    await fs.mkdir(staged, { recursive: true });
+    await fs.copyFile(repoCatalogPath, path.join(staged, "adapter-catalog.json"));
+    const catalog = await loadTrustedAdapterCatalog(extensionRoot);
+    assert.equal(catalog.adapters.length, 45);
+    assert.match(catalog.digest, /^[a-f0-9]{64}$/);
+  } finally { await fs.rm(extensionRoot, { recursive: true, force: true }); }
+});
+
+test("rejects a packaged catalog symlink that resolves outside the extension", async () => {
+  const { loadTrustedAdapterCatalog } = await catalogModule;
+  const extensionRoot = await fs.mkdtemp(path.join(os.tmpdir(), "uci-extension-root-"));
+  const outside = await fs.mkdtemp(path.join(os.tmpdir(), "uci-extension-outside-"));
+  const staged = path.join(extensionRoot, "out", "node_modules", "@universal-cicd", "contracts");
+  try {
+    await fs.mkdir(staged, { recursive: true });
+    await fs.symlink(repoCatalogPath, path.join(staged, "adapter-catalog.json"));
+    await assert.rejects(() => loadTrustedAdapterCatalog(extensionRoot), /outside the installed extension/);
+  } finally {
+    await fs.rm(extensionRoot, { recursive: true, force: true });
+    await fs.rm(outside, { recursive: true, force: true });
+  }
+});
