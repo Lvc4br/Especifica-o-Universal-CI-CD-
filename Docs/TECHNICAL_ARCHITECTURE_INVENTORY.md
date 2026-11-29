@@ -242,17 +242,17 @@ A deeper cross-check found a more serious contract issue than duplicated adapter
 
 These formats are not wire-compatible. A document valid under the PowerShell UPS Adapter Pipeline 1.0 schema is not valid under the Workflow Graph validator, and vice versa. The code, schema, editor labels and documentation now name the two formats separately.
 
-**Severity: architecture blocker before connecting the two pipeline paths.** The naming conflict has been resolved in this branch; format conversion remains unimplemented.
+**Severity at discovery: architecture blocker.** The naming conflict was subsequently resolved, and explicit metadata-only conversion was implemented in sections 16–17 below.
 
 ### Resolution status
 
 1. **Preserved:** the existing adapter-based `Schemas/ups.schema.json` + PowerShell implementation remains **UPS Adapter Pipeline 1.0** for backward compatibility.
 2. **Applied in this branch:** rename the TypeScript `version/name/jobs/run.executable` document model to **Universal Workflow Graph 1**. It no longer claims to validate the adapter-based UPS 1.0 format.
-3. **Deferred:** if the product later needs a unified portable pipeline, define an explicit, tested migration/conversion path. Never reinterpret raw commands as trusted adapters or vice versa.
-4. **In progress:** separate positive/negative fixture sets are being added; the sample files now distinguish the two formats.
+3. **Implemented later in this branch:** explicit, tested conversion functions now map only exact catalog matches and reject unsupported semantics. Never reinterpret raw commands as trusted adapters or vice versa.
+4. **Implemented later in this branch:** separate fixtures and cross-format validator/converter tests distinguish both formats.
 5. **Applied in this branch:** the VS Code graph inspector labels/docs identify Workflow Graph 1; the PowerShell inspector identifies UPS Adapter Pipeline 1.0.
 
-No existing PowerShell UPS document or adapter execution behavior was changed. The TypeScript validator, plan generator, pipeline intelligence, capability resolver, VS Code inspector and schema/docs were renamed to Workflow Graph 1. Conversion remains future work.
+No existing PowerShell UPS document or adapter execution behavior was changed. The TypeScript validator, plan generator, pipeline intelligence, capability resolver, VS Code inspector and schema/docs were renamed to Workflow Graph 1. Conversion was subsequently implemented as a separate metadata-only layer in sections 16–17.
 
 
 ## 13. Applied format separation
@@ -267,7 +267,7 @@ The approved naming decision is implemented in this branch:
 - Reclassified the examples: `Docs/examples/ups-python.json` now demonstrates adapter-based UPS 1.0; `Docs/examples/workflow-graph-python.json` demonstrates Workflow Graph 1.
 - Added a cross-format contract test proving that the Workflow Graph validator accepts its own fixture and rejects the UPS Adapter Pipeline fixture, while both JSON Schemas expose distinct root contracts.
 
-**Important remaining boundary:** Workflow Graph 1 is still analysis/planning metadata. Its `run.executable` fields must not be sent to a process runner directly. No conversion layer exists yet, and no automatic execution has been enabled.
+**Important remaining boundary:** Workflow Graph 1 remains declarative analysis/planning metadata. Its `run.executable` fields must not be sent to a process runner directly. The converter introduced later is metadata-only; it does not authorize or trigger execution.
 
 Validation after this refactor: an initial run exposed a stale import in `policy-engine.ts`, legacy tests still pointing to renamed files, and a missing `maxItems: 500` declaration in the UPS Adapter Pipeline schema. Those were corrected. On commit `6bcdacb1a85ba843c2fe94b56e9c8ba99a248cc0`, VS Code Extension CI run `46279112496` and Monorepo CI run `46279112511` both completed successfully. The VSIX artifact is `universal-cicd-vscode-0.9.2`, artifact ID `15317103873`, SHA-256 `66faebf904a82d8a3693e3428c536955bf411f915a7de08966d11c4fad501ae1` (expires 13 Dec 2026). Manual Extension Development Host UX validation, Windows/macOS validation and security review remain outstanding.
 
@@ -283,7 +283,7 @@ The UPS Adapter Pipeline 1.0 compatibility boundary now has a further automated 
 
 This closes an earlier gap: schema/allowlist parity alone did not prove that the executor registry actually resolved every approved adapter.
 
-**Still not a canonical catalog:** the schema enum, allowlist and runtime registry remain separate representations, now protected by a conformance test. The next architectural improvement is to move stable adapter metadata into one versioned catalog and make the PowerShell registry and JSON Schema verifiable projections of that catalog. The Java toolchain selection must remain an explicit conditional rule, not a silent fallback.
+**Historical status at this increment:** the schema enum, allowlist and runtime registry were separate representations. Section 15 below supersedes this state by introducing the versioned canonical adapter catalog consumed by the PowerShell runtime and checked against the UPS schema.
 
 No PowerShell runtime behavior, adapter command, UPS document, or Workflow Graph document was changed in this increment. No conversion or automatic execution was added.
 
@@ -303,7 +303,7 @@ The catalog contains adapter IDs, ecosystem/category metadata, executable names 
 
 **Compatibility:** adapter IDs and command definitions were preserved. This increment changes where the PowerShell runtime reads them, not what the adapters execute. The adapter catalog is now the authoritative runtime list; the UPS JSON Schema is kept in sync through CI conformance tests. The catalog JSON Schema and runtime validation provide separate format checks.
 
-Validation status for this latest increment is pending the current GitHub Actions runs. No converter, cloud execution, new runner, or automatic execution was added.
+At the time of this increment, CI was pending. Later conversion work and CI evidence are recorded in sections 16–17 and the subsequent validation note. No cloud execution, new runner or automatic execution was added.
 
 
 ## 16. Explicit pipeline format conversion
@@ -319,7 +319,7 @@ The result is an in-memory document plus structured warnings/errors. No file is 
 
 **Important distinction:** UPS 1.0 is currently a read-only inspected document format. The separate PowerShell `run` command executes a plan generated by the engine. This converter does not connect UPS documents to the executor. A future execution integration requires a separate approval and security design.
 
-Automated tests cover both conversion directions, exact catalog matching, unsupported command rejection, unsupported graph semantics, disabled steps, Java conditional variants, unsafe paths and malformed catalogs. The current CI run is still in progress at the time of this documentation update.
+Automated tests cover both conversion directions, exact catalog matching, unsupported command rejection, unsupported graph semantics, disabled steps, Java conditional variants, unsafe paths and malformed catalogs. VS Code Extension CI run `46284035863` and Monorepo CI run `46284035898` both completed successfully on commit `1682c177c817bf1c58439d4b33925751a3af5ca4`. Later documentation-only changes triggered fresh CI runs; their completion is pending.
 
 
 ## 17. VS Code conversion workflow
