@@ -35,3 +35,16 @@ test("rejects more than 100 steps in one job",()=>{
  const value={version:"1",name:"too-many-steps",jobs:{a:{steps}}};
  assert.ok(validateWorkflowGraph(value).issues.some(x=>x.code==="WORKFLOW_GRAPH_STEP_LIMIT"));
 });
+
+test("rejects UPS Adapter Pipeline 1.0 documents instead of misidentifying them as Workflow Graph", () => {
+ const adapterPipeline = {
+  schemaVersion: "1.0",
+  kind: "universal-pipeline",
+  project: { name: "python-quality" },
+  steps: [{ id: "python-tests", name: "Python tests", adapter: "python-tests" }]
+ };
+ const result = validateWorkflowGraph(adapterPipeline);
+ assert.equal(result.valid, false);
+ assert.ok(result.issues.some(issue => issue.code === "WORKFLOW_GRAPH_VERSION"));
+ assert.ok(result.issues.some(issue => issue.code === "WORKFLOW_GRAPH_JOBS"));
+});
