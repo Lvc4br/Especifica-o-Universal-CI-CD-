@@ -10,7 +10,9 @@
   ],
   "scripts": {
     "build": "npm run build --workspace @universal-cicd/contracts && npm run build --workspace universal-cicd-vscode && npm run build --workspace @universal-cicd/github-app",
-    "typecheck": "npm run build --workspace=@universal-cicd/contracts && npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run build --workspace=@universal-cicd/contracts && npm run typecheck --workspaces --if-present",
+    "adapters:generate": "node scripts/generate-adapter-projections.mjs",
+    "adapters:check": "node scripts/generate-adapter-projections.mjs --check"
   },
   "engines": {
     "node": ">=20"
