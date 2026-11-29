@@ -90,3 +90,5 @@ export type {
   UpsAdapterPipelineStep,
   UpsAdapterPipelineValidationResult
 } from "./ups-adapter-pipeline";
+
+export { UPS_ADAPTER_CATALOG } from "./adapter-ids.generated";
