@@ -195,7 +195,8 @@ button{font:inherit;cursor:pointer}.shell{max-width:1180px;margin:0 auto;padding
 </div>
 <script nonce="${token}">
 const vscode = acquireVsCodeApi();
-document.querySelectorAll("[data-command]").forEach(button => button.addEventListener("click", () => vscode.postMessage({command:button.dataset.command})));\ndocument.querySelectorAll("[data-message]").forEach(button => button.addEventListener("click", () => vscode.postMessage({command:button.dataset.message})));
+document.querySelectorAll("[data-command]").forEach(button => button.addEventListener("click", () => vscode.postMessage({command:button.dataset.command})));
+document.querySelectorAll("[data-message]").forEach(button => button.addEventListener("click", () => vscode.postMessage({command:button.dataset.message})));
 function renderNativePlan(plan) {
  const meta=document.getElementById("native-plan-meta");
  const list=document.getElementById("native-plan-steps");
@@ -262,13 +263,15 @@ window.addEventListener("message", event => {
  if(!state||state.type!=="state")return;
  renderPlan(state.plan);
  renderNativePlan(state.nativePlan);
- const found=Boolean(state.engineFound);
- document.getElementById("engine-dot").classList.toggle("ok",found);
- document.getElementById("engine-status").textContent=found?"Motor PowerShell localizado":"Motor não localizado";
- document.getElementById("engine-path").textContent=state.enginePath||"Configure universalCicd.enginePath ou coloque cicd.ps1 na raiz do workspace.";
+ const tutorial=document.getElementById("first-run-tutorial");
+ tutorial.hidden=Boolean(state.onboardingCompleted);
+ const hasWorkspace=Boolean(state.workspacePath);
+ document.getElementById("workspace-dot").classList.toggle("ok",hasWorkspace);
+ document.getElementById("workspace-status").textContent=hasWorkspace?"Workspace pronto para análise":"Nenhum workspace aberto";
+ document.getElementById("workspace-hint").textContent=hasWorkspace?"A análise nativa funciona sem configurar o motor PowerShell.":"Abra uma pasta para começar. A análise básica não exige configuração.";
  document.getElementById("workspace-name").textContent=state.workspaceName||"Nenhuma pasta aberta";
  document.getElementById("workspace-path").textContent=state.workspacePath||"Abra uma pasta para começar";
- document.getElementById("metric-engine").textContent=found?"Conectado":"Pendente";
+ document.getElementById("metric-engine").textContent="Pronta";
 });
 vscode.postMessage({command:"ready"});
 </script>
