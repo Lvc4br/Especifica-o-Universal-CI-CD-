@@ -38,7 +38,13 @@ async function readWorkspaceManifest(uri: vscode.Uri, workspace: vscode.Workspac
     handle = await open(fileRealPath, "r");
     const stat = await handle.stat();
     if (!stat.isFile() || stat.size > 256_000) return undefined;
-    return (await handle.readFile()).toString("utf8");
+
+    // Read into a fixed-size buffer so a file that grows after fstat cannot
+    // bypass the manifest size limit.
+    const buffer = Buffer.alloc(256_001);
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
+    if (bytesRead > 256_000) return undefined;
+    return buffer.subarray(0, bytesRead).toString("utf8");
   } catch {
     return undefined;
   } finally {
