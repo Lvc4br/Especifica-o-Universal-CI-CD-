@@ -142,3 +142,8 @@ This is persistence and coordination only. It does not start workers, execute pu
 ### Raw-body webhook signature verification (pure helper, not wired)
 
 `src/github-webhook-signature.ts` verifies `X-Hub-Signature-256` with HMAC-SHA256 and a constant-time digest comparison. It requires the original request bytes, a configured secret, and a bounded `X-GitHub-Delivery` identifier; it returns the delivery ID and SHA-256 body digest for the durable idempotency layer. The caller must capture the raw body before JSON parsing and load the secret from a deployment secret manager. This helper is not connected to the Probot listener or any public endpoint. It does not persist deliveries, implement replay policy, enqueue jobs, or execute repository code.
+
+
+### Verified webhook ingress (pure orchestration adapter, not wired)
+
+`src/github-webhook-ingress.ts` verifies the HMAC against the original raw bytes before parsing JSON, accepts only `pull_request.opened` and `pull_request.synchronize`, validates the repository name, PR number and full head SHA, and delegates to `enqueueJob` so delivery claiming and job creation share the PostgreSQL transaction boundary. Other event types and PR actions are explicitly ignored after signature verification. Invalid signatures, JSON and payload fields are rejected before storage is touched. The caller injects the orchestration store and clock. This module does not register an HTTP endpoint, connect to Probot, publish Check Runs, mint credentials, start workers, or execute PR code; deployment wiring remains a separate reviewed step.
