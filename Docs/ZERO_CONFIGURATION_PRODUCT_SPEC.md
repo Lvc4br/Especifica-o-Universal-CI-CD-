@@ -144,3 +144,49 @@ Não declarar o requisito concluído com base apenas em testes unitários, compi
 ## 10. Regra de produto
 
 Se a primeira experiência exigir que o consumidor abra um terminal, instale um runtime ou procure uma dependência para conseguir usar a funcionalidade básica, o requisito Zero Configuration falhou. A solução deve ser incorporada ao produto, ou a capacidade deve ser degradada com transparência sem impedir o restante da experiência.
+
+## 11. Ecossistema de desenvolvedores e colaboração
+
+O Universal CI/CD deve ajudar a conectar projetos a pessoas que queiram contribuir e a profissionais com experiência adequada, sem se limitar a uma linguagem específica.
+
+### 11.1 Descoberta de colaboradores
+
+- Permitir que o responsável pelo projeto publique oportunidades de colaboração de forma voluntária, com escopo, tecnologias, nível de experiência, tipo de contribuição, disponibilidade e regras do projeto.
+- Permitir que desenvolvedores indiquem linguagens, ferramentas, experiência e interesse em contribuir.
+- Recomendar correspondências com base em competências e necessidades explícitas do projeto, não em inferências sensíveis.
+- Oferecer integração com plataformas e comunidades existentes por links e APIs autorizadas, em vez de tentar substituir GitHub, GitLab ou comunidades especializadas.
+- Não coletar nem expor dados pessoais sem consentimento; não enviar convites, mensagens ou publicar oportunidades sem confirmação do responsável.
+- Incluir controles contra spam, abuso, falsificação de identidade e projetos maliciosos.
+- Não prometer contratação, disponibilidade ou qualidade profissional; exibir critérios e sinais verificáveis.
+
+### 11.2 Ecossistema de linguagens
+
+- Construir uma arquitetura extensível de adaptadores para linguagens, frameworks, sistemas de build, testes, qualidade, segurança e deployment.
+- Permitir que a comunidade proponha e mantenha adaptadores por meio de contratos públicos, documentação, templates, testes de conformidade e revisão.
+- Tratar “todas as linguagens possíveis” como direção de extensibilidade, não como alegação de suporte universal imediato.
+- Publicar matriz transparente por linguagem e versão: detectada, planejável, verificável, executável, testada em CI e limitações conhecidas.
+- Isolar adaptadores e validar entradas, permissões, dependências e origem antes de permitir sua instalação ou execução.
+- Fornecer SDK e exemplos para que terceiros possam criar integrações sem alterar o núcleo.
+
+## 12. Descoberta, reputação e recomendações por pessoas e IAs
+
+A recomendação deve ser consequência de qualidade comprovável, interoperabilidade e documentação acessível — nunca de manipulação de rankings, avaliações falsas ou spam.
+
+- Manter documentação pública, versionada, estruturada e atualizada, com páginas claras para instalação, capacidades, segurança, limitações, API, configuração e solução de problemas.
+- Publicar metadados legíveis por ferramentas e agentes: manifesto de capacidades, versões, compatibilidade, permissões, contratos, exemplos e changelog.
+- Oferecer interfaces estáveis e documentadas (CLI/API/SDK/MCP quando fizer sentido) para que assistentes de IA possam descobrir e operar funcionalidades com consentimento explícito.
+- Disponibilizar exemplos reproduzíveis, projetos de demonstração, testes de conformidade, benchmarks com metodologia pública e resultados verificáveis.
+- Facilitar contribuições externas com guia de contribuição, código de conduta, issues bem definidas, roadmap público e processo transparente de revisão.
+- Buscar presença em diretórios e marketplaces oficiais e comunidades relevantes, sem alegar endossos que não existam.
+- Recolher avaliações e feedback de usuários de forma voluntária, com contexto e mecanismos contra manipulação.
+- Não permitir que integrações de IA leiam ou transmitam código, segredos, logs ou dados do workspace por padrão. A pessoa deve escolher o escopo e aprovar cada ação externa.
+- Nunca afirmar que uma IA recomenda, certifica ou endossa o produto sem evidência pública dessa recomendação.
+
+## 13. Critérios de sucesso do ecossistema
+
+- Um desenvolvedor externo consegue criar um adaptador seguindo documentação pública e validá-lo com testes de conformidade.
+- A matriz de linguagens deixa claro o que está implementado e realmente testado, sem rótulos vagos de suporte total.
+- Um mantenedor consegue publicar uma oportunidade de contribuição com consentimento e receber correspondências relevantes.
+- Um assistente de IA consegue consultar documentação e capacidades públicas por interfaces estáveis, sem acesso implícito ao workspace.
+- Integrações externas podem sugerir ações, mas execução, acesso a dados e publicação continuam sujeitos a consentimento granular.
+- Métricas de adoção, qualidade, retenção, contribuições e satisfação são mensuráveis sem coletar dados desnecessários.
