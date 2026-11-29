@@ -96,3 +96,12 @@
 - Added deterministic, analysis-only runner capability matching, inventory validation, and unresolved-job reasons.
 - Added defensive plan/job/runner validation, unknown-status diagnostics, and expanded edge-case tests.
 - No runner execution, provisioning, authorization or secret handling.
+
+
+## 0.9.2 — UPS v1 PowerShell bridge
+
+- Adiciona comando dedicado da Command Palette para inspecionar documentos UPS v1 pelo motor PowerShell.
+- Encaminha o arquivo selecionado por argumento separado, sem shell intermediário.
+- Mantém o inspetor visual legado separado e compatível.
+- Adiciona smoke tests do motor para documento UPS v1 válido e dependências cíclicas.
+- A inspeção continua estritamente somente leitura; nenhuma etapa é executada.
