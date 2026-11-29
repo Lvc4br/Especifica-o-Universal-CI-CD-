@@ -92,6 +92,7 @@ Este projeto é distribuído sob a licença [MIT](LICENSE). Consulte o arquivo `
 - [Diagramas de arquitetura](Docs/ARCHITECTURE_DIAGRAMS.md)
 - [Análise competitiva e mercado](Docs/COMPETITIVE_ANALYSIS.md)
 - [Estado do projeto](Docs/PROJECT_STATUS.md)
+- [Project Passport 1.0 — registro técnico local](Docs/PROJECT_PASSPORT_V1.md)
 - [Roadmap](Docs/ROADMAP.md)
 - [Arquitetura do motor](Docs/ARCHITECTURE.md)
 
