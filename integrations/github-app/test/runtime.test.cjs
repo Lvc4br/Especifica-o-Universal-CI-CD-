@@ -2,6 +2,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const runtimeModule = import("../dist/runtime.js");
 
+const requiredConstraints = [
+  "uci_cd_deliveries_pkey", "uci_cd_jobs_pkey", "uci_cd_jobs_pr_head_unique",
+  "uci_cd_jobs_installation_id_positive", "uci_cd_jobs_repository_id_positive"
+];
+
 const required = [
   ["uci_cd_deliveries", "delivery_id"],
   ["uci_cd_deliveries", "received_at"],
@@ -17,7 +22,7 @@ const required = [
   ["uci_cd_jobs", "repository_id"]
 ];
 
-function schemaPool(rows = required.map(([table_name, column_name]) => ({ table_name, column_name }))) {
+function schemaPool(rows = required.map(([table_name, column_name]) => ({ table_name, column_name })), constraints = requiredConstraints.map(conname => ({ conname }))) {
   const calls = [];
   let released = false;
   return {
@@ -49,6 +54,13 @@ test("schema preflight fails closed when a migration column is missing", async (
   const { assertGitHubAppSchema } = await runtimeModule;
   const h = schemaPool(required.slice(0, -2).map(([table_name, column_name]) => ({ table_name, column_name })));
   await assert.rejects(() => assertGitHubAppSchema(h.pool), /Apply migrations 001 and 003/);
+  assert.equal(h.released, true);
+});
+
+test("schema preflight rejects missing idempotency constraints", async () => {
+  const { assertGitHubAppSchema } = await runtimeModule;
+  const h = schemaPool(undefined, requiredConstraints.slice(0, -1).map(conname => ({ conname })));
+  await assert.rejects(() => assertGitHubAppSchema(h.pool), /constraints are incomplete/);
   assert.equal(h.released, true);
 });
 
