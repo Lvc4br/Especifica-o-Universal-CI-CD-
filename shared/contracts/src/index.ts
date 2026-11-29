@@ -40,6 +40,7 @@ export interface IntegrationHealth {
 }
 
 export { validateWorkspaceEvidence } from "./workspace-evidence";
+export { validateWorkspacePlan } from "./workspace-plan";
 export type {
   WorkspaceDeclaredScript,
   WorkspaceEvidenceIssue,
@@ -47,6 +48,14 @@ export type {
   WorkspaceEvidenceValidationResult,
   WorkspaceTechnologyEvidence
 } from "./workspace-evidence";
+export type {
+  WorkspacePlanCategory,
+  WorkspacePlanIssue,
+  WorkspacePlanSnapshot,
+  WorkspacePlanStatus,
+  WorkspacePlanStep,
+  WorkspacePlanValidationResult
+} from "./workspace-plan";
 
 export { validateUpsPipeline } from "./ups-validator";
 export type { UpsValidationIssue, UpsValidationResult } from "./ups-validator";
