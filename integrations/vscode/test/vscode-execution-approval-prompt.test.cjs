@@ -59,3 +59,10 @@ test("approval details disclose action and workspace scope without environment v
   assert.match(detail, /Não concede autorização permanente/);
   assert.doesNotMatch(detail, /TOKEN=/);
 });
+
+test("prompt host failures propagate instead of granting approval", async () => {
+  const prompt = createVsCodeExecutionApprovalPrompt({
+    showWarningMessage: async () => { throw new Error("UI unavailable"); }
+  });
+  await assert.rejects(() => prompt(summary), /UI unavailable/);
+});
