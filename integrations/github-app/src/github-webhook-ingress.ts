@@ -77,8 +77,8 @@ export async function ingestGitHubWebhook(
   }
 
   const pullRequestNumber = prPayload.pull_request?.number;
-  if (!Number.isSafeInteger(pullRequestNumber) ||
-      (pullRequestNumber as number) <= 0) {
+  if (typeof pullRequestNumber !== "number" ||
+      !Number.isSafeInteger(pullRequestNumber) || pullRequestNumber <= 0) {
     throw new TypeError("GitHub pull request number is invalid");
   }
 
@@ -100,7 +100,7 @@ export async function ingestGitHubWebhook(
       payloadDigest: verified.bodySha256
     },
     repository: repository.toLowerCase(),
-    pullRequestNumber: pullRequestNumber as number,
+    pullRequestNumber,
     headSha,
     now: timestamp
   });
