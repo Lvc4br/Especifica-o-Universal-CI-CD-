@@ -57,11 +57,11 @@ export type {
   WorkspacePlanValidationResult
 } from "./workspace-plan";
 
-export { validateUpsPipeline } from "./ups-validator";
-export type { UpsValidationIssue, UpsValidationResult } from "./ups-validator";
+export { validateWorkflowGraph } from "./workflow-graph-validator";
+export type { WorkflowGraphValidationIssue, WorkflowGraphValidationResult } from "./workflow-graph-validator";
 
-export { generateUpsExecutionPlan } from "./ups-execution-plan";
-export type { UpsExecutionPlan, UpsPlanResult, UpsPlannedJob, UpsPlannedStep } from "./ups-execution-plan";
+export { generateWorkflowGraphPlan } from "./workflow-graph-plan";
+export type { WorkflowGraphPlan, WorkflowGraphPlanResult, WorkflowGraphPlannedJob, WorkflowGraphPlannedStep } from "./workflow-graph-plan";
 
 export { resolvePlanCapabilities } from "./capability-resolution";
 export type { CapabilityRunner, CapabilityResolution, CapabilityResolutionResult, JobResolution, RunnerStatus } from "./capability-resolution";
