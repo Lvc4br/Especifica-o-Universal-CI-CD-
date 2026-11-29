@@ -82,11 +82,12 @@ Para habilitar, configure nas configurações globais do usuário (não em `.vsc
 
 - `universalCicd.enableTrustedLocalExecution`: `true` para habilitar explicitamente.
 - `universalCicd.trustedAdapterIds`: allowlist dos IDs de adapters permitidos, por exemplo `python-lint` ou `js-tests`.
-- `universalCicd.trustedExecutablePaths`: mapa dos IDs de executáveis do catálogo para caminhos absolutos, por exemplo `node`, `npm`, `ruff`.
+- `universalCicd.trustedExecutablePaths`: mapa dos IDs de executáveis do catálogo para caminhos absolutos, por exemplo `node`, `npm`, `ruff`. O valor pode ser um caminho ou um objeto `{ "path": "...", "prefixArgs": ["..."] }` para wrappers como npm-cli.js via node.exe.
+- `universalCicd.trustedEnvironmentKeys`: lista global explícita de nomes de variáveis não secretas que o processo pode receber; o preview mostra os nomes, nunca os valores.
 
 O comando seleciona um Workflow Graph dentro do workspace, valida o grafo e permite escolher uma etapa. A etapa só é aceita se ferramenta e argumentos corresponderem exatamente a uma entrada do catálogo empacotado. O preview modal mostra executable ID, argumentos JSON exatos, diretório, efeitos e limites. Cada execução exige **Aprovar uma vez**.
 
-O v1 não passa variáveis de ambiente ao processo e não faz busca no PATH. A allowlist e o mapa de binários são globais e entram na revisão da política; alterações enquanto o modal está aberto invalidam a aprovação. A execução fica no Extension Host local: não é disparada por webhooks, GitHub Actions ou pull requests remotos.
+O v1 não herda o ambiente inteiro nem faz busca no PATH. Só passa os nomes não secretos explicitamente permitidos em `trustedEnvironmentKeys`, usando os valores do Extension Host. Prefix args são incluídos no preview antes da aprovação. A allowlist e o mapa de binários são globais e entram na revisão da política; alterações enquanto o modal está aberto invalidam a aprovação. A execução fica no Extension Host local: não é disparada por webhooks, GitHub Actions ou pull requests remotos.
 
 **Atenção:** aprovação não é sandbox. O runner limita timeout e saída e tenta encerrar a árvore de processos, mas não impõe quotas de CPU/memória nem conta processos descendentes. Não use para código não confiável sem isolamento no sistema operacional, container ou VM. Consulte [Trusted Local Execution Command v1](../../Docs/VSCODE_TRUSTED_EXECUTION_COMMAND_V1.md), [Host Process Runner v1](../../Docs/HOST_PROCESS_RUNNER_V1.md) e [Trusted Executable Resolver v1](../../Docs/TRUSTED_EXECUTABLE_RESOLVER_V1.md).
 

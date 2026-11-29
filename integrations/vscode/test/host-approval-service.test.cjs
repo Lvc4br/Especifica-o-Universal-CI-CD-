@@ -154,3 +154,13 @@ test("blocks secret-like environment names even if policy accidentally allowlist
   assert.deepEqual(await h.service.requestApproval(makeCandidate(request)), { status: "blocked" });
   assert.equal(h.prompts, 0);
 });
+
+test("blocks runtime code-injection environment keys even when allowlisted", async () => {
+  const request = makeRequest();
+  request.invocation.environmentKeys = ["NODE_OPTIONS"];
+  const policy = makePolicy();
+  policy.allowedEnvironmentKeys = ["NODE_OPTIONS"];
+  const h = setup({ policy });
+  assert.deepEqual(await h.service.requestApproval(makeCandidate(request)), { status: "blocked" });
+  assert.equal(h.prompts, 0);
+});

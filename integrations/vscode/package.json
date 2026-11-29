@@ -211,9 +211,42 @@
           "default": {},
           "scope": "machine",
           "additionalProperties": {
-            "type": "string"
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "prefixArgs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 32
+                  }
+                },
+                "required": [
+                  "path"
+                ],
+                "additionalProperties": false
+              }
+            ]
           },
           "description": "Mapa global de IDs de executáveis para caminhos absolutos confiáveis. Nunca use configuração do workspace."
+        },
+        "universalCicd.trustedEnvironmentKeys": {
+          "type": "array",
+          "default": [],
+          "scope": "machine",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+          },
+          "description": "Nomes globais de variáveis não secretas que adapters podem receber. Valores vêm do Extension Host; secrets e credenciais são bloqueados."
         }
       }
     },

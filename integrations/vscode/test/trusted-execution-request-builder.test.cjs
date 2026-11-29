@@ -208,3 +208,18 @@ test("snapshots the graph before calling asynchronous trusted adapter code", asy
     assert.notEqual(result.request.source.documentDigest, digest);
   } finally { await f.cleanup(); }
 });
+
+test("rejects runtime injection environment keys even when policy allowlists them", async () => {
+  const f = await fixture();
+  try {
+    const { buildTrustedExecutionRequest } = await builderModule;
+    await assert.rejects(() => buildTrustedExecutionRequest(input(f.root, {
+      policy: policy({ allowedEnvironmentKeys: ["NODE_OPTIONS"] }),
+      resolveAdapter: () => adapter(f.root, {
+        async buildInvocation() {
+          return { executableId: "node-runtime", args: [], workingDirectory: f.root, environmentKeys: ["NODE_OPTIONS"] };
+        }
+      })
+    })), /outside host policy/);
+  } finally { await f.cleanup(); }
+});

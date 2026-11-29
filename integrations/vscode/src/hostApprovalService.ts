@@ -8,7 +8,8 @@ import type {
 import {
   canonicalizeExecutionValue,
   createExecutionRequestDigest,
-  HostApprovalGrantStore
+  HostApprovalGrantStore,
+  isForbiddenExecutionEnvironmentKey
 } from "./executionAuthorization";
 
 export type ApprovalChoice = "approve" | "deny" | undefined;
@@ -97,8 +98,7 @@ function policyAllows(request: ExecutionRequest, policy: ExecutionPolicy): boole
       request.limits.maxStderrBytes > policy.maxStderrBytes ||
       request.limits.maxProcesses > policy.maxProcesses) return false;
   if (request.invocation.environmentKeys.some(key =>
-      !policy.allowedEnvironmentKeys.includes(key) ||
-      /(SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL|PRIVATE|AUTH|API[_-]?KEY)/i.test(key))) return false;
+      !policy.allowedEnvironmentKeys.includes(key) || isForbiddenExecutionEnvironmentKey(key))) return false;
   return true;
 }
 

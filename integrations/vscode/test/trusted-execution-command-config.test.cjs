@@ -18,6 +18,8 @@ test("trusted local execution is globally opt-in and disabled by default", () =>
   assert.equal(properties["universalCicd.trustedAdapterIds"].scope, "machine");
   assert.deepEqual(properties["universalCicd.trustedExecutablePaths"].default, {});
   assert.equal(properties["universalCicd.trustedExecutablePaths"].scope, "machine");
+  assert.deepEqual(properties["universalCicd.trustedEnvironmentKeys"].default, []);
+  assert.equal(properties["universalCicd.trustedEnvironmentKeys"].scope, "machine");
 });
 
 test("trusted execution command is contributed, activated and registered by the Extension Host", () => {
@@ -32,6 +34,7 @@ test("trust settings are read from global values, never merged workspace setting
   assert.match(commandSource, /getGlobal<boolean>\(configuration, "enableTrustedLocalExecution"\)/);
   assert.match(commandSource, /getGlobal<unknown>\(configuration, "trustedAdapterIds"\)/);
   assert.match(commandSource, /getGlobal<unknown>\(configuration, "trustedExecutablePaths"\)/);
+  assert.match(commandSource, /getGlobal<unknown>\(configuration, "trustedEnvironmentKeys"\)/);
   assert.doesNotMatch(commandSource, /configuration\.get<.*trusted(AdapterIds|ExecutablePaths|LocalExecution)/);
 });
 

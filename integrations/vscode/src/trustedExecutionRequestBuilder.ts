@@ -8,7 +8,7 @@ import {
   type ExecutionPolicy,
   type ExecutionRequest
 } from "@universal-cicd/contracts";
-import { canonicalizeExecutionValue } from "./executionAuthorization.js";
+import { canonicalizeExecutionValue, isForbiddenExecutionEnvironmentKey } from "./executionAuthorization.js";
 
 export interface TrustedWorkflowStep {
   id: string;
@@ -136,7 +136,7 @@ export async function buildTrustedExecutionRequest(
       new Set(invocation.environmentKeys).size !== invocation.environmentKeys.length) {
     throw new TypeError("Trusted adapter returned an invalid invocation.");
   }
-  if (invocation.environmentKeys.some(key => !policySnapshot.allowedEnvironmentKeys.includes(key) || isSensitiveEnvironmentKey(key))) {
+  if (invocation.environmentKeys.some(key => !policySnapshot.allowedEnvironmentKeys.includes(key) || isForbiddenExecutionEnvironmentKey(key))) {
     throw new Error("Trusted adapter requested an environment key outside host policy.");
   }
 
@@ -209,7 +209,4 @@ function deepFreeze<T>(value: T): T {
     for (const child of Object.values(value as unknown as Record<string, unknown>)) deepFreeze(child);
   }
   return value;
-}
-function isSensitiveEnvironmentKey(key: string): boolean {
-  return /(SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL|PRIVATE|AUTH|API[_-]?KEY)/i.test(key);
 }

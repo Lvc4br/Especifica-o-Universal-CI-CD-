@@ -9,11 +9,12 @@ import {
 } from "@universal-cicd/contracts";
 import {
   canonicalizeExecutionValue,
-  HostApprovalGrantStore
+  HostApprovalGrantStore,
+  isForbiddenExecutionEnvironmentKey
 } from "./executionAuthorization.js";
 import { createHostExecutionCoordinator } from "./hostExecutionCoordinator.js";
 import { loadTrustedAdapterCatalog } from "./trustedAdapterCatalog.js";
-import { TrustedExecutableResolver } from "./trustedExecutableResolver.js";
+import { TrustedExecutableResolver, type TrustedExecutablePathMap } from "./trustedExecutableResolver.js";
 import { TrustedProcessRunner } from "./trustedProcessRunner.js";
 
 const MAX_GRAPH_BYTES = 1_000_000;
@@ -38,7 +39,8 @@ function getGlobal<T>(configuration: vscode.WorkspaceConfiguration, key: string)
 }
 function createPolicy(
   configuration: vscode.WorkspaceConfiguration,
-  expectedExecutablePathsSnapshot: string
+  expectedExecutablePathsSnapshot: string,
+  expectedEnvironmentKeysSnapshot: string
 ): ExecutionPolicy {
   if (getGlobal<boolean>(configuration, "enableTrustedLocalExecution") !== true) {
     throw new Error("Trusted local execution is disabled in global settings.");
@@ -56,6 +58,17 @@ function createPolicy(
   if (canonicalizeExecutionValue(executablePaths) !== expectedExecutablePathsSnapshot) {
     throw new Error("A configuração global de executáveis mudou durante a execução; inicie novamente.");
   }
+  const configuredEnvironmentKeys = getGlobal<unknown>(configuration, "trustedEnvironmentKeys") ?? [];
+  if (!Array.isArray(configuredEnvironmentKeys) ||
+      !configuredEnvironmentKeys.every(key => typeof key === "string" &&
+        /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(key) &&
+        !isForbiddenExecutionEnvironmentKey(key)) ||
+      new Set(configuredEnvironmentKeys).size !== configuredEnvironmentKeys.length) {
+    throw new Error("trustedEnvironmentKeys must contain unique, non-secret global environment key names.");
+  }
+  if (canonicalizeExecutionValue(configuredEnvironmentKeys) !== expectedEnvironmentKeysSnapshot) {
+    throw new Error("A allowlist global de ambiente mudou durante a execução; inicie novamente.");
+  }
   const policyBody: Omit<ExecutionPolicy, "revision"> = {
     protocolVersion: "1",
     defaultEffect: "deny",
@@ -72,7 +85,7 @@ function createPolicy(
     requireApprovalFor: ["tool-execution"]
   };
   const revision = createHash("sha256")
-    .update(canonicalizeExecutionValue({ policy: policyBody, executablePaths }), "utf8")
+    .update(canonicalizeExecutionValue({ policy: policyBody, executablePaths, configuredEnvironmentKeys }), "utf8")
     .digest("hex");
   return { ...policyBody, revision };
 }
@@ -136,7 +149,12 @@ export function registerTrustedExecutionCommand(
         throw new Error("Configure trustedExecutablePaths como um mapa global de IDs para caminhos absolutos.");
       }
       const executablePathsSnapshot = canonicalizeExecutionValue(executablePaths);
-      const executableResolver = new TrustedExecutableResolver(executablePaths as Record<string, string>);
+      const configuredEnvironmentKeys = getGlobal<unknown>(configuration, "trustedEnvironmentKeys") ?? [];
+      if (!Array.isArray(configuredEnvironmentKeys) || !configuredEnvironmentKeys.every(key => typeof key === "string" && /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(key))) {
+        throw new Error("Configure trustedEnvironmentKeys como uma lista global de nomes de variáveis.");
+      }
+      const environmentKeysSnapshot = canonicalizeExecutionValue(configuredEnvironmentKeys);
+      const executableResolver = new TrustedExecutableResolver(executablePaths as TrustedExecutablePathMap);
       const { graph, workspaceRoot } = await readWorkspaceGraph(workspace);
       const workflow = graph as {
         jobs: Record<string, { name?: string; steps: Array<{ id: string; name?: string; run: Record<string, unknown> }> }>;
@@ -164,7 +182,7 @@ export function registerTrustedExecutionCommand(
       const grantStore = new HostApprovalGrantStore();
       let selectedAdapter: Awaited<ReturnType<typeof catalog.resolveAdapter>> = undefined;
 
-      const getPolicy = () => createPolicy(configuration, executablePathsSnapshot);
+      const getPolicy = () => createPolicy(configuration, executablePathsSnapshot, environmentKeysSnapshot);
       const getCurrentContext = () => {
         try {
           const currentWorkspace = (vscode.workspace.workspaceFolders ?? [])
@@ -215,8 +233,16 @@ export function registerTrustedExecutionCommand(
           return tools.includes(executableId);
         },
         resolveEnvironment: async keys => {
-          if (keys.length !== 0) throw new Error("This v1 host command does not provide environment variables.");
-          return {};
+          const environment: Record<string, string> = Object.create(null) as Record<string, string>;
+          for (const key of keys) {
+            if (isForbiddenExecutionEnvironmentKey(key)) {
+              throw new Error("Secret-like environment keys are not available to trusted adapters.");
+            }
+            const value = process.env[key];
+            if (typeof value !== "string") throw new Error("Required host environment key is unavailable: " + key);
+            environment[key] = value;
+          }
+          return environment;
         },
         redactOutput: text => redactCommonCredentials(text),
         appVersion: String(context.extension.packageJSON.version ?? "0.0.0")
@@ -238,8 +264,12 @@ export function registerTrustedExecutionCommand(
             async buildInvocation(currentStep, currentRoot) {
               const invocation = await resolved.buildInvocation(currentStep, currentRoot);
               // Resolve the binary before presenting approval; the runner resolves it again after approval.
-              await executableResolver.resolve(invocation.executableId);
-              return invocation;
+              const executable = await executableResolver.resolveDefinition(invocation.executableId);
+              return {
+                ...invocation,
+                args: [...executable.prefixArgs, ...invocation.args],
+                environmentKeys: [...configuredEnvironmentKeys]
+              };
             }
           };
           return selectedAdapter;

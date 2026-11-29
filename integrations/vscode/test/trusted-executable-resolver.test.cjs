@@ -50,3 +50,25 @@ test("rejects non-executable files on POSIX hosts", async () => {
 test("rejects non-plain mapping containers", () => {
   assert.throws(() => new TrustedExecutableResolver(new Date()), /plain host-owned object/);
 });
+
+test("returns host-owned prefix arguments for interpreter-based executables", async () => {
+  const resolver = new TrustedExecutableResolver({
+    npm: { path: process.execPath, prefixArgs: ["C:/node/npm-cli.js", "--no-warnings"] }
+  });
+  const resolved = await resolver.resolveDefinition("npm");
+  assert.equal(resolved.path, await fs.realpath(process.execPath));
+  assert.deepEqual(resolved.prefixArgs, ["C:/node/npm-cli.js", "--no-warnings"]);
+  assert.equal(await resolver.resolve("npm"), resolved.path);
+});
+
+test("rejects unsafe prefix argument definitions", () => {
+  assert.throws(() => new TrustedExecutableResolver({
+    npm: { path: process.execPath, prefixArgs: ["--ok", "\\u0000bad"] }
+  }), /prefix arguments/);
+  assert.throws(() => new TrustedExecutableResolver({
+    npm: { path: process.execPath, prefixArgs: Array(33).fill("x") }
+  }), /prefix arguments/);
+  assert.throws(() => new TrustedExecutableResolver({
+    npm: { path: process.execPath, prefixArgs: [], shell: true }
+  }), /unsupported properties/);
+});
