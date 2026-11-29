@@ -38,3 +38,12 @@ test("overview state refreshes on workspace and local plan changes", () => {
   assert.match(extension, /createFileSystemWatcher\("\*\*\/\.cicd\/plans\/latest-plan\.json"\)/);
   assert.match(extension, /dashboardView\?\.refresh\(\)/);
 });
+
+test("overview adapts to narrow sidebars and supports keyboard focus", () => {
+  assert.match(source, /@media\(max-width:460px\)/);
+  assert.match(source, /\.grid,\.metrics\{grid-template-columns:1fr\}/);
+  assert.match(source, /button:focus-visible/);
+  assert.match(source, /var\(--vscode-focusBorder/);
+  assert.match(source, /prefers-reduced-motion:reduce/);
+  assert.match(source, /var\(--vscode-sideBar-background/);
+});
