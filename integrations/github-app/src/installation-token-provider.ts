@@ -69,12 +69,14 @@ export class InstallationTokenProvider {
   invalidate(installationId: number): void {
     assertInstallationId(installationId);
     this.cache.delete(installationId);
+    this.inFlight.delete(installationId);
     this.generations.set(installationId, (this.generations.get(installationId) ?? 0) + 1);
   }
 
   /** Clear in-memory credentials, for example during graceful shutdown. */
   clear(): void {
     this.cache.clear();
+    this.inFlight.clear();
     this.generation += 1;
   }
 
