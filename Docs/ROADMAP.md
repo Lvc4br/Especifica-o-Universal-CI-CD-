@@ -1,4 +1,13 @@
-# Roadmap
+## Direção central do produto: Zero Configuration
+
+O consumidor não deve instalar runtimes auxiliares para habilitar a extensão. A primeira instalação precisa oferecer análise, detecção e planejamento pelo núcleo embarcado. Configurações avançadas ampliam o produto; não completam sua funcionalidade básica. Requisitos, critérios de aceitação e fases estão em [ZERO_CONFIGURATION_PRODUCT_SPEC.md](./ZERO_CONFIGURATION_PRODUCT_SPEC.md).
+
+- [ ] Núcleo embarcado na extensão, independente de PowerShell para ativação, detecção e planejamento.
+- [ ] Experiência First Run: análise automática, plano sugerido e painel útil sem configuração manual.
+- [ ] Adaptadores nativos e execução segura com consentimentos granulares.
+- [ ] Gerenciamento verificado de toolchains quando necessário, sem downloads manuais pelo consumidor.
+- [ ] Instalação limpa validada em Windows, Linux e macOS sem PowerShell.
+- [ ] CLI Node.js multiplataforma e migração gradual do motor PowerShell legado.
 
 ## Concluído
 - [x] CLI, configuração, validação estrutural, detecção e plano JSON.
