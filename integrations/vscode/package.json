@@ -42,7 +42,8 @@
     "onView:universalCicd.overview",
     "onCommand:universalCicd.showTutorial",
     "onCommand:universalCicd.showProjectPassport",
-    "onCommand:universalCicd.inspectAdapterUps"
+    "onCommand:universalCicd.inspectAdapterUps",
+    "onCommand:universalCicd.runUpsWithApproval"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -169,6 +170,10 @@
       {
         "command": "universalCicd.inspectAdapterUps",
         "title": "Universal CI/CD: Inspecionar UPS Adapter Pipeline 1.0 (nativo, somente leitura)"
+      },
+      {
+        "command": "universalCicd.runUpsWithApproval",
+        "title": "Universal CI/CD: Executar UPS Adapter Pipeline 1.0 (revisão e aprovação)"
       }
     ],
     "configuration": {
