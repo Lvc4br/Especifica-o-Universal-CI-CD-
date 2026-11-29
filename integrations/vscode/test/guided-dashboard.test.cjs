@@ -54,3 +54,7 @@ test("native planning keeps the dashboard in focus and leaves detailed output op
   assert.doesNotMatch(planning, /output\.show\(true\)/);
   assert.match(planning, /Abrir saída/);
 });
+
+test("switching workspaces clears the previous in-memory native plan", () => {
+  assert.match(extension, /onDidChangeWorkspaceFolders\(\(\) => \{ latestNativePlan = undefined;/);
+});
