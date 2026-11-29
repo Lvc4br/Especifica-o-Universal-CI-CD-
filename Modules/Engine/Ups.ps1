@@ -48,6 +48,7 @@ function Get-CicdUpsInspection {
     if ($ups.project -isnot [System.Collections.IDictionary]) { throw "UPS inválida: project deve ser um objeto." }
     Test-CicdUpsObjectProperties -Object $ups.project -Allowed @("name") -Context "project"
     if (-not $ups.project.Contains("name") -or $ups.project.name -isnot [string] -or [string]::IsNullOrWhiteSpace([string]$ups.project.name)) { throw "UPS inválida: project.name é obrigatório." }
+    if ([string]$ups.project.name.Length -gt 120) { throw "UPS inválida: project.name deve ter no máximo 120 caracteres." }
     if ($ups.steps -isnot [array] -or $ups.steps.Count -lt 1) { throw "UPS inválida: steps deve ser uma lista com pelo menos uma etapa." }
 
     $allowedAdapters = @(Get-CicdUpsAllowedAdapters)
@@ -65,6 +66,7 @@ function Get-CicdUpsInspection {
         if ($id -notmatch '^[a-z][a-z0-9-]{1,63}$') { throw "UPS inválida: ID de etapa fora do padrão: '$id'." }
         if (-not $seen.Add($id)) { throw "UPS inválida: ID de etapa duplicado '$id'." }
         if ([string]::IsNullOrWhiteSpace([string]$step.name)) { throw "UPS inválida: name vazio na etapa '$id'." }
+        if ([string]$step.name.Length -gt 120) { throw "UPS inválida: name deve ter no máximo 120 caracteres na etapa '$id'." }
         $adapter = [string]$step.adapter
         if ($adapter -notin $allowedAdapters) { throw "UPS inválida: adapter '$adapter' não está na allowlist." }
         $enabled = $true
