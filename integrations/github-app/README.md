@@ -51,7 +51,7 @@ This is not wired into the Probot runtime. The GitHub App still must not receive
 - Validates API response shape, positive Check Run IDs, completed conclusions, and repository identifiers before returning data to the publisher.
 - Leaves API errors intact so callers can inspect HTTP status and response headers (including rate-limit metadata).
 
-The host must inject an authenticated Octokit client configured for the intended GitHub App installation, bounded request timeouts, and an explicit retry/rate-limit policy. This adapter does not mint tokens, configure permissions, retry writes, or register webhooks. The adapter tests use a fake client; they do not make live GitHub API calls.
+The host must inject an authenticated Octokit client configured for the intended GitHub App installation and bounded request timeouts. The retry policy defaults to three attempts with capped exponential delays for safe operations; callers can inject a clock and sleep function for deterministic tests. If a server-directed `Retry-After` exceeds the configured delay bound, the adapter surfaces the original error instead of retrying early. This adapter does not mint tokens, configure permissions, or register webhooks. The adapter tests use a fake client; they do not make live GitHub API calls.
 
 ### PostgreSQL publication store
 
