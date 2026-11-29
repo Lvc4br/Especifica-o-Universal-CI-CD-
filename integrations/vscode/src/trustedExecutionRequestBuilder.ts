@@ -8,7 +8,7 @@ import {
   type ExecutionPolicy,
   type ExecutionRequest
 } from "@universal-cicd/contracts";
-import { canonicalizeExecutionValue } from "./executionAuthorization.js";
+import { canonicalizeExecutionValue, isForbiddenExecutionEnvironmentKey } from "./executionAuthorization.js";
 
 export interface TrustedWorkflowStep {
   id: string;
