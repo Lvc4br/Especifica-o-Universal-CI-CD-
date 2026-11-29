@@ -4,15 +4,19 @@
   "private": true,
   "description": "GitHub App integration for Universal CI/CD.",
   "license": "MIT",
+  "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "engines": {
+    "node": "^20.18.1 || >=22"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run build && node --test test/*.test.cjs"
   },
   "dependencies": {
-    "probot": "^13.4.0"
+    "probot": "^14.3.7"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
