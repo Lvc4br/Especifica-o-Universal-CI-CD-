@@ -232,7 +232,7 @@ export function registerTrustedExecutionCommand(
           return tools.includes(executableId);
         },
         resolveEnvironment: async keys => {
-          const environment: Record<string, string> = {};
+          const environment: Record<string, string> = Object.create(null) as Record<string, string>;
           for (const key of keys) {
             if (/(SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL|PRIVATE|AUTH|API[_-]?KEY)/i.test(key)) {
               throw new Error("Secret-like environment keys are not available to trusted adapters.");
