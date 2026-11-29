@@ -44,5 +44,8 @@ jobs:
       - name: Test GitHub App
         run: npm run test --workspace=@universal-cicd/github-app
 
+      - name: Smoke test PowerShell engine
+        run: pwsh -NoProfile -File ./Tests/Smoke.ps1
+
       - name: Build all workspaces
         run: npm run build
