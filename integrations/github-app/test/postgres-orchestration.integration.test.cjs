@@ -12,6 +12,8 @@ test("PostgreSQL integration: atomic idempotency and concurrent enqueue", {
 }, async (t) => {
   const { Pool } = require("pg");
   const pool = new Pool({ connectionString: databaseUrl, max: 12 });
+  const suffix = randomUUID();
+  const repository = "integration/" + suffix;
   const usedDeliveryIds = [];
   t.after(async () => {
     if (usedDeliveryIds.length) {
@@ -25,8 +27,6 @@ test("PostgreSQL integration: atomic idempotency and concurrent enqueue", {
   await pool.query(fs.readFileSync(migrationPath, "utf8"));
 
   const store = new PostgresOrchestrationStore(pool);
-  const suffix = randomUUID();
-  const repository = "integration/" + suffix;
   const now = new Date().toISOString();
   const headSha = "b".repeat(40);
   const makeJob = (sha = headSha, state = "queued") => ({
@@ -38,11 +38,14 @@ test("PostgreSQL integration: atomic idempotency and concurrent enqueue", {
     createdAt: now,
     updatedAt: now
   });
-  const makeDelivery = (id = randomUUID(), digest = "sha256:" + suffix) => ({
-    deliveryId: id,
-    receivedAt: now,
-    payloadDigest: digest
-  });
+  const makeDelivery = (id = randomUUID(), digest = "sha256:" + suffix) => {
+    usedDeliveryIds.push(id);
+    return {
+      deliveryId: id,
+      receivedAt: now,
+      payloadDigest: digest
+    };
+  };
 
   await t.test("first delivery is committed and replay is idempotent", async () => {
     const delivery = makeDelivery();
