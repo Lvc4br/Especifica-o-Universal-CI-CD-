@@ -1,6 +1,7 @@
 import { UPS_ADAPTER_IDS } from "./adapter-ids.generated";
+import type { UpsAdapterId } from "./adapter-ids.generated";
 
-export type UpsAdapterId = typeof UPS_ADAPTER_IDS[number];
+export type { UpsAdapterId } from "./adapter-ids.generated";
 
 export interface UpsAdapterPipelineStep {
   id: string;
