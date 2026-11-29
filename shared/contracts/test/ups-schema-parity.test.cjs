@@ -26,7 +26,7 @@ test("UPS adapter enum matches the PowerShell runtime allowlist", () => {
 });
 
 const registrySource = fs.readFileSync(path.join(__dirname, "../../../Modules/Adapters/Registry.ps1"), "utf8");
-const registryDefinitions = [...registrySource.matchAll(/^\s*"([^"]+)"\s*=\s*@\{\s*tool="([^"]+)";\s*arguments=@\(([^)]*)\)\s*\}/gm)];
+const registryDefinitions = [...registrySource.matchAll(/^\s*(?:"([^"]+)"|\$registry\["([^"]+)"\])\s*=\s*@\{\s*tool="([^"]+)";\s*arguments=@\(([^)]*)\)\s*\}/gm)];
 
 test("every UPS schema adapter has a concrete PowerShell registry definition", () => {
   assert.ok(registryDefinitions.length > 0, "PowerShell adapter registry definitions must be discoverable");
