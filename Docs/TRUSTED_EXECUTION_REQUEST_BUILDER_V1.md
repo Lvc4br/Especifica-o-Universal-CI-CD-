@@ -10,8 +10,8 @@ The builder creates an immutable authorization request from one selected step in
 
 - The graph is untrusted input and must pass `validateWorkflowGraph`.
 - The selected job must exist and the selected step ID must resolve to exactly one step across the entire graph.
-- The adapter is resolved by host-owned catalog code. The graph's `run.executable`, `run.args`, `run.cwd`, and `run.env` values are never copied into the request.
-- The adapter supplies a stable executable ID and constructs the argument vector through trusted host code.
+- The adapter is resolved by `loadTrustedAdapterCatalog` from the catalog staged inside the installed extension package. A step must match exactly one catalog tool/argument entry; ambiguous matches are rejected. The graph's `run.executable`, `run.args`, `run.cwd`, and `run.env` values are never copied into the request.
+- The adapter supplies the stable executable ID and fixed argument vector through trusted host code. The catalog SHA-256 digest and adapter version are bound into the request.
 - Adapter ID must be allowed by the host policy. Adapter version and catalog digest are bound into the request.
 - The working directory is resolved physically with `realpath` and must remain inside the physical workspace root. Symlink escapes are rejected.
 - Environment key names are adapter-owned and must be allowlisted by host policy. Environment values and secrets are never copied.
