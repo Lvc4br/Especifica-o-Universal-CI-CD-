@@ -8,9 +8,9 @@ Status: **implemented as an isolated Extension Host component; not wired to comm
 - Requires a valid, unexpired, matching one-use grant from the host-owned grant store.
 - Reserves the runner before asynchronous preflight so one runner instance cannot launch concurrent jobs.
 - Resolves executable IDs through a host-owned resolver and requires an absolute, physical file path.
-- Resolves the workspace root from the host-owned canonical workspace identity.
+- Revalidates the workspace identity digest and current adapter ID/version/catalog digest after approval, then resolves the workspace root from the host-owned canonical workspace identity.
 - Resolves the working directory physically and rejects paths outside the workspace, including symlink escapes.
-- Receives only requested environment key names. Environment values come from a host-owned resolver; the process never inherits the ambient environment wholesale.
+- Receives only requested, policy-allowlisted, non-secret environment key names. Environment values come from a host-owned resolver; the process never inherits the ambient environment wholesale.
 - Starts the executable with a structured argument vector and `shell: false`.
 - Starts one top-level executable per invocation and enforces timeout, cancellation, stdout/stderr byte caps, and best-effort process-tree termination. Descendant process counts and CPU/memory use are not enforced by this Node-level runner.
 - Stores only redacted output previews in the receipt. The host must supply a redactor.
