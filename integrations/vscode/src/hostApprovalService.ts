@@ -159,7 +159,8 @@ export function createHostApprovalService(dependencies: HostApprovalDependencies
       } catch {
         return { status: "cancelled" };
       }
-      if (choice !== "approve") return { status: choice === "deny" ? "denied" : "cancelled" };
+      if (choice === "deny") return { status: "denied" };
+      if (choice !== "approve") return { status: "cancelled" };
 
       // Re-read both policy and host context after the asynchronous user prompt.
       let currentPolicy: ExecutionPolicy;
