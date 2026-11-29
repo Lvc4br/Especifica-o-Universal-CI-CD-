@@ -25,6 +25,7 @@ interface WorkflowGraph {
   jobs: Record<string, WorkflowJob>;
 }
 export interface TrustedAdapterInvocation {
+  executableId: string;
   args: string[];
   workingDirectory: string;
   environmentKeys: string[];
@@ -33,7 +34,6 @@ export interface TrustedExecutionAdapter {
   readonly id: string;
   readonly version: string;
   readonly catalogDigest: string;
-  readonly executableId: string;
   readonly displayName: string;
   readonly effectsKnown: boolean;
   readonly knownSideEffects: readonly string[];
@@ -115,7 +115,6 @@ export async function buildTrustedExecutionRequest(
   if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(adapter.id) ||
       !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(adapter.version) ||
       !/^[a-f0-9]{64}$/i.test(adapter.catalogDigest) ||
-      !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(adapter.executableId) ||
       typeof adapter.displayName !== "string" || !adapter.displayName.trim() || adapter.displayName.length > 120 ||
       typeof adapter.effectsKnown !== "boolean" ||
       !Array.isArray(adapter.knownSideEffects) || adapter.knownSideEffects.length > 20 ||
@@ -127,7 +126,9 @@ export async function buildTrustedExecutionRequest(
   const workspaceRoot = await realpath(input.workspaceRoot);
   if (!(await stat(workspaceRoot)).isDirectory()) throw new TypeError("Workspace root must be a directory.");
   const invocation = await adapter.buildInvocation(step, workspaceRoot);
-  if (!invocation || !Array.isArray(invocation.args) ||
+  if (!invocation || typeof invocation.executableId !== "string" ||
+      !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(invocation.executableId) ||
+      !Array.isArray(invocation.args) ||
       !invocation.args.every(arg => typeof arg === "string" && arg.length <= 4096 && !/[\u0000]/.test(arg)) ||
       invocation.args.length > 256 ||
       !Array.isArray(invocation.environmentKeys) ||
@@ -171,7 +172,7 @@ export async function buildTrustedExecutionRequest(
       catalogDigest: adapter.catalogDigest.toLowerCase()
     },
     invocation: {
-      executableId: adapter.executableId,
+      executableId: invocation.executableId,
       args: [...invocation.args],
       workingDirectory,
       environmentKeys: [...invocation.environmentKeys]
