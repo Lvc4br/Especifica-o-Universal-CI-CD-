@@ -82,7 +82,8 @@ test("approval preview is bounded, sanitized and contains environment names only
     mayRunProjectCode: true
   })), { status: "approved" });
   assert.equal(preview.adapter, "Node adapter");
-  assert.equal(preview.args[1], "safe-value");
+  assert.equal(preview.args[1], JSON.stringify("safe-value"));
+  assert.equal(preview.workingDirectory, JSON.stringify("/workspace"));
   assert.equal(preview.knownSideEffects[0], "No workspace writes expected");
   assert.deepEqual(preview.environmentKeys, ["CI"]);
   assert.match(preview.warning, /project-defined lifecycle hooks/);
@@ -122,4 +123,24 @@ test("request mutation while the modal is open blocks approval", async () => {
 test("policy content mutation without a revision bump blocks approval", async () => {
   const h = setup({ onPrompt: () => { h.policy.allowedAdapterIds = []; } });
   assert.deepEqual(await h.service.requestApproval(makeCandidate()), { status: "blocked" });
+});
+
+
+test("approval preview preserves exact argument and path strings", async () => {
+  let preview;
+  const h = setup({ onPrompt: value => { preview = value; } });
+  const request = makeRequest();
+  request.invocation.args = ["--label", "line one\\nline two", "  spaced  "];
+  request.invocation.workingDirectory = "/workspace/folder with spaces";
+  assert.deepEqual(await h.service.requestApproval(makeCandidate(request)), { status: "approved" });
+  assert.deepEqual(preview.args, request.invocation.args.map(value => JSON.stringify(value)));
+  assert.equal(preview.workingDirectory, JSON.stringify(request.invocation.workingDirectory));
+});
+
+test("blocks oversized exact invocation previews before prompting", async () => {
+  const h = setup();
+  const request = makeRequest();
+  request.invocation.args = Array.from({ length: 9 }, () => "x".repeat(4096));
+  assert.deepEqual(await h.service.requestApproval(makeCandidate(request)), { status: "blocked" });
+  assert.equal(h.prompts, 0);
 });
