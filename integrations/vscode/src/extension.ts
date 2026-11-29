@@ -126,7 +126,8 @@ async function analyzeWorkspace(): Promise<void> {
       vscode.workspace.findFiles(include, excludes, 2000),
       vscode.workspace.findFiles("**/.github/workflows/*.{yml,yaml}", excludes, 200),
       vscode.workspace.findFiles("**/.circleci/config.{yml,yaml}", excludes, 50)
-    ]);\n    const uris = [...new Map([...projectFiles, ...workflowFiles, ...circleCiFiles].map(uri => [uri.toString(), uri])).values()];
+    ]);
+    const uris = [...new Map([...projectFiles, ...workflowFiles, ...circleCiFiles].map(uri => [uri.toString(), uri])).values()];
     const entries: WorkspaceEntry[] = [];
     const workspaceRoot = resolve(root);
     for (const uri of uris) {
@@ -165,7 +166,7 @@ async function analyzeWorkspace(): Promise<void> {
 
     output.appendLine("");
     output.appendLine("Sistemas de CI existentes:");
-    output.appendLine(analysis.ciSystems.length ? analysis.ciSystems.map(item => `• ${item}`).join("\\n") : "Nenhum sistema reconhecido.");
+    output.appendLine(analysis.ciSystems.length ? analysis.ciSystems.map(item => `• ${item}`).join("\n") : "Nenhum sistema reconhecido.");
     if (analysis.packageManager) output.appendLine(`Gerenciador de pacotes: ${analysis.packageManager}`);
     if (analysis.scripts.length) {
       output.appendLine("");
