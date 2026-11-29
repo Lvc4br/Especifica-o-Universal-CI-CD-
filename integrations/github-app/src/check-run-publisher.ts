@@ -1,0 +1,156 @@
+import type { PipelineJob } from "./orchestration.js";
+import {
+  buildCheckRunLifecyclePayload,
+  isCheckRunTerminal,
+  type CheckRunLifecyclePayload
+} from "./check-run-lifecycle.js";
+import {
+  buildPendingCheckRunPayload,
+  type PendingCheckRunPayload
+} from "./check-runs.js";
+
+export interface RemoteCheckRun extends CheckRunLifecyclePayload {
+  id: number;
+  name: string;
+  head_sha: string;
+  external_id: string;
+}
+
+export interface CheckRunTransport {
+  /**
+   * Must paginate until all Check Runs for the ref have been inspected.
+   * The publisher uses external_id to recover after a remote create succeeds
+   * but the local persistence step fails.
+   */
+  findByExternalId(input: {
+    repository: string;
+    headSha: string;
+    name: string;
+    externalId: string;
+  }): Promise<RemoteCheckRun | undefined>;
+  create(input: {
+    repository: string;
+    payload: PendingCheckRunPayload;
+  }): Promise<RemoteCheckRun>;
+  update(input: {
+    repository: string;
+    checkRunId: number;
+    payload: CheckRunLifecyclePayload;
+  }): Promise<RemoteCheckRun>;
+}
+
+export interface CheckRunPublicationStore {
+  /** Serialize publication for one repository + PR + head SHA key. */
+  withPublicationLock<T>(key: string, work: () => Promise<T>): Promise<T>;
+  getCheckRunId(jobId: string): Promise<number | undefined>;
+  saveCheckRunId(jobId: string, checkRunId: number): Promise<void>;
+}
+
+export interface CheckRunPublicationAuthorizer {
+  /**
+   * Must verify current durable ownership for running/terminal updates.
+   * Queued publication must be authorized by the caller's trusted webhook path.
+   */
+  canPublish(input: {
+    job: PipelineJob;
+    intent: "queued" | "running" | "terminal";
+    workerId?: string;
+    leaseGeneration?: number;
+    now: string;
+  }): Promise<boolean>;
+}
+
+export interface PublishCheckRunInput {
+  job: PipelineJob;
+  installationId: number;
+  repositoryId: number;
+  currentHeadSha: string;
+  now: string;
+  workerId?: string;
+  leaseGeneration?: number;
+}
+
+/**
+ * Coordinates remote Check Run creation/update with durable ID recovery.
+ * It never obtains credentials or constructs an HTTP client; callers inject
+ * a least-privilege transport. No webhook or worker is wired to this class.
+ */
+export class CheckRunPublisher {
+  constructor(
+    private readonly transport: CheckRunTransport,
+    private readonly store: CheckRunPublicationStore,
+    private readonly authorizer: CheckRunPublicationAuthorizer
+  ) {}
+
+  async publish(input: PublishCheckRunInput): Promise<RemoteCheckRun> {
+    const { job } = input;
+    const lifecycle = buildCheckRunLifecyclePayload({
+      job,
+      currentHeadSha: input.currentHeadSha,
+      now: input.now
+    });
+    const intent = lifecycle.status === "queued"
+      ? "queued"
+      : lifecycle.status === "in_progress"
+        ? "running"
+        : "terminal";
+
+    const authorized = await this.authorizer.canPublish({
+      job,
+      intent,
+      ...(input.workerId ? { workerId: input.workerId } : {}),
+      ...(input.leaseGeneration !== undefined
+        ? { leaseGeneration: input.leaseGeneration }
+        : {}),
+      now: input.now
+    });
+    if (!authorized) throw new Error("Check Run publication is not authorized");
+
+    const key = [job.repository.toLowerCase(), job.pullRequestNumber, job.headSha.toLowerCase()].join(":");
+    return this.store.withPublicationLock(key, async () => {
+      const correlation = buildPendingCheckRunPayload({
+        headSha: job.headSha,
+        installationId: input.installationId,
+        repositoryId: input.repositoryId,
+        pullRequestNumber: job.pullRequestNumber
+      });
+
+      let checkRunId = await this.store.getCheckRunId(job.id);
+      if (checkRunId === undefined) {
+        const recovered = await this.transport.findByExternalId({
+          repository: job.repository,
+          headSha: job.headSha,
+          name: correlation.name,
+          externalId: correlation.external_id
+        });
+        if (recovered) {
+          checkRunId = recovered.id;
+          await this.store.saveCheckRunId(job.id, checkRunId);
+        }
+      }
+
+      if (checkRunId === undefined) {
+        const created = await this.transport.create({
+          repository: job.repository,
+          payload: correlation
+        });
+        if (!Number.isSafeInteger(created.id) || created.id <= 0) {
+          throw new TypeError("GitHub returned an invalid Check Run ID");
+        }
+        checkRunId = created.id;
+        // If this write fails, the next attempt reconciles by external_id.
+        await this.store.saveCheckRunId(job.id, checkRunId);
+      }
+
+      const updated = await this.transport.update({
+        repository: job.repository,
+        checkRunId,
+        payload: lifecycle
+      });
+      if (isCheckRunTerminal(updated.status) && lifecycle.status !== "completed") {
+        throw new Error("Refusing to regress a completed Check Run");
+      }
+      return updated;
+    });
+  }
+}
