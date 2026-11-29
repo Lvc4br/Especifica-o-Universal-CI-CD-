@@ -5,7 +5,8 @@ import { EngineCommand, runEngineCommand } from "./engineClient";
 import { DashboardProvider } from "./dashboard";
 import { DashboardWebviewViewProvider, openDashboardPanel } from "./webviewDashboard";
 import { normalizePlanSnapshot } from "./planSnapshot";
-import { analyzePipelineIntelligence, generateWorkflowGraphPlan, validateWorkflowGraph } from "@universal-cicd/contracts";
+import { analyzePipelineIntelligence, generateWorkflowGraphPlan, validateWorkflowGraph, validateProjectPassport } from "@universal-cicd/contracts";
+import type { ProjectPassportSnapshot } from "@universal-cicd/contracts";
 import { formatWorkflowGraphAnalysis } from "./workflowGraphInspector";
 import { createStaticSiteWorkflow, normalizeStaticSiteDirectory } from "./staticSiteWorkflow";
 import { createVercelStaticWorkflow } from "./vercelWorkflow";
@@ -24,6 +25,36 @@ let latestNativePlan: NativeWorkspacePlan | undefined;
 
 interface EngineLocation {
   scriptPath: string;
+}
+
+
+function showProjectPassport(context: vscode.ExtensionContext): void {
+  const stored = context.workspaceState.get<unknown>("universalCicd.projectPassport.v1");
+  const validation = validateProjectPassport(stored);
+  if (!validation.valid) {
+    void vscode.window.showWarningMessage("Universal CI/CD: ainda não existe um Project Passport válido para este workspace.");
+    return;
+  }
+
+  const passport = stored as ProjectPassportSnapshot;
+  output.clear();
+  output.appendLine("Universal CI/CD — Project Passport (local)");
+  output.appendLine("==========================================");
+  output.appendLine("Projeto: " + passport.projectName);
+  output.appendLine("ID local: " + passport.passportId);
+  output.appendLine("Revisão: " + passport.revision);
+  output.appendLine("Criado em: " + passport.createdAt);
+  output.appendLine("Atualizado em: " + passport.updatedAt);
+  output.appendLine("Tecnologias: " + (passport.technologies.map(item => item.label).join(", ") || "nenhuma reconhecida"));
+  output.appendLine("CI existente: " + (passport.ciSystems.join(", ") || "não reconhecida"));
+  output.appendLine("Gerenciador de pacotes: " + (passport.packageManager ?? "não identificado"));
+  output.appendLine("Scripts declarados: " + (passport.scriptNames.join(", ") || "nenhum"));
+  output.appendLine("Etapas no plano atual: " + (passport.currentPlan?.steps.length ?? 0));
+  output.appendLine("Eventos mantidos: " + passport.events.length);
+  output.appendLine("");
+  output.appendLine("Privacidade: armazenado apenas no workspaceState local do VS Code.");
+  output.appendLine("O passaporte não contém caminhos absolutos, conteúdo-fonte, comandos de scripts, segredos ou sincronização em nuvem.");
+  output.show(true);
 }
 
 function readLatestPlan(workspacePath: string | undefined) {
@@ -908,6 +939,7 @@ export function activate(context: vscode.ExtensionContext): void {
     ["universalCicd.runWorkspaces", () => executeWithApproval("run-workspaces")],
     ["universalCicd.refreshDashboard", () => { dashboard?.refresh(); dashboardView?.refresh(); }],
     ["universalCicd.openOutput", () => output.show(true)],
+    ["universalCicd.showProjectPassport", () => showProjectPassport(context)],
     ["universalCicd.showTutorial", () => dashboardView?.showTutorial()]
   ];
 
