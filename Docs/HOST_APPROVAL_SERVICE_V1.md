@@ -160,3 +160,24 @@ This design milestone is complete only when:
 - no process execution has been connected or enabled.
 
 A passing test suite for the grant store alone does not satisfy these criteria.
+
+
+## 12. Initial implementation status
+
+The first internal implementation is in `integrations/vscode/src/hostApprovalService.ts`.
+
+Implemented in this slice:
+- dependency-injected policy, host-context and modal boundaries;
+- request validation and immutable canonical snapshot before preview;
+- default-deny policy validation, adapter/action/limit/environment checks;
+- v1 elevated-action rejection and unknown-effects rejection before UI;
+- bounded, control-character-sanitized preview fields;
+- environment variable names only; values are not part of the request contract;
+- modal approval is followed by a fresh policy and workspace/adapter/catalog context check;
+- grant issuance remains inside the service and only the decision status is returned;
+- pending grants can be revoked through the service;
+- no process runner is imported or called.
+
+This is an internal service primitive, not yet wired to extension activation or any user-facing command. No production request-construction path currently supplies a HostConstructedCandidate. The injected modal is not yet the VS Code UI implementation. These omissions are intentional until the host-owned candidate construction and real VS Code modal are reviewed together.
+
+The test file `integrations/vscode/test/host-approval-service.test.cjs` covers core fail-closed and race behavior. The full local build and test suite must be run after pulling these commits; passing the existing grant-store tests alone is not sufficient.
