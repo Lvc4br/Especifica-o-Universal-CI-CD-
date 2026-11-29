@@ -38,6 +38,12 @@ Apply migrations in order: `001_orchestration.sql`, `002_job_leases.sql`, then `
 
 After preflight, the helper registers only the metadata-only PR ingestion handlers. The default export remains passive/read-only; a deployment host must explicitly call the composition helper. It does not start an HTTP server, load secrets, apply migrations, mint tokens, register workers, or publish Check Runs.
 
+### Installation-scoped Check Run publisher factory (not wired)
+
+`src/installation-check-run-publisher.ts` composes a publisher for one GitHub App installation using Probot's `getInstallationOctokit`, the HTTP Checks transport, PostgreSQL advisory-lock publication store, and a host-supplied durable authorizer. Token creation, refresh and caching remain owned by Probot/Octokit. The factory does not expose tokens or read private keys.
+
+It is not called by the ingestion plugin or a worker. Actual Check Run creation/update requires the GitHub App Checks write permission; that permission has not been added and must not be enabled without an explicit owner decision and security review.
+
 ## Check Run foundation
 
 `src/check-runs.ts` exposes a pure payload builder for a future queued Check Run. It validates the full 40-character commit SHA and positive safe-integer identifiers, normalizes the SHA, and generates a deterministic correlation identifier.
