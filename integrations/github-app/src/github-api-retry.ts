@@ -55,7 +55,8 @@ export async function withGitHubApiRetry<T>(
       if (attempt >= maxAttempts || !isRetryableGitHubError(error)) throw error;
       const retryAfter = retryDelayFromHeaders(error, now());
       const exponential = Math.min(maxDelayMs, baseDelayMs * (2 ** (attempt - 1)));
-      const delay = Math.min(maxDelayMs, retryAfter ?? exponential);
+      if (retryAfter !== undefined && retryAfter > maxDelayMs) throw error;
+      const delay = retryAfter ?? exponential;
       await sleep(delay);
     }
   }
