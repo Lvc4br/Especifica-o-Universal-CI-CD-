@@ -54,7 +54,7 @@ npm test --workspace universal-cicd-vscode
 npm run build --workspace universal-cicd-vscode
 ```
 
-Para abrir o ambiente de desenvolvimento, carregue a raiz do monorepo no VS Code e pressione `F5), selecionando **Universal CI/CD: Extension Development Host**. A task de preparação compila os contratos e a extensão antes de iniciar a janela de desenvolvimento.
+Para abrir o ambiente de desenvolvimento, carregue a raiz do monorepo no VS Code e pressione `F5`, selecionando **Universal CI/CD: Extension Development Host**. A task de preparação compila os contratos e a extensão antes de iniciar a janela de desenvolvimento.
 
 ## Interface
 A Activity Bar apresenta uma visão geral persistente, com uma ação principal para analisar o workspace e um tutorial de primeiro uso. O plano legado do motor e as ferramentas avançadas ficam em seções opcionais/recolhíveis. A árvore de comandos detalhada permanece no Explorer para quem prefere navegação por comandos. O painel de editor continua disponível como alternativa, não como requisito para o fluxo principal.
