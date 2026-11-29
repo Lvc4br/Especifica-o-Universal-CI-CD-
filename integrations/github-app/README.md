@@ -25,10 +25,9 @@ Probot's webhook adapter is responsible for validating GitHub webhook signatures
 The helper intentionally does not call the GitHub API. Before wiring it into webhook handlers, the integration must have:
 
 1. A durable storage adapter implementing the atomic delivery-and-job transaction described below.
-2. A persistent job state machine with retry and cancellation semantics.
-3. A trusted execution provider using isolated, ephemeral runners.
-4. A lifecycle that updates or completes each Check Run and handles stale head SHAs.
-5. Explicit GitHub App permission review. Add `checks: write` only when Check Run creation is enabled.
+2. A trusted execution provider using isolated, ephemeral runners.
+3. A lifecycle that updates or completes each Check Run and handles stale head SHAs.
+4. Explicit GitHub App permission review. Add `checks: write` only when Check Run creation is enabled.
 
 ## Security boundary
 
@@ -81,3 +80,21 @@ The adapter performs one transaction:
 6. Roll back on any transaction error and always release the checked-out client.
 
 The automated adapter tests use a deterministic PostgreSQL client stub to verify SQL ordering, commit/rollback behavior, duplicate paths, and client release. A separate integration suite runs when `DATABASE_URL` is configured: it applies the migration to a disposable database and checks delivery replay, concurrent enqueue across eight connections, rollback of the delivery claim after a constraint failure, and digest mismatch handling. The Monorepo CI provisions PostgreSQL 16 for this suite. Crash/restart and process-level recovery testing remain future work.
+
+
+## Durable worker leases and crash recovery
+
+`src/lease-store.ts` adds a PostgreSQL lease adapter. Apply `migrations/002_job_leases.sql` after `001_orchestration.sql`. The migration adds:
+
+- `lease_owner` and `lease_expires_at` for time-bounded worker ownership.
+- `lease_generation` as a monotonically increasing fencing token.
+- `attempt_count` to bound automatic recovery attempts.
+- `last_error_code` for non-sensitive operational classification.
+
+`PostgresJobLeaseStore.claimNextQueuedJob` claims one queued or expired running job in a transaction using `FOR UPDATE SKIP LOCKED`. An expired lease can be reclaimed by another worker. When the attempt limit is reached, an expired job becomes terminal `failure` with `last_error_code = 'lease_expired'`.
+
+Renewal and completion require the current worker ID, current fencing token, running state, and an unexpired lease. A previous worker cannot renew or finish a job after another worker has reclaimed it. `completeJob` only records a terminal state; it does not execute code or contact GitHub.
+
+The PostgreSQL 16 integration suite covers initial claim, concurrent workers, lease expiry and reassignment, stale-owner rejection, and retry exhaustion. The CI provisions PostgreSQL 16 and runs these tests alongside the existing atomic enqueue suite.
+
+This is persistence and coordination only. It does not start workers, execute pull-request code, create Check Runs, or authorize deployment. Clock values are supplied by the caller; production workers must use a synchronized clock and a bounded lease duration.
