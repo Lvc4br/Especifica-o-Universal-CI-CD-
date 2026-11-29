@@ -215,3 +215,22 @@ test("serializes runs per runner instance", async () => {
     await first;
   } finally { await f.cleanup(); }
 });
+
+test("rejects secret-like environment keys even when accidentally allowlisted", async () => {
+  const f = await fixture();
+  try {
+    const { TrustedProcessRunner } = await runnerModule;
+    const request = makeRequest(f.root);
+    request.invocation.environmentKeys = ["CI_TOKEN"];
+    const policy = makePolicy({ allowedEnvironmentKeys: ["CI_TOKEN"] });
+    const grant = issueGrant(f.grantStore, request);
+    const runner = new TrustedProcessRunner({
+      ...f.dependencies,
+      resolveEnvironment: async () => ({ CI_TOKEN: "must-not-enter-child" })
+    });
+    await assert.rejects(() => runner.run({
+      request, grantId: grant.grantId, policy
+    }), /environment resolver/);
+    assert.equal(f.grantStore.pendingCount, 1);
+  } finally { await f.cleanup(); }
+});
