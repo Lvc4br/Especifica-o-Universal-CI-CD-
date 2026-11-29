@@ -65,14 +65,14 @@ Os modelos pressupõem PowerShell 7 e executam o pipeline com aprovação no pr�
 O projeto está em desenvolvimento e ainda não deve ser usado em produção. Consulte [DISTRIBUTION.md](DISTRIBUTION.md) para requisitos, instalação de avaliação, segurança, feedback e critérios para uma futura beta. Releases empacotadas são artefatos de avaliação, não uma declaração de estabilidade.
 
 
-## Universal Pipeline Specification v1 (draft)
+## Pipeline formats
 
-- [Contrato UPS v1](Docs/UNIVERSAL_PIPELINE_SPEC_V1.md)
-- [Schema JSON](shared/contracts/universal-pipeline.schema.json)
-- [Exemplo](Docs/examples/ups-python.json)
+- **UPS Adapter Pipeline 1.0** — formato canônico do motor PowerShell, com adaptadores permitidos: [contrato](Docs/UNIVERSAL_PIPELINE_SPEC_V1.md), [JSON Schema](Schemas/ups.schema.json), [exemplo](Docs/examples/ups-python.json).
+- **Universal Workflow Graph 1** — grafo declarativo TypeScript para análise e planejamento, sem autorização de execução: [contrato](Docs/WORKFLOW_GRAPH_V1.md), [JSON Schema](shared/contracts/workflow-graph.schema.json), [exemplo](Docs/examples/workflow-graph-python.json), [inspector VS Code](Docs/WORKFLOW_GRAPH_INSPECTOR.md).
+
+Os formatos são intencionalmente distintos e não são intercambiáveis. Não existe conversão implícita entre comandos declarados e IDs de adaptadores. O Workflow Graph permanece analysis-only; o motor PowerShell continua recebendo apenas UPS Adapter Pipeline 1.0.
+
 - [Matriz de fixtures e validação](Docs/VALIDATION_FIXTURE_MATRIX.md)
-
-Contrato em fase de draft. O motor PowerShell já oferece inspeção UPS v1 em modo somente leitura, e a extensão VS Code possui uma ponte para esse inspetor na branch/PR de integração. Execução de etapas UPS e providers remotos ainda não estão implementados.
 
 ## Licença
 
