@@ -65,7 +65,7 @@ function boundedDisplay(value: string, max = 240): string {
 function deepFreeze<T>(value: T): T {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
     Object.freeze(value);
-    for (const child of Object.values(value as Record<string, unknown>)) deepFreeze(child);
+    for (const child of Object.values(value as unknown as Record<string, unknown>)) deepFreeze(child);
   }
   return value;
 }
@@ -87,6 +87,7 @@ function policyAllows(request: ExecutionRequest, policy: ExecutionPolicy): boole
   const validation = validateExecutionPolicy(policy);
   if (!validation.valid || request.policyRevision !== policy.revision) return false;
   if (!policy.allowedAdapterIds.includes(request.adapter.id)) return false;
+  if (!policy.requireApprovalFor.includes("tool-execution")) return false;
   if (request.action.some(action => !policy.allowedActions.includes(action))) return false;
   if (request.action.some(action => action !== "tool-execution" && action !== "read-only")) return false;
   if (!request.action.includes("tool-execution")) return false;
@@ -117,6 +118,7 @@ export function createHostApprovalService(dependencies: HostApprovalDependencies
         if (!candidate || candidate.effectsKnown !== true ||
             typeof candidate.adapterDisplayName !== "string" ||
             !Array.isArray(candidate.knownSideEffects) ||
+            !candidate.knownSideEffects.every(effect => typeof effect === "string") ||
             typeof candidate.mayRunProjectCode !== "boolean") return { status: "blocked" };
         request = snapshotRequest(candidate.request);
         digest = createExecutionRequestDigest(request);
