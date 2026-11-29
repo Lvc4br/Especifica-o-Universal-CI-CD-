@@ -119,3 +119,25 @@ test("converts data only and never returns an execution authorization", () => {
   assert.equal("approved" in result.document, false);
   assert.equal("executionEnabled" in result.document, false);
 });
+
+test("rejects Workflow Graph documents that exceed the UPS step limit before mapping commands", () => {
+  const value = { version: "1", name: "large", jobs: {} };
+  for (let job = 0; job < 6; job++) {
+    value.jobs["job" + job] = {
+      steps: Array.from({ length: 100 }, (_, index) => ({
+        id: "step" + index,
+        run: { executable: "node", args: ["--version"] }
+      }))
+    };
+  }
+  const result = convertWorkflowGraphToUps(value, catalog);
+  assert.equal(result.success, false);
+  assert.ok(result.issues.some(issue => issue.code === "CONVERSION_STEP_LIMIT"));
+});
+
+test("bounds supplied project marker evidence", () => {
+  const markers = Array(10001).fill("pom.xml");
+  const result = convertUpsToWorkflowGraph(ups, catalog, markers);
+  assert.equal(result.success, false);
+  assert.ok(result.issues.some(issue => issue.code === "CONVERSION_PROJECT_EVIDENCE_LIMIT"));
+});
