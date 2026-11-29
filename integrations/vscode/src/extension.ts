@@ -603,6 +603,67 @@ async function inspectUpsFile(context: vscode.ExtensionContext): Promise<void> {
   }
 }
 
+
+async function inspectUpsWithEngine(): Promise<void> {
+  const selected = await vscode.window.showOpenDialog({
+    canSelectMany: false,
+    openLabel: "Inspecionar UPS v1 pelo motor (somente leitura)",
+    filters: { "Universal Pipeline Specification v1": ["json"] }
+  });
+  if (!selected?.[0]) return;
+
+  const workspace = vscode.workspace.workspaceFolders?.[0];
+  if (!workspace) {
+    void vscode.window.showWarningMessage("Abra a pasta do projeto que contém o arquivo UPS.");
+    return;
+  }
+
+  const engine = resolveEngine();
+  if (!engine) {
+    void vscode.window.showErrorMessage(
+      "Não encontrei cicd.ps1. Configure universalCicd.enginePath com a pasta do motor PowerShell."
+    );
+    return;
+  }
+
+  const config = vscode.workspace.getConfiguration("universalCicd");
+  const executable = config.get<string>("powershellExecutable", "pwsh").trim() || "pwsh";
+  const timeoutSeconds = config.get<number>("timeoutSeconds", 600);
+  output.clear();
+  output.appendLine("Universal CI/CD — inspeção UPS v1 pelo motor PowerShell");
+  output.appendLine(`Arquivo: ${selected[0].fsPath}`);
+  output.appendLine("Modo: somente leitura. Nenhuma etapa será executada.");
+  output.show(true);
+
+  try {
+    const result = await runEngineCommand({
+      executable,
+      scriptPath: engine.scriptPath,
+      command: "inspect-ups",
+      projectPath: workspace.uri.fsPath,
+      upsPath: selected[0].fsPath,
+      timeoutMs: Math.max(1, timeoutSeconds) * 1000,
+      timeoutSeconds,
+      onOutput: (stream, chunk) => {
+        output.append(stream === "stderr" ? `[stderr] ${chunk}` : chunk);
+      }
+    });
+    if (result.timedOut) {
+      output.appendLine("\\nTempo limite atingido; processo encerrado.");
+      void vscode.window.showWarningMessage("UPS Inspector: o motor excedeu o tempo limite.");
+    } else if (result.exitCode === 0) {
+      void vscode.window.showInformationMessage("UPS Inspector: validação do motor concluída em modo somente leitura.");
+    } else {
+      output.appendLine(`\\nInspeção finalizada com código ${result.exitCode ?? "desconhecido"}.`);
+      void vscode.window.showErrorMessage("UPS Inspector: o motor rejeitou o documento. Consulte o canal Output.");
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Falha ao iniciar o motor PowerShell.";
+    output.appendLine(`ERRO: ${message}`);
+    void vscode.window.showErrorMessage(`UPS Inspector: ${message}`);
+  }
+}
+
 async function execute(command: EngineCommand, approved = false): Promise<boolean> {
   const workspace = vscode.workspace.workspaceFolders?.[0];
   if (!workspace) {
@@ -768,6 +829,7 @@ export function activate(context: vscode.ExtensionContext): void {
     ["universalCicd.createVercelStaticWorkflow", () => createVercelStaticWorkflowFile()],
     ["universalCicd.createNetlifyWorkflow", () => createNetlifyWorkflowFile()],
     ["universalCicd.inspectUps", () => inspectUpsFile(context)],
+    ["universalCicd.inspectUpsWithEngine", () => inspectUpsWithEngine()],
     ["universalCicd.openDashboard", () => {
       const panel = openDashboardPanel(context, () => {
         const workspace = vscode.workspace.workspaceFolders?.[0];
