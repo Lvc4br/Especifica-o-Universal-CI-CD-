@@ -34,7 +34,7 @@ test("PostgreSQL publication store holds advisory lock across callback", async (
   });
   assert.equal(workFinished, true);
   assert.match(h.calls[1].sql, /pg_advisory_unlock/);
-  assert.equal(h.calls[3].release, true);
+  assert.equal(h.calls[2].release, true);
 });
 
 test("PostgreSQL publication store releases lock connection when callback fails", async () => {
