@@ -209,6 +209,7 @@ function assertConclusion(value: unknown): NonNullable<CheckRunLifecyclePayload[
     "cancelled",
     "neutral",
     "skipped",
+    "stale",
     "timed_out",
     "action_required"
   ] as const;
