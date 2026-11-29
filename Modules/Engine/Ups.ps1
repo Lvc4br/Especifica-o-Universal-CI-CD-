@@ -121,7 +121,16 @@ function Get-CicdUpsInspection {
     $fileInfo = Get-Item -LiteralPath $fullPath -Force -ErrorAction Stop
     if ($fileInfo.Length -gt 1MB) { throw "UPS inválida: o arquivo excede o limite de 1 MB." }
     try {
-        $ups = Get-Content -LiteralPath $fullPath -Raw | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+        $contentBytes = [System.IO.File]::ReadAllBytes($fullPath)
+        $contentSha = [System.Security.Cryptography.SHA256]::Create()
+        try {
+            $contentSha256 = [System.Convert]::ToHexString($contentSha.ComputeHash($contentBytes)).ToLowerInvariant()
+        } finally {
+            $contentSha.Dispose()
+        }
+        $rawContent = [System.Text.UTF8Encoding]::new($false, $true).GetString($contentBytes)
+        if ($rawContent.Length -gt 0 -and $rawContent[0] -eq [char]0xFEFF) { $rawContent = $rawContent.Substring(1) }
+        $ups = ConvertFrom-Json -InputObject $rawContent -AsHashtable -ErrorAction Stop
     } catch { throw "JSON UPS inválido: $($_.Exception.Message)" }
     if ($ups -isnot [System.Collections.IDictionary]) { throw "UPS inválida: a raiz deve ser um objeto JSON." }
 
@@ -222,6 +231,7 @@ function Get-CicdUpsInspection {
         schemaVersion = [string]$ups.schemaVersion
         projectName = [string]$ups.project.name
         sourcePath = $fullPath
+        contentSha256 = $contentSha256
         stepCount = $normalized.Count
         enabledStepCount = @($normalized | Where-Object enabled).Count
         steps = @($normalized)
@@ -243,8 +253,7 @@ function Invoke-CicdUpsPipeline {
     # Re-validate the selected document immediately before planning/execution.
     $inspection = Get-CicdUpsInspection -Path $UpsPath -ProjectRoot $ProjectRoot
     if ($ExpectedSha256) {
-        $actualSha256 = (Get-FileHash -LiteralPath $inspection.sourcePath -Algorithm SHA256).Hash
-        if (-not [string]::Equals($actualSha256, $ExpectedSha256, [System.StringComparison]::OrdinalIgnoreCase)) {
+        if (-not [string]::Equals($inspection.contentSha256, $ExpectedSha256, [System.StringComparison]::OrdinalIgnoreCase)) {
             throw "UPS foi alterado após a aprovação; revise novamente o documento antes de executar."
         }
     }
