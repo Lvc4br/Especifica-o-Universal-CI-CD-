@@ -244,12 +244,12 @@ These formats are not wire-compatible. A document valid under the PowerShell UPS
 
 **Severity: architecture blocker before connecting the two pipeline paths.** The naming conflict has been resolved in this branch; format conversion remains unimplemented.
 
-### Recommended resolution (proposal; not applied)
+### Resolution status
 
-1. Preserve the existing adapter-based `Schemas/ups.schema.json` + PowerShell implementation as **UPS Adapter Pipeline 1.0** for backward compatibility.
+1. **Preserved:** the existing adapter-based `Schemas/ups.schema.json` + PowerShell implementation remains **UPS Adapter Pipeline 1.0** for backward compatibility.
 2. **Applied in this branch:** rename the TypeScript `version/name/jobs/run.executable` document model to **Universal Workflow Graph 1**. It no longer claims to validate the adapter-based UPS 1.0 format.
-3. If the product later needs one portable pipeline format, define a new versioned canonical format and an explicit, tested migration/conversion path. Do not silently reinterpret raw commands as trusted adapters or vice versa.
-4. Add positive and negative fixture sets for both formats and run each fixture against its own validator.
+3. **Deferred:** if the product later needs a unified portable pipeline, define an explicit, tested migration/conversion path. Never reinterpret raw commands as trusted adapters or vice versa.
+4. **In progress:** separate positive/negative fixture sets are being added; the sample files now distinguish the two formats.
 5. **Applied in this branch:** the VS Code graph inspector labels/docs identify Workflow Graph 1; the PowerShell inspector identifies UPS Adapter Pipeline 1.0.
 
 No existing PowerShell UPS document or adapter execution behavior was changed. The TypeScript validator, plan generator, pipeline intelligence, capability resolver, VS Code inspector and schema/docs were renamed to Workflow Graph 1. Conversion remains future work.
