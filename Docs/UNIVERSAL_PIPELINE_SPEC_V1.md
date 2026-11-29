@@ -29,3 +29,16 @@ Use `Docs/WORKFLOW_GRAPH_V1.md` for the separate graph-analysis format.
 ## Safety
 
 A valid UPS document is structured input, not proof that its declared project is safe. Inspection is not execution authorization. The adapter catalog is not a sandbox. Any future UPS execution feature must be designed separately with explicit approval, process limits, output handling, path validation and cross-platform security tests.
+
+
+## Explicit format conversion
+
+The shared contracts package exports:
+- `convertWorkflowGraphToUps`: maps graph steps to UPS adapter IDs only when executable and argument arrays exactly match one catalog entry.
+- `convertUpsToWorkflowGraph`: resolves UPS adapter IDs through the canonical catalog and emits one graph job per UPS step.
+
+Both functions are pure in-memory transformations. They do not write files, launch processes, approve actions or make the UPS document executable.
+
+The converter rejects or reports semantics that cannot be preserved, including unsupported triggers, runner requirements, job-level timeouts, continue-on-error, per-step environment values, disabled steps, unsafe working directories, unknown adapters and ambiguous command matches. Java Maven/Gradle variants are resolved using supplied project-file evidence and the catalog's existing fallback behavior.
+
+A successful conversion is not proof that a working directory exists or resolves physically inside the project. The PowerShell inspector must re-check existence and physical path containment when the generated UPS document is inspected.
