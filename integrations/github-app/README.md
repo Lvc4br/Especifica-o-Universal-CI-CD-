@@ -22,11 +22,13 @@ Probot's webhook adapter is responsible for validating GitHub webhook signatures
 
 `src/check-runs.ts` exposes a pure payload builder for a future queued Check Run. It validates the full 40-character commit SHA and positive safe-integer identifiers, normalizes the SHA, and generates a deterministic correlation identifier.
 
+`src/check-run-lifecycle.ts` projects persisted job states into Check Run update payloads: queued, in progress, success, failure, and cancellation. It detects when the PR head SHA has moved and projects the older check as cancelled/superseded. It validates timestamps and SHA values and never publishes secrets or raw execution logs. These are pure payload builders only; they do not call GitHub. A caller must verify the current job lease before publishing a running or terminal state.
+
 The helper intentionally does not call the GitHub API. Before wiring it into webhook handlers, the integration must have:
 
 1. A durable storage adapter implementing the atomic delivery-and-job transaction described below.
 2. A trusted execution provider using isolated, ephemeral runners.
-3. A lifecycle that updates or completes each Check Run and handles stale head SHAs.
+3. A GitHub API publisher with durable reconciliation/idempotency for Check Run creation, updates, and stale head SHAs.
 4. Explicit GitHub App permission review. Add `checks: write` only when Check Run creation is enabled.
 
 ## Security boundary
