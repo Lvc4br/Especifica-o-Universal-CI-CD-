@@ -57,7 +57,7 @@ test("reads and persists a positive Check Run ID on the existing job row", async
   await store.saveCheckRunId("job-1", 12345);
   assert.match(h.calls[1].sql, /check_run_id = \$1/);
   assert.deepEqual(h.calls[2].values, [12345, "job-1"]);
-  assert.equal(h.calls[2].release, true);
+  assert.equal(h.calls[3].release, true);
 });
 
 test("does not overwrite an already assigned Check Run ID", async () => {
