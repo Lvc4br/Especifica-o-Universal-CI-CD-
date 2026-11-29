@@ -120,16 +120,16 @@ test("kills execution on timeout or output overflow and verifies cleanup", async
   assert.equal(output.stdout.truncated, true);
 });
 
-test("rejects unpinned images, untrusted adapters and unsafe entrypoints", () => {
+test("rejects unpinned images, untrusted adapters and unsafe entrypoints", async () => {
   assert.throws(() => provider(fakeRunner(), { runtimeImage: "runner:latest" }), /pinned by a sha256 digest/);
   const untrusted = provider(fakeRunner(), {
     adapters: { "other-adapter": { version: "1.0.0", entrypoint: "/usr/bin/node" } }
   });
-  assert.rejects(() => untrusted.execute({ request, grantId: "grant-1" }), /not registered/);
+  await assert.rejects(() => untrusted.execute({ request, grantId: "grant-1" }), /not registered/);
   const unsafe = provider(fakeRunner(), {
     adapters: { "node-build": { version: "1.0.0", entrypoint: "/bin/../bin/sh" } }
   });
-  assert.rejects(() => unsafe.execute({ request, grantId: "grant-1" }), /entrypoint is invalid/);
+  await assert.rejects(() => unsafe.execute({ request, grantId: "grant-1" }), /entrypoint is invalid/);
 });
 
 test("rejects workspace escape, process-limit overflow and adapter version mismatch", async () => {
