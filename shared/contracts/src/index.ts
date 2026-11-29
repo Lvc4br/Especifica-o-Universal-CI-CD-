@@ -71,3 +71,13 @@ export type { PipelineIntelligence, PipelineIntelligenceDiagnostic, PipelineInte
 
 export { evaluatePipelinePolicy } from "./policy-engine";
 export type { PipelinePolicyRule, PipelinePolicySet, PolicyAssessment, PolicyEvaluationResult, PolicyEffect, PolicyFinding } from "./policy-engine";
+
+export { createProjectPassportSnapshot, validateProjectPassport } from "./project-passport";
+export type {
+  CreateProjectPassportInput,
+  ProjectPassportEvent,
+  ProjectPassportIssue,
+  ProjectPassportSnapshot,
+  ProjectPassportTechnology,
+  ProjectPassportValidationResult
+} from "./project-passport";
