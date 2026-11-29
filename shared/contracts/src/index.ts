@@ -80,3 +80,19 @@ export type {
   PipelineConversionIssue,
   PipelineConversionResult
 } from "./pipeline-format-converter";
+
+export {
+  validateExecutionRequest,
+  validateExecutionPolicy,
+  validateApprovalGrant,
+  validateExecutionReceipt
+} from "./execution-authorization";
+export type {
+  ExecutionAction,
+  ExecutionRequest,
+  ExecutionPolicy,
+  ApprovalGrant,
+  ExecutionReceipt,
+  ExecutionAuthorizationIssue,
+  ExecutionAuthorizationValidationResult
+} from "./execution-authorization";

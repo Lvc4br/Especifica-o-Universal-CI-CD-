@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://universal-cicd.dev/schemas/execution-receipt-v1.json",
+  "title": "Execution Authorization Protocol v1 — ExecutionReceipt",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "receiptVersion",
+    "receiptId",
+    "requestDigest",
+    "workspaceIdentityDigest",
+    "adapterId",
+    "adapterVersion",
+    "policyRevision",
+    "grantId",
+    "startedAt",
+    "completedAt",
+    "outcome",
+    "stdout",
+    "stderr",
+    "warnings",
+    "host"
+  ],
+  "properties": {
+    "receiptVersion": {
+      "const": "1"
+    },
+    "receiptId": {
+      "$ref": "#/$defs/id"
+    },
+    "requestDigest": {
+      "$ref": "#/$defs/digest"
+    },
+    "workspaceIdentityDigest": {
+      "$ref": "#/$defs/digest"
+    },
+    "adapterId": {
+      "$ref": "#/$defs/id"
+    },
+    "adapterVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "policyRevision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "grantId": {
+      "$ref": "#/$defs/id"
+    },
+    "startedAt": {
+      "$ref": "#/$defs/date"
+    },
+    "completedAt": {
+      "$ref": "#/$defs/date"
+    },
+    "outcome": {
+      "enum": [
+        "succeeded",
+        "failed",
+        "timed-out",
+        "cancelled",
+        "blocked"
+      ]
+    },
+    "exitCode": {
+      "type": "integer",
+      "minimum": -2147483648,
+      "maximum": 2147483647
+    },
+    "stdout": {
+      "$ref": "#/$defs/output"
+    },
+    "stderr": {
+      "$ref": "#/$defs/output"
+    },
+    "warnings": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "string",
+        "maxLength": 500
+      }
+    },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "platform",
+        "appVersion"
+      ],
+      "properties": {
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "appVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      }
+    }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "date": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "action": {
+      "enum": [
+        "read-only",
+        "tool-execution",
+        "workspace-write",
+        "network-access",
+        "secret-access",
+        "publish",
+        "deploy"
+      ]
+    },
+    "actions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 7,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/action"
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bytes",
+        "truncated"
+      ],
+      "properties": {
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "redactedPreview": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}
