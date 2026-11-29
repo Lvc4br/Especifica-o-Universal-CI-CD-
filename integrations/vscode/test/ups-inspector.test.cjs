@@ -1,8 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { formatUpsAnalysis } = require("../out/upsInspector.js");
+const { formatWorkflowGraphAnalysis } = require("../out/workflowGraphInspector.js");
 
-test("formats UPS dependency waves and structural critical path as read-only analysis", () => {
+test("formats Workflow Graph dependency waves and structural critical path as read-only analysis", () => {
   const plan = {
     pipelineName: "fixture",
     jobs: [
@@ -18,7 +18,7 @@ test("formats UPS dependency waves and structural critical path as read-only ana
     criticalPathJobIds: ["build", "test"],
     diagnostics: []
   };
-  const result = formatUpsAnalysis(plan, analysis);
+  const result = formatWorkflowGraphAnalysis(plan, analysis);
   assert.match(result, /SOMENTE LEITURA/);
   assert.match(result, /Onda 1/);
   assert.match(result, /depende de: build/);
@@ -28,7 +28,7 @@ test("formats UPS dependency waves and structural critical path as read-only ana
 });
 
 test("includes diagnostic severity and recommendations", () => {
-  const result = formatUpsAnalysis(
+  const result = formatWorkflowGraphAnalysis(
     { pipelineName: "x", jobs: [{ id: "a", dependencies: [], requiredCapabilities: [] }] },
     {
       summary: { jobCount: 1, dependencyCount: 0, groupCount: 1, maxParallelism: 1 },
