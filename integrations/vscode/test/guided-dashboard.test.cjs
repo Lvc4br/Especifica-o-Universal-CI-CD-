@@ -13,6 +13,10 @@ test("guided overview persists tutorial completion locally and supports replay",
   assert.match(source, /message\.command === "dismissTutorial"/);
   assert.match(source, /message\.command === "showTutorial"/);
   assert.match(source, /tutorial\.hidden=Boolean\(state\.onboardingCompleted\)/);
+  assert.match(source, /const tutorialSteps = \[/);
+  assert.match(source, /tutorialStep===tutorialSteps\.length-1/);
+  assert.match(source, /aria-valuenow/);
+  assert.match(source, /Passo \+\(tutorialStep\+1\)\+" de "\+tutorialSteps\.length/);
   assert.ok(manifest.contributes.commands.some(item => item.command === "universalCicd.showTutorial"));
 });
 
