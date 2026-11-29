@@ -31,7 +31,9 @@ function Get-CicdUpsInspection {
 
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "Arquivo UPS não encontrado: $Path" }
     $fullRoot = [System.IO.Path]::GetFullPath($ProjectRoot)
-    $fullPath = [System.IO.Path]::GetFullPath($Path)
+    # Resolve relative UPS paths against the target project, not the engine process working directory.
+    $candidatePath = if ([System.IO.Path]::IsPathRooted($Path)) { $Path } else { Join-Path $fullRoot $Path }
+    $fullPath = [System.IO.Path]::GetFullPath($candidatePath)
     try {
         $ups = Get-Content -LiteralPath $fullPath -Raw | ConvertFrom-Json -AsHashtable -ErrorAction Stop
     } catch { throw "JSON UPS inválido: $($_.Exception.Message)" }
