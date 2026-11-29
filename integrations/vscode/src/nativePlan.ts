@@ -1,29 +1,10 @@
+import type { WorkspacePlanCategory, WorkspacePlanSnapshot, WorkspacePlanStatus, WorkspacePlanStep } from "@universal-cicd/contracts";
 import type { WorkspaceAnalysis } from "./workspaceAnalysis";
 
-export type NativePlanCategory = "quality" | "build" | "security" | "ci";
-export type NativePlanStatus = "review-required" | "blocked" | "informational";
-
-export interface NativePlanStep {
-  id: string;
-  title: string;
-  category: NativePlanCategory;
-  status: NativePlanStatus;
-  rationale: string;
-  evidence: string[];
-  requiredTools: string[];
-  executionEnabled: false;
-  approvalRequired: true;
-}
-
-export interface NativeWorkspacePlan {
-  schemaVersion: 1;
-  generatedBy: "universal-cicd-native-planner";
-  mode: "declarative-only";
-  technologyCount: number;
-  existingCi: string[];
-  steps: NativePlanStep[];
-  warnings: string[];
-}
+export type NativePlanCategory = WorkspacePlanCategory;
+export type NativePlanStatus = WorkspacePlanStatus;
+export type NativePlanStep = WorkspacePlanStep;
+export type NativeWorkspacePlan = WorkspacePlanSnapshot;
 
 type Recommendation = {
   title: string;
