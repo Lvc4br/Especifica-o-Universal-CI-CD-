@@ -145,3 +145,12 @@ test("grant TTL must be short and bounded", () => {
   assert.throws(() => broker({ ttl: 999 }), /grantTtlMs/);
   assert.throws(() => broker({ ttl: 300_001 }), /grantTtlMs/);
 });
+
+test("mutating a returned grant cannot alter the stored single-use grant", async () => {
+  const store = new InMemoryApprovalGrantStore();
+  const { instance } = broker({ store });
+  const issued = await instance.requestApproval(request, policy);
+  issued.grant.action[0] = "deploy";
+  const result = instance.consumeGrant("grant-001", request, policy);
+  assert.equal(result.authorized, true);
+});
