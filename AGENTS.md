@@ -7,7 +7,7 @@ Estas instruções se aplicam a todas as pessoas colaboradoras e a qualquer agen
 - A branch `main` é a linha principal e protegida de desenvolvimento.
 - **É proibido fazer alterações de código, documentação, configuração ou workflows diretamente na `main`.**
 - Toda alteração deve ser desenvolvida em uma branch separada, criada a partir da versão mais recente de `main`.
-- Nenhuma contribuição deve ser integrada à `main without) revisão e aprovação por Pull Request (PR).
+- Nenhuma contribuição deve ser integrada à `main sem revisão e aprovação por Pull Request (PR).
 - Não faça push direto para `main`, não use commits diretamente nela e não contorne as revisões.
 
 ## Procedimento obrigatório
