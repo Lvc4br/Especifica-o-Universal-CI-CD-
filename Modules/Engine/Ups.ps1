@@ -22,6 +22,53 @@ function Test-CicdUpsObjectProperties {
     }
 }
 
+function Resolve-CicdUpsPhysicalPath {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path)
+
+    $fullPath = [System.IO.Path]::GetFullPath($Path)
+    $pathRoot = [System.IO.Path]::GetPathRoot($fullPath)
+    $segments = $fullPath.Substring($pathRoot.Length).Split(
+        [System.IO.Path]::DirectorySeparatorChar,
+        [System.IO.Path]::AltDirectorySeparatorChar,
+        [System.StringSplitOptions]::RemoveEmptyEntries
+    )
+    $current = $pathRoot
+
+    foreach ($segment in $segments) {
+        $current = Join-Path $current $segment
+        if (-not (Test-Path -LiteralPath $current)) {
+            throw "Caminho UPS inexistente: $current"
+        }
+
+        $item = Get-Item -LiteralPath $current -Force -ErrorAction Stop
+        if ($item.LinkType) {
+            $target = $item.ResolveLinkTarget($true)
+            if ($null -eq $target) {
+                throw "Não foi possível resolver link simbólico/junction: $current"
+            }
+            $current = $target.FullName
+        } else {
+            $current = $item.FullName
+        }
+    }
+
+    return [System.IO.Path]::GetFullPath($current)
+}
+
+function Test-CicdUpsPathWithinRoot {
+    param(
+        [Parameter(Mandatory)][string]$Candidate,
+        [Parameter(Mandatory)][string]$Root
+    )
+
+    $relative = [System.IO.Path]::GetRelativePath($Root, $Candidate)
+    if ([System.IO.Path]::IsPathRooted($relative) -or $relative -eq ".." -or $relative.StartsWith(".." + [System.IO.Path]::DirectorySeparatorChar) -or $relative.StartsWith(".." + [System.IO.Path]::AltDirectorySeparatorChar)) {
+        return $false
+    }
+    return $true
+}
+
 function Get-CicdUpsInspection {
     [CmdletBinding()]
     param(
@@ -29,11 +76,15 @@ function Get-CicdUpsInspection {
         [Parameter(Mandatory)][string]$ProjectRoot
     )
 
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "Arquivo UPS não encontrado: $Path" }
-    $fullRoot = [System.IO.Path]::GetFullPath($ProjectRoot)
-    # Resolve relative UPS paths against the target project, not the engine process working directory.
+    if (-not (Test-Path -LiteralPath $ProjectRoot -PathType Container)) { throw "Raiz do projeto não encontrada: $ProjectRoot" }
+    $fullRoot = Resolve-CicdUpsPhysicalPath -Path $ProjectRoot
+    # Resolve relative UPS paths against the physical project root, not the engine process directory.
     $candidatePath = if ([System.IO.Path]::IsPathRooted($Path)) { $Path } else { Join-Path $fullRoot $Path }
-    $fullPath = [System.IO.Path]::GetFullPath($candidatePath)
+    if (-not (Test-Path -LiteralPath $candidatePath -PathType Leaf)) { throw "Arquivo UPS não encontrado: $candidatePath" }
+    $fullPath = Resolve-CicdUpsPhysicalPath -Path $candidatePath
+    if (-not (Test-CicdUpsPathWithinRoot -Candidate $fullPath -Root $fullRoot)) {
+        throw "Arquivo UPS inválido: o caminho físico do documento sai da raiz do projeto."
+    }
     try {
         $ups = Get-Content -LiteralPath $fullPath -Raw | ConvertFrom-Json -AsHashtable -ErrorAction Stop
     } catch { throw "JSON UPS inválido: $($_.Exception.Message)" }
@@ -93,10 +144,13 @@ function Get-CicdUpsInspection {
         if ([string]::IsNullOrWhiteSpace($workingDirectory) -or [System.IO.Path]::IsPathRooted($workingDirectory) -or $workingDirectory -match '(^|[/\\])\.\.([/\\]|$)') {
             throw "UPS inválida: workingDirectory deve ser relativo e permanecer dentro do projeto (etapa '$id')."
         }
-        $resolvedDirectory = [System.IO.Path]::GetFullPath((Join-Path $fullRoot $workingDirectory))
-        $rootPrefix = $fullRoot.TrimEnd([System.IO.Path]::DirectorySeparatorChar,[System.IO.Path]::AltDirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
-        if (-not ($resolvedDirectory.Equals($fullRoot,[System.StringComparison]::OrdinalIgnoreCase) -or $resolvedDirectory.StartsWith($rootPrefix,[System.StringComparison]::OrdinalIgnoreCase))) {
-            throw "UPS inválida: workingDirectory sai da raiz do projeto na etapa '$id'."
+        $directoryCandidate = Join-Path $fullRoot $workingDirectory
+        if (-not (Test-Path -LiteralPath $directoryCandidate -PathType Container)) {
+            throw "UPS inválida: workingDirectory não existe ou não é diretório na etapa '$id'."
+        }
+        $resolvedDirectory = Resolve-CicdUpsPhysicalPath -Path $directoryCandidate
+        if (-not (Test-CicdUpsPathWithinRoot -Candidate $resolvedDirectory -Root $fullRoot)) {
+            throw "UPS inválida: workingDirectory sai da raiz física do projeto (etapa '$id')."
         }
         if ($step.Contains("timeoutSeconds") -and ($step.timeoutSeconds -isnot [int] -and $step.timeoutSeconds -isnot [long] -or $step.timeoutSeconds -lt 1 -or $step.timeoutSeconds -gt 3600)) {
             throw "UPS inválida: timeoutSeconds deve ser inteiro entre 1 e 3600 na etapa '$id'."
