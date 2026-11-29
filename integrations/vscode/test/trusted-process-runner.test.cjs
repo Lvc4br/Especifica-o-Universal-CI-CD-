@@ -234,3 +234,23 @@ test("rejects secret-like environment keys even when accidentally allowlisted", 
     assert.equal(f.grantStore.pendingCount, 1);
   } finally { await f.cleanup(); }
 });
+
+test("propagates AbortSignal cancellation and terminates the child", async () => {
+  const f = await fixture();
+  try {
+    const { TrustedProcessRunner } = await runnerModule;
+    const request = makeRequest(f.root, ["-e", "setTimeout(() => {}, 5000)"]);
+    const grant = issueGrant(f.grantStore, request);
+    const controller = new AbortController();
+    const runner = new TrustedProcessRunner({
+      ...f.dependencies,
+      terminateProcessTree: async child => { child.kill("SIGKILL"); }
+    });
+    const pending = runner.run({
+      request, policy: makePolicy(), signal: controller.signal
+    });
+    setTimeout(() => controller.abort(), 50);
+    const receipt = await pending;
+    assert.equal(receipt.outcome, "cancelled");
+  } finally { await f.cleanup(); }
+});
