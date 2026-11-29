@@ -41,7 +41,8 @@
     "onCommand:universalCicd.createNativePlan",
     "onView:universalCicd.overview",
     "onCommand:universalCicd.showTutorial",
-    "onCommand:universalCicd.convertPipelineFormat"
+    "onCommand:universalCicd.convertPipelineFormat",
+    "onCommand:universalCicd.executeTrustedStep"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -164,6 +165,10 @@
       {
         "command": "universalCicd.convertPipelineFormat",
         "title": "Universal CI/CD: Converter formato de pipeline (sem execução)"
+      },
+      {
+        "command": "universalCicd.executeTrustedStep",
+        "title": "Universal CI/CD: Executar etapa com adapter confiável (aprovação explícita)"
       }
     ],
     "configuration": {
@@ -185,6 +190,30 @@
           "minimum": 1,
           "maximum": 86400,
           "description": "Tempo limite para comandos do motor, em segundos."
+        },
+        "universalCicd.enableTrustedLocalExecution": {
+          "type": "boolean",
+          "default": false,
+          "scope": "machine",
+          "description": "Habilita execução local pelo catálogo confiável. Desativado por padrão; exige aprovação individual."
+        },
+        "universalCicd.trustedAdapterIds": {
+          "type": "array",
+          "default": [],
+          "scope": "machine",
+          "items": {
+            "type": "string"
+          },
+          "description": "Allowlist global de IDs do catálogo confiável permitidos para execução local."
+        },
+        "universalCicd.trustedExecutablePaths": {
+          "type": "object",
+          "default": {},
+          "scope": "machine",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Mapa global de IDs de executáveis para caminhos absolutos confiáveis. Nunca use configuração do workspace."
         }
       }
     },
