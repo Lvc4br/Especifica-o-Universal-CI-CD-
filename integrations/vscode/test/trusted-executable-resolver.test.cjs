@@ -34,3 +34,19 @@ test("rejects invalid mapping containers", () => {
   assert.throws(() => new TrustedExecutableResolver(null), /must be an object/);
   assert.throws(() => new TrustedExecutableResolver([]), /must be an object/);
 });
+
+test("rejects non-executable files on POSIX hosts", async () => {
+  if (process.platform === "win32") return;
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "uci-nonexec-"));
+  const file = path.join(directory, "not-executable");
+  try {
+    await fs.writeFile(file, "not a binary", { mode: 0o600 });
+    await fs.chmod(file, 0o600);
+    const resolver = new TrustedExecutableResolver({ tool: file });
+    await assert.rejects(() => resolver.resolve("tool"));
+  } finally { await fs.rm(directory, { recursive: true, force: true }); }
+});
+
+test("rejects non-plain mapping containers", () => {
+  assert.throws(() => new TrustedExecutableResolver(new Date()), /plain host-owned object/);
+});
