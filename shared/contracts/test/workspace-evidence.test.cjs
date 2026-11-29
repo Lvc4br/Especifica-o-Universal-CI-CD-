@@ -68,3 +68,11 @@ test("does not mutate the supplied snapshot", () => {
   validateWorkspaceEvidence(input);
   assert.equal(JSON.stringify(input), before);
 });
+
+test("allows an explicitly empty declared script command as manifest metadata", () => {
+  const result = validateWorkspaceEvidence({
+    ...validEvidence,
+    scripts: [{ name: "placeholder", command: "" }]
+  });
+  assert.equal(result.valid, true);
+});
