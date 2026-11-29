@@ -11,6 +11,7 @@ import { createStaticSiteWorkflow, normalizeStaticSiteDirectory } from "./static
 import { createVercelStaticWorkflow } from "./vercelWorkflow";
 import { createNetlifyWorkflow } from "./netlifyWorkflow";
 import { openUpsGraphPanel } from "./upsGraph";
+import { analyzeWorkspaceEntries, WorkspaceEntry } from "./workspaceAnalysis";
 
 const output = vscode.window.createOutputChannel("Universal CI/CD");
 const MAX_DISPLAY_CHARS = 1_000_000;
@@ -110,69 +111,81 @@ async function analyzeWorkspace(): Promise<void> {
   }
 
   const root = workspace.uri.fsPath;
-  const markers: Array<{ file: string; label: string; suggestion: string }> = [
-    { file: "package.json", label: "Node.js / JavaScript / TypeScript", suggestion: "Instalar dependências com o gerenciador já adotado pelo projeto e executar os scripts de teste/build declarados." },
-    { file: "pyproject.toml", label: "Python (pyproject.toml)", suggestion: "Validar ambiente Python e usar as ferramentas declaradas no projeto para testes e qualidade." },
-    { file: "requirements.txt", label: "Python (requirements.txt)", suggestion: "Preparar ambiente virtual e instalar dependências somente após revisão do usuário." },
-    { file: "Pipfile", label: "Python (Pipenv)", suggestion: "Usar Pipenv conforme o lockfile e scripts do projeto." },
-    { file: "go.mod", label: "Go", suggestion: "Executar validações e testes Go em uma etapa dedicada." },
-    { file: "Cargo.toml", label: "Rust / Cargo", suggestion: "Usar Cargo para checagem, testes e build." },
-    { file: "pom.xml", label: "Java / Maven", suggestion: "Inspecionar os plugins e perfis Maven antes de propor build e testes." },
-    { file: "build.gradle", label: "Java / Kotlin / Gradle", suggestion: "Inspecionar tasks e wrapper Gradle antes de propor build e testes." },
-    { file: "build.gradle.kts", label: "Kotlin / Gradle", suggestion: "Inspecionar tasks e wrapper Gradle antes de propor build e testes." },
-    { file: "composer.json", label: "PHP / Composer", suggestion: "Usar scripts Composer declarados para validação e testes." },
-    { file: "*.sln", label: ".NET / Visual Studio Solution", suggestion: "Inspecionar projetos e SDK antes de propor restore, build e testes." },
-    { file: "Dockerfile", label: "Docker", suggestion: "Validar contexto e instruções do Dockerfile; build de imagem exige aprovação." },
-    { file: ".github/workflows", label: "GitHub Actions existente", suggestion: "Considerar integração ou importação assistida, sem sobrescrever workflows existentes." }
-  ];
-  const found = markers.filter(marker => {
-    if (marker.file === "*.sln") {
-      try { return readdirSync(root).some(name => name.toLowerCase().endsWith(".sln")); } catch { return false; }
-    }
-    return existsSync(join(root, marker.file));
-  });
+  const include = "**/{package.json,pyproject.toml,requirements.txt,Pipfile,setup.py,go.mod,Cargo.toml,pom.xml,build.gradle,build.gradle.kts,*.sln,*.csproj,*.fsproj,*.vbproj,global.json,composer.json,Dockerfile,compose.yaml,compose.yml,.gitlab-ci.yml,azure-pipelines.yml,Jenkinsfile,pnpm-lock.yaml,yarn.lock,package-lock.json,bun.lock,bun.lockb}";
+  const excludes = "**/{node_modules,.git,.hg,.svn,dist,build,out,.next,.venv,venv,vendor,coverage}/**";
 
   output.clear();
-  output.appendLine("Universal CI/CD — Análise do projeto");
+  output.appendLine("Universal CI/CD — Análise nativa do workspace");
   output.appendLine(`Workspace: ${workspace.name}`);
-  output.appendLine("Modo: somente leitura; nenhum comando ou instalação será executado.");
-  output.appendLine("");
-  if (found.length === 0) {
-    output.appendLine("Nenhum manifesto conhecido foi encontrado na raiz do workspace.");
-    output.appendLine("A análise atual não percorre subpastas para evitar varreduras inesperadas.");
-  } else {
-    output.appendLine("Tecnologias e arquivos detectados:");
-    for (const item of found) {
-      output.appendLine(`• ${item.label} — ${item.file.trim()}`);
-      output.appendLine(`  Sugestão: ${item.suggestion}`);
-    }
-  }
-
-  const packageJsonPath = join(root, "package.json");
-  if (existsSync(packageJsonPath)) {
-    try {
-      const info = (await vscode.workspace.fs.stat(vscode.Uri.file(packageJsonPath))).size;
-      if (info <= 256_000) {
-        const manifest = JSON.parse(readFileSync(packageJsonPath, "utf8")) as { scripts?: Record<string, unknown>; packageManager?: unknown };
-        output.appendLine("");
-        output.appendLine("Scripts declarados em package.json:");
-        const scripts = manifest.scripts && typeof manifest.scripts === "object" ? manifest.scripts : {};
-        const names = Object.keys(scripts).sort();
-        if (names.length) for (const name of names.slice(0, 30)) output.appendLine(`• ${name}: ${String(scripts[name]).slice(0, 180)}`);
-        else output.appendLine("Nenhum script foi declarado.");
-        if (manifest.packageManager) output.appendLine(`Gerenciador declarado: ${String(manifest.packageManager).slice(0, 100)}`);
-      } else {
-        output.appendLine("package.json excede o limite de leitura de 256 KB; scripts não foram inspecionados.");
-      }
-    } catch {
-      output.appendLine("package.json existe, mas não pôde ser interpretado como JSON válido.");
-    }
-  }
-
-  output.appendLine("");
-  output.appendLine("Próximo passo: revisar as sugestões e criar um pipeline explicitamente. Esta análise não gera UPS nem altera arquivos.");
+  output.appendLine("Modo: somente leitura; nenhum comando, script ou instalação será executado.");
+  output.appendLine("Limites: até 2.000 arquivos de evidência; diretórios de dependências, VCS e build são ignorados.");
   output.show(true);
-  void vscode.window.showInformationMessage("Universal CI/CD: análise de tecnologias concluída em modo somente leitura.");
+
+  try {
+    const [projectFiles, workflowFiles, circleCiFiles] = await Promise.all([
+      vscode.workspace.findFiles(include, excludes, 2000),
+      vscode.workspace.findFiles("**/.github/workflows/*.{yml,yaml}", excludes, 200),
+      vscode.workspace.findFiles("**/.circleci/config.{yml,yaml}", excludes, 50)
+    ]);
+    const uris = [...new Map([...projectFiles, ...workflowFiles, ...circleCiFiles].map(uri => [uri.toString(), uri])).values()];
+    const entries: WorkspaceEntry[] = [];
+    const workspaceRoot = resolve(root);
+    for (const uri of uris) {
+      const relativePath = relative(workspaceRoot, resolve(uri.fsPath)).replace(/\\/g, "/");
+      if (relativePath === ".." || relativePath.startsWith("../") || isAbsolute(relativePath)) continue;
+      const entry: WorkspaceEntry = { relativePath };
+      if (relativePath.split("/").pop()?.toLowerCase() === "package.json") {
+        try {
+          const stat = await vscode.workspace.fs.stat(uri);
+          if (stat.size <= 256_000) {
+            entry.content = Buffer.from(await vscode.workspace.fs.readFile(uri)).toString("utf8");
+          }
+        } catch {
+          // A file can disappear or become unreadable during a read-only scan.
+        }
+      }
+      entries.push(entry);
+    }
+
+    const analysis = analyzeWorkspaceEntries(entries);
+    output.appendLine("");
+    output.appendLine(`Arquivos de evidência encontrados: ${analysis.filesInspected}`);
+    output.appendLine("");
+    if (analysis.technologies.length === 0) {
+      output.appendLine("Nenhuma tecnologia reconhecida foi detectada.");
+    } else {
+      output.appendLine("Tecnologias detectadas:");
+      for (const technology of analysis.technologies) {
+        output.appendLine(`• ${technology.label} — confiança ${technology.confidence}`);
+        for (const evidence of technology.evidence) output.appendLine(`  Evidência: ${evidence}`);
+        output.appendLine("  Capacidades disponíveis: inspeção e planejamento declarativo.");
+        output.appendLine("  Execução: ainda não habilitada por esta análise.");
+        for (const note of technology.notes) output.appendLine(`  Observação: ${note}`);
+      }
+    }
+
+    output.appendLine("");
+    output.appendLine("Sistemas de CI existentes:");
+    output.appendLine(analysis.ciSystems.length ? analysis.ciSystems.map(item => `• ${item}`).join("\n") : "Nenhum sistema reconhecido.");
+    if (analysis.packageManager) output.appendLine(`Gerenciador de pacotes: ${analysis.packageManager}`);
+    if (analysis.scripts.length) {
+      output.appendLine("");
+      output.appendLine("Scripts declarados (não executados):");
+      for (const script of analysis.scripts) output.appendLine(`• ${script.name}: ${script.command}`);
+    }
+    if (analysis.warnings.length) {
+      output.appendLine("");
+      output.appendLine("Avisos:");
+      for (const warning of analysis.warnings) output.appendLine(`• ${warning}`);
+    }
+    output.appendLine("");
+    output.appendLine("Nenhum arquivo foi criado ou alterado. A execução de build, testes ou deploy continua exigindo uma etapa separada e aprovação explícita.");
+    void vscode.window.showInformationMessage("Universal CI/CD: análise nativa e somente leitura concluída.");
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    output.appendLine(`Falha na análise: ${message}`);
+    void vscode.window.showErrorMessage("Universal CI/CD: não foi possível concluir a análise do workspace.");
+  }
 }
 
 async function createStaticSiteWorkflowFile(): Promise<void> {
