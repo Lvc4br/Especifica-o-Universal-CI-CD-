@@ -13,7 +13,7 @@ import {
 
 export interface IsolatedExecutionProviderCapabilities {
   isolation: "ephemeral";
-  workspaceAccess: "copy-on-write";
+  workspaceAccess: "read-only" | "copy-on-write";
   networkAccess: "disabled";
   secretAccess: "disabled";
   hostFilesystemAccess: "disabled";
@@ -93,7 +93,7 @@ function validateProviderCapabilities(
   requestedProcesses: number
 ): string | undefined {
   if (!capabilities || capabilities.isolation !== "ephemeral") return "provider-not-ephemeral";
-  if (capabilities.workspaceAccess !== "copy-on-write") return "provider-workspace-isolation-required";
+  if (capabilities.workspaceAccess !== "read-only" && capabilities.workspaceAccess !== "copy-on-write") return "provider-workspace-isolation-required";
   if (capabilities.networkAccess !== "disabled") return "provider-network-must-be-disabled";
   if (capabilities.secretAccess !== "disabled") return "provider-secrets-must-be-disabled";
   if (capabilities.hostFilesystemAccess !== "disabled") return "provider-host-filesystem-must-be-disabled";
