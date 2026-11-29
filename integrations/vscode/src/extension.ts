@@ -660,7 +660,9 @@ async function convertPipelineFormat(context: vscode.ExtensionContext): Promise<
 
   try {
     await vscode.workspace.fs.createDirectory(vscode.Uri.file(dirname(destination.fsPath)));
-    writeFileSync(destination.fsPath, JSON.stringify(result.document, null, 2) + "\n", { encoding: "utf8", flag: "wx" });
+    const serialized = JSON.stringify(result.document, null, 2) + "\n";
+    if (Buffer.byteLength(serialized, "utf8") > 1_000_000) throw new Error("O documento convertido excede 1 MB.");
+    writeFileSync(destination.fsPath, serialized, { encoding: "utf8", flag: "wx" });
     output.appendLine("Documento convertido salvo: " + destination.fsPath);
     output.appendLine("A conversão não executa o documento. UPS 1.0 continua sendo inspecionado em modo somente leitura.");
     void vscode.window.showInformationMessage("Documento convertido salvo. Nenhum comando foi executado.");
