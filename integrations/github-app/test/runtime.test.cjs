@@ -33,7 +33,8 @@ function schemaPool(rows = required.map(([table_name, column_name]) => ({ table_
         return {
           async query(sql) {
             calls.push(sql);
-            return { rows, rowCount: rows.length };
+            const resultRows = sql.includes("pg_constraint") ? constraints : rows;
+            return { rows: resultRows, rowCount: resultRows.length };
           },
           release() { released = true; }
         };
@@ -47,6 +48,7 @@ test("schema preflight checks required 001/003 columns and releases its connecti
   const h = schemaPool();
   await assertGitHubAppSchema(h.pool);
   assert.match(h.calls[0], /information_schema\.columns/);
+  assert.match(h.calls[1], /pg_constraint/);
   assert.equal(h.released, true);
 });
 
