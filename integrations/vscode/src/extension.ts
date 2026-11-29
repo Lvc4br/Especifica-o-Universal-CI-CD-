@@ -877,7 +877,7 @@ export function activate(context: vscode.ExtensionContext): void {
     ["universalCicd.createVercelStaticWorkflow", () => createVercelStaticWorkflowFile()],
     ["universalCicd.createNetlifyWorkflow", () => createNetlifyWorkflowFile()],
     ["universalCicd.inspectUps", () => inspectWorkflowGraphFile(context)],
-    ["universalCicd.inspectAdapterUpsWithEngine", () => inspectAdapterUpsWithEngine()],
+    ["universalCicd.inspectUpsWithEngine", () => inspectAdapterUpsWithEngine()],
     ["universalCicd.openDashboard", () => {
       dashboardPanel = openDashboardPanel(context, () => {
         const workspace = vscode.workspace.workspaceFolders?.[0];
