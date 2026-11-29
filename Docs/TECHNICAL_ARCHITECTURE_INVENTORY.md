@@ -26,10 +26,10 @@ The following files were inspected on branch `feat/vscode-guided-dashboard-imple
 | Native planning | `integrations/vscode/src/nativePlan.ts` | Separate declarative plan schema; steps are review-required, execution disabled, approval required |
 | Dashboard | `integrations/vscode/src/webviewDashboard.ts` | Local webview, nonce-based CSP support, command allowlist, state messages, onboarding persistence |
 | Engine bridge | `integrations/vscode/src/engineClient.ts`, `integrations/vscode/src/extension.ts` | PowerShell child-process integration, structured argument vector, no shell interpolation, bounded output and cancellation/timeout handling |
-| Shared contracts | `shared/contracts/package.json`, `shared/contracts/src/index.ts` | Common TypeScript package for pipeline results, integration health, UPS validation/planning, capability resolution, pipeline intelligence and policy evaluation |
+| Shared contracts | `shared/contracts/package.json`, `shared/contracts/src/index.ts` | Common TypeScript package for pipeline results, integration health, Workflow Graph validation/planning, capability resolution, pipeline intelligence and policy evaluation |
 | GitHub integration | `integrations/github-app/package.json` | Separate Probot-based GitHub App package |
 | Legacy engine | `cicd.ps1`, `Modules/Detector/Detector.ps1`, `Modules/Engine/Plan.ps1`, `Modules/Adapters/Registry.ps1`, `Core/Process.ps1`, `Modules/Engine/Ups.ps1` | PowerShell entry point, recursive detection/planning, allowlisted adapter map, process execution and UPS inspection |
-| Pipeline contract | `Schemas/ups.schema.json` | UPS v1 JSON Schema with a fixed adapter enum |
+| Pipeline contract | `Schemas/ups.schema.json` | UPS Adapter Pipeline 1.0 JSON Schema with a fixed adapter enum |
 | Project build | root `package.json` | npm workspaces for contracts, VS Code, and GitHub App; development toolchain requires Node.js >=20 |
 
 The root `LICENSE` and extension package both declare MIT on the inspected branch. This inventory does not constitute a complete copyright, dependency-license, or contributor-rights audit.
@@ -48,15 +48,15 @@ Universal CI/CD repository
 |   +-- extension.ts                       Commands, providers and orchestration
 |
 +-- shared/contracts/                     TypeScript integration contracts
-|   +-- UPS validation
-|   +-- UPS execution-plan generation
+|   +-- Workflow Graph validation
+|   +-- Workflow Graph plan generation
 |   +-- capability resolution
 |   +-- pipeline intelligence and policy
 |   +-- run/result/health types
 |
 +-- integrations/github-app/              Probot integration package
 |
-+-- Schemas/ups.schema.json                UPS v1 JSON Schema
++-- Schemas/ups.schema.json                UPS Adapter Pipeline 1.0 JSON Schema
 |
 +-- cicd.ps1                               Legacy/local engine entry point
     +-- Modules/Detector/Detector.ps1
@@ -83,7 +83,7 @@ The npm workspace is the monorepo's development/build organization. It does not 
 
 - Native TypeScript planner emits a declarative plan with `executionEnabled: false` and `approvalRequired: true`.
 - PowerShell planner emits engine-specific steps with tool/command/status information.
-- Shared contracts can validate UPS and generate an UPS execution plan, but the native plan model is not itself UPS and no verified end-to-end conversion was established by this inventory.
+- Shared contracts validate Universal Workflow Graph 1 and generate a graph plan, but the native plan model is not itself UPS and no verified end-to-end conversion was established by this inventory.
 
 **Risk:** users may interpret a native recommendation as an executable pipeline even though it is currently a planning-only representation.
 
@@ -91,7 +91,7 @@ The npm workspace is the monorepo's development/build organization. It does not 
 
 ### 4.3 Adapter capabilities are repeated
 
-The UPS JSON Schema contains an adapter enum. The PowerShell UPS module has an allowed-adapter list. The PowerShell registry maps adapter IDs to executable names and argument arrays. Shared TypeScript contracts also reason about pipeline capabilities.
+The UPS Adapter Pipeline 1.0 JSON Schema contains an adapter enum. The PowerShell UPS module has an allowed-adapter list and registry. Separately, the TypeScript Workflow Graph schema declares a dependency graph and raw executable metadata; it is never executed directly.
 
 **Risk:** adapter IDs, schemas, and supported capabilities can drift across JSON Schema, TypeScript, and PowerShell.
 
@@ -162,7 +162,7 @@ Implications:
 
 ### Phase A — Contract consolidation (next)
 - Define versioned schemas for workspace evidence, technology capabilities, plans, adapter metadata, approval records, runs and evidence.
-- Map existing TypeScript native plan, shared UPS contract and PowerShell plan into those schemas.
+- Map existing TypeScript native plan, Universal Workflow Graph and PowerShell UPS Adapter Pipeline 1.0 into explicit contracts.
 - Add golden fixtures for Node, Python, Go, Rust, Java/Gradle, .NET, PHP, Docker, mixed-language and empty workspaces.
 - Add conformance tests that compare the native and PowerShell providers without requiring either to be the only implementation.
 - Establish explicit compatibility/versioning rules.
@@ -198,7 +198,7 @@ The next phase is not complete until:
 
 - [ ] Native and legacy analysis emit the same versioned evidence shape for shared fixtures.
 - [ ] Native and legacy planning produce compatible canonical plans, or document a deliberate provider limitation.
-- [ ] UPS schema, adapter catalog and runtime registry are checked against one source of truth.
+- [ ] UPS Adapter Pipeline 1.0 schema, adapter catalog and runtime registry are checked against one source of truth.
 - [ ] The dashboard clearly labels recommendations versus executable steps.
 - [ ] Missing PowerShell does not block native VS Code analysis/planning.
 - [ ] No project code or secrets are transmitted externally without explicit consent.
@@ -231,25 +231,25 @@ Validation evidence for commit `2503037b0273bffc37148a7c6176e759fe2075fe`:
 This confirms automated CI for the code at that SHA. It does not replace manual VS Code UX validation, cross-platform testing on Windows/macOS, threat modeling, or a security audit.
 
 
-## 12. Critical compatibility finding: two incompatible documents are both called UPS v1
+## 12. Critical compatibility finding: two incompatible documents were both called UPS v1
 
-A deeper cross-check found a more serious contract issue than duplicated adapter lists. The repository currently contains **two different pipeline document shapes**, both described in code/docs as UPS v1:
+A deeper cross-check found a more serious contract issue than duplicated adapter lists. The repository contained **two different pipeline document shapes**, both described in code/docs as UPS v1. The decision approved and applied in this branch separates them:
 
 | Source | Required root fields | Execution model |
 |---|---|---|
 | `Schemas/ups.schema.json` + `Modules/Engine/Ups.ps1` | `schemaVersion: "1.0"`, `kind: "universal-pipeline"`, `project`, `steps` | Each step selects an allowlisted adapter ID such as `python-tests`; the PowerShell engine resolves the adapter through its registry |
-| `shared/contracts/src/ups-validator.ts` + `ups-execution-plan.ts` | `version: "1"`, `name`, optional `trigger`, `jobs` | Jobs form a dependency graph; each step declares a raw `run.executable` and argument array |
+| `shared/contracts/src/workflow-graph-validator.ts` + `workflow-graph-plan.ts` | `version: "1"`, `name`, optional `trigger`, `jobs` | Universal Workflow Graph 1; jobs form a DAG and steps declare raw `run.executable` metadata |
 
-These formats are not wire-compatible. A document valid under the JSON Schema/PowerShell engine format is not valid under the TypeScript `validateUpsPipeline` function, and vice versa. The TypeScript inspector documentation describes its own validator as the shared UPS v1 contract, while the PowerShell engine and checked-in JSON Schema describe a different UPS v1 contract.
+These formats are not wire-compatible. A document valid under the PowerShell UPS Adapter Pipeline 1.0 schema is not valid under the Workflow Graph validator, and vice versa. The code, schema, editor labels and documentation now name the two formats separately.
 
-**Severity: architecture blocker before connecting the two pipeline paths.** Do not assume the native planner, TypeScript UPS graph, UPS JSON Schema and PowerShell adapter engine can exchange pipeline files today.
+**Severity: architecture blocker before connecting the two pipeline paths.** The naming conflict has been resolved in this branch; format conversion remains unimplemented.
 
 ### Recommended resolution (proposal; not applied)
 
 1. Preserve the existing adapter-based `Schemas/ups.schema.json` + PowerShell implementation as **UPS Adapter Pipeline 1.0** for backward compatibility.
-2. Rename the TypeScript `version/name/jobs/run.executable` document model to a distinct, explicit name such as **Universal Workflow Graph 1**. It must not claim to validate the adapter-based UPS 1.0 format.
+2. **Applied in this branch:** rename the TypeScript `version/name/jobs/run.executable` document model to **Universal Workflow Graph 1**. It no longer claims to validate the adapter-based UPS 1.0 format.
 3. If the product later needs one portable pipeline format, define a new versioned canonical format and an explicit, tested migration/conversion path. Do not silently reinterpret raw commands as trusted adapters or vice versa.
 4. Add positive and negative fixture sets for both formats and run each fixture against its own validator.
-5. Update the VS Code UPS Inspector labels/docs so users know exactly which format it reads until the compatibility decision is implemented.
+5. **Applied in this branch:** the VS Code graph inspector labels/docs identify Workflow Graph 1; the PowerShell inspector identifies UPS Adapter Pipeline 1.0.
 
-This proposal intentionally avoids changing existing UPS files or runtime behavior. A final naming/versioning decision should be reviewed before code migration because it affects public format compatibility and documentation.
+No existing PowerShell UPS document or adapter execution behavior was changed. The TypeScript validator, plan generator, pipeline intelligence, capability resolver, VS Code inspector and schema/docs were renamed to Workflow Graph 1. Conversion remains future work.
