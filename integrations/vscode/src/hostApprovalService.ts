@@ -11,8 +11,8 @@ import {
   HostApprovalGrantStore
 } from "./executionAuthorization";
 
-type ApprovalChoice = "approve" | "deny" | undefined;
-type ApprovalStatus = "approved" | "denied" | "blocked" | "cancelled";
+export type ApprovalChoice = "approve" | "deny" | undefined;
+export type ApprovalStatus = "approved" | "denied" | "blocked" | "cancelled";
 
 export interface HostContext {
   workspaceIdentityDigest: string;
@@ -111,9 +111,6 @@ export interface HostApprovalService {
 }
 
 export function createHostApprovalService(dependencies: HostApprovalDependencies): HostApprovalService {
-  requestApproval(candidate: HostConstructedCandidate): Promise<ApprovalDecision>;
-  revokePending(): void;
-} {
   const grants = dependencies.grantStore ?? new HostApprovalGrantStore();
 
   return {
