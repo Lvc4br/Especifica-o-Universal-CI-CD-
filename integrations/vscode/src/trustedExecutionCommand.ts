@@ -60,6 +60,7 @@ function createPolicy(
   const configuredEnvironmentKeys = getGlobal<unknown>(configuration, "trustedEnvironmentKeys") ?? [];
   if (!Array.isArray(configuredEnvironmentKeys) ||
       !configuredEnvironmentKeys.every(key => typeof key === "string" &&
+        /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(key) &&
         !/(SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL|PRIVATE|AUTH|API[_-]?KEY)/i.test(key)) ||
       new Set(configuredEnvironmentKeys).size !== configuredEnvironmentKeys.length) {
     throw new Error("trustedEnvironmentKeys must contain unique, non-secret global environment key names.");
@@ -148,7 +149,7 @@ export function registerTrustedExecutionCommand(
       }
       const executablePathsSnapshot = canonicalizeExecutionValue(executablePaths);
       const configuredEnvironmentKeys = getGlobal<unknown>(configuration, "trustedEnvironmentKeys") ?? [];
-      if (!Array.isArray(configuredEnvironmentKeys) || !configuredEnvironmentKeys.every(key => typeof key === "string")) {
+      if (!Array.isArray(configuredEnvironmentKeys) || !configuredEnvironmentKeys.every(key => typeof key === "string" && /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(key))) {
         throw new Error("Configure trustedEnvironmentKeys como uma lista global de nomes de variáveis.");
       }
       const environmentKeysSnapshot = canonicalizeExecutionValue(configuredEnvironmentKeys);
