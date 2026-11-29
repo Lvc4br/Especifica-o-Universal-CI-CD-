@@ -70,7 +70,7 @@
       },
       {
         "command": "universalCicd.openDashboard",
-        "title": "Universal CI/CD: Abrir dashboard"
+        "title": "Universal CI/CD: Abrir dashboard em aba do editor"
       },
       {
         "command": "universalCicd.version",
