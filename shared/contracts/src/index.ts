@@ -81,3 +81,12 @@ export type {
   ProjectPassportTechnology,
   ProjectPassportValidationResult
 } from "./project-passport";
+
+export { validateUpsAdapterPipeline } from "./ups-adapter-pipeline";
+export type {
+  UpsAdapterId,
+  UpsAdapterPipeline,
+  UpsAdapterPipelineIssue,
+  UpsAdapterPipelineStep,
+  UpsAdapterPipelineValidationResult
+} from "./ups-adapter-pipeline";
