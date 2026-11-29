@@ -240,7 +240,9 @@ const FORBIDDEN_ENVIRONMENT_KEYS = new Set([
   "PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP",
   "RUBYOPT", "PERL5OPT",
   "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "MAVEN_OPTS", "GRADLE_OPTS",
-  "BASH_ENV", "ENV", "SHELLOPTS"
+  "BASH_ENV", "ENV", "SHELLOPTS", "COMSPEC", "PSMODULEPATH",
+  "GIT_SSH_COMMAND", "GIT_ASKPASS", "GIT_CONFIG_PARAMETERS",
+  "NPM_CONFIG_SCRIPT_SHELL", "NPM_CONFIG_USERCONFIG"
 ]);
 
 /** Blocks secret-bearing and code-injection environment variables at every host boundary. */
@@ -248,5 +250,5 @@ export function isForbiddenExecutionEnvironmentKey(key: string): boolean {
   if (typeof key !== "string" || !/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(key)) return true;
   const normalized = key.toUpperCase();
   return FORBIDDEN_ENVIRONMENT_KEYS.has(normalized) ||
-    /(SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL|PRIVATE|AUTH|API[_-]?KEY)/i.test(normalized);
+    /(SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL|PRIVATE|AUTH|API[_-]?KEY|SESSION|BEARER|COOKIE|JWT|ACCESS[_-]?KEY|SIGNING[_-]?KEY)/i.test(normalized);
 }
