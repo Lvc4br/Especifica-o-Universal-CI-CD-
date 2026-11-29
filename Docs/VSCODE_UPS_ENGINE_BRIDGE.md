@@ -14,7 +14,11 @@ A extensão mantém o inspetor visual legado para documentos do contrato compart
 
 - A inspeção não executa adapters, scripts, builds, testes ou deploys.
 - Não instala dependências nem altera arquivos do projeto.
-- O caminho do arquivo UPS é selecionado pelo usuário e encaminhado como argumento, sem interpolação em comando shell.
+- O caminho do arquivo UPS é encaminhado como argumento separado, sem interpolação em shell.
+- O documento deve estar dentro da raiz física do projeto e tem limite de 1 MB.
+- Links simbólicos e junctions são resolvidos antes de validar a localização física do arquivo e dos diretórios de trabalho; escapes para fora da raiz são rejeitados.
+- Cada pipeline aceita no máximo 500 etapas e cada etapa no máximo 500 dependências.
+- Diretórios de trabalho precisam existir e permanecer dentro da raiz física do projeto.
 - A inspeção é independente do fluxo de execução, que continua exigindo aprovação explícita.
 
 ## Exemplo
