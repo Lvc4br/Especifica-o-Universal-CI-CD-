@@ -85,6 +85,8 @@ function Get-CicdUpsInspection {
     if (-not (Test-CicdUpsPathWithinRoot -Candidate $fullPath -Root $fullRoot)) {
         throw "Arquivo UPS inválido: o caminho físico do documento sai da raiz do projeto."
     }
+    $fileInfo = Get-Item -LiteralPath $fullPath -Force -ErrorAction Stop
+    if ($fileInfo.Length -gt 1MB) { throw "UPS inválida: o arquivo excede o limite de 1 MB." }
     try {
         $ups = Get-Content -LiteralPath $fullPath -Raw | ConvertFrom-Json -AsHashtable -ErrorAction Stop
     } catch { throw "JSON UPS inválido: $($_.Exception.Message)" }
@@ -104,6 +106,7 @@ function Get-CicdUpsInspection {
     $projectName = [string]$ups.project.name
     if ($projectName.Length -gt 120) { throw "UPS inválida: project.name deve ter no máximo 120 caracteres." }
     if ($ups.steps -isnot [array] -or $ups.steps.Count -lt 1) { throw "UPS inválida: steps deve ser uma lista com pelo menos uma etapa." }
+    if ($ups.steps.Count -gt 500) { throw "UPS inválida: o limite é de 500 etapas por pipeline." }
 
     $allowedAdapters = @(Get-CicdUpsAllowedAdapters)
     $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
@@ -134,6 +137,7 @@ function Get-CicdUpsInspection {
             if ($step.dependsOn -isnot [array]) { throw "UPS inválida: dependsOn deve ser uma lista na etapa '$id'." }
             foreach ($dependencyValue in $step.dependsOn) { if ($dependencyValue -isnot [string]) { throw "UPS inválida: cada dependência deve ser texto na etapa '$id'." } }
             $dependsOn = @($step.dependsOn)
+            if ($dependsOn.Count -gt 500) { throw "UPS inválida: o limite é de 500 dependências por etapa ('$id')." }
             if (@($dependsOn | Select-Object -Unique).Count -ne $dependsOn.Count) { throw "UPS inválida: dependência duplicada na etapa '$id'." }
         }
         $workingDirectory = "."
