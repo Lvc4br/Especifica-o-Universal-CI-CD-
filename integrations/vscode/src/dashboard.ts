@@ -132,6 +132,7 @@ export class DashboardProvider implements vscode.TreeDataProvider<DashboardItem>
       case "analysis":
         return [
           { label: "Analisar tecnologias do projeto", command: "universalCicd.analyzeWorkspace", icon: "scan-search" },
+          { label: "Preparar plano nativo do workspace", description: "Sem PowerShell e sem executar comandos", command: "universalCicd.createNativePlan", icon: "list-checks" },
           { label: "Criar pipeline (Node.js)", command: "universalCicd.createPipeline", icon: "file-plus" },
           { label: "Configurar CI/CD (HTML/CSS + Pages)", command: "universalCicd.createStaticSiteWorkflow", icon: "globe" },
           { label: "Configurar deploy Vercel", command: "universalCicd.createVercelStaticWorkflow", icon: "cloud-upload" },
