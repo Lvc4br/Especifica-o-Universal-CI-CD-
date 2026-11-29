@@ -62,11 +62,11 @@
     "commands": [
       {
         "command": "universalCicd.inspectUps",
-        "title": "Universal CI/CD: Inspecionar pipeline UPS (somente leitura)"
+        "title": "Universal CI/CD: Inspecionar Workflow Graph (somente leitura)"
       },
       {
         "command": "universalCicd.inspectUpsWithEngine",
-        "title": "Universal CI/CD: Inspecionar UPS v1 pelo motor PowerShell (somente leitura)"
+        "title": "Universal CI/CD: Inspecionar UPS Adapter Pipeline 1.0 pelo motor PowerShell (somente leitura)"
       },
       {
         "command": "universalCicd.openDashboard",
