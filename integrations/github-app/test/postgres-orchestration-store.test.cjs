@@ -8,7 +8,7 @@ const record = {
   payloadDigest: "sha256:abc"
 };
 const job = {
-  id: "owner/repo:7:${"a".repeat(40)}",
+  id: "owner/repo:" + "a".repeat(40),
   repository: "owner/repo",
   pullRequestNumber: 7,
   headSha: "a".repeat(40),
