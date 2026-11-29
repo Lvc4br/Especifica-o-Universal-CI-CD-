@@ -47,7 +47,7 @@ This is not wired into the Probot runtime. The GitHub App still must not receive
 
 `src/github-check-run-http-transport.ts` implements the publisher transport against an injected Octokit-compatible client:
 - Uses the Checks API list/create/get/update endpoints and splits validated `owner/repository` names.
-- Uses Octokit's pagination iterator (`per_page: 100`) and inspects every page when recovering a Check Run by exact name, `external_id`, and head SHA.
+- Uses explicit bounded page-by-page pagination (`per_page: 100`) and inspects every page when recovering a Check Run by exact name, `external_id`, and head SHA.
 - Validates API response shape, positive Check Run IDs, completed conclusions, and repository identifiers before returning data to the publisher.
 - Leaves API errors intact so callers can inspect HTTP status and response headers (including rate-limit metadata).
 
