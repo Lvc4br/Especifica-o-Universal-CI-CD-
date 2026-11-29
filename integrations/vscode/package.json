@@ -201,7 +201,9 @@
     "build": "tsc -p .",
     "typecheck": "tsc -p . --noEmit",
     "test": "npm run build && node --test test/*.test.cjs",
-    "package": "npx --yes @vscode/vsce package --no-dependencies"
+    "package": "npx --yes @vscode/vsce package --no-dependencies --out universal-cicd-vscode-0.9.2.vsix",
+    "pretest": "npm run build --workspace=@universal-cicd/contracts",
+    "prepackage": "npm run build --workspace=@universal-cicd/contracts && node scripts/stage-contracts.cjs"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
