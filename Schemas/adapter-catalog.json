@@ -1,0 +1,501 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "universal-adapter-catalog",
+  "description": "Versioned allowlisted adapter metadata for UPS Adapter Pipeline 1.0. This catalog is not a sandbox and does not authorize execution.",
+  "adapters": [
+    {
+      "id": "python-lint",
+      "ecosystem": "python",
+      "category": "quality",
+      "tool": "ruff",
+      "arguments": [
+        "check",
+        "."
+      ]
+    },
+    {
+      "id": "python-tests",
+      "ecosystem": "python",
+      "category": "test",
+      "tool": "pytest",
+      "arguments": []
+    },
+    {
+      "id": "python-build",
+      "ecosystem": "python",
+      "category": "build",
+      "tool": "python",
+      "arguments": [
+        "-m",
+        "build"
+      ]
+    },
+    {
+      "id": "js-lint",
+      "ecosystem": "javascript",
+      "category": "quality",
+      "tool": "npm",
+      "arguments": [
+        "run",
+        "lint"
+      ]
+    },
+    {
+      "id": "js-tests",
+      "ecosystem": "javascript",
+      "category": "test",
+      "tool": "npm",
+      "arguments": [
+        "test"
+      ]
+    },
+    {
+      "id": "js-build",
+      "ecosystem": "javascript",
+      "category": "build",
+      "tool": "npm",
+      "arguments": [
+        "run",
+        "build"
+      ]
+    },
+    {
+      "id": "security-secrets",
+      "ecosystem": "security",
+      "category": "security",
+      "tool": "gitleaks",
+      "arguments": [
+        "dir",
+        "--redact",
+        "--exit-code",
+        "1",
+        "."
+      ]
+    },
+    {
+      "id": "security-vulnerabilities",
+      "ecosystem": "security",
+      "category": "security",
+      "tool": "trivy",
+      "arguments": [
+        "fs",
+        "--scanners",
+        "vuln,misconfig",
+        "--exit-code",
+        "1",
+        "--no-progress",
+        "."
+      ]
+    },
+    {
+      "id": "security-sast",
+      "ecosystem": "security",
+      "category": "security",
+      "tool": "semgrep",
+      "arguments": [
+        "scan",
+        "--config",
+        "auto",
+        "--error",
+        "."
+      ]
+    },
+    {
+      "id": "security-supply-chain",
+      "ecosystem": "security",
+      "category": "security",
+      "tool": "osv-scanner",
+      "arguments": [
+        "scan",
+        "--recursive",
+        "."
+      ]
+    },
+    {
+      "id": "php-lint",
+      "ecosystem": "php",
+      "category": "quality",
+      "tool": "composer",
+      "arguments": [
+        "run-script",
+        "lint"
+      ]
+    },
+    {
+      "id": "php-tests",
+      "ecosystem": "php",
+      "category": "test",
+      "tool": "composer",
+      "arguments": [
+        "run-script",
+        "test"
+      ]
+    },
+    {
+      "id": "php-build",
+      "ecosystem": "php",
+      "category": "build",
+      "tool": "composer",
+      "arguments": [
+        "validate",
+        "--no-check-publish"
+      ]
+    },
+    {
+      "id": "ruby-lint",
+      "ecosystem": "ruby",
+      "category": "quality",
+      "tool": "bundle",
+      "arguments": [
+        "exec",
+        "rubocop"
+      ]
+    },
+    {
+      "id": "ruby-tests",
+      "ecosystem": "ruby",
+      "category": "test",
+      "tool": "bundle",
+      "arguments": [
+        "exec",
+        "rspec"
+      ]
+    },
+    {
+      "id": "ruby-build",
+      "ecosystem": "ruby",
+      "category": "build",
+      "tool": "bundle",
+      "arguments": [
+        "check"
+      ]
+    },
+    {
+      "id": "lua-lint",
+      "ecosystem": "lua",
+      "category": "quality",
+      "tool": "luacheck",
+      "arguments": [
+        "."
+      ]
+    },
+    {
+      "id": "lua-tests",
+      "ecosystem": "lua",
+      "category": "test",
+      "tool": "busted",
+      "arguments": []
+    },
+    {
+      "id": "html-lint",
+      "ecosystem": "html",
+      "category": "quality",
+      "tool": "htmlhint",
+      "arguments": [
+        "."
+      ]
+    },
+    {
+      "id": "css-lint",
+      "ecosystem": "css",
+      "category": "quality",
+      "tool": "stylelint",
+      "arguments": [
+        "**/*.{css,scss,sass}"
+      ]
+    },
+    {
+      "id": "sql-lint",
+      "ecosystem": "sql",
+      "category": "quality",
+      "tool": "sqlfluff",
+      "arguments": [
+        "lint",
+        "."
+      ]
+    },
+    {
+      "id": "cpp-configure",
+      "ecosystem": "cpp",
+      "category": "build",
+      "tool": "cmake",
+      "arguments": [
+        "-S",
+        ".",
+        "-B",
+        "build"
+      ]
+    },
+    {
+      "id": "cpp-build",
+      "ecosystem": "cpp",
+      "category": "build",
+      "tool": "cmake",
+      "arguments": [
+        "--build",
+        "build",
+        "--parallel"
+      ]
+    },
+    {
+      "id": "cpp-tests",
+      "ecosystem": "cpp",
+      "category": "test",
+      "tool": "ctest",
+      "arguments": [
+        "--test-dir",
+        "build",
+        "--output-on-failure"
+      ]
+    },
+    {
+      "id": "kotlin-check",
+      "ecosystem": "kotlin",
+      "category": "quality",
+      "tool": "gradle",
+      "arguments": [
+        "check"
+      ]
+    },
+    {
+      "id": "kotlin-tests",
+      "ecosystem": "kotlin",
+      "category": "test",
+      "tool": "gradle",
+      "arguments": [
+        "test"
+      ]
+    },
+    {
+      "id": "kotlin-build",
+      "ecosystem": "kotlin",
+      "category": "build",
+      "tool": "gradle",
+      "arguments": [
+        "build"
+      ]
+    },
+    {
+      "id": "swift-check",
+      "ecosystem": "swift",
+      "category": "quality",
+      "tool": "swift",
+      "arguments": [
+        "package",
+        "diagnose"
+      ]
+    },
+    {
+      "id": "swift-tests",
+      "ecosystem": "swift",
+      "category": "test",
+      "tool": "swift",
+      "arguments": [
+        "test"
+      ]
+    },
+    {
+      "id": "swift-build",
+      "ecosystem": "swift",
+      "category": "build",
+      "tool": "swift",
+      "arguments": [
+        "build"
+      ]
+    },
+    {
+      "id": "dart-check",
+      "ecosystem": "dart",
+      "category": "quality",
+      "tool": "dart",
+      "arguments": [
+        "analyze"
+      ]
+    },
+    {
+      "id": "dart-tests",
+      "ecosystem": "dart",
+      "category": "test",
+      "tool": "dart",
+      "arguments": [
+        "test"
+      ]
+    },
+    {
+      "id": "dart-build",
+      "ecosystem": "dart",
+      "category": "build",
+      "tool": "dart",
+      "arguments": [
+        "compile",
+        "exe",
+        "bin/main.dart"
+      ]
+    },
+    {
+      "id": "go-vet",
+      "ecosystem": "go",
+      "category": "quality",
+      "tool": "go",
+      "arguments": [
+        "vet",
+        "./..."
+      ]
+    },
+    {
+      "id": "go-tests",
+      "ecosystem": "go",
+      "category": "test",
+      "tool": "go",
+      "arguments": [
+        "test",
+        "./..."
+      ]
+    },
+    {
+      "id": "go-build",
+      "ecosystem": "go",
+      "category": "build",
+      "tool": "go",
+      "arguments": [
+        "build",
+        "./..."
+      ]
+    },
+    {
+      "id": "rust-format",
+      "ecosystem": "rust",
+      "category": "quality",
+      "tool": "cargo",
+      "arguments": [
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ]
+    },
+    {
+      "id": "rust-tests",
+      "ecosystem": "rust",
+      "category": "test",
+      "tool": "cargo",
+      "arguments": [
+        "test",
+        "--workspace"
+      ]
+    },
+    {
+      "id": "rust-build",
+      "ecosystem": "rust",
+      "category": "build",
+      "tool": "cargo",
+      "arguments": [
+        "build",
+        "--workspace"
+      ]
+    },
+    {
+      "id": "dotnet-format",
+      "ecosystem": "dotnet",
+      "category": "quality",
+      "tool": "dotnet",
+      "arguments": [
+        "format",
+        "--verify-no-changes"
+      ]
+    },
+    {
+      "id": "dotnet-tests",
+      "ecosystem": "dotnet",
+      "category": "test",
+      "tool": "dotnet",
+      "arguments": [
+        "test"
+      ]
+    },
+    {
+      "id": "dotnet-build",
+      "ecosystem": "dotnet",
+      "category": "build",
+      "tool": "dotnet",
+      "arguments": [
+        "build"
+      ]
+    },
+    {
+      "id": "java-check",
+      "ecosystem": "java",
+      "category": "quality",
+      "variants": [
+        {
+          "when": {
+            "fileExists": "pom.xml"
+          },
+          "tool": "mvn",
+          "arguments": [
+            "validate"
+          ]
+        },
+        {
+          "when": {
+            "default": true
+          },
+          "tool": "gradle",
+          "arguments": [
+            "check"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "java-tests",
+      "ecosystem": "java",
+      "category": "test",
+      "variants": [
+        {
+          "when": {
+            "fileExists": "pom.xml"
+          },
+          "tool": "mvn",
+          "arguments": [
+            "test"
+          ]
+        },
+        {
+          "when": {
+            "default": true
+          },
+          "tool": "gradle",
+          "arguments": [
+            "test"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "java-build",
+      "ecosystem": "java",
+      "category": "build",
+      "variants": [
+        {
+          "when": {
+            "fileExists": "pom.xml"
+          },
+          "tool": "mvn",
+          "arguments": [
+            "package"
+          ]
+        },
+        {
+          "when": {
+            "default": true
+          },
+          "tool": "gradle",
+          "arguments": [
+            "build"
+          ]
+        }
+      ]
+    }
+  ]
+}
