@@ -155,7 +155,7 @@ export function registerTrustedExecutionCommand(
       const physicalWorkspaceRoot = workspaceRoot;
       const workspaceIdentityDigest = digestWorkspace(canonicalWorkspaceUri, physicalWorkspaceRoot);
       const grantStore = new HostApprovalGrantStore();
-      let selectedAdapter: Awaited<ReturnType<typeof catalog.resolveAdapter>>;
+      let selectedAdapter: Awaited<ReturnType<typeof catalog.resolveAdapter>> = undefined;
 
       const getPolicy = () => createPolicy(configuration);
       const getCurrentContext = () => {
