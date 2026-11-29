@@ -138,6 +138,10 @@ export class HostApprovalGrantStore {
     }
     const approvedAt = new Date(now).toISOString();
     const expiresAt = new Date(expiresAtMs).toISOString();
+    if ([...this.grants.values()].some(existing => existing.requestDigest === requestDigest)) {
+      throw new Error("An approval grant for this exact request is already pending.");
+    }
+
     const grant: ApprovalGrant = Object.freeze({
       grantId: randomUUID(),
       protocolVersion: "1",
@@ -194,6 +198,22 @@ export class HostApprovalGrantStore {
     }
 
     return grant;
+  }
+
+  /**
+   * Host-only lookup that keeps the grant identifier inside the grant store.
+   * Exactly one pending grant must match the request digest.
+   */
+  consumeForRequest(request: ExecutionRequest, now = Date.now()): ApprovalGrant | undefined {
+    if (!Number.isSafeInteger(now) || now < 0) return undefined;
+    let digest: string;
+    try { digest = createExecutionRequestDigest(request); } catch { return undefined; }
+    const matches = [...this.grants.values()].filter(grant => grant.requestDigest === digest);
+    if (matches.length !== 1) {
+      for (const grant of matches) this.grants.delete(grant.grantId);
+      return undefined;
+    }
+    return this.consume(matches[0].grantId, request, now);
   }
 
   revokeAll(): void {
