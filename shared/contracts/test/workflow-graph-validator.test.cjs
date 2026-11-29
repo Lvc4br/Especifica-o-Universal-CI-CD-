@@ -48,3 +48,20 @@ test("rejects UPS Adapter Pipeline 1.0 documents instead of misidentifying them 
  assert.ok(result.issues.some(issue => issue.code === "WORKFLOW_GRAPH_VERSION"));
  assert.ok(result.issues.some(issue => issue.code === "WORKFLOW_GRAPH_JOBS"));
 });
+
+const fs = require("node:fs");
+const path = require("node:path");
+
+test("keeps the two public pipeline fixtures and schemas explicitly separate", () => {
+ const graphFixture = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../../../Docs/examples/workflow-graph-python.json"), "utf8"));
+ const adapterFixture = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../../../Docs/examples/ups-python.json"), "utf8"));
+ const graphSchema = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../workflow-graph.schema.json"), "utf8"));
+ const adapterSchema = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../../../Schemas/ups.schema.json"), "utf8"));
+
+ assert.equal(validateWorkflowGraph(graphFixture).valid, true);
+ assert.equal(validateWorkflowGraph(adapterFixture).valid, false);
+ assert.deepEqual(graphSchema.required, ["version", "name", "jobs"]);
+ assert.equal(graphSchema.properties.version.const, "1");
+ assert.deepEqual(adapterSchema.required, ["schemaVersion", "kind", "project", "steps"]);
+ assert.equal(adapterSchema.properties.schemaVersion.const, "1.0");
+});
