@@ -56,6 +56,9 @@ npm run build --workspace universal-cicd-vscode
 
 Para abrir o ambiente de desenvolvimento, carregue a raiz do monorepo no VS Code e pressione `F5`, selecionando **Universal CI/CD: Extension Development Host**. A task de preparação compila os contratos e a extensão antes de iniciar a janela de desenvolvimento.
 
+## Identidade visual
+A extensão adota um símbolo monocromático de trilhas convergentes para a Activity Bar e uma assinatura vetorial própria. A interface deve acompanhar o tema ativo do VS Code, usando os tokens nativos do editor; as cores da marca são acentos, não um tema obrigatório. Consulte [Identidade visual v1](../../Docs/VSCODE_BRAND_IDENTITY_V1.md).
+
 ## Interface
 A Activity Bar apresenta uma visão geral persistente, com uma ação principal para analisar o workspace e um tutorial de primeiro uso. O plano legado do motor e as ferramentas avançadas ficam em seções opcionais/recolhíveis. A árvore de comandos detalhada permanece no Explorer para quem prefere navegação por comandos. O painel de editor continua disponível como alternativa, não como requisito para o fluxo principal.
 
