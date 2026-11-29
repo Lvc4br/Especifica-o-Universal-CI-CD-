@@ -102,8 +102,9 @@ function policyAllows(request: ExecutionRequest, policy: ExecutionPolicy): boole
 
 /**
  * Creates the private Extension Host approval boundary.
- * This module intentionally exports no grant, grant ID, or issuer operation.
- * It never launches a process and must not be connected to a process runner.
+ * This module intentionally exports no grant ID or issuer operation and never
+ * launches a process. HostExecutionCoordinator may compose it with the runner;
+ * the runner consumes the matching one-use grant through the shared host store.
  */
 export interface HostApprovalService {
   requestApproval(candidate: HostConstructedCandidate): Promise<ApprovalDecision>;
