@@ -46,6 +46,8 @@ test("rejects policy that enables network, secrets, writes or non-deny default",
   assert.equal(auth.validateExecutionPolicy({...policy,allowSecrets:true}).valid,false);
   assert.equal(auth.validateExecutionPolicy({...policy,allowWorkspaceWrites:true}).valid,false);
   assert.equal(auth.validateExecutionPolicy({...policy,defaultEffect:"allow"}).valid,false);
+  assert.equal(auth.validateExecutionPolicy({...policy,allowedActions:["tool-execution","network-access"]}).valid,false);
+  assert.equal(auth.validateExecutionPolicy({...policy,allowedActions:["tool-execution","workspace-write"]}).valid,false);
 });
 test("accepts a trusted-host single-use approval grant",()=>assert.equal(auth.validateApprovalGrant(grant).valid,true));
 test("rejects grants not issued by the trusted host or not single-use",()=>{
