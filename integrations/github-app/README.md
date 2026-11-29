@@ -64,3 +64,20 @@ This table describes the permissions required by the current code, not a claim a
 6. Roll back both writes if the transaction fails; never leave a delivery claimed without the corresponding job when the job insert was expected to succeed.
 
 The orchestration layer maps these outcomes to `accepted`, `duplicate`, and `stale`. It deliberately has no SQL driver or concrete persistence implementation yet. The current tests use an in-memory transactional stub to verify the contract; they do not prove database durability, crash recovery, or cross-process concurrency. A PostgreSQL adapter with unique constraints and transaction-level tests is a separate next step.
+
+## PostgreSQL storage adapter
+
+`src/postgres-orchestration-store.ts` implements the atomic enqueue contract using an injected pool/client interface compatible with node-postgres. The GitHub App workspace does not create or own a database pool: the deployment composition root must supply a correctly configured pool, including TLS, connection limits, timeouts, and secret loading.
+
+Before using the adapter, apply `migrations/001_orchestration.sql` to the target PostgreSQL database. The migration creates delivery and job tables, uniqueness constraints, and queue/PR lookup indexes. Migrations are intentionally not executed automatically by the webhook process.
+
+The adapter performs one transaction:
+
+1. Begin.
+2. Insert the webhook delivery using its unique delivery ID.
+3. If the delivery already exists, compare the stored payload digest. Matching digest returns `duplicate-delivery`; a different digest is treated as an integrity error.
+4. Insert the job with a unique repository + PR number + head SHA constraint.
+5. Commit both writes. If the job already exists, the new delivery claim is still committed and the result is `duplicate-job`.
+6. Roll back on any transaction error and always release the checked-out client.
+
+The automated tests use a deterministic PostgreSQL client stub to verify SQL ordering, commit/rollback behavior, duplicate paths, and client release. They are not a substitute for integration tests against a real PostgreSQL server. Before production, add a disposable PostgreSQL integration-test service and verify multi-connection concurrency, transaction rollback, migration compatibility, and crash/restart behavior.
