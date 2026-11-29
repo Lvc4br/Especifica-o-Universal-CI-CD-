@@ -64,7 +64,7 @@ async function fixture(choice = "approve") {
     getCurrentContext: () => context,
     resolveAdapter: id => id === "test-step" ? ({
       id: "node-test", version: "1.0.0", catalogDigest: digest,
-      executableId: "node-runtime", displayName: "Node test adapter",
+      displayName: "Node test adapter",
       effectsKnown: true, knownSideEffects: ["Runs a host-built Node test command"],
       mayRunProjectCode: true,
       async buildInvocation() {
@@ -141,7 +141,7 @@ test("runner preflight failure revokes the approved but unconsumed grant", async
       }),
       resolveAdapter: () => ({
         id: "node-test", version: "1.0.0", catalogDigest: digest,
-        executableId: "node-runtime", displayName: "Node",
+        displayName: "Node",
         effectsKnown: true, knownSideEffects: [], mayRunProjectCode: false,
         async buildInvocation() {
           return { executableId: "node-runtime", args: ["-e", "process.exit(0)"], workingDirectory: f.root, environmentKeys: [] };
@@ -183,7 +183,7 @@ test("blocked context or stale policy prevents the approval prompt", async () =>
       }),
       resolveAdapter: () => ({
         id: "node-test", version: "1.0.0", catalogDigest: digest,
-        executableId: "node-runtime", displayName: "Node",
+        displayName: "Node",
         effectsKnown: true, knownSideEffects: [], mayRunProjectCode: false,
         async buildInvocation() { return { executableId: "node-runtime", args: [], workingDirectory: f.root, environmentKeys: [] }; }
       }),
