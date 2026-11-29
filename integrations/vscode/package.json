@@ -56,12 +56,6 @@
           "type": "webview",
           "id": "universalCicd.overview",
           "name": "Visão geral"
-        },
-        {
-          "id": "universalCicd.activityDashboard",
-          "name": "Workspace",
-          "icon": "$(rocket)",
-          "visibility": "visible"
         }
       ]
     },
@@ -202,12 +196,12 @@
       "view/title": [
         {
           "command": "universalCicd.refreshDashboard",
-          "when": "view == universalCicd.activityDashboard",
+          "when": "view == universalCicd.overview",
           "group": "navigation"
         },
         {
-          "command": "universalCicd.openDashboard",
-          "when": "view == universalCicd.activityDashboard",
+          "command": "universalCicd.showTutorial",
+          "when": "view == universalCicd.overview",
           "group": "navigation"
         }
       ]
