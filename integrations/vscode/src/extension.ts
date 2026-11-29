@@ -649,12 +649,12 @@ async function inspectUpsWithEngine(): Promise<void> {
       }
     });
     if (result.timedOut) {
-      output.appendLine("\\nTempo limite atingido; processo encerrado.");
+      output.appendLine("\nTempo limite atingido; processo encerrado.");
       void vscode.window.showWarningMessage("UPS Inspector: o motor excedeu o tempo limite.");
     } else if (result.exitCode === 0) {
       void vscode.window.showInformationMessage("UPS Inspector: validação do motor concluída em modo somente leitura.");
     } else {
-      output.appendLine(`\\nInspeção finalizada com código ${result.exitCode ?? "desconhecido"}.`);
+      output.appendLine(`\nInspeção finalizada com código ${result.exitCode ?? "desconhecido"}.`);
       void vscode.window.showErrorMessage("UPS Inspector: o motor rejeitou o documento. Consulte o canal Output.");
     }
   } catch (error) {
