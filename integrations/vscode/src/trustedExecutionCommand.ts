@@ -221,7 +221,20 @@ export function registerTrustedExecutionCommand(
         getPolicy,
         getCurrentContext,
         resolveAdapter: async (step, root) => {
-          selectedAdapter = await catalog.resolveAdapter(step, root);
+          const resolved = await catalog.resolveAdapter(step, root);
+          if (!resolved) {
+            selectedAdapter = undefined;
+            return undefined;
+          }
+          selectedAdapter = {
+            ...resolved,
+            async buildInvocation(currentStep, currentRoot) {
+              const invocation = await resolved.buildInvocation(currentStep, currentRoot);
+              // Resolve the binary before presenting approval; the runner resolves it again after approval.
+              await executableResolver.resolve(invocation.executableId);
+              return invocation;
+            }
+          };
           return selectedAdapter;
         },
         showModal: async preview => {
