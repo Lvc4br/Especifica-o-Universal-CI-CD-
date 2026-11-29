@@ -159,3 +159,15 @@ test("fails closed when policy, digests or host request IDs are invalid", () => 
   assert.equal(badId.valid, false);
   assert.equal(badId.requests.length, 0);
 });
+
+test("rejects missing workspace identity, invalid source digests and invalid timestamps", () => {
+  assert.equal(builder.buildTrustedExecutionRequests(input({
+    workspace: { canonicalUri: "", identityDigest: digest }
+  })).valid, false);
+  assert.equal(builder.buildTrustedExecutionRequests(input({
+    catalogDigest: "not-a-digest"
+  })).valid, false);
+  assert.equal(builder.buildTrustedExecutionRequests(input({
+    createdAt: "not-a-date"
+  })).valid, false);
+});
