@@ -31,6 +31,18 @@ The helper intentionally does not call the GitHub API. Before wiring it into web
 3. A GitHub API publisher with durable reconciliation/idempotency for Check Run creation, updates, and stale head SHAs.
 4. Explicit GitHub App permission review. Add `checks: write` only when Check Run creation is enabled.
 
+## Injectable Check Run publisher (not wired)
+
+`src/check-run-publisher.ts` adds a transport-injected publisher core. It:
+- Authorizes each publication through a caller-supplied policy; running/terminal updates must validate current lease ownership and fencing generation.
+- Serializes publication by repository + PR + head SHA through a durable store lock.
+- Recovers a Check Run by its deterministic `external_id` before attempting creation when the local ID is absent.
+- Persisting the returned remote ID before update allows a later retry to reconcile after a local persistence failure.
+- Reads the existing Check Run before updating and refuses to mutate a completed Check Run.
+- Depends on an injected transport whose `findByExternalId` implementation must paginate all matching Check Runs.
+
+This is an adapter contract/core only. No GitHub HTTP client, token, webhook, worker, or runtime composition is configured. The GitHub App still must not receive `checks: write` until a separate permission review and explicit activation. The store's publication lock must be durable and cross-process; an in-memory mutex is not sufficient for production.
+
 ## Security boundary
 
 Never execute code from a pull request in the GitHub App web process. Do not check out or run untrusted PR content on a persistent application host. The future runner must be isolated and must receive only short-lived, narrowly scoped credentials.
