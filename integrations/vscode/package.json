@@ -1,7 +1,7 @@
 {
   "name": "universal-cicd-vscode",
   "displayName": "Universal CI/CD",
-  "description": "Native CI/CD workspace tools, pipeline inspection and controlled local engine integration for Visual Studio Code.",
+  "description": "A unified engineering workspace for project intelligence, planning, quality and controlled delivery in Visual Studio Code.",
   "version": "0.9.2",
   "publisher": "Lvc4br",
   "license": "MIT",
