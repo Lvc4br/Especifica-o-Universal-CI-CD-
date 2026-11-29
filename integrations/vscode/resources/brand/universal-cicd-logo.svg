@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="180" viewBox="0 0 720 180" fill="none">
+  <defs>
+    <linearGradient id="brand" x1="24" y1="24" x2="150" y2="152" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#00D9E8"/>
+      <stop offset="1" stop-color="#536BFF"/>
+    </linearGradient>
+  </defs>
+  <g stroke="url(#brand)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M35 24v48a43 43 0 0 0 86 0V24"/>
+    <path d="M59 24v44a19 19 0 0 0 38 0V24"/>
+  </g>
+  <circle cx="78" cy="113" r="19" fill="#F1F5F9"/>
+  <path d="m69 113 6 6 13-14" stroke="#0F172A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="170" y="82" fill="#F1F5F9" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="54" font-weight="650" letter-spacing="-1.5">Universal</text>
+  <text x="170" y="132" fill="url(#brand)" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="50" font-weight="750" letter-spacing="2">CI/CD</text>
+  <text x="174" y="160" fill="#94A3B8" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" letter-spacing="3">ANALYZE  •  PLAN  •  BUILD  •  TEST  •  DEPLOY</text>
+</svg>
