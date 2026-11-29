@@ -23,10 +23,10 @@ Jobs may declare `needs`, `runsOn`, `timeoutSeconds`, `continueOnError` and orde
 
 ## Relationship with UPS Adapter Pipeline 1.0
 
-The PowerShell engine's canonical pipeline is **UPS Adapter Pipeline 1.0**, defined in `Schemas/ups.schema.json`. It uses `schemaVersion: "1.0"`, `kind: "universal-pipeline"`, `project` and `steps`; each step selects a registered adapter ID.
+The PowerShell engine's read-only inspection format is **UPS Adapter Pipeline 1.0**, defined in `Schemas/ups.schema.json`. It uses `schemaVersion: "1.0"`, `kind: "universal-pipeline"`, `project` and `steps`; each step selects a registered adapter ID. The `inspect-ups` command validates and inspects this document without executing it. The separate `run` command executes a generated engine plan, not the UPS document.
 
-Universal Workflow Graph 1 instead describes a dependency DAG and executable/argument metadata. The two formats are intentionally incompatible. A future converter must use explicit mappings, reject unsupported semantics and produce a reviewable report. Raw executable declarations must never be treated as trusted adapter IDs.
+Universal Workflow Graph 1 instead describes a dependency DAG and executable/argument metadata. The two formats are intentionally incompatible. The shared contracts package now provides explicit, metadata-only conversion functions in `pipeline-format-converter.ts`. Conversion matches executable/argument pairs exactly against the canonical adapter catalog, rejects unsupported semantics and returns a structured report. Raw executable declarations are never treated as trusted adapter IDs.
 
 ## Status
 
-The TypeScript validator, deterministic planner, dependency intelligence and capability analysis operate on this format. The VS Code graph inspector reads this format only. PowerShell inspection/execution remains on UPS Adapter Pipeline 1.0.
+The TypeScript validator, deterministic planner, dependency intelligence and capability analysis operate on this format. The VS Code graph inspector reads this format only. PowerShell UPS inspection remains read-only; the separate engine execution path consumes its generated plan. Conversion does not execute or write files.
