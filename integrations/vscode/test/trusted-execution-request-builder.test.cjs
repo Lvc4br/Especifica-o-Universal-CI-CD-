@@ -36,6 +36,10 @@ function adapter(root, overrides = {}) {
   return {
     id: "node-test", version: "1.2.3", catalogDigest: digest,
     executableId: "node-runtime",
+    displayName: "Node test adapter",
+    effectsKnown: true,
+    knownSideEffects: ["Runs the Node test command"],
+    mayRunProjectCode: true,
     async buildInvocation(step, workspaceRoot) {
       assert.equal(workspaceRoot, root);
       return { args: ["--test", step.id], workingDirectory: root, environmentKeys: ["CI"] };

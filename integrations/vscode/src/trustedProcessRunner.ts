@@ -15,6 +15,8 @@ export interface TrustedProcessRunnerDependencies {
   grantStore: HostApprovalGrantStore;
   resolveExecutable(executableId: string): Promise<string>;
   resolveWorkspaceRoot(canonicalWorkspaceUri: string): Promise<string>;
+  validateWorkspaceIdentity(workspace: ExecutionRequest["workspace"]): Promise<boolean>;
+  validateAdapter(adapter: ExecutionRequest["adapter"], executableId: string): Promise<boolean>;
   resolveEnvironment(keys: readonly string[]): Promise<Record<string, string>>;
   redactOutput(text: string, stream: "stdout" | "stderr"): string;
   appVersion: string;
@@ -24,7 +26,6 @@ export interface TrustedProcessRunnerDependencies {
 }
 export interface TrustedProcessRunInput {
   request: ExecutionRequest;
-  grantId: string;
   policy: ExecutionPolicy;
   signal?: AbortSignal;
 }
@@ -99,11 +100,19 @@ export class TrustedProcessRunner {
         request.limits.maxStdoutBytes > policy.maxStdoutBytes ||
         request.limits.maxStderrBytes > policy.maxStderrBytes ||
         request.limits.maxProcesses > policy.maxProcesses ||
-        request.limits.maxProcesses !== 1) {
+        request.limits.maxProcesses !== 1 ||
+        request.invocation.environmentKeys.some(key =>
+          !policy.allowedEnvironmentKeys.includes(key) || isSensitiveEnvironmentKey(key))) {
       throw new Error("Execution request is blocked by host policy.");
     }
     if (input.signal?.aborted) throw new Error("Execution was cancelled before authorization.");
 
+    if (!(await this.dependencies.validateWorkspaceIdentity(request.workspace))) {
+      throw new Error("Workspace identity changed after approval.");
+    }
+    if (!(await this.dependencies.validateAdapter(request.adapter, request.invocation.executableId))) {
+      throw new Error("Trusted adapter catalog changed after approval.");
+    }
     const workspaceRoot = await realpath(await this.dependencies.resolveWorkspaceRoot(request.workspace.canonicalUri));
     if (!(await stat(workspaceRoot)).isDirectory()) throw new Error("Resolved workspace root is not a directory.");
     const workingDirectory = await realpath(request.invocation.workingDirectory);
@@ -129,7 +138,7 @@ export class TrustedProcessRunner {
     if (input.signal?.aborted) throw new Error("Execution was cancelled before authorization.");
     const now = this.dependencies.now?.() ?? Date.now();
     if (!Number.isSafeInteger(now) || now < 0) throw new TypeError("Invalid host clock.");
-    const grant = this.dependencies.grantStore.consume(input.grantId, request, now);
+    const grant = this.dependencies.grantStore.consumeForRequest(request, now);
     if (!grant) throw new Error("Execution approval is missing, expired, mismatched, or already consumed.");
 
     return await this.spawnAndCollect({

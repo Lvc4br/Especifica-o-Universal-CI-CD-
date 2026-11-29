@@ -34,6 +34,10 @@ export interface TrustedExecutionAdapter {
   readonly version: string;
   readonly catalogDigest: string;
   readonly executableId: string;
+  readonly displayName: string;
+  readonly effectsKnown: boolean;
+  readonly knownSideEffects: readonly string[];
+  readonly mayRunProjectCode: boolean;
   /** Host-owned adapter code builds argv; graph run.executable/args/env are never forwarded. */
   buildInvocation(step: Readonly<WorkflowStep>, workspaceRoot: string): Promise<TrustedAdapterInvocation>;
 }
@@ -52,6 +56,12 @@ export interface TrustedExecutionRequestBuilderInput {
 export interface TrustedExecutionRequestBuildResult {
   request: ExecutionRequest;
   requestDigest: string;
+  approval: {
+    adapterDisplayName: string;
+    effectsKnown: boolean;
+    knownSideEffects: string[];
+    mayRunProjectCode: boolean;
+  };
 }
 
 /**
@@ -105,7 +115,12 @@ export async function buildTrustedExecutionRequest(
   if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(adapter.id) ||
       !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(adapter.version) ||
       !/^[a-f0-9]{64}$/i.test(adapter.catalogDigest) ||
-      !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(adapter.executableId)) {
+      !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(adapter.executableId) ||
+      typeof adapter.displayName !== "string" || !adapter.displayName.trim() || adapter.displayName.length > 120 ||
+      typeof adapter.effectsKnown !== "boolean" ||
+      !Array.isArray(adapter.knownSideEffects) || adapter.knownSideEffects.length > 20 ||
+      !adapter.knownSideEffects.every(effect => typeof effect === "string" && effect.length <= 200) ||
+      typeof adapter.mayRunProjectCode !== "boolean") {
     throw new TypeError("Trusted adapter metadata is malformed.");
   }
 
@@ -175,7 +190,16 @@ export async function buildTrustedExecutionRequest(
     throw new TypeError("Trusted execution request failed contract validation: " + validation.issues.map(issue => issue.code).join(", "));
   }
   const digest = createHash("sha256").update(canonicalizeExecutionValue(request), "utf8").digest("hex");
-  return { request: Object.freeze(request), requestDigest: digest };
+  return {
+    request: deepFreeze(request),
+    requestDigest: digest,
+    approval: {
+      adapterDisplayName: adapter.displayName,
+      effectsKnown: adapter.effectsKnown,
+      knownSideEffects: [...adapter.knownSideEffects],
+      mayRunProjectCode: adapter.mayRunProjectCode
+    }
+  };
 }
 
 function deepFreeze<T>(value: T): T {

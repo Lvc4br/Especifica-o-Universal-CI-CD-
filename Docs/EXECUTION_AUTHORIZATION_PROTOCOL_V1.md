@@ -1,6 +1,6 @@
 # Execution Authorization Protocol v1
 
-Status: **Proposed contract — design phase**. This document defines the trust boundary required before any native Workflow Graph job can be executed. It does not implement a runner, grant permission to execute, or certify the engine as a sandbox.
+Status: **v1 host-side components implemented; activation remains restricted**. The repository now contains the request builder, explicit approval service, one-use grant store, host process runner, and host execution coordinator. They are not registered as ordinary VS Code commands or connected to GitHub App webhooks/remote workers. The local runner is not a sandbox; production use for untrusted project code still requires OS-level isolation and platform-specific review.
 
 ## 1. Purpose
 

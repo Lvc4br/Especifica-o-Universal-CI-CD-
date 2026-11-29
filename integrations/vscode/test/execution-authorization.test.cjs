@@ -237,3 +237,47 @@ test("revokeAll invalidates every pending grant", () => {
   assert.equal(store.consume(first.grantId, makeRequest()), undefined);
   assert.equal(store.consume(second.grantId, secondRequest), undefined);
 });
+
+test("request-bound consumption keeps grant identifiers private and permits one use", () => {
+  const request = makeRequest();
+  const store = new HostApprovalGrantStore();
+  const requestDigest = createExecutionRequestDigest(request);
+  const grant = store.issueAfterExplicitApproval(request, {
+    confirmed: true, source: "trusted-host-ui", requestDigest
+  }, { now: 2_000, ttlMs: 5_000 });
+  assert.equal(store.consumeForRequest(request, 2_001).grantId, grant.grantId);
+  assert.equal(store.consumeForRequest(request, 2_002), undefined);
+  assert.equal(store.pendingCount, 0);
+});
+
+test("duplicate pending grants for the same immutable request are refused", () => {
+  const request = makeRequest();
+  const store = new HostApprovalGrantStore();
+  const requestDigest = createExecutionRequestDigest(request);
+  const confirmation = { confirmed: true, source: "trusted-host-ui", requestDigest };
+  store.issueAfterExplicitApproval(request, confirmation, { now: 3_000 });
+  assert.throws(
+    () => store.issueAfterExplicitApproval(request, confirmation, { now: 3_001 }),
+    /already pending/
+  );
+  assert.equal(store.pendingCount, 1);
+});
+
+test("revokeForRequest removes only the matching pending grant", () => {
+  const store = new HostApprovalGrantStore();
+  const firstRequest = makeRequest();
+  const secondRequest = makeRequest();
+  secondRequest.requestId = "req-authorization-other";
+  const issue = request => store.issueAfterExplicitApproval(request, {
+    confirmed: true,
+    source: "trusted-host-ui",
+    requestDigest: createExecutionRequestDigest(request)
+  });
+  const first = issue(firstRequest);
+  const second = issue(secondRequest);
+  store.revokeForRequest(firstRequest);
+  assert.equal(store.pendingCount, 1);
+  assert.equal(store.consumeForRequest(firstRequest), undefined);
+  assert.equal(store.consumeForRequest(secondRequest).grantId, second.grantId);
+  assert.notEqual(first.grantId, second.grantId);
+});
