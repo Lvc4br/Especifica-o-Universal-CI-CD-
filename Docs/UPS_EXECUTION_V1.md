@@ -16,7 +16,7 @@ Explicit execution approval:
 pwsh ./cicd.ps1 run-ups -ProjectPath "D:\Projetos\MeuApp" -UpsPath ".cicd/pipeline.ups.json" -Approve
 ```
 
-The `-Approve` switch is mandatory for execution. The VS Code UI will add a contextual confirmation step before passing this switch; until that UI integration lands, this is a CLI-only approval flow.
+The `-Approve` switch is mandatory for execution. The VS Code command `Universal CI/CD: Executar UPS Adapter Pipeline 1.0 (revisão e aprovação)` shows the steps and registered tools, requires a modal confirmation, and binds approval to the exact SHA-256 file content. The PowerShell engine independently verifies that digest immediately before execution.
 
 ## Execution safeguards
 
@@ -35,4 +35,4 @@ The `-Approve` switch is mandatory for execution. The VS Code UI will add a cont
 
 The engine is **not a sandbox**. Approved adapters execute local tools with the operating-system permissions of the current user. Build systems, package managers and scanners may run project scripts or plugins. Review the project, its dependencies and the adapter plan before approving.
 
-The inspector and native analysis remain read-only. A valid UPS document does not imply approval. The CLI approval switch records user intent for that invocation; it is not a cryptographic identity or a guarantee that the process is safe.
+The inspector and native analysis remain read-only. A valid UPS document does not imply approval. The CLI approval switch records user intent for that invocation; the VS Code digest prevents post-review file changes from being executed. Neither mechanism is a cryptographic identity or a guarantee that the process is safe.
