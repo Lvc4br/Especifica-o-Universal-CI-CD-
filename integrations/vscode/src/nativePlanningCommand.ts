@@ -1,10 +1,50 @@
 import * as vscode from "vscode";
-import { isAbsolute, relative, resolve } from "node:path";
+import { isAbsolute, relative, resolve, sep } from "node:path";
+import { open, realpath } from "node:fs/promises";
 import { analyzeWorkspaceEntries, WorkspaceEntry } from "./workspaceAnalysis";
 import { createNativeWorkspacePlan } from "./nativePlan";
 
 const INCLUDE = "**/{package.json,pyproject.toml,requirements.txt,Pipfile,setup.py,go.mod,Cargo.toml,pom.xml,build.gradle,build.gradle.kts,*.sln,*.csproj,*.fsproj,*.vbproj,global.json,composer.json,Dockerfile,compose.yaml,compose.yml,.gitlab-ci.yml,azure-pipelines.yml,Jenkinsfile,pnpm-lock.yaml,yarn.lock,package-lock.json,bun.lock,bun.lockb}";
 const EXCLUDE = "**/{node_modules,.git,.hg,.svn,dist,build,out,.next,.venv,venv,vendor,coverage}/**";
+
+/**
+ * Reads a workspace manifest only after resolving its physical path and
+ * confirming that it remains inside the physical workspace root.
+ * The opened handle is stat-checked and size-limited before any bytes are read.
+ */
+async function readWorkspaceManifest(uri: vscode.Uri, workspace: vscode.WorkspaceFolder): Promise<string | undefined> {
+  if (uri.scheme !== "file" || workspace.uri.scheme !== "file") return undefined;
+
+  let rootRealPath: string;
+  let fileRealPath: string;
+  try {
+    [rootRealPath, fileRealPath] = await Promise.all([
+      realpath(workspace.uri.fsPath),
+      realpath(uri.fsPath)
+    ]);
+  } catch {
+    return undefined;
+  }
+
+  const relativePath = relative(rootRealPath, fileRealPath);
+  if (
+    relativePath === ".." ||
+    relativePath.startsWith(".." + sep) ||
+    isAbsolute(relativePath)
+  ) return undefined;
+
+  let handle: Awaited<ReturnType<typeof open>> | undefined;
+  try {
+    handle = await open(fileRealPath, "r");
+    const stat = await handle.stat();
+    if (!stat.isFile() || stat.size > 256_000) return undefined;
+    return (await handle.readFile()).toString("utf8");
+  } catch {
+    return undefined;
+  } finally {
+    await handle?.close().catch(() => undefined);
+  }
+}
 
 export function registerNativePlanningCommand(context: vscode.ExtensionContext): void {
   const output = vscode.window.createOutputChannel("Universal CI/CD — Plano nativo");
@@ -34,14 +74,7 @@ export function registerNativePlanningCommand(context: vscode.ExtensionContext):
         if (relativePath === ".." || relativePath.startsWith("../") || isAbsolute(relativePath)) continue;
         const entry: WorkspaceEntry = { relativePath };
         if (relativePath.split("/").pop()?.toLowerCase() === "package.json") {
-          try {
-            const stat = await vscode.workspace.fs.stat(uri);
-            if (stat.size <= 256_000) {
-              entry.content = Buffer.from(await vscode.workspace.fs.readFile(uri)).toString("utf8");
-            }
-          } catch {
-            // A read-only scan tolerates files disappearing or becoming unreadable.
-          }
+          entry.content = await readWorkspaceManifest(uri, workspace);
         }
         entries.push(entry);
       }
