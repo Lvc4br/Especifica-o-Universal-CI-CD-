@@ -15,7 +15,9 @@ const allowlistMatch = upsEngine.match(/function Get-CicdUpsAllowedAdapters\s*\{
 const allowlistIds = allowlistMatch
   ? [...allowlistMatch[1].matchAll(/"([^"]+)"/g)].map(match => match[1]).sort()
   : [];
-const registryIds = [...new Set([...registry.matchAll(/"([^"]+)"\s*=\s*@\{\s*tool="/g)].map(match => match[1]))].sort();
+const staticRegistryIds = [...registry.matchAll(/"([^"]+)"\s*=\s*@\{\s*tool="/g)].map(match => match[1]);
+const conditionalRegistryIds = [...registry.matchAll(/\$registry\["(java-[^"]+)"\]\s*=\s*@\{\s*tool="/g)].map(match => match[1]);
+const registryIds = [...new Set([...staticRegistryIds, ...conditionalRegistryIds])].sort();
 
 test("catalog adapter IDs match the UPS schema, PowerShell allowlist and runtime registry", () => {
   assert.ok(allowlistMatch, "PowerShell UPS allowlist must remain discoverable");
