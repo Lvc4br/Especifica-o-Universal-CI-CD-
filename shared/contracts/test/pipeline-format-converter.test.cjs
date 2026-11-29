@@ -75,7 +75,7 @@ test("converts UPS adapter declarations into metadata-only Workflow Graph jobs",
 
 test("rejects disabled UPS steps because Workflow Graph has no equivalent state", () => {
   const value = structuredClone(ups);
-  value.steps[0].enabled = false;
+  value.steps[2].enabled = false;
   const result = convertUpsToWorkflowGraph(value, catalog);
   assert.equal(result.success, false);
   assert.ok(result.issues.some(issue => issue.code === "CONVERSION_DISABLED_STEP"));
