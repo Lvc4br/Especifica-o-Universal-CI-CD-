@@ -79,6 +79,11 @@ Contrato em fase de draft. O motor PowerShell já oferece inspeção UPS v1 em m
 Este projeto é distribuído sob a licença [MIT](LICENSE). Consulte o arquivo `LICENSE` para os termos completos.
 
 
+## Desenvolvimento e organização
+
+- [Mapa de branches e Pull Requests](Docs/DEVELOPMENT_BRANCH_MAP.md)
+- [Regras para agentes e colaboradores](AGENTS.md)
+
 ## Documentação do produto e arquitetura
 
 - [Visão geral do produto](Docs/PRODUCT_OVERVIEW.md)
