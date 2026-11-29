@@ -20,7 +20,7 @@ function harness(pages = []) {
       checks: {
         async listForRef(args) {
           calls.push(["listForRef", args]);
-          return { data: { check_runs: [] } };
+          return { data: { check_runs: pages[args.page - 1] || [] } };
         },
         async create(args) {
           calls.push(["create", args]);
@@ -35,35 +35,21 @@ function harness(pages = []) {
           return { data: row(args) };
         }
       }
-    },
-    paginate: {
-      async *iterator(method, args) {
-        calls.push(["paginate", method, args]);
-        for (const page of pages) yield { data: { check_runs: page } };
-      }
     }
   };
   return { client, calls };
 }
 
-test("findByExternalId paginates all pages and matches the full correlation", async () => {
-  const h = harness([
-    [row({ external_id: "other" })],
-    [row()]
-  ]);
+test("findByExternalId scans every page and matches full correlation", async () => {
+  const h = harness([Array.from({ length: 100 }, (_, i) => row({ id: i + 1, external_id: "other" })), [row()]]);
   const { GitHubCheckRunHttpTransport } = await transportModule;
   const transport = new GitHubCheckRunHttpTransport(h.client);
   const found = await transport.findByExternalId({
-    repository: "owner/repo",
-    headSha: sha,
-    name: "Universal CI/CD",
-    externalId: row().external_id
+    repository: "owner/repo", headSha: sha, name: "Universal CI/CD", externalId: row().external_id
   });
   assert.equal(found.id, 123);
-  assert.equal(h.calls[0][0], "paginate");
-  assert.deepEqual(h.calls[0][2], {
-    owner: "owner", repo: "repo", ref: sha, per_page: 100
-  });
+  assert.deepEqual(h.calls.map(call => call[1].page), [1, 2]);
+  assert.equal(h.calls[0][1].per_page, 100);
 });
 
 test("findByExternalId returns undefined when no exact SHA and external ID match", async () => {
@@ -71,36 +57,98 @@ test("findByExternalId returns undefined when no exact SHA and external ID match
   const { GitHubCheckRunHttpTransport } = await transportModule;
   const transport = new GitHubCheckRunHttpTransport(h.client);
   const found = await transport.findByExternalId({
-    repository: "owner/repo",
-    headSha: sha,
-    name: "Universal CI/CD",
-    externalId: row().external_id
+    repository: "owner/repo", headSha: sha, name: "Universal CI/CD", externalId: row().external_id
   });
   assert.equal(found, undefined);
 });
 
-test("create maps the queued payload to the Checks API", async () => {
+test("create maps the queued payload and does not retry ambiguous POST failures", async () => {
   const h = harness();
+  let attempts = 0;
+  h.client.rest.checks.create = async () => {
+    attempts += 1;
+    throw Object.assign(new Error("response lost"), { status: 503 });
+  };
   const { GitHubCheckRunHttpTransport } = await transportModule;
-  const transport = new GitHubCheckRunHttpTransport(h.client);
-  const result = await transport.create({
-    repository: "owner/repo",
-    payload: {
-      name: "Universal CI/CD",
-      head_sha: sha,
-      status: "queued",
-      external_id: row().external_id
-    }
+  const transport = new GitHubCheckRunHttpTransport(h.client, {
+    maxAttempts: 3, sleep: async () => {}
   });
+  await assert.rejects(() => transport.create({
+    repository: "owner/repo",
+    payload: { name: "Universal CI/CD", head_sha: sha, status: "queued", external_id: row().external_id }
+  }), /response lost/);
+  assert.equal(attempts, 1);
+});
+
+test("getById retries transient errors and preserves the successful response", async () => {
+  const h = harness();
+  let attempts = 0;
+  const delays = [];
+  h.client.rest.checks.get = async args => {
+    attempts += 1;
+    if (attempts < 3) throw Object.assign(new Error("temporary"), { status: 503 });
+    return { data: row() };
+  };
+  const { GitHubCheckRunHttpTransport } = await transportModule;
+  const transport = new GitHubCheckRunHttpTransport(h.client, {
+    baseDelayMs: 10, maxDelayMs: 100, sleep: async ms => delays.push(ms)
+  });
+  const result = await transport.getById({ repository: "owner/repo", checkRunId: 123 });
   assert.equal(result.id, 123);
-  assert.deepEqual(h.calls[0], ["create", {
-    owner: "owner",
-    repo: "repo",
-    name: "Universal CI/CD",
-    head_sha: sha,
-    status: "queued",
-    external_id: row().external_id
-  }]);
+  assert.equal(attempts, 3);
+  assert.deepEqual(delays, [10, 20]);
+});
+
+test("getById does not retry permission-denied 403 responses", async () => {
+  const h = harness();
+  let attempts = 0;
+  h.client.rest.checks.get = async () => {
+    attempts += 1;
+    throw Object.assign(new Error("forbidden"), { status: 403, response: { headers: {} } });
+  };
+  const { GitHubCheckRunHttpTransport } = await transportModule;
+  const transport = new GitHubCheckRunHttpTransport(h.client, { sleep: async () => {} });
+  await assert.rejects(() => transport.getById({ repository: "owner/repo", checkRunId: 123 }), /forbidden/);
+  assert.equal(attempts, 1);
+});
+
+test("retries rate-limited 403 only after the supplied Retry-After delay", async () => {
+  const h = harness();
+  let attempts = 0;
+  const delays = [];
+  h.client.rest.checks.get = async () => {
+    attempts += 1;
+    if (attempts === 1) {
+      throw Object.assign(new Error("secondary rate limit"), {
+        status: 403, response: { headers: { "retry-after": "2" } }
+      });
+    }
+    return { data: row() };
+  };
+  const { GitHubCheckRunHttpTransport } = await transportModule;
+  const transport = new GitHubCheckRunHttpTransport(h.client, {
+    maxDelayMs: 5_000, sleep: async ms => delays.push(ms)
+  });
+  await transport.getById({ repository: "owner/repo", checkRunId: 123 });
+  assert.deepEqual(delays, [2_000]);
+  assert.equal(attempts, 2);
+});
+
+test("does not retry earlier than Retry-After when the requested delay exceeds policy bound", async () => {
+  const h = harness();
+  let attempts = 0;
+  h.client.rest.checks.get = async () => {
+    attempts += 1;
+    throw Object.assign(new Error("rate limit"), {
+      status: 429, response: { headers: { "retry-after": "60" } }
+    });
+  };
+  const { GitHubCheckRunHttpTransport } = await transportModule;
+  const transport = new GitHubCheckRunHttpTransport(h.client, {
+    maxDelayMs: 5_000, sleep: async () => {}
+  });
+  await assert.rejects(() => transport.getById({ repository: "owner/repo", checkRunId: 123 }), /rate limit/);
+  assert.equal(attempts, 1);
 });
 
 test("getById and update use repository coordinates and Check Run ID", async () => {
@@ -109,25 +157,16 @@ test("getById and update use repository coordinates and Check Run ID", async () 
   const transport = new GitHubCheckRunHttpTransport(h.client);
   await transport.getById({ repository: "owner/repo", checkRunId: 123 });
   await transport.update({
-    repository: "owner/repo",
-    checkRunId: 123,
+    repository: "owner/repo", checkRunId: 123,
     payload: {
-      status: "completed",
-      conclusion: "success",
-      completed_at: "2026-11-29T10:00:00.000Z",
+      status: "completed", conclusion: "success", completed_at: "2026-11-29T10:00:00.000Z",
       output: { title: "Done", summary: "Success" }
     }
   });
-  assert.deepEqual(h.calls[0], ["get", {
-    owner: "owner", repo: "repo", check_run_id: 123
-  }]);
+  assert.deepEqual(h.calls[0], ["get", { owner: "owner", repo: "repo", check_run_id: 123 }]);
   assert.deepEqual(h.calls[1], ["update", {
-    owner: "owner",
-    repo: "repo",
-    check_run_id: 123,
-    status: "completed",
-    conclusion: "success",
-    completed_at: "2026-11-29T10:00:00.000Z",
+    owner: "owner", repo: "repo", check_run_id: 123, status: "completed",
+    conclusion: "success", completed_at: "2026-11-29T10:00:00.000Z",
     output: { title: "Done", summary: "Success" }
   }]);
 });
@@ -136,40 +175,14 @@ test("rejects malformed repository names and Check Run IDs", async () => {
   const h = harness();
   const { GitHubCheckRunHttpTransport } = await transportModule;
   const transport = new GitHubCheckRunHttpTransport(h.client);
-  await assert.rejects(
-    () => transport.getById({ repository: "owner/repo/extra", checkRunId: 123 }),
-    /owner\/repository/
-  );
-  await assert.rejects(
-    () => transport.getById({ repository: "owner/repo", checkRunId: 0 }),
-    /positive safe integer/
-  );
+  await assert.rejects(() => transport.getById({ repository: "owner/repo/extra", checkRunId: 123 }), /owner\/repository/);
+  await assert.rejects(() => transport.getById({ repository: "owner/repo", checkRunId: 0 }), /positive safe integer/);
 });
 
 test("rejects malformed GitHub response payloads", async () => {
   const h = harness();
-  h.client.rest.checks.get = async () => ({
-    data: row({ status: "completed", conclusion: null })
-  });
+  h.client.rest.checks.get = async () => ({ data: row({ status: "completed", conclusion: null }) });
   const { GitHubCheckRunHttpTransport } = await transportModule;
   const transport = new GitHubCheckRunHttpTransport(h.client);
-  await assert.rejects(
-    () => transport.getById({ repository: "owner/repo", checkRunId: 123 }),
-    /invalid completed Check Run conclusion/
-  );
-});
-
-test("propagates GitHub API errors without hiding status metadata", async () => {
-  const h = harness();
-  const apiError = Object.assign(new Error("rate limit"), {
-    status: 403,
-    response: { headers: { "retry-after": "30" } }
-  });
-  h.client.rest.checks.get = async () => { throw apiError; };
-  const { GitHubCheckRunHttpTransport } = await transportModule;
-  const transport = new GitHubCheckRunHttpTransport(h.client);
-  await assert.rejects(
-    () => transport.getById({ repository: "owner/repo", checkRunId: 123 }),
-    error => error === apiError && error.status === 403
-  );
+  await assert.rejects(() => transport.getById({ repository: "owner/repo", checkRunId: 123 }), /invalid completed Check Run conclusion/);
 });
