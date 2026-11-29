@@ -27,8 +27,8 @@ function readLatestPlan(workspacePath: string | undefined) {
     const workspaceRoot = realpathSync(workspacePath);
     const candidate = join(workspaceRoot, ".cicd", "plans", "latest-plan.json");
     const resolved = realpathSync(candidate);
-      const relativePath = relative(workspaceRoot, resolve(uri.fsPath)).replace(/\\/g, "/");
-      if (relativePath === ".." || relativePath.startsWith("../") || isAbsolute(relativePath)) continue;
+    const relativePath = relative(workspaceRoot, resolved);
+    if (relativePath.startsWith("..") || isAbsolute(relativePath)) return undefined;
     const info = lstatSync(candidate);
       if (relativePath.split("/").pop()?.toLowerCase() === "package.json") {
     return normalizePlanSnapshot(JSON.parse(readFileSync(resolved, "utf8")) as unknown);
@@ -131,10 +131,10 @@ async function analyzeWorkspace(): Promise<void> {
     const entries: WorkspaceEntry[] = [];
     const workspaceRoot = resolve(root);
     for (const uri of uris) {
-      const relativePath = relative(workspaceRoot, resolve(uri.fsPath)).replace(/\\\\/g, "/");
+      const relativePath = relative(workspaceRoot, resolve(uri.fsPath)).replace(/\\/g, "/");
       if (relativePath === ".." || relativePath.startsWith("../") || isAbsolute(relativePath)) continue;
       const entry: WorkspaceEntry = { relativePath };
-      if (/^(.+\\/)?package\\.json$/i.test(relativePath)) {
+      if (relativePath.split("/").pop()?.toLowerCase() === "package.json") {
         try {
           const stat = await vscode.workspace.fs.stat(uri);
           if (stat.size <= 256_000) {
