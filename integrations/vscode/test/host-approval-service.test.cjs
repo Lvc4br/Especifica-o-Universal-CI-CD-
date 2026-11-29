@@ -111,3 +111,14 @@ test("service exposes no grant or grant identifier and supports revocation", asy
   assert.equal("grantId" in result, false);
   h.service.revokePending();
 });
+
+test("request mutation while the modal is open blocks approval", async () => {
+  const request = makeRequest();
+  const h = setup({ onPrompt: () => { request.invocation.args[0] = "--help"; } });
+  assert.deepEqual(await h.service.requestApproval(makeCandidate(request)), { status: "blocked" });
+});
+
+test("policy content mutation without a revision bump blocks approval", async () => {
+  const h = setup({ onPrompt: () => { h.policy.allowedAdapterIds = []; } });
+  assert.deepEqual(await h.service.requestApproval(makeCandidate()), { status: "blocked" });
+});
