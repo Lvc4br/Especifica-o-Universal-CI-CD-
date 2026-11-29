@@ -208,3 +208,18 @@ The next phase is not complete until:
 ## 10. Explicit non-goals of this inventory
 
 This document does not implement a backend, login, cloud execution, database, billing, AI provider, remote synchronization, sandbox, Marketplace publication, proprietary license, or a new certification scheme. It does not authorize merging the existing draft PRs. Those require separate design, implementation, validation and approval.
+
+
+## 11. First contract-consolidation increment
+
+The branch now contains the first additive implementation step:
+
+- `shared/contracts/src/workspace-evidence.ts` defines a versioned `WorkspaceEvidenceSnapshot` with explicit read-only mode, technology evidence, CI providers, package-manager metadata, declared scripts, inspected-file count and warnings.
+- `validateWorkspaceEvidence` rejects unknown fields, unsupported versions, unsafe absolute/traversal evidence paths, duplicate technology IDs, malformed capability declarations, oversized metadata and any attempt to mark execution as enabled.
+- `integrations/vscode/src/workspaceAnalysis.ts` now emits this shared contract rather than maintaining a separate local result interface.
+- The extension analysis tests assert that normal and empty/unknown workspace results conform to the shared contract.
+- Contract tests cover valid snapshots, version/field rejection, unsafe paths, duplicate technologies, execution capability rejection, bounds, immutability and empty script metadata.
+
+This is deliberately an **evidence contract**, not yet the canonical execution-plan contract. The native planner and UPS/PowerShell execution plan remain separate until a migration can preserve existing behavior and be tested end-to-end. No PowerShell behavior or UPS schema has been changed in this increment.
+
+Validation status: code and test sources were committed, but this environment did not return a GitHub Actions run for the latest commits. Therefore TypeScript compilation, test execution and VSIX packaging remain **pending CI evidence** and must not be described as passing.
