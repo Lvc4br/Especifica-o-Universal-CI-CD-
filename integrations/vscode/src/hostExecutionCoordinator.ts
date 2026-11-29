@@ -82,7 +82,7 @@ export function createHostExecutionCoordinator(
           return { status: "completed", receipt };
         } catch {
           // A stale policy or failed preflight must never leave a reusable grant.
-          approval.revokePending();
+          grantStore.revokeForRequest(built.request);
           return { status: "blocked" };
         }
       } catch {
