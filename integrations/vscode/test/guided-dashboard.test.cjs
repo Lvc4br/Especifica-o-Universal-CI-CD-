@@ -16,7 +16,8 @@ test("guided overview persists tutorial completion locally and supports replay",
   assert.match(source, /const tutorialSteps = \[/);
   assert.match(source, /tutorialStep===tutorialSteps\.length-1/);
   assert.match(source, /aria-valuenow/);
-  assert.match(source, /tutorial-counter/);\n  assert.match(source, /tutorialSteps/);
+  assert.match(source, /tutorial-counter/);
+  assert.match(source, /tutorialSteps/);
   assert.ok(manifest.contributes.commands.some(item => item.command === "universalCicd.showTutorial"));
 });
 
