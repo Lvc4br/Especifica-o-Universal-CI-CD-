@@ -28,7 +28,7 @@ The following files were inspected on branch `feat/vscode-guided-dashboard-imple
 | Engine bridge | `integrations/vscode/src/engineClient.ts`, `integrations/vscode/src/extension.ts` | PowerShell child-process integration, structured argument vector, no shell interpolation, bounded output and cancellation/timeout handling |
 | Shared contracts | `shared/contracts/package.json`, `shared/contracts/src/index.ts` | Common TypeScript package for pipeline results, integration health, Workflow Graph validation/planning, capability resolution, pipeline intelligence and policy evaluation |
 | GitHub integration | `integrations/github-app/package.json` | Separate Probot-based GitHub App package |
-| Legacy engine | `cicd.ps1`, `Modules/Detector/Detector.ps1`, `Modules/Engine/Plan.ps1`, `Modules/Adapters/Registry.ps1`, `Core/Process.ps1`, `Modules/Engine/Ups.ps1` | PowerShell entry point, recursive detection/planning, allowlisted adapter map, process execution and UPS inspection |
+| Legacy engine | `cicd.ps1`, `Modules/Detector/Detector.ps1`, `Modules/Engine/Plan.ps1`, `Modules/Adapters/Registry.ps1`, `Core/Process.ps1`, `Modules/Engine/Ups.ps1` | PowerShell entry point, recursive detection/planning, allowlisted adapter map, process execution and read-only UPS inspection |
 | Pipeline contract | `Schemas/ups.schema.json` | UPS Adapter Pipeline 1.0 JSON Schema with a fixed adapter enum |
 | Project build | root `package.json` | npm workspaces for contracts, VS Code, and GitHub App; development toolchain requires Node.js >=20 |
 
@@ -237,7 +237,7 @@ A deeper cross-check found a more serious contract issue than duplicated adapter
 
 | Source | Required root fields | Execution model |
 |---|---|---|
-| `Schemas/ups.schema.json` + `Modules/Engine/Ups.ps1` | `schemaVersion: "1.0"`, `kind: "universal-pipeline"`, `project`, `steps` | Each step selects an allowlisted adapter ID such as `python-tests`; the PowerShell engine resolves the adapter through its registry |
+| `Schemas/ups.schema.json` + `Modules/Engine/Ups.ps1` | `schemaVersion: "1.0"`, `kind: "universal-pipeline"`, `project`, `steps` | Read-only inspection resolves adapter IDs; the separate engine planner/executor uses the adapter registry for its generated plan |
 | `shared/contracts/src/workflow-graph-validator.ts` + `workflow-graph-plan.ts` | `version: "1"`, `name`, optional `trigger`, `jobs` | Universal Workflow Graph 1; jobs form a DAG and steps declare raw `run.executable` metadata |
 
 These formats are not wire-compatible. A document valid under the PowerShell UPS Adapter Pipeline 1.0 schema is not valid under the Workflow Graph validator, and vice versa. The code, schema, editor labels and documentation now name the two formats separately.
@@ -259,7 +259,7 @@ No existing PowerShell UPS document or adapter execution behavior was changed. T
 
 The approved naming decision is implemented in this branch:
 
-- Preserved `Schemas/ups.schema.json` and `Modules/Engine/Ups.ps1` as **UPS Adapter Pipeline 1.0**. The PowerShell engine's adapter allowlist and runtime were not changed.
+- Preserved `Schemas/ups.schema.json` and `Modules/Engine/Ups.ps1` as **UPS Adapter Pipeline 1.0**, the read-only inspected adapter-declaration format. The separate PowerShell plan executor continues to use the shared adapter registry after approval.
 - Renamed the TypeScript jobs/raw-executable model, validator, plan generator, capability resolver, policy evaluation, graph intelligence and VS Code inspector to **Universal Workflow Graph 1**.
 - Added `shared/contracts/workflow-graph.schema.json`, `Docs/WORKFLOW_GRAPH_V1.md` and `Docs/WORKFLOW_GRAPH_INSPECTOR.md`.
 - Removed the old TypeScript UPS-named validator/plan/schema and obsolete inspector modules so the two formats are no longer exported or presented under the same UPS name.
