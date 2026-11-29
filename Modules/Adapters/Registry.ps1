@@ -1,4 +1,5 @@
 $script:CicdAdapterCatalog = $null
+$script:CicdAdapterCatalogPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot "../../Schemas/adapter-catalog.json"))
 
 function Get-CicdAdapterCatalog {
     [CmdletBinding()]
@@ -6,7 +7,7 @@ function Get-CicdAdapterCatalog {
 
     if ($null -ne $script:CicdAdapterCatalog) { return $script:CicdAdapterCatalog }
 
-    $catalogPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot "../../Schemas/adapter-catalog.json"))
+    $catalogPath = $script:CicdAdapterCatalogPath
     if (-not (Test-Path -LiteralPath $catalogPath -PathType Leaf)) {
         throw "Catálogo de adaptadores não encontrado: $catalogPath"
     }
