@@ -53,3 +53,6 @@ export type { VerifiedGitHubWebhook } from "./github-webhook-signature.js";
 
 export { ingestGitHubWebhook } from "./github-webhook-ingress.js";
 export type { GitHubWebhookIngressInput, GitHubWebhookIngressResult } from "./github-webhook-ingress.js";
+
+export { ingestProbotVerifiedWebhook } from "./probot-webhook-ingress.js";
+export type { ProbotIngressOptions, ProbotIngressResult, ProbotVerifiedWebhook } from "./probot-webhook-ingress.js";

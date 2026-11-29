@@ -147,3 +147,8 @@ This is persistence and coordination only. It does not start workers, execute pu
 ### Verified webhook ingress (pure orchestration adapter, not wired)
 
 `src/github-webhook-ingress.ts` verifies the HMAC against the original raw bytes before parsing JSON, accepts only `pull_request.opened` and `pull_request.synchronize`, validates the repository name, PR number and full head SHA, and delegates to `enqueueJob` so delivery claiming and job creation share the PostgreSQL transaction boundary. Other event types and PR actions are explicitly ignored after signature verification. Invalid signatures, JSON and payload fields are rejected before storage is touched. The caller injects the orchestration store and clock. This module does not register an HTTP endpoint, connect to Probot, publish Check Runs, mint credentials, start workers, or execute PR code; deployment wiring remains a separate reviewed step.
+
+
+### Probot verified-event adapter (not wired)
+
+`src/probot-webhook-ingress.ts` adapts Probot's delivery ID, event name and parsed payload to the atomic orchestration store. It must only be called from a Probot handler after Probot's webhook middleware has verified the HMAC signature; it is not a substitute for signature verification and must never receive arbitrary client input. It hashes the parsed payload to detect delivery-ID reuse with different content, accepts only `pull_request.opened` and `pull_request.synchronize`, validates repository/PR/head fields, and delegates to `enqueueJob`. The raw-byte HTTP ingress and this Probot adapter are alternative host integration boundaries; do not pass one delivery through both. This module does not register listeners, create a database pool, publish Checks, start workers, or execute PR content.
