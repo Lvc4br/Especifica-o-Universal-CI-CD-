@@ -127,6 +127,8 @@ export function createHostApprovalService(dependencies: HostApprovalDependencies
       }
 
       const policy = dependencies.getPolicy();
+      let policyDigest: string;
+      try { policyDigest = canonicalizeExecutionValue(policy); } catch { return { status: "blocked" }; }
       if (!policyAllows(request, policy) || !matchesContext(request, dependencies.getCurrentContext())) {
         return { status: "blocked" };
       }
@@ -163,8 +165,10 @@ export function createHostApprovalService(dependencies: HostApprovalDependencies
       const currentPolicy = dependencies.getPolicy();
       if (!policyAllows(request, currentPolicy) ||
           currentPolicy.revision !== policy.revision ||
+          canonicalizeExecutionValue(currentPolicy) !== policyDigest ||
           !matchesContext(request, dependencies.getCurrentContext()) ||
-          createExecutionRequestDigest(request) !== digest) {
+          createExecutionRequestDigest(request) !== digest ||
+          createExecutionRequestDigest(candidate.request) !== digest) {
         return { status: "blocked" };
       }
 
