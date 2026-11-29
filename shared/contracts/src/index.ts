@@ -80,3 +80,15 @@ export type {
   PipelineConversionIssue,
   PipelineConversionResult
 } from "./pipeline-format-converter";
+
+export { createProjectPassport, refreshProjectPassport, validateProjectPassport } from "./project-passport";
+export type {
+  CreateProjectPassportInput,
+  ProjectPassport,
+  ProjectPassportHistoryEntry,
+  ProjectPassportIssue,
+  ProjectPassportMutationResult,
+  ProjectPassportSnapshot,
+  ProjectPassportValidationResult,
+  RefreshProjectPassportInput
+} from "./project-passport";

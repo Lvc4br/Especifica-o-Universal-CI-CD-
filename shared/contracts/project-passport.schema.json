@@ -1,0 +1,327 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lvc4br.github.io/Especifica-o-Universal-CI-CD-/schemas/project-passport-v1.json",
+  "title": "Universal CI/CD Project Passport 1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "kind",
+    "passportId",
+    "project",
+    "source",
+    "createdAt",
+    "updatedAt",
+    "revision",
+    "currentSnapshot",
+    "history",
+    "assessment"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "kind": {
+      "const": "universal-project-passport"
+    },
+    "passportId": {
+      "type": "string",
+      "pattern": "^passport_[a-f0-9-]{36}$"
+    },
+    "project": {
+      "$ref": "#/$defs/project"
+    },
+    "source": {
+      "const": "local-workspace"
+    },
+    "createdAt": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "updatedAt": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000000000
+    },
+    "currentSnapshot": {
+      "$ref": "#/$defs/snapshot"
+    },
+    "history": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "$ref": "#/$defs/historyEntry"
+      }
+    },
+    "assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "const": "not-assessed"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\\\d{4}-\\\\d{2}-\\\\d{2}T\\\\d{2}:\\\\d{2}:\\\\d{2}(?:\\\\.\\\\d{1,3})?Z$"
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "workspaceFolderName"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "workspaceFolderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^(?!\\\\.\\\\.?$)(?!.*[/\\\\\\\\]).+$"
+        }
+      }
+    },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "snapshotId",
+        "capturedAt",
+        "evidence"
+      ],
+      "properties": {
+        "snapshotId": {
+          "type": "string",
+          "pattern": "^snapshot_[a-f0-9-]{36}$"
+        },
+        "capturedAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "evidence": {
+          "$ref": "#/$defs/workspaceEvidence"
+        }
+      }
+    },
+    "workspaceEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "generatedBy",
+        "mode",
+        "technologies",
+        "ciSystems",
+        "scripts",
+        "filesInspected",
+        "warnings"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": "1"
+        },
+        "generatedBy": {
+          "const": "universal-cicd-workspace-analysis"
+        },
+        "mode": {
+          "const": "read-only"
+        },
+        "technologies": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/technology"
+          }
+        },
+        "ciSystems": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "packageManager": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "scripts": {
+          "type": "array",
+          "maxItems": 30,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "command"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "command": {
+                "type": "string",
+                "maxLength": 180
+              }
+            }
+          }
+        },
+        "filesInspected": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "warnings": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        }
+      }
+    },
+    "technology": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "evidence",
+        "confidence",
+        "capabilities",
+        "notes"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "evidence": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "pattern": "^(?!/)(?![A-Za-z]:)(?!.*(?:^|/)\\\\.\\\\.(?:/|$)).+$"
+          }
+        },
+        "confidence": {
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "capabilities": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "inspect",
+            "plan",
+            "execute"
+          ],
+          "properties": {
+            "inspect": {
+              "type": "boolean"
+            },
+            "plan": {
+              "type": "boolean"
+            },
+            "execute": {
+              "const": false
+            }
+          }
+        },
+        "notes": {
+          "type": "array",
+          "maxItems": 30,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        }
+      }
+    },
+    "historyEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "snapshotId",
+        "capturedAt",
+        "technologyIds",
+        "ciSystems",
+        "filesInspected",
+        "warningCount"
+      ],
+      "properties": {
+        "snapshotId": {
+          "type": "string",
+          "pattern": "^snapshot_[a-f0-9-]{36}$"
+        },
+        "capturedAt": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "technologyIds": {
+          "type": "array",
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "ciSystems": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "packageManager": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "filesInspected": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "warningCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    }
+  }
+}
