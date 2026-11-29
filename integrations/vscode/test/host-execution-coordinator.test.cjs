@@ -123,7 +123,7 @@ test("runner preflight failure revokes the approved but unconsumed grant", async
     const runner = new TrustedProcessRunner({
       grantStore,
       resolveExecutable: async () => process.execPath,
-      resolveWorkspaceRoot: async () => path.dirname(f.root),
+      resolveWorkspaceRoot: async () => path.join(f.root, "missing-root"),
       resolveEnvironment: async () => ({}),
       redactOutput: text => text,
       appVersion: "test"
