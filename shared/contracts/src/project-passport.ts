@@ -161,8 +161,14 @@ export function validateProjectPassport(value: unknown): ProjectPassportValidati
   if (!Array.isArray(value.history) || value.history.length > MAX_HISTORY) {
     addIssue(issues, "PROJECT_PASSPORT_HISTORY", "history", "History must contain at most 50 summary entries.");
   } else {
+    if (Number.isInteger(value.revision) && Number(value.revision) < value.history.length + 1) {
+      addIssue(issues, "PROJECT_PASSPORT_REVISION_HISTORY", "revision", "Revision must be at least the number of retained snapshots plus one.");
+    }
     const ids = new Set<string>();
     if (isRecord(value.currentSnapshot) && typeof value.currentSnapshot.snapshotId === "string") ids.add(value.currentSnapshot.snapshotId);
+    let newestCapturedAt = isRecord(value.currentSnapshot) && validTimestamp(value.currentSnapshot.capturedAt)
+      ? Date.parse(value.currentSnapshot.capturedAt)
+      : Number.POSITIVE_INFINITY;
     value.history.forEach((entry, index) => {
       const path = "history[" + index + "]";
       if (!isRecord(entry) || !onlyKeys(entry, ["snapshotId", "capturedAt", "technologyIds", "ciSystems", "packageManager", "filesInspected", "warningCount"]) ||
@@ -179,6 +185,11 @@ export function validateProjectPassport(value: unknown): ProjectPassportValidati
         addIssue(issues, "PROJECT_PASSPORT_HISTORY_ENTRY", path, "History entry is malformed, duplicated or exceeds its limits.");
         return;
       }
+      const capturedAt = Date.parse(entry.capturedAt);
+      if (capturedAt > newestCapturedAt) {
+        addIssue(issues, "PROJECT_PASSPORT_HISTORY_ORDER", path + ".capturedAt", "History must be ordered newest-first and cannot be newer than the current snapshot.");
+      }
+      newestCapturedAt = Math.min(newestCapturedAt, capturedAt);
       ids.add(entry.snapshotId);
     });
   }
@@ -190,6 +201,11 @@ export function validateProjectPassport(value: unknown): ProjectPassportValidati
   if (validTimestamp(value.createdAt) && validTimestamp(value.updatedAt) &&
       Date.parse(value.updatedAt) < Date.parse(value.createdAt)) {
     addIssue(issues, "PROJECT_PASSPORT_TIME_ORDER", "updatedAt", "updatedAt cannot be earlier than createdAt.");
+  }
+  if (currentValid && validTimestamp(value.createdAt) && isRecord(value.currentSnapshot) &&
+      validTimestamp(value.currentSnapshot.capturedAt) &&
+      Date.parse(value.currentSnapshot.capturedAt) < Date.parse(value.createdAt)) {
+    addIssue(issues, "PROJECT_PASSPORT_SNAPSHOT_BEFORE_CREATION", "currentSnapshot.capturedAt", "Current snapshot cannot predate passport creation.");
   }
   if (currentValid && validTimestamp(value.updatedAt) && isRecord(value.currentSnapshot) &&
       validTimestamp(value.currentSnapshot.capturedAt) &&
