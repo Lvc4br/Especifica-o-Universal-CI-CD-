@@ -37,7 +37,7 @@ Todas as PRs abaixo permanecem draft/abertas e não foram mescladas; preservar a
 | #45 | Contratos compartilhados e separação UPS/Workflow Graph | #43 | Draft; renomeação de formatos, exemplos e contratos; Monorepo CI e VS Code Extension CI passaram no SHA `6bcdacb` |
 | #46 | Catálogo versionado de adaptadores e geração de projeções | #45 | Draft; 45 IDs, gerador do schema/allowlist e teste de paridade; Monorepo CI e VS Code Extension CI passaram no SHA `f1f4c54` |
 | #47 | Project Passport 1.0 — persistência local e privacidade | #46 | Draft; contrato, validador, histórico local e comando VS Code; Monorepo CI e VS Code Extension CI passaram no SHA `bf3d3d3` |
-| #48 | Inspector nativo UPS Adapter Pipeline 1.0 | #47 | Draft; validador TypeScript, IDs gerados do catálogo e inspector VS Code; CI pendente |
+| #48 | Inspector nativo UPS Adapter Pipeline 1.0 | #47 | Draft; validador TypeScript, IDs gerados do catálogo e inspector VS Code; Monorepo CI e VS Code Extension CI passaram no SHA `83cac6f` |
 
 ## Marco em desenvolvimento — VS Code 0.9.0 (PR #23)
 
@@ -177,5 +177,5 @@ A PR #48 adiciona validação local do formato UPS Adapter Pipeline 1.0 sem exig
 - Validador TypeScript consome os IDs gerados do catálogo.
 - Verifica estrutura, adaptadores permitidos, dependências, ciclos, diretórios relativos e timeouts.
 - Comando VS Code abre um arquivo local limitado a 1 MB, rejeita symlinks e mostra o relatório.
-- Nenhum processo, adaptador, script ou ferramenta é iniciado pela inspeção.
+- Nenhum processo, adaptador, script ou ferramenta é iniciado pela inspeção.\n- CI verde no SHA `83cac6f9d2199a369440f278bf2b74c049cd507a`: Monorepo run `46280957904`, VS Code Extension run `46280957924`. VSIX artifact `15317782273`, SHA-256 `acc6c06b8441292246c43a47bb722047eb19f4155486869fe5d13d4b2b8b5048`.
 - O motor PowerShell permanece responsável pela execução aprovada.
