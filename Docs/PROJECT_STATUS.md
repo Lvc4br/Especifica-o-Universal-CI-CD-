@@ -37,6 +37,7 @@ Todas as PRs abaixo permanecem draft/abertas e não foram mescladas; preservar a
 | #45 | Contratos compartilhados e separação UPS/Workflow Graph | #43 | Draft; renomeação de formatos, exemplos e contratos; Monorepo CI e VS Code Extension CI passaram no SHA `6bcdacb` |
 | #46 | Catálogo versionado de adaptadores e geração de projeções | #45 | Draft; 45 IDs, gerador do schema/allowlist e teste de paridade; Monorepo CI e VS Code Extension CI passaram no SHA `f1f4c54` |
 | #47 | Project Passport 1.0 — persistência local e privacidade | #46 | Draft; contrato, validador, histórico local e comando VS Code; Monorepo CI e VS Code Extension CI passaram no SHA `bf3d3d3` |
+| #48 | Inspector nativo UPS Adapter Pipeline 1.0 | #47 | Draft; validador TypeScript, IDs gerados do catálogo e inspector VS Code; CI pendente |
 
 ## Marco em desenvolvimento — VS Code 0.9.0 (PR #23)
 
@@ -168,3 +169,13 @@ A PR #47 inicia o Project Passport 1.0 com armazenamento local no `workspaceStat
 - Não cria arquivos no projeto e não usa banco, login, backend, nuvem ou sincronização.
 - A visualização está disponível pelo comando `Universal CI/CD: Ver Project Passport (local)`.
 - CI verde no SHA `bf3d3d3616b04c3ef05f595d6181a9dbdf66ab7c`: Monorepo run `46280358995` e VS Code Extension run `46280358880`. VSIX artifact `15317319106`, SHA-256 `48c84622e8e10b3310b0a20cb959dbd7b686a5ff996213f30bc784ba3d83f0e2`.\n- A PR permanece draft, empilhada sobre #46; validação manual do Extension Development Host continua pendente.
+
+
+## Inspector nativo UPS Adapter Pipeline 1.0 — PR #48
+
+A PR #48 adiciona validação local do formato UPS Adapter Pipeline 1.0 sem exigir PowerShell para inspecionar:
+- Validador TypeScript consome os IDs gerados do catálogo.
+- Verifica estrutura, adaptadores permitidos, dependências, ciclos, diretórios relativos e timeouts.
+- Comando VS Code abre um arquivo local limitado a 1 MB, rejeita symlinks e mostra o relatório.
+- Nenhum processo, adaptador, script ou ferramenta é iniciado pela inspeção.
+- O motor PowerShell permanece responsável pela execução aprovada.
