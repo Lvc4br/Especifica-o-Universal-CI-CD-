@@ -132,8 +132,12 @@ export class HostApprovalGrantStore {
       throw new RangeError("Grant lifetime must be between 1 ms and 5 minutes.");
     }
 
+    const expiresAtMs = now + ttlMs;
+    if (!Number.isSafeInteger(expiresAtMs) || expiresAtMs > 8_640_000_000_000_000) {
+      throw new RangeError("Grant expiry must remain within the supported timestamp range.");
+    }
     const approvedAt = new Date(now).toISOString();
-    const expiresAt = new Date(now + ttlMs).toISOString();
+    const expiresAt = new Date(expiresAtMs).toISOString();
     const grant: ApprovalGrant = Object.freeze({
       grantId: randomUUID(),
       protocolVersion: "1",
