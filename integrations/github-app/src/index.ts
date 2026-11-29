@@ -47,3 +47,6 @@ export type {
   InstallationTokenMinter,
   InstallationTokenProviderOptions
 } from "./installation-token-provider.js";
+
+export { verifyGitHubWebhook } from "./github-webhook-signature.js";
+export type { VerifiedGitHubWebhook } from "./github-webhook-signature.js";
