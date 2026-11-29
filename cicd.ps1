@@ -1,12 +1,13 @@
  [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("version", "init", "detect", "status", "validate-config", "plan", "run", "discover-projects", "run-workspaces", "history", "export-report", "help")]
+    [ValidateSet("version", "init", "detect", "status", "validate-config", "plan", "run", "discover-projects", "run-workspaces", "history", "export-report", "inspect-ups", "help")]
     [string]$Command = "help",
     [switch]$Approve,
     [ValidateRange(1, 86400)][int]$TimeoutSeconds = 600,
     [string]$ProjectPath = ".",
     [string]$ReportPath,
+    [string]$UpsPath = ".cicd/pipeline.ups.json",
     [ValidateSet("html","markdown")][string]$ReportFormat = "html"
 )
 Set-StrictMode -Version Latest
@@ -30,6 +31,7 @@ $script:Version = "0.5.0-dev"
 . (Join-Path $script:ToolRoot "Core/Report.ps1")
 . (Join-Path $script:ToolRoot "Modules/Engine/Executor.ps1")
 . (Join-Path $script:ToolRoot "Modules/Engine/Workspace.ps1")
+. (Join-Path $script:ToolRoot "Modules/Engine/Ups.ps1")
 function Show-Help {
 @"
 Universal CI/CD $script:Version
@@ -44,6 +46,7 @@ Uso: pwsh ./cicd.ps1 <comando> [-ProjectPath <diretório>]
   run-workspaces   Planeja ou executa projetos encontrados
   history          Lista o histórico de execuções
   export-report    Exporta relatório para HTML ou Markdown
+  inspect-ups      Inspeciona UPS v1 sem executar etapas
   -ProjectPath     Diretório do projeto-alvo (padrão: diretório atual)
   status           Exibe estado da configuração e relatórios
   help             Exibe esta ajuda
@@ -137,6 +140,23 @@ function Export-LatestReport {
     $path = Export-CicdReport -ProjectRoot $script:ProjectRoot -ReportPath $ReportPath -Format $ReportFormat
     Write-CicdLog -Level INFO -Message "Relatório exportado: $path"
 }
+function Inspect-Ups {
+    $path = if ([System.IO.Path]::IsPathRooted($UpsPath)) { $UpsPath } else { Join-Path $script:ProjectRoot $UpsPath }
+    $inspection = Get-CicdUpsInspection -Path $path -ProjectRoot $script:ProjectRoot
+    Write-Host "Universal CI/CD — inspeção UPS"
+    Write-Host "Arquivo: $($inspection.sourcePath)"
+    Write-Host "Projeto: $($inspection.projectName)"
+    Write-Host "Schema: $($inspection.schemaVersion)"
+    Write-Host "Etapas: $($inspection.stepCount) (ativas: $($inspection.enabledStepCount))"
+    foreach ($step in $inspection.steps) {
+        $state = if ($step.enabled) { "ENABLED" } else { "DISABLED" }
+        $dependencies = if ($step.dependsOn.Count -gt 0) { $step.dependsOn -join ", " } else { "nenhuma" }
+        Write-Host ("  [{0}] {1} — adapter={2}; depende de={3}; diretório={4}" -f $state, $step.name, $step.adapter, $dependencies, $step.workingDirectory)
+    }
+    Write-Host "Modo: somente leitura"
+    Write-Host "Execução realizada: não"
+    Write-Host "Arquivos alterados: não"
+}
 function Show-Status {
     Write-Host "Universal CI/CD - status local"
     Write-Host "Raiz: $script:ProjectRoot"
@@ -167,6 +187,7 @@ try {
         "run-workspaces" { Invoke-WorkspaceRun }
         "history" { Show-RunHistory }
         "export-report" { Export-LatestReport }
+        "inspect-ups" { Inspect-Ups }
         "status" { Show-Status }
         default { Show-Help }
     }
