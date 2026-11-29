@@ -193,6 +193,8 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True (Test-Path -LiteralPath $approvedExecution.reportPath) "approved UPS execution must write a report"
     $approvedReport = Get-Content -LiteralPath $approvedExecution.reportPath -Raw | ConvertFrom-Json
     Assert-True ($approvedReport.approved -and $approvedReport.performed) "report must record explicit approval and performed execution"
+    $approvedFileHash = (Get-FileHash -LiteralPath $upsPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    Assert-True ($approvedReport.pipelineSha256 -eq $approvedFileHash) "report must bind the executed run to the exact UPS content hash"
 
     $script:mockAdapterOrder.Clear()
     $failedUps = @{
