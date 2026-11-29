@@ -10,13 +10,13 @@ import {
 } from "@universal-cicd/contracts";
 import { canonicalizeExecutionValue } from "./executionAuthorization.js";
 
-interface WorkflowStep {
+export interface TrustedWorkflowStep {
   id: string;
   timeoutSeconds?: number;
   run: Record<string, unknown>;
 }
 interface WorkflowJob {
-  steps: WorkflowStep[];
+  steps: TrustedWorkflowStep[];
   timeoutSeconds?: number;
 }
 interface WorkflowGraph {
@@ -39,7 +39,7 @@ export interface TrustedExecutionAdapter {
   readonly knownSideEffects: readonly string[];
   readonly mayRunProjectCode: boolean;
   /** Host-owned adapter code builds argv; graph run.executable/args/env are never forwarded. */
-  buildInvocation(step: Readonly<WorkflowStep>, workspaceRoot: string): Promise<TrustedAdapterInvocation>;
+  buildInvocation(step: Readonly<TrustedWorkflowStep>, workspaceRoot: string): Promise<TrustedAdapterInvocation>;
 }
 export interface TrustedExecutionRequestBuilderInput {
   graph: unknown;
