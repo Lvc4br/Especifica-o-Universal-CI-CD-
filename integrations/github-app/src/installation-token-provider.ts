@@ -86,7 +86,7 @@ export class InstallationTokenProvider {
     const grant = await this.mint(installationId);
     if (!grant || typeof grant.token !== "string" ||
         !grant.token || grant.token.trim() !== grant.token ||
-        /[\\r\\n\\t ]/.test(grant.token)) {
+        /[\r\n\t ]/.test(grant.token)) {
       throw new TypeError("Installation token minter returned an invalid token");
     }
     if (typeof grant.expiresAt !== "string") {
