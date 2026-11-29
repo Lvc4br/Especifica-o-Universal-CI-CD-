@@ -37,7 +37,8 @@
     "onCommand:universalCicd.createVercelStaticWorkflow",
     "onCommand:universalCicd.createNetlifyWorkflow",
     "onView:universalCicd.activityDashboard",
-    "onCommand:universalCicd.inspectUpsWithEngine"
+    "onCommand:universalCicd.inspectUpsWithEngine",
+    "onCommand:universalCicd.createNativePlan"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -149,6 +150,10 @@
       {
         "command": "universalCicd.createNetlifyWorkflow",
         "title": "Universal CI/CD: Configurar deploy na Netlify"
+      },
+      {
+        "command": "universalCicd.createNativePlan",
+        "title": "Universal CI/CD: Preparar plano nativo do workspace"
       }
     ],
     "configuration": {
