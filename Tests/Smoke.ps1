@@ -152,6 +152,10 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True ($upsInspection -match "Execução realizada: não") "inspect-ups must confirm no execution"
     Assert-True ($upsInspection -match "Ruff lint") "inspect-ups must list declared steps"
 
+    # Relative UPS paths must resolve from ProjectPath even when the engine process runs elsewhere.
+    $relativeUpsInspection = & pwsh -NoProfile -File $scriptPath inspect-ups -ProjectPath $tempRoot 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 0) "inspect-ups must resolve its default relative UPS path from ProjectPath; output: $relativeUpsInspection"
+
     $invalidUps = @{
         schemaVersion = "1.0"
         kind = "universal-pipeline"
