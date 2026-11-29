@@ -18,6 +18,20 @@ The handlers only log repository, pull request, head SHA, and installation metad
 
 Probot's webhook adapter is responsible for validating GitHub webhook signatures. Keep the webhook secret configured through the deployment secret manager; never commit it or log it.
 
+### Injectable pull request event ingestion (not wired by default)
+
+`src/event-ingestion.ts` exports `ingestPullRequestWebhook` and `createGitHubAppIngestionPlugin`. The factory registers only `pull_request.opened` and `pull_request.synchronize` handlers when a host explicitly supplies an `OrchestrationStore`.
+
+- Validates installation ID, repository ID/name, PR number, and full head SHA.
+- Hashes the complete parsed payload (bounded to 1 MB); raw payloads are not persisted or logged.
+- Uses a deterministic delivery fingerprint and the atomic delivery/job enqueue transaction.
+- Persists installation and repository IDs with the job so later workers can obtain the correct installation-scoped client.
+- On duplicate PR-head jobs, the PostgreSQL store refreshes non-null installation/repository identity without creating a second job.
+
+The default Probot export does **not** register this ingestion factory. It remains passive/read-only until a runtime explicitly composes it with a durable store. Probot validates webhook signatures before registered handlers execute.
+
+Apply migrations in order: `001_orchestration.sql`, `002_job_leases.sql`, then `003_job_installation_identity.sql`. Migration 003 is idempotent.
+
 ## Check Run foundation
 
 `src/check-runs.ts` exposes a pure payload builder for a future queued Check Run. It validates the full 40-character commit SHA and positive safe-integer identifiers, normalizes the SHA, and generates a deterministic correlation identifier.
@@ -112,6 +126,7 @@ This table describes the permissions required by the current code, not a claim a
 4. Return `duplicate-delivery` when the delivery ID already exists.
 5. When a new delivery refers to an already-known PR head, persist that delivery claim and return `duplicate-job`.
 6. Roll back both writes if the transaction fails; never leave a delivery claimed without the corresponding job when the job insert was expected to succeed.
+7. When a new delivery refers to an existing PR head, refresh non-null installation/repository IDs in the same transaction while preserving the single job row.
 
 The orchestration layer maps these outcomes to `accepted`, `duplicate`, and `stale`. The PostgreSQL adapter implementing this contract is described below. The orchestration unit tests still use an in-memory transactional stub; PostgreSQL adapter tests use a deterministic client stub and do not prove database durability, crash recovery, or cross-process concurrency.
 
@@ -119,7 +134,7 @@ The orchestration layer maps these outcomes to `accepted`, `duplicate`, and `sta
 
 `src/postgres-store.ts` implements the atomic enqueue contract using an injected pool/client interface compatible with node-postgres. The GitHub App workspace does not create or own a database pool: the deployment composition root must supply a correctly configured pool, including TLS, connection limits, timeouts, and secret loading.
 
-Before using the adapter, apply `migrations/001_orchestration.sql` to the target PostgreSQL database. The migration creates delivery and job tables, uniqueness constraints, and queue/PR lookup indexes. Migrations are intentionally not executed automatically by the webhook process.
+Before using the adapter, apply `migrations/001_orchestration.sql`, `migrations/002_job_leases.sql`, and `migrations/003_job_installation_identity.sql` in order to the target PostgreSQL database. The migration creates delivery and job tables, uniqueness constraints, and queue/PR lookup indexes. Migrations are intentionally not executed automatically by the webhook process.
 
 The adapter performs one transaction:
 
