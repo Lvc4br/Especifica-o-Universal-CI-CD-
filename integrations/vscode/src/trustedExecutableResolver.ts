@@ -1,4 +1,5 @@
-import { realpath, stat } from "node:fs/promises";
+import { access, realpath, stat } from "node:fs/promises";
+import { constants as fsConstants } from "node:fs";
 import path from "node:path";
 
 export type TrustedExecutablePathMap = Readonly<Record<string, string>>;
@@ -13,6 +14,10 @@ export class TrustedExecutableResolver {
   constructor(mapping: TrustedExecutablePathMap) {
     if (!mapping || typeof mapping !== "object" || Array.isArray(mapping)) {
       throw new TypeError("Trusted executable mapping must be an object.");
+    }
+    const prototype = Object.getPrototypeOf(mapping);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw new TypeError("Trusted executable mapping must be a plain host-owned object.");
     }
     const entries = Object.entries(mapping);
     if (entries.length > 500) throw new RangeError("Trusted executable mapping is too large.");
@@ -41,6 +46,7 @@ export class TrustedExecutableResolver {
     if (!(await stat(physical)).isFile()) {
       throw new Error("Configured executable path is not a regular file: " + executableId);
     }
+    await access(physical, fsConstants.X_OK);
     return physical;
   }
 }
