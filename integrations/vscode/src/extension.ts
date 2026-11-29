@@ -12,6 +12,7 @@ import { createVercelStaticWorkflow } from "./vercelWorkflow";
 import { createNetlifyWorkflow } from "./netlifyWorkflow";
 import { openUpsGraphPanel } from "./upsGraph";
 import { analyzeWorkspaceEntries, WorkspaceEntry } from "./workspaceAnalysis";
+import { registerNativePlanningCommand } from "./nativePlanningCommand";
 
 const output = vscode.window.createOutputChannel("Universal CI/CD");
 const MAX_DISPLAY_CHARS = 1_000_000;
@@ -791,6 +792,8 @@ async function executeWithApproval(command: "run" | "run-workspaces"): Promise<v
 export function activate(context: vscode.ExtensionContext): void {
   output.appendLine("Universal CI/CD extension activated.");
   context.subscriptions.push(output);
+
+  registerNativePlanningCommand(context);
 
   dashboard = new DashboardProvider();
   context.subscriptions.push(dashboard);
