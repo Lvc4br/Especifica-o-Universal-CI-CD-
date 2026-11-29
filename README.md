@@ -67,7 +67,7 @@ O projeto está em desenvolvimento e ainda não deve ser usado em produção. Co
 
 ## Pipeline formats
 
-- **UPS Adapter Pipeline 1.0** — formato canônico do motor PowerShell, com adaptadores permitidos: [contrato](Docs/UNIVERSAL_PIPELINE_SPEC_V1.md), [JSON Schema](Schemas/ups.schema.json), [exemplo](Docs/examples/ups-python.json).
+- **UPS Adapter Pipeline 1.0** — formato canônico do motor PowerShell, com adaptadores permitidos: [contrato](Docs/UNIVERSAL_PIPELINE_SPEC_V1.md), [JSON Schema](Schemas/ups.schema.json), [exemplo](Docs/examples/ups-python.json), [inspector nativo VS Code](Docs/VSCODE_UPS_ADAPTER_INSPECTOR.md).
 - **Universal Workflow Graph 1** — grafo declarativo TypeScript para análise e planejamento, sem autorização de execução: [contrato](Docs/WORKFLOW_GRAPH_V1.md), [JSON Schema](shared/contracts/workflow-graph.schema.json), [exemplo](Docs/examples/workflow-graph-python.json), [inspector VS Code](Docs/WORKFLOW_GRAPH_INSPECTOR.md).
 
 Os formatos são intencionalmente distintos e não são intercambiáveis. Não existe conversão implícita entre comandos declarados e IDs de adaptadores. O Workflow Graph permanece analysis-only; o motor PowerShell continua recebendo apenas UPS Adapter Pipeline 1.0.

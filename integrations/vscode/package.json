@@ -41,7 +41,8 @@
     "onCommand:universalCicd.createNativePlan",
     "onView:universalCicd.overview",
     "onCommand:universalCicd.showTutorial",
-    "onCommand:universalCicd.showProjectPassport"
+    "onCommand:universalCicd.showProjectPassport",
+    "onCommand:universalCicd.inspectAdapterUps"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -164,6 +165,10 @@
       {
         "command": "universalCicd.showProjectPassport",
         "title": "Universal CI/CD: Ver Project Passport (local)"
+      },
+      {
+        "command": "universalCicd.inspectAdapterUps",
+        "title": "Universal CI/CD: Inspecionar UPS Adapter Pipeline 1.0 (nativo, somente leitura)"
       }
     ],
     "configuration": {

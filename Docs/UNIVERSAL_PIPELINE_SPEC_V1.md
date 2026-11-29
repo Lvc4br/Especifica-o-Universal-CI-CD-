@@ -22,4 +22,4 @@ The engine validates the document, resolves each adapter through its allowlist, 
 
 This format is **not** Universal Workflow Graph 1. It does not accept `version/name/jobs/run.executable`. The two schemas, validators and execution paths remain separate. No implicit conversion is performed.
 
-Use `Docs/WORKFLOW_GRAPH_V1.md` for the separate graph-analysis format.
+Use `Docs/WORKFLOW_GRAPH_V1.md` for the separate graph-analysis format. The VS Code extension also provides a native local inspector for this UPS format: `Universal CI/CD: Inspecionar UPS Adapter Pipeline 1.0 (nativo, somente leitura)`. It validates the document without starting PowerShell; the optional PowerShell engine remains the execution runtime.

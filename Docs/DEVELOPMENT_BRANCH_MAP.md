@@ -96,3 +96,8 @@ A PR #47 está empilhada sobre #46 e implementa a primeira versão local do Proj
 - Comando de leitura do Passport com validação antes de exibir os dados.
 
 A PR não implementa exportação, backend, login, banco, cloud ou sincronização.\n- CI verde no SHA `bf3d3d3616b04c3ef05f595d6181a9dbdf66ab7c`: Monorepo `46280358995`, VS Code Extension `46280358880`; VSIX artifact `15317319106`.\n- Testes manuais no Extension Development Host ainda pendentes. Não mesclar antes da revisão e validação das PRs #45 e #46.
+
+
+## Inspector nativo UPS Adapter Pipeline 1.0 — PR #48
+
+A PR #48 está empilhada sobre #47. Ela adiciona um validador TypeScript do formato UPS Adapter Pipeline 1.0, usando a lista de IDs gerada a partir do catálogo, e um comando nativo do VS Code para inspeção local somente leitura. O inspetor não inicia PowerShell nem executa adaptadores; o motor PowerShell continua sendo o runtime de execução aprovado.\n- CI verde no SHA `83cac6f9d2199a369440f278bf2b74c049cd507a`: Monorepo `46280957904`, VS Code Extension `46280957924`; VSIX artifact `15317782273`.
