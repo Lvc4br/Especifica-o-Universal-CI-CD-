@@ -57,10 +57,10 @@ test("catalog does not grant default execution permission", () => {
 
 test("catalog tool metadata matches runtime registry tool selection", () => {
   const staticTools = Object.fromEntries(
-    [...registry.matchAll(/"([^"]+)"\s*=\s*@\\{\s*tool="([^"]+)"/g)].map(match => [match[1], match[2]])
+    [...registry.matchAll(/"([^"]+)"\s*=\s*@\{\s*tool="([^"]+)"/g)].map(match => [match[1], match[2]])
   );
   const javaTools = new Map();
-  for (const match of registry.matchAll(/\$registry\\["(java-[^"]+)"\\]\s*=\s*@\\{\s*tool="([^"]+)"/g)) {
+  for (const match of registry.matchAll(/\$registry\["(java-[^"]+)"\]\s*=\s*@\{\s*tool="([^"]+)"/g)) {
     const values = javaTools.get(match[1]) ?? new Set();
     values.add(match[2]);
     javaTools.set(match[1], values);
