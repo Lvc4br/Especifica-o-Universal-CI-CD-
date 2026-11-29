@@ -598,6 +598,7 @@ async function convertPipelineFormat(context: vscode.ExtensionContext): Promise<
     : "Universal Workflow Graph 1";
   const workspace = vscode.workspace.workspaceFolders?.[0];
   let projectFiles: string[] = [];
+  let nestedProjectMarkers: string[] = [];
   if (workspace) {
     try {
       const markers = await vscode.workspace.findFiles(
@@ -605,9 +606,11 @@ async function convertPipelineFormat(context: vscode.ExtensionContext): Promise<
         "**/{node_modules,.git,.venv,build,dist}/**",
         2000
       );
-      projectFiles = markers
+      const relativeMarkers = markers
         .map(uri => relative(workspace.uri.fsPath, uri.fsPath).replace(/\\/g, "/"))
         .filter(path => !path.startsWith("..") && !isAbsolute(path));
+      projectFiles = relativeMarkers.filter(path => !path.includes("/"));
+      nestedProjectMarkers = relativeMarkers.filter(path => path.includes("/"));
     } catch {
       projectFiles = [];
     }
@@ -622,7 +625,10 @@ async function convertPipelineFormat(context: vscode.ExtensionContext): Promise<
   output.appendLine("Origem: " + source);
   output.appendLine("Destino: " + target);
   output.appendLine("Modo: transformação de dados em memória; nenhum comando será executado.");
-  output.appendLine("Evidências de arquivos do projeto: " + projectFiles.length);
+  output.appendLine("Marcadores na raiz do workspace: " + projectFiles.length);
+  if (nestedProjectMarkers.length) {
+    output.appendLine("Aviso: há manifestos Java em subpastas. Esta conversão usa apenas marcadores da raiz; converta cada subprojeto separadamente para evitar escolher a variante errada.");
+  }
   for (const issue of result.issues) {
     output.appendLine("[" + issue.severity.toUpperCase() + "][" + issue.code + "] " + issue.path + ": " + issue.message);
   }
