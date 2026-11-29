@@ -25,16 +25,22 @@ test("PostgreSQL integration: atomic idempotency and concurrent enqueue", {
 
   const migrationPath = path.join(__dirname, "../migrations/001_orchestration.sql");
   await pool.query(fs.readFileSync(migrationPath, "utf8"));
+  const identityMigrationPath = path.join(__dirname, "../migrations/003_job_installation_identity.sql");
+  const identityMigration = fs.readFileSync(identityMigrationPath, "utf8");
+  await pool.query(identityMigration);
+  await pool.query(identityMigration); // Migration must be safe to reapply.
 
   const store = new PostgresOrchestrationStore(pool);
   const now = new Date().toISOString();
   const headSha = "b".repeat(40);
-  const makeJob = (sha = headSha, state = "queued") => ({
+  const makeJob = (sha = headSha, state = "queued", installationId = 321, repositoryId = 654) => ({
     id: repository + ":12:" + sha,
     repository,
     pullRequestNumber: 12,
     headSha: sha,
     state,
+    installationId,
+    repositoryId,
     createdAt: now,
     updatedAt: now
   });
@@ -57,11 +63,27 @@ test("PostgreSQL integration: atomic idempotency and concurrent enqueue", {
       [delivery.deliveryId]
     );
     const jobs = await pool.query(
-      "SELECT id FROM uci_cd_jobs WHERE repository = $1 AND pull_request_number = $2 AND head_sha = $3",
+      "SELECT id, installation_id, repository_id FROM uci_cd_jobs WHERE repository = $1 AND pull_request_number = $2 AND head_sha = $3",
       [repository, 12, headSha]
     );
     assert.equal(deliveries.rowCount, 1);
     assert.equal(jobs.rowCount, 1);
+    assert.equal(jobs.rows[0].installation_id, "321");
+    assert.equal(jobs.rows[0].repository_id, "654");
+  });
+
+  await t.test("duplicate PR head refreshes the installation identity", async () => {
+    const delivery = makeDelivery();
+    assert.equal(
+      await store.enqueueDeliveryAndJob(delivery, makeJob(headSha, "queued", 999, 888)),
+      "duplicate-job"
+    );
+    const jobs = await pool.query(
+      "SELECT installation_id, repository_id FROM uci_cd_jobs WHERE repository = $1 AND pull_request_number = $2 AND head_sha = $3",
+      [repository, 12, headSha]
+    );
+    assert.equal(jobs.rows[0].installation_id, "999");
+    assert.equal(jobs.rows[0].repository_id, "888");
   });
 
   await t.test("parallel deliveries create exactly one job", async () => {

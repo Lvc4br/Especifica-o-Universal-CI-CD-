@@ -19,6 +19,8 @@ export interface PipelineJob {
   headSha: string;
   state: JobState;
   checkRunId?: number;
+  installationId?: number;
+  repositoryId?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -41,6 +43,8 @@ export interface CreateJobInput {
   pullRequestNumber: number;
   headSha: string;
   now: string;
+  installationId?: number;
+  repositoryId?: number;
 }
 
 function requireNonBlank(value: unknown, field: string): void {
@@ -62,6 +66,14 @@ export function validateCreateJobInput(input: CreateJobInput): void {
     throw new TypeError("headSha must be a full SHA");
   }
   requireNonBlank(input.now, "now");
+  if (input.installationId !== undefined &&
+      (!Number.isSafeInteger(input.installationId) || input.installationId <= 0)) {
+    throw new TypeError("installationId must be a positive safe integer");
+  }
+  if (input.repositoryId !== undefined &&
+      (!Number.isSafeInteger(input.repositoryId) || input.repositoryId <= 0)) {
+    throw new TypeError("repositoryId must be a positive safe integer");
+  }
 }
 
 export function makeJobId(repository: string, pullRequestNumber: number, headSha: string): string {
@@ -85,6 +97,8 @@ export async function enqueueJob(
     pullRequestNumber: input.pullRequestNumber,
     headSha: input.headSha.toLowerCase(),
     state: "queued",
+    ...(input.installationId !== undefined ? { installationId: input.installationId } : {}),
+    ...(input.repositoryId !== undefined ? { repositoryId: input.repositoryId } : {}),
     createdAt: input.now,
     updatedAt: input.now
   };

@@ -70,8 +70,8 @@ export class PostgresOrchestrationStore implements OrchestrationStore {
 
       const jobInsert = await client.query<{ id: string }>(
         `INSERT INTO uci_cd_jobs
-           (id, repository, pull_request_number, head_sha, state, check_run_id, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           (id, repository, pull_request_number, head_sha, state, check_run_id, created_at, updated_at, installation_id, repository_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
          ON CONFLICT (repository, pull_request_number, head_sha) DO NOTHING
          RETURNING id`,
         [
@@ -82,13 +82,34 @@ export class PostgresOrchestrationStore implements OrchestrationStore {
           job.state,
           job.checkRunId ?? null,
           job.createdAt,
-          job.updatedAt
+          job.updatedAt,
+          job.installationId ?? null,
+          job.repositoryId ?? null
         ]
       );
 
-      const result: AtomicEnqueueResult = jobInsert.rows.length > 0
-        ? "accepted"
-        : "duplicate-job";
+      const inserted = jobInsert.rows.length > 0;
+      if (!inserted) {
+        const refreshed = await client.query(
+          `UPDATE uci_cd_jobs
+           SET installation_id = COALESCE($1, installation_id),
+               repository_id = COALESCE($2, repository_id),
+               updated_at = $3
+           WHERE repository = $4 AND pull_request_number = $5 AND head_sha = $6`,
+          [
+            job.installationId ?? null,
+            job.repositoryId ?? null,
+            job.updatedAt,
+            job.repository,
+            job.pullRequestNumber,
+            job.headSha
+          ]
+        );
+        if (refreshed.rowCount === 0) {
+          throw new Error("Existing PR head job disappeared during identity refresh");
+        }
+      }
+      const result: AtomicEnqueueResult = inserted ? "accepted" : "duplicate-job";
 
       await client.query("COMMIT");
       transactionOpen = false;
