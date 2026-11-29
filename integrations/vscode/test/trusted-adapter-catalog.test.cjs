@@ -76,7 +76,7 @@ test("resolves Java Maven/Gradle variants from physical project markers", async 
 
     await fs.rm(path.join(root, "pom.xml"));
     const gradle = await catalog.resolveAdapter({
-      id: "check", run: { executable: "gradle", args: ["check"] }
+      id: "java-check", run: { executable: "gradle", args: ["check"] }
     }, root);
     assert.equal(gradle.id, "java-check");
     assert.equal((await gradle.buildInvocation({
@@ -118,11 +118,11 @@ test("rejects duplicate/ambiguous catalog mappings and malformed catalogs", asyn
     }, root), /multiple trusted catalog adapters/);
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 
-  await assert.rejects(() => parseTrustedAdapterCatalog("{"), /valid JSON/);
-  await assert.rejects(() => parseTrustedAdapterCatalog(JSON.stringify({
+  await assert.throws(() => parseTrustedAdapterCatalog("{"), /valid JSON/);
+  await assert.throws(() => parseTrustedAdapterCatalog(JSON.stringify({
     ...duplicate, adapters: [{ ...duplicate.adapters[0], unexpected: true }]
   })), /invalid adapter object/);
-  await assert.rejects(() => parseTrustedAdapterCatalog(JSON.stringify({
+  await assert.throws(() => parseTrustedAdapterCatalog(JSON.stringify({
     schemaVersion: "1.0", kind: "universal-adapter-catalog",
     adapters: [{ id: "java-tool", ecosystem: "java", category: "build",
       variants: [{ when: { fileExists: "../outside" }, tool: "mvn", arguments: [] },
