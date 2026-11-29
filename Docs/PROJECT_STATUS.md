@@ -35,7 +35,7 @@ Todas as PRs abaixo permanecem draft/abertas e não foram mescladas; preservar a
 | #25 | Extension Development Host (F5) | #24 | Draft; Monorepo CI e VS Code Extension CI passaram no SHA `5f6afdbe` |
 | #44 | Estratégia comercial, licenciamento e fronteiras comerciais | `main` | Draft; documentação estratégica, sem alteração de licença |
 | #45 | Contratos compartilhados e separação UPS/Workflow Graph | #43 | Draft; renomeação de formatos, exemplos e contratos; Monorepo CI e VS Code Extension CI passaram no SHA `6bcdacb` |
-| #46 | Catálogo versionado de adaptadores e geração de projeções | #45 | Draft; 45 IDs, geração do schema/allowlist e teste de paridade; CI em validação |
+| #46 | Catálogo versionado de adaptadores e geração de projeções | #45 | Draft; 45 IDs, gerador do schema/allowlist e teste de paridade; Monorepo CI e VS Code Extension CI passaram no SHA `f1f4c54` |
 
 ## Marco em desenvolvimento — VS Code 0.9.0 (PR #23)
 
@@ -155,4 +155,4 @@ A PR #46 adiciona o catálogo versionado dos 45 IDs de adaptadores do UPS Adapte
 - Teste de contratos executa o modo `--check`, comparando catálogo, schema, allowlist e registry.
 - A maturidade é explicitamente `not-universally-validated`; nenhum adaptador recebe garantia universal.
 - Execução local permanece dependente de aprovação e desabilitada por padrão.
-- PR #46 está draft e empilhada sobre #45; não mesclada.
+- CI PR #46: Monorepo run `46279698178` e VS Code Extension run `46279698207` passaram no SHA `f1f4c542e8ea57396647d126b14d7397316ef209`. VSIX artifact `15317242304`, SHA-256 `8761b07fc909c2b6edc04acec708e56aca85559fafed7a66fdc047cedcc0abeb`.\n- PR #46 está draft e empilhada sobre #45; não mesclada.
