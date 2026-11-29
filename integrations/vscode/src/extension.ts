@@ -772,6 +772,7 @@ async function execute(command: EngineCommand, approved = false): Promise<boolea
         return false;
       } finally {
         dashboard?.refresh();
+        dashboardView?.refresh();
       }
     }
   );
@@ -863,6 +864,7 @@ export function activate(context: vscode.ExtensionContext): void {
       output.appendLine("Motor configurado: " + scriptPath);
       output.appendLine("Verificando versão do motor...");
       dashboard?.refresh();
+      dashboardView?.refresh();
       await execute("version");
     }],
     ["universalCicd.diagnoseEngine", () => diagnoseEngine()],
@@ -901,7 +903,7 @@ export function activate(context: vscode.ExtensionContext): void {
     ["universalCicd.exportReport", () => execute("export-report")],
     ["universalCicd.run", () => executeWithApproval("run")],
     ["universalCicd.runWorkspaces", () => executeWithApproval("run-workspaces")],
-    ["universalCicd.refreshDashboard", () => dashboard?.refresh()],
+    ["universalCicd.refreshDashboard", () => { dashboard?.refresh(); dashboardView?.refresh(); }],
     ["universalCicd.openOutput", () => output.show(true)],
     ["universalCicd.showTutorial", () => dashboardView?.showTutorial()]
   ];
