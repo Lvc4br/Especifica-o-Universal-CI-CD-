@@ -217,8 +217,10 @@ The branch now contains the first additive implementation step:
 - `shared/contracts/src/workspace-evidence.ts` defines a versioned `WorkspaceEvidenceSnapshot` with explicit read-only mode, technology evidence, CI providers, package-manager metadata, declared scripts, inspected-file count and warnings.
 - `validateWorkspaceEvidence` rejects unknown fields, unsupported versions, unsafe absolute/traversal evidence paths, duplicate technology IDs, malformed capability declarations, oversized metadata and any attempt to mark execution as enabled.
 - `integrations/vscode/src/workspaceAnalysis.ts` now emits this shared contract rather than maintaining a separate local result interface.
-- The extension analysis tests assert that normal and empty/unknown workspace results conform to the shared contract.
-- Contract tests cover valid snapshots, version/field rejection, unsafe paths, duplicate technologies, execution capability rejection, bounds, immutability and empty script metadata.
+- `shared/contracts/src/workspace-plan.ts` defines and validates the shared declarative plan model.
+- `integrations/vscode/src/nativePlan.ts` now consumes the shared plan types instead of defining a second local shape.
+- Extension tests assert that normal, mixed, CI-present and unknown-workspace plans conform to the shared plan contract.
+- Contract tests cover valid snapshots, version/field rejection, unsafe paths, duplicate technologies, execution capability rejection, bounds, immutability and empty script metadata; plan tests cover review-only invariants, approval requirements, duplicate IDs, unknown fields and collection bounds.
 
 This is deliberately an **evidence contract**, not yet the canonical execution-plan contract. The native planner and UPS/PowerShell execution plan remain separate until a migration can preserve existing behavior and be tested end-to-end. No PowerShell behavior or UPS schema has been changed in this increment.
 
