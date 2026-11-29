@@ -76,3 +76,30 @@ test("invalidate and clear force a new token mint", async () => {
   provider.clear();
   assert.equal(await provider.getToken(9), "token-3");
 });
+
+test("invalidation and clear prevent an in-flight mint from repopulating the cache", async () => {
+  const { InstallationTokenProvider } = await providerModule;
+  let release;
+  let mints = 0;
+  const gate = new Promise(resolve => { release = resolve; });
+  const provider = new InstallationTokenProvider(async () => {
+    mints += 1;
+    if (mints === 1) await gate;
+    return { token: `token-${mints}`, expiresAt: new Date(Date.now() + 300_000).toISOString() };
+  });
+
+  const pending = provider.getToken(77);
+  await Promise.resolve();
+  provider.invalidate(77);
+  release();
+  assert.equal(await pending, "token-1");
+  assert.equal(await provider.getToken(77), "token-2");
+  assert.equal(mints, 2);
+
+  const pendingAfterClear = provider.getToken(78);
+  await Promise.resolve();
+  provider.clear();
+  assert.equal(await pendingAfterClear, "token-3");
+  assert.equal(await provider.getToken(78), "token-4");
+  assert.equal(mints, 4);
+});
