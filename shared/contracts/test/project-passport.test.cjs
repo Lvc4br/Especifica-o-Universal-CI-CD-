@@ -128,3 +128,21 @@ test("does not mutate the original passport or evidence", () => {
   assert.equal(JSON.stringify(passport), before);
   assert.equal(JSON.stringify(evidence), evidenceBefore);
 });
+
+test("rejects non-monotonic history and inconsistent revision counts", () => {
+  const passport = createdPassport();
+  const refreshed = refreshProjectPassport(passport, {
+    snapshotId: "snapshot_52345678-1234-1234-1234-123456789abc",
+    capturedAt: "2026-11-30T16:30:00.000Z",
+    evidence
+  }).passport;
+  const reversed = {
+    ...refreshed,
+    history: [{
+      ...refreshed.history[0],
+      capturedAt: "2026-12-01T16:30:00.000Z"
+    }]
+  };
+  assert.ok(validateProjectPassport(reversed).issues.some(issue => issue.code === "PROJECT_PASSPORT_HISTORY_ORDER"));
+  assert.ok(validateProjectPassport({ ...refreshed, revision: 1 }).issues.some(issue => issue.code === "PROJECT_PASSPORT_REVISION_HISTORY"));
+});
