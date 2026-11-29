@@ -256,3 +256,33 @@ test("propagates AbortSignal cancellation and terminates the child", async () =>
     assert.equal(receipt.outcome, "cancelled");
   } finally { await f.cleanup(); }
 });
+
+test("revalidates workspace identity and adapter catalog after approval", async () => {
+  const f = await fixture();
+  try {
+    const { TrustedProcessRunner } = await runnerModule;
+    const workspaceRequest = makeRequest(f.root);
+    const workspaceGrant = issueGrant(f.grantStore, workspaceRequest);
+    const wrongWorkspace = new TrustedProcessRunner({
+      ...f.dependencies,
+      validateWorkspaceIdentity: async () => false
+    });
+    await assert.rejects(() => wrongWorkspace.run({
+      request: workspaceRequest, policy: makePolicy()
+    }), /Workspace identity changed/);
+    assert.equal(f.grantStore.pendingCount, 1);
+
+    f.grantStore.revokeAll();
+    const adapterRequest = makeRequest(f.root);
+    issueGrant(f.grantStore, adapterRequest);
+    const staleAdapter = new TrustedProcessRunner({
+      ...f.dependencies,
+      validateAdapter: async () => false
+    });
+    await assert.rejects(() => staleAdapter.run({
+      request: adapterRequest, policy: makePolicy()
+    }), /adapter catalog changed/);
+    assert.equal(f.grantStore.pendingCount, 1);
+    assert.ok(workspaceGrant.grantId);
+  } finally { await f.cleanup(); }
+});
