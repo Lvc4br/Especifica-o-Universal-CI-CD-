@@ -55,7 +55,7 @@ test("reads and persists a positive Check Run ID on the existing job row", async
   const store = new PostgresCheckRunPublicationStore(h.pool);
   assert.equal(await store.getCheckRunId("job-1"), 12345);
   await store.saveCheckRunId("job-1", 12345);
-  assert.match(h.calls[1].sql, /check_run_id = \$1/);
+  assert.match(h.calls[2].sql, /check_run_id = \\$1/);
   assert.deepEqual(h.calls[2].values, [12345, "job-1"]);
   assert.equal(h.calls[3].release, true);
 });
