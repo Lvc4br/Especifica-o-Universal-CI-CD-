@@ -1,12 +1,15 @@
 import * as vscode from "vscode";
 import { isAbsolute, relative, resolve } from "node:path";
 import { analyzeWorkspaceEntries, WorkspaceEntry } from "./workspaceAnalysis";
-import { createNativeWorkspacePlan } from "./nativePlan";
+import { createNativeWorkspacePlan, NativeWorkspacePlan } from "./nativePlan";
 
 const INCLUDE = "**/{package.json,pyproject.toml,requirements.txt,Pipfile,setup.py,go.mod,Cargo.toml,pom.xml,build.gradle,build.gradle.kts,*.sln,*.csproj,*.fsproj,*.vbproj,global.json,composer.json,Dockerfile,compose.yaml,compose.yml,.gitlab-ci.yml,azure-pipelines.yml,Jenkinsfile,pnpm-lock.yaml,yarn.lock,package-lock.json,bun.lock,bun.lockb}";
 const EXCLUDE = "**/{node_modules,.git,.hg,.svn,dist,build,out,.next,.venv,venv,vendor,coverage}/**";
 
-export function registerNativePlanningCommand(context: vscode.ExtensionContext): void {
+export function registerNativePlanningCommand(
+  context: vscode.ExtensionContext,
+  onPlan?: (plan: NativeWorkspacePlan) => void
+): void {
   const output = vscode.window.createOutputChannel("Universal CI/CD — Plano nativo");
   const disposable = vscode.commands.registerCommand("universalCicd.createNativePlan", async () => {
     const workspace = vscode.workspace.workspaceFolders?.[0];
@@ -48,6 +51,7 @@ export function registerNativePlanningCommand(context: vscode.ExtensionContext):
 
       const analysis = analyzeWorkspaceEntries(entries);
       const plan = createNativeWorkspacePlan(analysis);
+      onPlan?.(plan);
       output.appendLine("");
       output.appendLine("Resumo");
       output.appendLine("- Arquivos de evidência: " + analysis.filesInspected);
