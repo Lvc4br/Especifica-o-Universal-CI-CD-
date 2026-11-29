@@ -9,7 +9,8 @@ test("run-ups passes a selected pipeline path and explicit approval without shel
     "D:/workspace",
     true,
     240,
-    "D:/workspace/.cicd/pipeline.ups.json"
+    "D:/workspace/.cicd/pipeline.ups.json",
+    "a".repeat(64)
   );
   assert.ok(args.includes("run-ups"));
   assert.ok(args.includes("-UpsPath"));
@@ -17,5 +18,7 @@ test("run-ups passes a selected pipeline path and explicit approval without shel
   assert.ok(args.includes("-TimeoutSeconds"));
   assert.ok(args.includes("240"));
   assert.ok(args.includes("-Approve"));
+  assert.ok(args.includes("-ExpectedUpsSha256"));
+  assert.ok(args.includes("a".repeat(64)));
   assert.equal(args.includes("&&"), false);
 });
