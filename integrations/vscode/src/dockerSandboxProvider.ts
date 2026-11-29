@@ -90,7 +90,7 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
     if (!this.dockerExecutable.trim() || /[\r\n\0]/.test(this.dockerExecutable)) {
       throw new TypeError("dockerExecutable is invalid");
     }
-    if (!/^.+@sha256:[a-f0-9]{64}$/i.test(this.runtimeImage)) {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:/-]+@sha256:[a-f0-9]{64}$/i.test(this.runtimeImage)) {
       throw new TypeError("runtimeImage must be pinned by a sha256 digest");
     }
     if (!Number.isSafeInteger(this.memoryBytes) ||
@@ -141,7 +141,9 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
       throw new Error("Request process limit exceeds Docker provider capability");
     }
 
-    const adapter = this.options.adapters[request.adapter.id];
+    const adapter = Object.prototype.hasOwnProperty.call(this.options.adapters, request.adapter.id)
+      ? this.options.adapters[request.adapter.id]
+      : undefined;
     if (!adapter || adapter.version !== request.adapter.version) {
       throw new Error("Adapter is not registered in the trusted Docker runtime catalog");
     }
@@ -185,6 +187,7 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
     } catch (error) {
       executionError = error;
     }
+    const completedAt = this.readClock().toISOString();
 
     try {
       await this.cleanupContainer(containerName);
@@ -200,7 +203,6 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
     if (executionError) throw executionError;
     if (!result) throw new Error("Docker runner returned no result");
 
-    const completedAt = this.readClock().toISOString();
     const stdoutExceeded = result.stdoutLimitExceeded;
     const stderrExceeded = result.stderrLimitExceeded;
     const warnings: string[] = [];
@@ -451,5 +453,5 @@ async function resolveWorkspacePaths(
 function isSafeContainerEntrypoint(value: string): boolean {
   if (typeof value !== "string" || !value.startsWith("/") ||
       value.length > 256 || /[\r\n\0]/.test(value)) return false;
-  return value.split("/").every(segment => segment !== "..");
+  return value.split("/").slice(1).every(segment => segment.length > 0 && segment !== "." && segment !== "..");
 }
