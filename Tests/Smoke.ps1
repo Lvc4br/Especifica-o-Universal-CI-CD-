@@ -156,6 +156,34 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $relativeUpsInspection = & pwsh -NoProfile -File $scriptPath inspect-ups -ProjectPath $tempRoot 2>&1 | Out-String
     Assert-True ($LASTEXITCODE -eq 0) "inspect-ups must resolve its default relative UPS path from ProjectPath; output: $relativeUpsInspection"
 
+    # A working-directory symlink/junction must not escape the physical project root.
+    $outsideDirectory = Join-Path ([System.IO.Path]::GetTempPath()) ("universal-cicd-ups-outside-" + [guid]::NewGuid().ToString("N"))
+    $linkedDirectory = Join-Path $tempRoot "linked-outside"
+    New-Item -ItemType Directory -Path $outsideDirectory -Force | Out-Null
+    try {
+        New-Item -ItemType SymbolicLink -Path $linkedDirectory -Target $outsideDirectory -ErrorAction Stop | Out-Null
+        $linkedUps = @{
+            schemaVersion = "1.0"
+            kind = "universal-pipeline"
+            project = @{ name = "smoke-python" }
+            steps = @(
+                @{ id = "python-lint"; name = "Ruff lint"; adapter = "python-lint"; workingDirectory = "linked-outside" }
+            )
+        }
+        $linkedUps | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $upsPath -Encoding utf8
+        $null = & pwsh -NoProfile -File $scriptPath inspect-ups -ProjectPath $tempRoot 2>&1 | Out-String
+        Assert-True ($LASTEXITCODE -ne 0) "inspect-ups must reject a working directory symlink that escapes the project root"
+    } catch {
+        if ($_.Exception.Message -match "privilege|privileges|not have sufficient|not permitted|operation requires") {
+            Write-Warning "Symlink security smoke test skipped: current account cannot create symbolic links."
+        } else {
+            throw
+        }
+    } finally {
+        if (Test-Path -LiteralPath $linkedDirectory) { Remove-Item -LiteralPath $linkedDirectory -Force }
+        if (Test-Path -LiteralPath $outsideDirectory) { Remove-Item -LiteralPath $outsideDirectory -Recurse -Force }
+    }
+
     $invalidUps = @{
         schemaVersion = "1.0"
         kind = "universal-pipeline"
