@@ -35,14 +35,13 @@ async function fixture() {
 function adapter(root, overrides = {}) {
   return {
     id: "node-test", version: "1.2.3", catalogDigest: digest,
-    executableId: "node-runtime",
     displayName: "Node test adapter",
     effectsKnown: true,
     knownSideEffects: ["Runs the Node test command"],
     mayRunProjectCode: true,
     async buildInvocation(step, workspaceRoot) {
       assert.equal(workspaceRoot, root);
-      return { args: ["--test", step.id], workingDirectory: root, environmentKeys: ["CI"] };
+      return { executableId: "node-runtime", args: ["--test", step.id], workingDirectory: root, environmentKeys: ["CI"] };
     },
     ...overrides
   };
@@ -125,7 +124,7 @@ test("rejects adapter environment keys outside policy", async () => {
     const { buildTrustedExecutionRequest } = await builderModule;
     await assert.rejects(() => buildTrustedExecutionRequest(input(f.root, {
       resolveAdapter: () => adapter(f.root, {
-        async buildInvocation() { return { args: [], workingDirectory: f.root, environmentKeys: ["AWS_SECRET_ACCESS_KEY"] }; }
+        async buildInvocation() { return { executableId: "node-runtime", args: [], workingDirectory: f.root, environmentKeys: ["AWS_SECRET_ACCESS_KEY"] }; }
       })
     })), /outside host policy/);
   } finally { await f.cleanup(); }
@@ -138,14 +137,14 @@ test("rejects working directories outside physical workspace, including symlinks
     const { buildTrustedExecutionRequest } = await builderModule;
     await assert.rejects(() => buildTrustedExecutionRequest(input(f.root, {
       resolveAdapter: () => adapter(f.root, {
-        async buildInvocation() { return { args: [], workingDirectory: outside, environmentKeys: [] }; }
+        async buildInvocation() { return { executableId: "node-runtime", args: [], workingDirectory: outside, environmentKeys: [] }; }
       })
     })), /escapes the physical workspace/);
     const link = path.join(f.root, "linked-out");
     await fs.symlink(outside, link, "dir");
     await assert.rejects(() => buildTrustedExecutionRequest(input(f.root, {
       resolveAdapter: () => adapter(f.root, {
-        async buildInvocation() { return { args: [], workingDirectory: link, environmentKeys: [] }; }
+        async buildInvocation() { return { executableId: "node-runtime", args: [], workingDirectory: link, environmentKeys: [] }; }
       })
     })), /escapes the physical workspace/);
   } finally {
@@ -164,7 +163,7 @@ test("caps timeout by host policy and rejects malformed trusted adapter output",
     assert.equal(result.request.limits.timeoutMs, 5_000);
     await assert.rejects(() => buildTrustedExecutionRequest(input(f.root, {
       resolveAdapter: () => adapter(f.root, {
-        async buildInvocation() { return { args: ["\u0000"], workingDirectory: f.root, environmentKeys: [] }; }
+        async buildInvocation() { return { executableId: "node-runtime", args: ["\u0000"], workingDirectory: f.root, environmentKeys: [] }; }
       })
     })), /invalid invocation/);
   } finally { await f.cleanup(); }
@@ -178,7 +177,7 @@ test("rejects secret-like environment keys even if host policy lists them", asyn
       policy: policy({ allowedEnvironmentKeys: ["CI_TOKEN"] }),
       resolveAdapter: () => adapter(f.root, {
         async buildInvocation() {
-          return { args: [], workingDirectory: f.root, environmentKeys: ["CI_TOKEN"] };
+          return { executableId: "node-runtime", args: [], workingDirectory: f.root, environmentKeys: ["CI_TOKEN"] };
         }
       })
     })), /outside host policy/);
@@ -197,7 +196,7 @@ test("snapshots the graph before calling asynchronous trusted adapter code", asy
       resolveAdapter: () => adapter(f.root, {
         async buildInvocation() {
           await wait;
-          return { args: [], workingDirectory: f.root, environmentKeys: [] };
+          return { executableId: "node-runtime", args: [], workingDirectory: f.root, environmentKeys: [] };
         }
       })
     }));
