@@ -174,8 +174,14 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
         $null = & pwsh -NoProfile -File $scriptPath inspect-ups -ProjectPath $tempRoot 2>&1 | Out-String
         Assert-True ($LASTEXITCODE -ne 0) "inspect-ups must reject a working directory symlink that escapes the project root"
     } catch {
-        if ($_.Exception.Message -match "privilege|privileges|not have sufficient|not permitted|operation requires") {
-            Write-Warning "Symlink security smoke test skipped: current account cannot create symbolic links."
+        # PowerShell localizes exception messages; classify the error instead of matching English text.
+        $permissionDenied = (
+            $_.CategoryInfo.Category -eq [System.Management.Automation.ErrorCategory]::PermissionDenied -or
+            $_.Exception -is [System.UnauthorizedAccessException] -or
+            $_.Exception -is [System.Security.SecurityException]
+        )
+        if ($permissionDenied) {
+            Write-Warning "Symlink security smoke test skipped: the current account or environment does not permit creating symbolic links."
         } else {
             throw
         }
