@@ -13,10 +13,13 @@ import { createNetlifyWorkflow } from "./netlifyWorkflow";
 import { openUpsGraphPanel } from "./upsGraph";
 import { analyzeWorkspaceEntries, WorkspaceEntry } from "./workspaceAnalysis";
 import { registerNativePlanningCommand } from "./nativePlanningCommand";
+import type { NativeWorkspacePlan } from "./nativePlan";
 
 const output = vscode.window.createOutputChannel("Universal CI/CD");
 const MAX_DISPLAY_CHARS = 1_000_000;
 let dashboard: DashboardProvider | undefined;
+let dashboardPanel: vscode.WebviewPanel | undefined;
+let latestNativePlan: NativeWorkspacePlan | undefined;
 
 interface EngineLocation {
   scriptPath: string;
@@ -793,7 +796,10 @@ export function activate(context: vscode.ExtensionContext): void {
   output.appendLine("Universal CI/CD extension activated.");
   context.subscriptions.push(output);
 
-  registerNativePlanningCommand(context);
+  registerNativePlanningCommand(context, plan => {
+    latestNativePlan = plan;
+    void dashboardPanel?.webview.postMessage({ type: "native-plan", nativePlan: plan });
+  });
 
   dashboard = new DashboardProvider();
   context.subscriptions.push(dashboard);
@@ -847,7 +853,7 @@ export function activate(context: vscode.ExtensionContext): void {
     ["universalCicd.inspectUps", () => inspectUpsFile(context)],
     ["universalCicd.inspectUpsWithEngine", () => inspectUpsWithEngine()],
     ["universalCicd.openDashboard", () => {
-      const panel = openDashboardPanel(context, () => {
+      dashboardPanel = openDashboardPanel(context, () => {
         const workspace = vscode.workspace.workspaceFolders?.[0];
         const engine = resolveEngine();
         const configuredPath = vscode.workspace.getConfiguration("universalCicd").get<string>("enginePath", "").trim();
@@ -856,10 +862,11 @@ export function activate(context: vscode.ExtensionContext): void {
           workspacePath: workspace?.uri.fsPath ?? "",
           engineFound: Boolean(engine),
           enginePath: engine?.scriptPath ?? configuredPath,
-          plan: readLatestPlan(workspace?.uri.fsPath)
+          plan: readLatestPlan(workspace?.uri.fsPath),
+          nativePlan: latestNativePlan
         };
       });
-      context.subscriptions.push(panel);
+      context.subscriptions.push(dashboardPanel);
     }],
     ["universalCicd.version", () => execute("version")],
     ["universalCicd.initializeProject", () => execute("init")],

@@ -1,22 +1,25 @@
+
 import * as vscode from "vscode";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { open, realpath } from "node:fs/promises";
 import { analyzeWorkspaceEntries, WorkspaceEntry } from "./workspaceAnalysis";
 import { createNativeWorkspacePlan } from "./nativePlan";
+import type { NativeWorkspacePlan } from "./nativePlan";
 
 const INCLUDE = "**/{package.json,pyproject.toml,requirements.txt,Pipfile,setup.py,go.mod,Cargo.toml,pom.xml,build.gradle,build.gradle.kts,*.sln,*.csproj,*.fsproj,*.vbproj,global.json,composer.json,Dockerfile,compose.yaml,compose.yml,.gitlab-ci.yml,azure-pipelines.yml,Jenkinsfile,pnpm-lock.yaml,yarn.lock,package-lock.json,bun.lock,bun.lockb}";
 const EXCLUDE = "**/{node_modules,.git,.hg,.svn,dist,build,out,.next,.venv,venv,vendor,coverage}/**";
 
-/**
- * Reads a workspace manifest only after resolving its physical path and
- * confirming that it remains inside the physical workspace root.
- * The opened handle is stat-checked and size-limited before any bytes are read.
- */
-async function readWorkspaceManifest(uri: vscode.Uri, workspace: vscode.WorkspaceFolder): Promise<string | undefined> {
-  if (uri.scheme !== "file" || workspace.uri.scheme !== "file") return undefined;
+async function readWorkspaceManifest(
+  uri: vscode.Uri,
+  workspace: vscode.WorkspaceFolder
+): Promise<string | undefined> {
+  if (uri.scheme !== "file" || workspace.uri.scheme !== "file") {
+    return undefined;
+  }
 
   let rootRealPath: string;
   let fileRealPath: string;
+
   try {
     [rootRealPath, fileRealPath] = await Promise.all([
       realpath(workspace.uri.fsPath),
@@ -26,24 +29,39 @@ async function readWorkspaceManifest(uri: vscode.Uri, workspace: vscode.Workspac
     return undefined;
   }
 
-  const relativePath = relative(rootRealPath, fileRealPath);
+  const physicalRelativePath = relative(rootRealPath, fileRealPath);
+
   if (
-    relativePath === ".." ||
-    relativePath.startsWith(".." + sep) ||
-    isAbsolute(relativePath)
-  ) return undefined;
+    physicalRelativePath === ".." ||
+    physicalRelativePath.startsWith(".." + sep) ||
+    isAbsolute(physicalRelativePath)
+  ) {
+    return undefined;
+  }
 
   let handle: Awaited<ReturnType<typeof open>> | undefined;
+
   try {
     handle = await open(fileRealPath, "r");
-    const stat = await handle.stat();
-    if (!stat.isFile() || stat.size > 256_000) return undefined;
 
-    // Read into a fixed-size buffer so a file that grows after fstat cannot
-    // bypass the manifest size limit.
+    const stat = await handle.stat();
+
+    if (!stat.isFile() || stat.size > 256_000) {
+      return undefined;
+    }
+
     const buffer = Buffer.alloc(256_001);
-    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
-    if (bytesRead > 256_000) return undefined;
+    const { bytesRead } = await handle.read(
+      buffer,
+      0,
+      buffer.length,
+      0
+    );
+
+    if (bytesRead > 256_000) {
+      return undefined;
+    }
+
     return buffer.subarray(0, bytesRead).toString("utf8");
   } catch {
     return undefined;
@@ -52,64 +70,153 @@ async function readWorkspaceManifest(uri: vscode.Uri, workspace: vscode.Workspac
   }
 }
 
-export function registerNativePlanningCommand(context: vscode.ExtensionContext): void {
-  const output = vscode.window.createOutputChannel("Universal CI/CD — Plano nativo");
-  const disposable = vscode.commands.registerCommand("universalCicd.createNativePlan", async () => {
-    const workspace = vscode.workspace.workspaceFolders?.[0];
-    if (!workspace) {
-      void vscode.window.showWarningMessage("Abra uma pasta de projeto para preparar um plano.");
-      return;
-    }
+export function registerNativePlanningCommand(
+  context: vscode.ExtensionContext,
+  onPlan?: (plan: NativeWorkspacePlan) => void
+): void {
+  const output = vscode.window.createOutputChannel(
+    "Universal CI/CD — Plano nativo"
+  );
 
-    output.clear();
-    output.appendLine("Universal CI/CD — Planejamento nativo");
-    output.appendLine("Análise somente leitura. Nenhum comando, script, build ou instalação será executado.");
-    output.show(true);
+  const disposable = vscode.commands.registerCommand(
+    "universalCicd.createNativePlan",
+    async () => {
+      const workspace = vscode.workspace.workspaceFolders?.[0];
 
-    try {
-      const [projectFiles, workflowFiles, circleCiFiles] = await Promise.all([
-        vscode.workspace.findFiles(INCLUDE, EXCLUDE, 2000),
-        vscode.workspace.findFiles("**/.github/workflows/*.{yml,yaml}", EXCLUDE, 200),
-        vscode.workspace.findFiles("**/.circleci/config.{yml,yaml}", EXCLUDE, 50)
-      ]);
-      const root = resolve(workspace.uri.fsPath);
-      const unique = new Map([...projectFiles, ...workflowFiles, ...circleCiFiles].map(uri => [uri.toString(), uri]));
-      const entries: WorkspaceEntry[] = [];
-      for (const uri of unique.values()) {
-        const relativePath = relative(root, resolve(uri.fsPath)).replace(/\\/g, "/");
-        if (relativePath === ".." || relativePath.startsWith("../") || isAbsolute(relativePath)) continue;
-        const entry: WorkspaceEntry = { relativePath };
-        if (relativePath.split("/").pop()?.toLowerCase() === "package.json") {
-          entry.content = await readWorkspaceManifest(uri, workspace);
+      if (!workspace) {
+        void vscode.window.showWarningMessage(
+          "Abra uma pasta de projeto para preparar um plano."
+        );
+        return;
+      }
+
+      output.clear();
+      output.appendLine("Universal CI/CD — Planejamento nativo");
+      output.appendLine(
+        "Análise somente leitura. Nenhum comando, script, build ou instalação será executado."
+      );
+      output.show(true);
+
+      try {
+        const [projectFiles, workflowFiles, circleCiFiles] =
+          await Promise.all([
+            vscode.workspace.findFiles(INCLUDE, EXCLUDE, 2000),
+            vscode.workspace.findFiles(
+              "**/.github/workflows/*.{yml,yaml}",
+              EXCLUDE,
+              200
+            ),
+            vscode.workspace.findFiles(
+              "**/.circleci/config.{yml,yaml}",
+              EXCLUDE,
+              50
+            )
+          ]);
+
+        const root = resolve(workspace.uri.fsPath);
+
+        const unique = new Map(
+          [...projectFiles, ...workflowFiles, ...circleCiFiles].map(
+            uri => [uri.toString(), uri]
+          )
+        );
+
+        const entries: WorkspaceEntry[] = [];
+
+        for (const uri of unique.values()) {
+          const relativePath = relative(
+            root,
+            resolve(uri.fsPath)
+          ).replace(/\\/g, "/");
+
+          if (
+            relativePath === ".." ||
+            relativePath.startsWith("../") ||
+            isAbsolute(relativePath)
+          ) {
+            continue;
+          }
+
+          const entry: WorkspaceEntry = { relativePath };
+
+          if (
+            relativePath.split("/").pop()?.toLowerCase() ===
+            "package.json"
+          ) {
+            entry.content = await readWorkspaceManifest(uri, workspace);
+          }
+
+          entries.push(entry);
         }
-        entries.push(entry);
-      }
 
-      const analysis = analyzeWorkspaceEntries(entries);
-      const plan = createNativeWorkspacePlan(analysis);
-      output.appendLine("");
-      output.appendLine("Resumo");
-      output.appendLine("- Arquivos de evidência: " + analysis.filesInspected);
-      output.appendLine("- Tecnologias: " + (analysis.technologies.map(item => item.label).join(", ") || "nenhuma reconhecida"));
-      output.appendLine("- CI existente: " + (plan.existingCi.join(", ") || "não reconhecida"));
-      output.appendLine("- Etapas sugeridas: " + plan.steps.length);
-      output.appendLine("");
-      for (const step of plan.steps) {
-        output.appendLine("[" + step.category.toUpperCase() + "] " + step.title);
-        output.appendLine("  Estado: revisão necessária; execução desabilitada");
-        output.appendLine("  Motivo: " + step.rationale);
-        if (step.evidence.length) output.appendLine("  Evidências: " + step.evidence.join(", "));
-        if (step.requiredTools.length) output.appendLine("  Ferramentas necessárias: " + step.requiredTools.join(", "));
+        const analysis = analyzeWorkspaceEntries(entries);
+        const plan = createNativeWorkspacePlan(analysis);
+
+        // Atualiza o estado do dashboard sem exigir que ele seja reaberto.
+        onPlan?.(plan);
+
+        output.appendLine("");
+        output.appendLine("Resumo");
+        output.appendLine(
+          "- Arquivos de evidência: " + analysis.filesInspected
+        );
+        output.appendLine(
+          "- Tecnologias: " +
+            (analysis.technologies.map(item => item.label).join(", ") ||
+              "nenhuma reconhecida")
+        );
+        output.appendLine(
+          "- CI existente: " +
+            (plan.existingCi.join(", ") || "não reconhecida")
+        );
+        output.appendLine("- Etapas sugeridas: " + plan.steps.length);
+        output.appendLine("");
+
+        for (const step of plan.steps) {
+          output.appendLine(
+            "[" + step.category.toUpperCase() + "] " + step.title
+          );
+          output.appendLine(
+            "  Estado: revisão necessária; execução desabilitada"
+          );
+          output.appendLine("  Motivo: " + step.rationale);
+
+          if (step.evidence.length) {
+            output.appendLine(
+              "  Evidências: " + step.evidence.join(", ")
+            );
+          }
+
+          if (step.requiredTools.length) {
+            output.appendLine(
+              "  Ferramentas necessárias: " +
+                step.requiredTools.join(", ")
+            );
+          }
+        }
+
+        output.appendLine("");
+        output.appendLine("Avisos e limites");
+
+        for (const warning of plan.warnings) {
+          output.appendLine("- " + warning);
+        }
+
+        void vscode.window.showInformationMessage(
+          "Universal CI/CD: plano nativo preparado para revisão."
+        );
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : String(error);
+
+        output.appendLine("Falha ao preparar plano: " + message);
+
+        void vscode.window.showErrorMessage(
+          "Universal CI/CD: não foi possível preparar o plano nativo."
+        );
       }
-      output.appendLine("");
-      output.appendLine("Avisos e limites");
-      for (const warning of plan.warnings) output.appendLine("- " + warning);
-      void vscode.window.showInformationMessage("Universal CI/CD: plano nativo preparado para revisão.");
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      output.appendLine("Falha ao preparar plano: " + message);
-      void vscode.window.showErrorMessage("Universal CI/CD: não foi possível preparar o plano nativo.");
     }
-  });
+  );
+
   context.subscriptions.push(output, disposable);
 }
