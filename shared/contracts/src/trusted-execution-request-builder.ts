@@ -122,6 +122,21 @@ export function buildTrustedExecutionRequests(
     addIssue(issues, "EXECUTION_PROJECT_EVIDENCE", "projectFilePaths", "Project file evidence must contain at most 10000 string paths.");
     return { valid: false, requests, issues };
   }
+  if (!input.workspace || typeof input.workspace.canonicalUri !== "string" ||
+      !input.workspace.canonicalUri.trim() || input.workspace.canonicalUri.length > 2048 ||
+      !/^[a-f0-9]{64}$/i.test(input.workspace.identityDigest ?? "")) {
+    addIssue(issues, "EXECUTION_WORKSPACE_IDENTITY", "workspace", "A canonical workspace URI and trusted SHA-256 identity digest are required.");
+    return { valid: false, requests, issues };
+  }
+  if (!/^[a-f0-9]{64}$/i.test(input.documentDigest) ||
+      !/^[a-f0-9]{64}$/i.test(input.catalogDigest)) {
+    addIssue(issues, "EXECUTION_SOURCE_DIGEST", "$", "Workflow document and adapter catalog SHA-256 digests are required.");
+    return { valid: false, requests, issues };
+  }
+  if (typeof input.createdAt !== "string" || !Number.isFinite(Date.parse(input.createdAt))) {
+    addIssue(issues, "EXECUTION_CREATED_AT", "createdAt", "A valid request creation timestamp is required.");
+    return { valid: false, requests, issues };
+  }
   if (typeof input.requestIdForStep !== "function" ||
       typeof input.resolveWorkingDirectory !== "function") {
     addIssue(issues, "EXECUTION_HOST_RESOLVER", "$", "Trusted request ID and workspace path resolvers are required.");
