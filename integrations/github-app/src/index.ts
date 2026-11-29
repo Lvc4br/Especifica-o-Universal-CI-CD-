@@ -38,3 +38,5 @@ export default (app: Probot): void => {
     );
   });
 };
+
+export { GitHubCheckRunHttpTransport } from "./github-check-run-http-transport.js";

@@ -8,6 +8,7 @@ export type CheckRunConclusion =
   | "cancelled"
   | "neutral"
   | "skipped"
+  | "stale"
   | "timed_out"
   | "action_required";
 
