@@ -50,7 +50,7 @@ export interface TrustedExecutionRequestBuilderInput {
   workspaceIdentityDigest: string;
   policy: ExecutionPolicy;
   policyRevision: string;
-  resolveAdapter(step: Readonly<WorkflowStep>, workspaceRoot: string): Promise<TrustedExecutionAdapter | undefined> | TrustedExecutionAdapter | undefined;
+  resolveAdapter(step: Readonly<TrustedWorkflowStep>, workspaceRoot: string): Promise<TrustedExecutionAdapter | undefined> | TrustedExecutionAdapter | undefined;
   now?: () => Date;
 }
 export interface TrustedExecutionRequestBuildResult {
