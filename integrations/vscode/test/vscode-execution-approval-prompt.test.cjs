@@ -46,7 +46,7 @@ test("dismissal or any other selection denies the request", async () => {
 test("approval details are bounded for large adapter arguments", () => {
   const detail = buildApprovalDetail({
     ...summary,
-    args: ["x".repeat(10_000), "second"]
+    args: Array.from({ length: 20 }, (_, index) => `argument-${index}-` + "x".repeat(400))
   });
   assert.ok(detail.length <= 4_000);
   assert.match(detail, /detalhes truncados/);
