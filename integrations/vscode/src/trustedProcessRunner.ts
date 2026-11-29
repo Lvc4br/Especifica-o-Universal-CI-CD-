@@ -9,7 +9,7 @@ import {
   type ExecutionReceipt,
   type ExecutionRequest
 } from "@universal-cicd/contracts";
-import { canonicalizeExecutionValue, createExecutionRequestDigest, type HostApprovalGrantStore } from "./executionAuthorization.js";
+import { canonicalizeExecutionValue, createExecutionRequestDigest, isForbiddenExecutionEnvironmentKey, type HostApprovalGrantStore } from "./executionAuthorization.js";
 
 export interface TrustedProcessRunnerDependencies {
   grantStore: HostApprovalGrantStore;
@@ -31,9 +31,6 @@ export interface TrustedProcessRunInput {
 }
 interface CapturedOutput { chunks: Buffer[]; bytes: number; truncated: boolean; }
 
-function isSensitiveEnvironmentKey(key: string): boolean {
-  return /(SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL|PRIVATE|AUTH|API[_-]?KEY)/i.test(key);
-}
 function isWithin(root: string, candidate: string): boolean {
   const relative = path.relative(root, candidate);
   return relative === "" || (relative !== ".." &&
@@ -102,7 +99,7 @@ export class TrustedProcessRunner {
         request.limits.maxProcesses > policy.maxProcesses ||
         request.limits.maxProcesses !== 1 ||
         request.invocation.environmentKeys.some(key =>
-          !policy.allowedEnvironmentKeys.includes(key) || isSensitiveEnvironmentKey(key))) {
+          !policy.allowedEnvironmentKeys.includes(key) || isForbiddenExecutionEnvironmentKey(key))) {
       throw new Error("Execution request is blocked by host policy.");
     }
     if (input.signal?.aborted) throw new Error("Execution was cancelled before authorization.");
@@ -128,7 +125,7 @@ export class TrustedProcessRunner {
     const environment = await this.dependencies.resolveEnvironment(request.invocation.environmentKeys);
     if (!environment || typeof environment !== "object" || Array.isArray(environment) ||
         Object.keys(environment).length !== request.invocation.environmentKeys.length ||
-        Object.keys(environment).some(key => !request.invocation.environmentKeys.includes(key) || isSensitiveEnvironmentKey(key)) ||
+        Object.keys(environment).some(key => !request.invocation.environmentKeys.includes(key) || isForbiddenExecutionEnvironmentKey(key)) ||
         Object.entries(environment).some(([key, value]) =>
           !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || typeof value !== "string" ||
           value.length > 32_768 || /[\u0000]/.test(value))) {
