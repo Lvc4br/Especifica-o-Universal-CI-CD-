@@ -56,11 +56,11 @@ function createPolicy(
   if (canonicalizeExecutionValue(executablePaths) !== expectedExecutablePathsSnapshot) {
     throw new Error("A configuração global de executáveis mudou durante a execução; inicie novamente.");
   }
-  const policyBody = {
-    protocolVersion: "1" as const,
-    defaultEffect: "deny" as const,
+  const policyBody: Omit<ExecutionPolicy, "revision"> = {
+    protocolVersion: "1",
+    defaultEffect: "deny",
     allowedAdapterIds: [...configuredIds].sort(),
-    allowedActions: ["read-only", "tool-execution"] as const,
+    allowedActions: ["read-only", "tool-execution"],
     maxTimeoutMs: 900_000,
     maxStdoutBytes: MAX_GRAPH_BYTES,
     maxStderrBytes: MAX_GRAPH_BYTES,
@@ -69,12 +69,12 @@ function createPolicy(
     allowSecrets: false,
     allowWorkspaceWrites: false,
     allowedEnvironmentKeys: [] as string[],
-    requireApprovalFor: ["tool-execution"] as const
+    requireApprovalFor: ["tool-execution"]
   };
   const revision = createHash("sha256")
     .update(canonicalizeExecutionValue({ policy: policyBody, executablePaths }), "utf8")
     .digest("hex");
-  return { ...policyBody, revision } as ExecutionPolicy;
+  return { ...policyBody, revision };
 }
 
 async function readWorkspaceGraph(workspace: vscode.WorkspaceFolder): Promise<{
