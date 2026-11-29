@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { analyzeWorkspaceEntries } = require("../out/workspaceAnalysis.js");
+const { validateWorkspaceEvidence } = require("@universal-cicd/contracts");
 
 test("detects multiple languages and existing CI without running tools", () => {
   const result = analyzeWorkspaceEntries([
@@ -14,12 +15,16 @@ test("detects multiple languages and existing CI without running tools", () => {
   assert.equal(result.packageManager, "pnpm@9.0.0");
   assert.equal(result.scripts.length, 2);
   assert.ok(result.technologies.every(item => item.capabilities.execute === false));
+  assert.equal(result.schemaVersion, "1");
+  assert.equal(result.mode, "read-only");
+  assert.equal(validateWorkspaceEvidence(result).valid, true);
 });
 
 test("does not infer support from unrelated files", () => {
   const result = analyzeWorkspaceEntries([{ relativePath: "README.md" }, { relativePath: "assets/logo.svg" }]);
   assert.equal(result.technologies.length, 0);
   assert.ok(result.warnings.length > 0);
+  assert.equal(validateWorkspaceEvidence(result).valid, true);
 });
 
 test("handles malformed and oversized package manifests safely", () => {
