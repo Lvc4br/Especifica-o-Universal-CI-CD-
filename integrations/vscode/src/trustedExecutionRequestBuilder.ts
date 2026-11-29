@@ -50,7 +50,7 @@ export interface TrustedExecutionRequestBuilderInput {
   workspaceIdentityDigest: string;
   policy: ExecutionPolicy;
   policyRevision: string;
-  resolveAdapter(stepId: string): TrustedExecutionAdapter | undefined;
+  resolveAdapter(step: Readonly<WorkflowStep>, workspaceRoot: string): Promise<TrustedExecutionAdapter | undefined> | TrustedExecutionAdapter | undefined;
   now?: () => Date;
 }
 export interface TrustedExecutionRequestBuildResult {
@@ -107,8 +107,10 @@ export async function buildTrustedExecutionRequest(
     throw new Error("The selected step ID must resolve to exactly one step in the entire graph and selected job.");
   }
   const step = allMatches[0].step;
-  const adapter = input.resolveAdapter(step.id);
-  if (!adapter) throw new Error("No enabled trusted catalog adapter resolves the selected step.");
+  const workspaceRoot = await realpath(input.workspaceRoot);
+  if (!(await stat(workspaceRoot)).isDirectory()) throw new TypeError("Workspace root must be a directory.");
+  const adapter = await input.resolveAdapter(step, workspaceRoot);
+  if (!adapter) throw new Error("No unique enabled trusted catalog adapter resolves the selected step.");
   if (!policySnapshot.allowedAdapterIds.includes(adapter.id)) {
     throw new Error("The resolved adapter is not allowed by host policy.");
   }
@@ -123,8 +125,6 @@ export async function buildTrustedExecutionRequest(
     throw new TypeError("Trusted adapter metadata is malformed.");
   }
 
-  const workspaceRoot = await realpath(input.workspaceRoot);
-  if (!(await stat(workspaceRoot)).isDirectory()) throw new TypeError("Workspace root must be a directory.");
   const invocation = await adapter.buildInvocation(step, workspaceRoot);
   if (!invocation || typeof invocation.executableId !== "string" ||
       !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(invocation.executableId) ||
