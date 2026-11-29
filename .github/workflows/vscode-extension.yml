@@ -49,7 +49,8 @@ jobs:
 
       - name: Verify shared contracts are included in the VSIX file list
         working-directory: integrations/vscode
-        run: npx --yes @vscode/vsce ls | grep -F "out/node_modules/@universal-cicd/contracts/dist/index.js"
+        run: |
+          npx --yes @vscode/vsce ls | grep -F "out/node_modules/@universal-cicd/contracts/dist/index.js"
           npx --yes @vscode/vsce ls | grep -F "out/node_modules/@universal-cicd/contracts/adapter-catalog.json"
 
       - name: Package VS Code extension
