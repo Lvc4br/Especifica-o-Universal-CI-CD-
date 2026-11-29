@@ -51,4 +51,4 @@ O catálogo versionado em `Schemas/adapter-catalog.json` é a fonte de verdade d
 - Regras condicionais são explícitas. Os adaptadores Java selecionam Maven quando `pom.xml` existe e usam Gradle como fallback, preservando o comportamento anterior.
 - O CI verifica a paridade entre schema, catálogo e código PowerShell; o smoke test verifica resolução real no PowerShell.
 
-O catálogo é uma lista de comandos permitidos, não uma sandbox. A execução ainda exige aprovação explícita, verificação da ferramenta e os controles de processo existentes. Mudanças nos comandos ou variantes precisam de revisão e testes.
+O catálogo é uma lista de comandos permitidos, não uma sandbox. O comando `inspect-ups` apenas valida e inspeciona documentos UPS; ele não executa o arquivo. O comando `run` executa um plano gerado separadamente pelo motor PowerShell e ainda exige aprovação explícita, verificação da ferramenta e os controles de processo existentes. Mudanças nos comandos ou variantes precisam de revisão e testes.
