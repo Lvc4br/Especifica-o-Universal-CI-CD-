@@ -34,7 +34,7 @@ test("PostgreSQL publication store holds advisory lock across callback", async (
   });
   assert.equal(workFinished, true);
   assert.match(h.calls[1].sql, /pg_advisory_unlock/);
-  assert.equal(h.calls[2].release, true);
+  assert.equal(h.calls[3].release, true);
 });
 
 test("PostgreSQL publication store releases lock connection when callback fails", async () => {
@@ -56,7 +56,7 @@ test("reads and persists a positive Check Run ID on the existing job row", async
   assert.equal(await store.getCheckRunId("job-1"), 12345);
   await store.saveCheckRunId("job-1", 12345);
   assert.match(h.calls[1].sql, /check_run_id = \$1/);
-  assert.deepEqual(h.calls[1].values, [12345, "job-1"]);
+  assert.deepEqual(h.calls[2].values, [12345, "job-1"]);
   assert.equal(h.calls[2].release, true);
 });
 
