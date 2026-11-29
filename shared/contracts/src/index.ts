@@ -39,6 +39,15 @@ export interface IntegrationHealth {
   message?: string;
 }
 
+export { validateWorkspaceEvidence } from "./workspace-evidence";
+export type {
+  WorkspaceDeclaredScript,
+  WorkspaceEvidenceIssue,
+  WorkspaceEvidenceSnapshot,
+  WorkspaceEvidenceValidationResult,
+  WorkspaceTechnologyEvidence
+} from "./workspace-evidence";
+
 export { validateUpsPipeline } from "./ups-validator";
 export type { UpsValidationIssue, UpsValidationResult } from "./ups-validator";
 
