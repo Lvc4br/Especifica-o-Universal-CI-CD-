@@ -40,7 +40,8 @@
     "onCommand:universalCicd.inspectUpsWithEngine",
     "onCommand:universalCicd.createNativePlan",
     "onView:universalCicd.overview",
-    "onCommand:universalCicd.showTutorial"
+    "onCommand:universalCicd.showTutorial",
+    "onCommand:universalCicd.showProjectPassport"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -159,6 +160,10 @@
       {
         "command": "universalCicd.showTutorial",
         "title": "Universal CI/CD: Reabrir tutorial"
+      },
+      {
+        "command": "universalCicd.showProjectPassport",
+        "title": "Universal CI/CD: Ver Project Passport (local)"
       }
     ],
     "configuration": {
