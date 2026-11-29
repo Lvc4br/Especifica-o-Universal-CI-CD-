@@ -32,6 +32,12 @@ The default Probot export does **not** register this ingestion factory. It remai
 
 Apply migrations in order: `001_orchestration.sql`, `002_job_leases.sql`, then `003_job_installation_identity.sql`. Migration 003 is idempotent.
 
+### Explicit Probot/PostgreSQL runtime composition (not default-wired)
+
+`src/runtime.ts` exports `registerGitHubAppRuntime({ app, pool, now })`. It requires a Probot instance already configured by the host and a TLS-configured PostgreSQL pool. Startup performs a schema preflight for the delivery/job columns from migrations 001 and 003 and fails closed if any are missing. The preflight connection is always released.
+
+After preflight, the helper registers only the metadata-only PR ingestion handlers. The default export remains passive/read-only; a deployment host must explicitly call the composition helper. It does not start an HTTP server, load secrets, apply migrations, mint tokens, register workers, or publish Check Runs.
+
 ## Check Run foundation
 
 `src/check-runs.ts` exposes a pure payload builder for a future queued Check Run. It validates the full 40-character commit SHA and positive safe-integer identifiers, normalizes the SHA, and generates a deterministic correlation identifier.

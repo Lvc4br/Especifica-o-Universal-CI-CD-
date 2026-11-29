@@ -223,6 +223,8 @@ function rowToLeasedJob(row: Record<string, unknown>): LeasedPipelineJob {
     headSha: String(row.head_sha).trim(),
     state: "running",
     ...(row.check_run_id == null ? {} : { checkRunId: Number(row.check_run_id) }),
+    ...(row.installation_id == null ? {} : { installationId: Number(row.installation_id) }),
+    ...(row.repository_id == null ? {} : { repositoryId: Number(row.repository_id) }),
     createdAt: new Date(String(row.created_at)).toISOString(),
     updatedAt: new Date(String(row.updated_at)).toISOString(),
     leaseOwner: String(row.lease_owner),
