@@ -34,7 +34,7 @@ Todas as PRs abaixo permanecem draft/abertas e não foram mescladas; preservar a
 | #24 | Verificação de integridade VSIX e checklist de smoke manual | #23 | Draft; CI verificada no último SHA da cadeia |
 | #25 | Extension Development Host (F5) | #24 | Draft; Monorepo CI e VS Code Extension CI passaram no SHA `5f6afdbe` |
 | #44 | Estratégia comercial, licenciamento e fronteiras comerciais | `main` | Draft; documentação estratégica, sem alteração de licença |
-| #45 | Contratos compartilhados e separação UPS/Workflow Graph | #43 | Draft; renomeação de formatos, exemplos, testes e inventário arquitetural; CI em validação |
+| #45 | Contratos compartilhados e separação UPS/Workflow Graph | #43 | Draft; renomeação de formatos, exemplos e contratos; Monorepo CI e VS Code Extension CI passaram no SHA `6bcdacb` |
 
 ## Marco em desenvolvimento — VS Code 0.9.0 (PR #23)
 
@@ -142,5 +142,5 @@ A PR #45 corrige a ambiguidade histórica de nomenclatura:
 - **Universal Workflow Graph 1** passa a nomear o contrato TypeScript de jobs/dependências/comandos declarados.
 - O VS Code Graph Inspector lê Workflow Graph 1; o inspetor PowerShell continua lendo UPS Adapter Pipeline 1.0.
 - Os exemplos e schemas agora são separados. Não existe conversão implícita nem execução de `run.executable`.
-- CI da PR #45 está em nova rodada após correções de referências e testes legados. A validação deve ser considerada pendente até os dois workflows concluírem com sucesso no SHA atual.
+- CI da PR #45 passou no commit `6bcdacb1a85ba843c2fe94b56e9c8ba99a248cc0`: Monorepo CI run `46279112511` e VS Code Extension CI run `46279112496`. VSIX `universal-cicd-vscode-0.9.2`, artifact `15317103873`, SHA-256 `66faebf904a82d8a3693e3428c536955bf411f915a7de08966d11c4fad501ae1`. Testes manuais, Windows/macOS e auditoria de segurança continuam pendentes.
 - A PR #45 permanece draft e não foi mesclada. Nenhuma publicação no Marketplace ocorreu.
