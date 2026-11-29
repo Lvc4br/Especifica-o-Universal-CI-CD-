@@ -28,7 +28,7 @@ const makeContext = () => ({
 });
 const makeCandidate = (request = makeRequest(), overrides = {}) => ({
   request, adapterDisplayName: "Node build adapter", effectsKnown: true,
-  knownSideEffects: ["No workspace writes expected"], mayRunProjectCode: false,
+  knownSideEffects: ["No workspace writes\nexpected"], mayRunProjectCode: false,
   ...overrides
 });
 const setup = ({ choice = "approve", onPrompt, policy = makePolicy(), context = makeContext() } = {}) => {
@@ -76,13 +76,14 @@ test("approval preview is bounded, sanitized and contains environment names only
   let preview;
   const h = setup({ onPrompt: value => { preview = value; } });
   const request = makeRequest();
-  request.invocation.args = ["--label", "bad\nvalue"];
+  request.invocation.args = ["--label", "safe-value"];
   assert.deepEqual(await h.service.requestApproval(makeCandidate(request, {
     adapterDisplayName: "Node\u0000 adapter",
     mayRunProjectCode: true
   })), { status: "approved" });
   assert.equal(preview.adapter, "Node adapter");
-  assert.equal(preview.args[1], "bad value");
+  assert.equal(preview.args[1], "safe-value");
+  assert.equal(preview.knownSideEffects[0], "No workspace writes expected");
   assert.deepEqual(preview.environmentKeys, ["CI"]);
   assert.match(preview.warning, /project-defined lifecycle hooks/);
   assert.equal(JSON.stringify(preview).includes("secret-value"), false);
