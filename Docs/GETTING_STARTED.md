@@ -46,7 +46,7 @@ A extensão VS Code oferece interface e inspeção. A integração GitHub está 
 
 ## 5. Requisitos atuais
 
-- Windows, Linux ou macOS com PowerShell 7.2+.
+- Windows ou Linux com PowerShell 7.2+; macOS ainda precisa de validação explícita na matriz de CI.
 - Git para clonar o repositório.
 - Ferramentas do projeto (por exemplo, Node.js/npm, Python, Go, Rust, .NET ou Java).
 - VS Code compatível com a versão indicada no manifesto, para utilizar a extensão.
