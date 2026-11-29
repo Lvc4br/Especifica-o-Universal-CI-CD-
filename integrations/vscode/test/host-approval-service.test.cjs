@@ -36,7 +36,7 @@ const setup = ({ choice = "approve", onPrompt, policy = makePolicy(), context = 
   const service = createHostApprovalService({
     getPolicy: () => policy,
     getCurrentContext: () => context,
-    showModal: async preview => { prompts++; if (onPrompt) onPrompt(preview); return choice; }
+    showModal: async preview => { prompts++; if (onPrompt) onPrompt(preview); return choice === "dismiss" ? undefined : choice; }
   });
   return { service, get prompts() { return prompts; }, policy, context };
 };
@@ -64,7 +64,7 @@ test("blocks unknown effects before showing the modal", async () => {
 });
 
 test("denial and modal dismissal issue no approval decision", async () => {
-  for (const choice of ["deny", undefined]) {
+  for (const choice of ["deny", "dismiss"]) {
     const h = setup({ choice });
     const result = await h.service.requestApproval(makeCandidate());
     assert.equal(result.status, choice === "deny" ? "denied" : "cancelled");
