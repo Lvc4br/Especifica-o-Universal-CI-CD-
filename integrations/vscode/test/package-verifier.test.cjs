@@ -18,6 +18,7 @@ test("workspace scripts build and stage shared contracts before test and packagi
   assert.match(manifest.scripts.prepackage, /stage-contracts\.cjs/);
   assert.match(manifest.scripts.package, /universal-cicd-vscode-0\.9\.2\.vsix/);
   const stageScript = fs.readFileSync(require.resolve("../scripts/stage-contracts.cjs"), "utf8");
-  assert.match(stageScript, /shared.*contracts.*dist/);
-  assert.match(stageScript, /out.*node_modules.*@universal-cicd.*contracts/);
+  assert.match(stageScript, /"shared",\s*"contracts"/);
+  assert.match(stageScript, /contractDist/);
+  assert.match(stageScript, /"out",\s*"node_modules",\s*"@universal-cicd",\s*"contracts"/);
 });
