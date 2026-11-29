@@ -21,7 +21,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 function requirePositiveId(value: unknown, field: string): number {
-  if (!Number.isSafeInteger(value) || Number(value) <= 0) {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) {
     throw new TypeError(field + " must be a positive safe integer");
   }
   return Number(value);
@@ -68,6 +68,7 @@ export async function ingestPullRequestWebhook(
     throw new TypeError("now must be a valid timestamp.");
   }
   const serialized = JSON.stringify(payload);
+  if (typeof serialized !== "string") throw new TypeError("GitHub webhook payload is not serializable.");
   if (Buffer.byteLength(serialized, "utf8") > MAX_SERIALIZED_PAYLOAD_BYTES) {
     throw new RangeError("GitHub webhook payload exceeds the ingestion size limit.");
   }
