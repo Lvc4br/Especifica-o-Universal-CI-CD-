@@ -632,6 +632,12 @@ async function convertPipelineFormat(context: vscode.ExtensionContext): Promise<
   for (const issue of result.issues) {
     output.appendLine("[" + issue.severity.toUpperCase() + "][" + issue.code + "] " + issue.path + ": " + issue.message);
   }
+  if (result.success && result.document) {
+    const preview = JSON.stringify(result.document, null, 2);
+    output.appendLine("Resultado: conversão aprovada; prévia do documento convertido:");
+    output.appendLine(preview.slice(0, 50_000));
+    if (preview.length > 50_000) output.appendLine("Prévia truncada em 50.000 caracteres.");
+  }
   output.show(true);
 
   if (!result.success || !result.document) {
