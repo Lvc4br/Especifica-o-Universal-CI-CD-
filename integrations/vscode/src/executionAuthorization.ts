@@ -36,7 +36,7 @@ export function canonicalizeExecutionValue(value: unknown): string {
     try {
       if (Array.isArray(current)) {
         const ownKeys = Reflect.ownKeys(current);
-        if (ownKeys.some(key => typeof key === "symbol" || (key !== "length" && !/^(0|[1-9]\\d*)$/.test(String(key))))) {
+        if (ownKeys.some(key => typeof key === "symbol" || (key !== "length" && !/^(0|[1-9]\d*)$/.test(String(key))))) {
           throw new TypeError("Canonical JSON arrays cannot contain custom properties or symbols.");
         }
         const values: string[] = [];
@@ -66,7 +66,7 @@ export function canonicalizeExecutionValue(value: unknown): string {
       for (const key of keys) {
         const descriptor = Object.getOwnPropertyDescriptor(current, key);
         if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
-          throw new TypeError("Canonical JSON accepts only enumerable data properties.");
+          throw new TypeError("Canonical JSON rejects accessor or non-enumerable properties; only enumerable data properties are accepted.");
         }
         entries.push(JSON.stringify(key) + ":" + visit(descriptor.value));
       }
