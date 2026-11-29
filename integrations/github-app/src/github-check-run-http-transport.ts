@@ -13,8 +13,8 @@ interface GitHubCheckRunRecord {
   completed_at?: unknown;
   output?: { title?: unknown; summary?: unknown } | null;
 }
-interface GitHubResponse<T> { data: T; }
-interface GitHubChecksApi {
+export interface GitHubResponse<T> { data: T; }
+export interface GitHubChecksApi {
   rest: {
     checks: {
       listForRef(input: { owner: string; repo: string; ref: string; per_page: 100; page: number }):
