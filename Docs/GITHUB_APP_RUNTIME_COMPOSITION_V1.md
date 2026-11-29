@@ -6,7 +6,7 @@ Status: **implemented as an explicit host composition helper; not invoked by the
 
 1. Accepts a Probot instance already configured by the deployment host with webhook signature verification and secret management.
 2. Accepts a PostgreSQL pool already configured by the host with TLS, bounded connections/timeouts, and credentials.
-3. Checks that the required delivery/job columns from migrations 001 and 003 exist in the current schema.
+3. Checks that the required delivery/job columns and the idempotency/identity constraints from migrations 001 and 003 exist in the current schema.
 4. Releases the preflight connection in every success/failure path.
 5. Registers only the injectable `pull_request.opened` and `pull_request.synchronize` metadata ingestion handlers.
 6. Returns the injected `PostgresOrchestrationStore` for host observability/lifecycle management.
