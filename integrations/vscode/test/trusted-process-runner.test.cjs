@@ -70,15 +70,15 @@ test("runs trusted executable without shell and returns a bounded redacted recei
   try {
     const { TrustedProcessRunner } = await runnerModule;
     const request = makeRequest(f.root, ["-e", "process.stdout.write('hello secret world')"]);
-    request.limits.maxStdoutBytes = 8;
+    request.limits.maxStdoutBytes = 12;
     const grant = issueGrant(f.grantStore, request);
     const runner = new TrustedProcessRunner(f.dependencies);
     const receipt = await runner.run({ request, grantId: grant.grantId, policy: makePolicy() });
     assert.equal(receipt.outcome, "succeeded");
     assert.equal(receipt.exitCode, 0);
-    assert.equal(receipt.stdout.bytes, 19);
+    assert.equal(receipt.stdout.bytes, 18);
     assert.equal(receipt.stdout.truncated, true);
-    assert.equal(receipt.stdout.redactedPreview, "hello [R");
+    assert.equal(receipt.stdout.redactedPreview, "hello [REDACTED]");
     assert.equal(receipt.grantId, grant.grantId);
     assert.match(receipt.requestDigest, /^[a-f0-9]{64}$/);
   } finally { await f.cleanup(); }
