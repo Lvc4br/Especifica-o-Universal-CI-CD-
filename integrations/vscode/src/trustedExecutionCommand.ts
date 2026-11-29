@@ -46,6 +46,10 @@ function createPolicy(configuration: vscode.WorkspaceConfiguration): ExecutionPo
       new Set(configuredIds).size !== configuredIds.length) {
     throw new Error("Configure a non-empty global adapter allowlist before execution.");
   }
+  const executablePaths = getGlobal<unknown>(configuration, "trustedExecutablePaths");
+  if (!executablePaths || typeof executablePaths !== "object" || Array.isArray(executablePaths)) {
+    throw new Error("Configure trustedExecutablePaths como um mapa global de IDs para caminhos absolutos.");
+  }
   const policyBody = {
     protocolVersion: "1" as const,
     defaultEffect: "deny" as const,
@@ -62,7 +66,7 @@ function createPolicy(configuration: vscode.WorkspaceConfiguration): ExecutionPo
     requireApprovalFor: ["tool-execution"] as const
   };
   const revision = createHash("sha256")
-    .update(canonicalizeExecutionValue(policyBody), "utf8")
+    .update(canonicalizeExecutionValue({ policy: policyBody, executablePaths }), "utf8")
     .digest("hex");
   return { ...policyBody, revision } as ExecutionPolicy;
 }
