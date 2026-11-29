@@ -160,7 +160,16 @@ function Inspect-Ups {
     Write-Host "Arquivos alterados: não"
 }
 function Invoke-UpsRun {
-    $execution = Invoke-CicdUpsPipeline -ProjectRoot $script:ProjectRoot -UpsPath $UpsPath -Approve:$Approve -ExpectedSha256 $ExpectedUpsSha256 -TimeoutSeconds $TimeoutSeconds
+    $executionArguments = @{
+        ProjectRoot = $script:ProjectRoot
+        UpsPath = $UpsPath
+        TimeoutSeconds = $TimeoutSeconds
+    }
+    if ($Approve) { $executionArguments.Approve = $true }
+    if (-not [string]::IsNullOrWhiteSpace($ExpectedUpsSha256)) {
+        $executionArguments.ExpectedSha256 = $ExpectedUpsSha256
+    }
+    $execution = Invoke-CicdUpsPipeline @executionArguments
     if (-not $execution.approved) {
         Write-CicdLog -Level WARN -Message "Modo de simulação: nenhuma etapa UPS foi executada. Revise o documento e use -Approve para autorizar."
         foreach ($result in $execution.results) { Write-Host ("  [{0}] {1}" -f $result.status, $result.name) }
