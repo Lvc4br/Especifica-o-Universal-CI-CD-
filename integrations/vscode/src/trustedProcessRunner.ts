@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import {
@@ -9,7 +9,7 @@ import {
   type ExecutionReceipt,
   type ExecutionRequest
 } from "@universal-cicd/contracts";
-import type { HostApprovalGrantStore } from "./executionAuthorization.js";
+import { createExecutionRequestDigest, type HostApprovalGrantStore } from "./executionAuthorization.js";
 
 export interface TrustedProcessRunnerDependencies {
   grantStore: HostApprovalGrantStore;
@@ -120,7 +120,9 @@ export class TrustedProcessRunner {
       throw new Error("Host environment resolver returned keys or values outside the request.");
     }
 
+    if (input.signal?.aborted) throw new Error("Execution was cancelled before authorization.");
     const now = this.dependencies.now?.() ?? Date.now();
+    if (!Number.isSafeInteger(now) || now < 0) throw new TypeError("Invalid host clock.");
     const grant = this.dependencies.grantStore.consume(input.grantId, request, now);
     if (!grant) throw new Error("Execution approval is missing, expired, mismatched, or already consumed.");
 
@@ -162,12 +164,12 @@ export class TrustedProcessRunner {
     };
     const onAbort = () => {
       cancelled = true;
-      void terminate();
+      void terminate().catch(() => undefined);
     };
     input.signal?.addEventListener("abort", onAbort, { once: true });
     const timeout = setTimeout(() => {
       timedOut = true;
-      void terminate();
+      void terminate().catch(() => undefined);
     }, input.request.limits.timeoutMs);
     child.stdout?.on("data", (chunk: Buffer | string) =>
       capture(stdout, Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk), input.request.limits.maxStdoutBytes));
@@ -193,14 +195,20 @@ export class TrustedProcessRunner {
     else outcome = "failed";
 
     const completedAtMs = this.dependencies.now?.() ?? Date.now();
+    if (!Number.isSafeInteger(completedAtMs) || completedAtMs < startedAtMs) throw new TypeError("Invalid host completion clock.");
     const redact = (text: string, stream: "stdout" | "stderr") => {
       const value = this.dependencies.redactOutput(text, stream);
       return typeof value === "string" ? value : "[output redaction failed]";
     };
+    let stdoutPreview: string | undefined;
+    let stderrPreview: string | undefined;
+    let redactionFailed = false;
+    try { stdoutPreview = preview(stdout, text => redact(text, "stdout")); } catch { redactionFailed = true; }
+    try { stderrPreview = preview(stderr, text => redact(text, "stderr")); } catch { redactionFailed = true; }
     return {
       receiptVersion: "1",
       receiptId: randomUUID(),
-      requestDigest: createHashDigest(input.request),
+      requestDigest: createExecutionRequestDigest(input.request),
       workspaceIdentityDigest: input.request.workspace.identityDigest,
       adapterId: input.request.adapter.id,
       adapterVersion: input.request.adapter.version,
@@ -212,19 +220,18 @@ export class TrustedProcessRunner {
       ...(result.code !== null ? { exitCode: result.code } : {}),
       stdout: {
         bytes: stdout.bytes,
-        ...(preview(stdout, text => redact(text, "stdout")) !== undefined
-          ? { redactedPreview: preview(stdout, text => redact(text, "stdout")) } : {}),
+        ...(stdoutPreview !== undefined ? { redactedPreview: stdoutPreview } : {}),
         truncated: stdout.truncated
       },
       stderr: {
         bytes: stderr.bytes,
-        ...(preview(stderr, text => redact(text, "stderr")) !== undefined
-          ? { redactedPreview: preview(stderr, text => redact(text, "stderr")) } : {}),
+        ...(stderrPreview !== undefined ? { redactedPreview: stderrPreview } : {}),
         truncated: stderr.truncated
       },
       warnings: [
         ...(result.error ? ["Process start failed: " + result.error.message.slice(0, 300)] : []),
         ...(result.signal ? ["Process terminated by signal " + result.signal] : []),
+        ...(redactionFailed ? ["Output redaction failed; preview omitted."] : []),
         ...(!closed ? ["Process close event was not observed."] : [])
       ],
       host: { platform: process.platform, appVersion: this.dependencies.appVersion }
