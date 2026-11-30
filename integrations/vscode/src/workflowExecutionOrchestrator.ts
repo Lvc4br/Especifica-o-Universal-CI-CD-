@@ -69,7 +69,7 @@ export class WorkflowExecutionOrchestrator {
         return {
           status: "denied",
           requestId: request.requestId,
-          completedReceipts
+          completedSteps
         };
       }
 
@@ -85,7 +85,7 @@ export class WorkflowExecutionOrchestrator {
           status: "failed",
           requestId: request.requestId,
           reason: "execution-provider-error",
-          completedReceipts
+          completedSteps
         };
       }
       if (execution.status === "blocked") {
@@ -93,7 +93,7 @@ export class WorkflowExecutionOrchestrator {
           status: "failed",
           requestId: request.requestId,
           reason: execution.reason,
-          completedReceipts
+          completedSteps
         };
       }
 
@@ -103,7 +103,7 @@ export class WorkflowExecutionOrchestrator {
           status: "failed",
           requestId: request.requestId,
           reason: "step-" + execution.receipt.outcome,
-          completedReceipts
+          completedSteps
         };
       }
     }
