@@ -38,13 +38,16 @@ const DEFAULT_MAX_TOTAL_BYTES = 100 * 1024 * 1024;
 const NO_FOLLOW = constants.O_NOFOLLOW ?? 0;
 const SENSITIVE_SEGMENTS = new Set([
   ".env", ".env.local", ".env.development", ".env.production", ".env.test",
-  ".npmrc", ".pypirc", ".netrc", ".git-credentials", "id_rsa", "id_ed25519",
+  ".npmrc", ".pypirc", ".netrc", ".git-credentials", ".gitconfig", ".yarnrc", ".yarnrc.yml",
+  ".bundle", ".composer", ".dockerconfigjson", "id_rsa", "id_ed25519",
   "credentials", "secrets", "secret", ".ssh", ".aws", ".azure", ".gcloud",
   ".kube", ".docker", ".terraform", "terraform.tfstate", "terraform.tfstate.backup",
   ".git", ".svn", ".hg", "node_modules", ".venv", "venv", "vendor", "dist", "build", "out",
   ".npm", ".cache", ".cargo", ".gradle", ".m2"
 ]);
-const SENSITIVE_EXTENSIONS = new Set([".pem", ".key", ".p12", ".pfx", ".jks", ".keystore"]);
+const SENSITIVE_EXTENSIONS = new Set([
+  ".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".crt", ".cer", ".der", ".p7b", ".p7c", ".p8"
+]);
 
 export async function createWorkspaceSnapshot(
   workspaceRoot: string,
