@@ -149,6 +149,7 @@ test("rejects invalid event header and invalid injected clock", async () => {
 test("rejects missing or invalid installation and repository numeric identities", async () => {
   const { ingestGitHubWebhook } = await intakeModule;
   const store = makeStore();
+  let index = 0;
   for (const badPayload of [
     { ...payload(), installation: undefined },
     { ...payload(), installation: { id: 0 } },
@@ -156,7 +157,7 @@ test("rejects missing or invalid installation and repository numeric identities"
     { ...payload(), repository: { id: 456.5, full_name: "owner/repo" } }
   ]) {
     await assert.rejects(ingestGitHubWebhook({
-      ...request(badPayload), store, deliveryId: "identity-" + Math.random()
+      ...request(badPayload), store, deliveryId: "identity-" + (++index)
     }), /installation ID|repository ID/);
   }
   assert.equal(store.jobs.size, 0);
