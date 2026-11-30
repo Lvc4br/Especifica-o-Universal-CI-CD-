@@ -50,8 +50,17 @@ interface GraphStep {
   };
 }
 
-interface GraphJob { steps: GraphStep[]; }
+interface GraphJob { needs?: string[]; steps: GraphStep[]; }
 interface WorkflowGraph { jobs: Record<string, GraphJob>; }
+
+function slugStepId(jobId: string, stepId: string): string {
+  let value = (jobId + "-" + stepId).toLowerCase()
+    .replace(/[^a-z0-9-]/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+  if (!/^[a-z]/.test(value)) value = "step-" + value;
+  return value;
+}
 
 function addIssue(
   issues: TrustedExecutionRequestBuildIssue[],
@@ -160,8 +169,20 @@ export function buildTrustedExecutionRequests(
   const policy = input.policy as ExecutionPolicy;
   const projectFiles = new Set(input.projectFilePaths.map(path => path.replace(/\\/g, "/")));
 
+  const stepByGeneratedId = new Map<string, { jobId: string; step: GraphStep }>();
   for (const [jobId, job] of Object.entries(graph.jobs)) {
     for (const step of job.steps) {
+      stepByGeneratedId.set(slugStepId(jobId, step.id), { jobId, step });
+    }
+  }
+  const orderedSteps = (conversion.document?.steps ?? []) as Array<{ id: string }>;
+  for (const convertedStep of orderedSteps) {
+      const resolvedStep = stepByGeneratedId.get(convertedStep.id);
+      if (!resolvedStep) {
+        addIssue(issues, "EXECUTION_STEP_ORDER", "steps." + convertedStep.id, "Converted topological order could not be mapped back to the original workflow step.");
+        continue;
+      }
+      const { jobId, step } = resolvedStep;
       const path = "jobs." + jobId + ".steps." + step.id;
       if (step.run.env && Object.keys(step.run.env).length > 0) {
         addIssue(issues, "EXECUTION_ENV_VALUES_DENIED", path + ".run.env", "Environment values are not accepted in execution requests.");
@@ -269,7 +290,6 @@ export function buildTrustedExecutionRequests(
         continue;
       }
       requests.push(request);
-    }
   }
 
   if (issues.length > 0) {
