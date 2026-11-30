@@ -43,6 +43,8 @@ export class PostgresTerminalCheckRunReconciliationStore implements TerminalChec
                 check_run_reconcile_attempts
          FROM uci_cd_jobs
          WHERE state IN ('success', 'failure', 'cancelled')
+           AND installation_id IS NOT NULL
+           AND repository_id IS NOT NULL
            AND (check_run_published_at IS NULL OR check_run_published_at < updated_at)
            AND (check_run_reconcile_next_at IS NULL OR check_run_reconcile_next_at <= $2)
          ORDER BY check_run_reconcile_next_at ASC NULLS FIRST, updated_at ASC, id ASC
