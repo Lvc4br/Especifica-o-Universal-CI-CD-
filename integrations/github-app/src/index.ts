@@ -99,3 +99,11 @@ export type {
   GitHubAppWorkerRuntimeHealth,
   GitHubAppWorkerRuntimeState
 } from "./github-app-worker-runtime.js";
+
+export { createGitHubAppService } from "./github-app-service.js";
+export type {
+  GitHubAppService,
+  GitHubAppServiceOptions,
+  GitHubAppServiceHealth,
+  GitHubAppServiceState
+} from "./github-app-service.js";

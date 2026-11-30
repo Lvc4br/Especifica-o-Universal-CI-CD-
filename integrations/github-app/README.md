@@ -192,3 +192,8 @@ Worker safety note: the lease-aware worker resolves the PR head both before and 
 ### Worker polling lifecycle (explicit host start)
 
 `src/github-app-worker-runtime.ts` wraps the one-iteration `GitHubAppJobWorker` with an explicit polling lifecycle. The host must call `start()`; importing the module or starting the webhook service does not start workers. It supports idempotent start, graceful stop, configurable normal/idle/failure delays, and health counters without exposing raw exception messages. `stop()` stops future polling and waits for the active cycle to finish; it does not forcibly terminate a running sandbox. The isolated provider must enforce its own hard timeout and honor the worker's lease-abort signal. This runtime is a library component only and is not started by the current app composition root.
+
+
+### Combined webhook + worker service composition
+
+`src/github-app-service.ts` composes the PostgreSQL-backed webhook service with an explicitly constructed worker runtime. The factory returns the HTTP handler and health snapshot but does not bind a port or start the worker. The host must call `startWorker()` after its own readiness and policy checks. Shutdown stops worker polling and waits for the active job cycle before draining webhook requests and closing the pool. This is still a composition library: no live server, installation token, Check Run permission, or worker process is activated by importing or constructing the service.
