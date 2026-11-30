@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { createHash, randomUUID } from "node:crypto";
-import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep, join } from "node:path";
 import type { ExecutionPolicy } from "@universal-cicd/contracts";
 import { buildTrustedExecutionRequests } from "./executionRequestBuilder";
@@ -30,13 +30,16 @@ function readWorkspaceJson(filePath: string, workspaceRoot: string): string {
 
 function readPackagedCatalog(extensionPath: string): string {
   const extensionRoot = realpathSync(extensionPath);
-  const candidate = join(extensionRoot, "out", "node_modules", "@universal-cicd", "contracts", "adapter-catalog.json");
+  const staged = join(extensionRoot, "out", "node_modules", "@universal-cicd", "contracts", "adapter-catalog.json");
+  const development = join(extensionRoot, "..", "..", "Schemas", "adapter-catalog.json");
+  const candidate = existsSync(staged) ? staged : development;
+  const trustedRoot = existsSync(staged) ? extensionRoot : realpathSync(join(extensionRoot, "..", ".."));
   const linkInfo = lstatSync(candidate);
   if (linkInfo.isSymbolicLink() || !linkInfo.isFile() || linkInfo.size > MAX_JSON_BYTES) {
-    throw new Error("O Adapter Catalog empacotado está ausente, inválido ou excede 2 MB. Recompile e empacote a extensão.");
+    throw new Error("O Adapter Catalog está ausente, inválido ou excede 2 MB. Recompile e empacote a extensão.");
   }
   const resolved = realpathSync(candidate);
-  if (!isWithin(extensionRoot, resolved)) throw new Error("O Adapter Catalog empacotado resolve para fora da extensão.");
+  if (!isWithin(trustedRoot, resolved)) throw new Error("O Adapter Catalog resolve para fora da raiz confiável.");
   return readFileSync(resolved, "utf8");
 }
 
