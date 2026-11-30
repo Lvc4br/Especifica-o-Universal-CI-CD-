@@ -39,7 +39,7 @@ test("creates a deterministic-content snapshot from explicit paths only and veri
 test("rejects empty, duplicate, absolute, traversal, backslash and Windows drive paths", async () => {
   const root = fixture();
   try {
-    for (const paths of [[], ["package.json", "package.json"], ["Package.json", "package.json"], ["/etc/passwd"], ["../outside"], ["src\\index.js"], ["C:/secret"], ["CON.txt"], ["e\\u0301.txt"]]) {
+    for (const paths of [[], ["package.json", "package.json"], ["Package.json", "package.json"], ["/etc/passwd"], ["../outside"], ["src\\index.js"], ["C:/secret"], ["CON.txt"], ["é.txt"]]) {
       await assert.rejects(() => createWorkspaceSnapshot(root, paths));
     }
   } finally {
