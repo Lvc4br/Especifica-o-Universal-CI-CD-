@@ -16,6 +16,7 @@ type ApprovalStatus = "approved" | "denied" | "blocked" | "cancelled";
 
 interface HostContext {
   workspaceIdentityDigest: string;
+  workspaceSnapshotDigest: string;
   policyRevision: string;
   adapterId: string;
   adapterVersion: string;
@@ -77,6 +78,7 @@ function snapshotRequest(request: ExecutionRequest): ExecutionRequest {
 function matchesContext(request: ExecutionRequest, context: HostContext | undefined): boolean {
   return Boolean(context &&
     context.workspaceIdentityDigest === request.workspace.identityDigest &&
+    context.workspaceSnapshotDigest === request.workspace.snapshotDigest &&
     context.policyRevision === request.policyRevision &&
     context.adapterId === request.adapter.id &&
     context.adapterVersion === request.adapter.version &&
