@@ -28,6 +28,8 @@ test("creates a deterministic-content snapshot from explicit paths only and veri
     await snapshot.verify();
     await verifyWorkspaceSnapshot(snapshot.directory, snapshot.manifest);
     assert.equal(fs.statSync(snapshot.directory).mode & 0o777, 0o500);
+    assert.equal(fs.statSync(path.join(snapshot.directory, "src")).mode & 0o777, 0o500);
+    assert.equal(fs.statSync(path.join(snapshot.directory, "src", "index.js")).mode & 0o777, 0o400);
   } finally {
     if (snapshot) await snapshot.cleanup();
     fs.rmSync(root, { recursive: true, force: true });
