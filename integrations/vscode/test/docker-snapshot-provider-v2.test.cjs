@@ -54,7 +54,7 @@ function lease(directory, overrides={}) {
   };
 }
 
-test("V2 Docker adapter mounts only the snapshot and advertises filtered workspace access", async () => {
+test("V2 Docker adapter mounts only the snapshot and retains the heuristic secret-access gate", async () => {
   const {workspace,snapshotRoot}=fixture();
   const runner=fakeRunner();
   try {
