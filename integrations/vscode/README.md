@@ -140,7 +140,7 @@ Consulte [Pipeline Format Conversion v1](../../Docs/PIPELINE_FORMAT_CONVERSION_V
 
 The command **Universal CI/CD: Preparar e revisar solicitações de execução (sem executar)** lets the user select a Workflow Graph, validates it against the packaged Adapter Catalog, resolves the canonical workspace and creates one bounded request per step. Executable identifiers and arguments come only from exact catalog matches; arbitrary workflow commands are rejected. The command is preview/approval only: it does not start a process, runner or workflow.
 
-By default, no adapter is allowed. Configure `universalCicd.execution.allowedAdapterIds` in **User Settings** (not `.vscode/settings.json`). Example: `['python-lint', 'python-tests']`. The timeout, stdout and stderr limits are also configurable in User Settings.
+By default, no adapter is allowed. Configure `universalCicd.execution.allowedAdapterIds` in **User Settings** (not `.vscode/settings.json`). Example: `["python-lint", "python-tests"]`. The timeout, stdout and stderr limits are also configurable in User Settings.
 
 Only use reviewed IDs from the Adapter Catalog. The policy remains default-deny; network, secrets, workspace writes and environment values stay blocked. The allowlist is read from machine-scoped user settings, so repository settings cannot grant themselves execution permission.
 
