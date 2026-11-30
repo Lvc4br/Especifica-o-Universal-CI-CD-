@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "kind": "universal-adapter-catalog",
-  "description": "Versioned allowlisted adapter metadata for UPS Adapter Pipeline 1.0. This catalog is not a sandbox and does not authorize execution.",
+  "description": "Versioned allowlisted adapter metadata for UPS Adapter Pipeline 1.0. Adapter actions describe execution intent; the catalog is not a sandbox, does not grant permission, and never replaces host policy or explicit approval.",
   "adapters": [
     {
       "id": "python-lint",
@@ -11,6 +11,10 @@
       "arguments": [
         "check",
         "."
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -18,7 +22,11 @@
       "ecosystem": "python",
       "category": "test",
       "tool": "pytest",
-      "arguments": []
+      "arguments": [],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
+      ]
     },
     {
       "id": "python-build",
@@ -28,6 +36,10 @@
       "arguments": [
         "-m",
         "build"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -38,6 +50,10 @@
       "arguments": [
         "run",
         "lint"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -47,6 +63,10 @@
       "tool": "npm",
       "arguments": [
         "test"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -57,6 +77,10 @@
       "arguments": [
         "run",
         "build"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -70,6 +94,10 @@
         "--exit-code",
         "1",
         "."
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -85,6 +113,10 @@
         "1",
         "--no-progress",
         "."
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -98,6 +130,10 @@
         "auto",
         "--error",
         "."
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -109,6 +145,10 @@
         "scan",
         "--recursive",
         "."
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -119,6 +159,10 @@
       "arguments": [
         "run-script",
         "lint"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -129,6 +173,10 @@
       "arguments": [
         "run-script",
         "test"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -139,6 +187,10 @@
       "arguments": [
         "validate",
         "--no-check-publish"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -149,6 +201,10 @@
       "arguments": [
         "exec",
         "rubocop"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -159,6 +215,10 @@
       "arguments": [
         "exec",
         "rspec"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -168,6 +228,10 @@
       "tool": "bundle",
       "arguments": [
         "check"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -177,6 +241,10 @@
       "tool": "luacheck",
       "arguments": [
         "."
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -184,7 +252,11 @@
       "ecosystem": "lua",
       "category": "test",
       "tool": "busted",
-      "arguments": []
+      "arguments": [],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
+      ]
     },
     {
       "id": "html-lint",
@@ -193,6 +265,10 @@
       "tool": "htmlhint",
       "arguments": [
         "."
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -202,6 +278,10 @@
       "tool": "stylelint",
       "arguments": [
         "**/*.{css,scss,sass}"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -212,6 +292,10 @@
       "arguments": [
         "lint",
         "."
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -224,6 +308,10 @@
         ".",
         "-B",
         "build"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -235,6 +323,10 @@
         "--build",
         "build",
         "--parallel"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -246,6 +338,10 @@
         "--test-dir",
         "build",
         "--output-on-failure"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -255,6 +351,10 @@
       "tool": "gradle",
       "arguments": [
         "check"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -264,6 +364,10 @@
       "tool": "gradle",
       "arguments": [
         "test"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -273,6 +377,10 @@
       "tool": "gradle",
       "arguments": [
         "build"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -283,6 +391,10 @@
       "arguments": [
         "package",
         "diagnose"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -292,6 +404,10 @@
       "tool": "swift",
       "arguments": [
         "test"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -301,6 +417,10 @@
       "tool": "swift",
       "arguments": [
         "build"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -310,6 +430,10 @@
       "tool": "dart",
       "arguments": [
         "analyze"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -319,6 +443,10 @@
       "tool": "dart",
       "arguments": [
         "test"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -330,6 +458,10 @@
         "compile",
         "exe",
         "bin/main.dart"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -340,6 +472,10 @@
       "arguments": [
         "vet",
         "./..."
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -350,6 +486,10 @@
       "arguments": [
         "test",
         "./..."
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -360,6 +500,10 @@
       "arguments": [
         "build",
         "./..."
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -372,6 +516,10 @@
         "--all",
         "--",
         "--check"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -382,6 +530,10 @@
       "arguments": [
         "test",
         "--workspace"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -392,6 +544,10 @@
       "arguments": [
         "build",
         "--workspace"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -402,6 +558,10 @@
       "arguments": [
         "format",
         "--verify-no-changes"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -411,6 +571,10 @@
       "tool": "dotnet",
       "arguments": [
         "test"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -420,6 +584,10 @@
       "tool": "dotnet",
       "arguments": [
         "build"
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -445,6 +613,10 @@
             "check"
           ]
         }
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -470,6 +642,10 @@
             "test"
           ]
         }
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     },
     {
@@ -495,6 +671,10 @@
             "build"
           ]
         }
+      ],
+      "version": "1.0.0",
+      "actions": [
+        "tool-execution"
       ]
     }
   ]
