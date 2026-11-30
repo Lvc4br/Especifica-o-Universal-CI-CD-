@@ -109,8 +109,8 @@ function validateInput(input: ExecutionAuditEventInput): void {
     throw new TypeError("Audit grant ID is invalid");
   }
   if (input.outcome !== undefined &&
-      (typeof input.outcome !== "string" || input.outcome.length > 128 ||
-       /[\u0000-\u001f\u007f]/.test(input.outcome))) {
+      (typeof input.outcome !== "string" || !OUTCOMES.has(input.outcome))) {
+    throw new TypeError("Audit outcome is invalid");
     throw new TypeError("Audit outcome is invalid");
   }
 }
