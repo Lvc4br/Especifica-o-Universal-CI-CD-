@@ -27,7 +27,8 @@ test("HTTP webhook host verifies signatures and atomically enqueues PostgreSQL d
   const headSha = "d".repeat(40);
   const body = JSON.stringify({
     action: "opened",
-    repository: { full_name: repository },
+    installation: { id: 123 },
+    repository: { id: 456, full_name: repository },
     pull_request: { number: 17, head: { sha: headSha } }
   });
   t.after(async () => {
@@ -58,9 +59,10 @@ test("HTTP webhook host verifies signatures and atomically enqueues PostgreSQL d
   });
 
 
-  await pool.query(fs.readFileSync(
-    path.join(__dirname, "../migrations/001_orchestration.sql"), "utf8"
-  ));
+  await pool.query(fs.readFileSync(path.join(__dirname, "../migrations/001_orchestration.sql"), "utf8"));
+  await pool.query(fs.readFileSync(path.join(__dirname, "../migrations/002_job_leases.sql"), "utf8"));
+  await pool.query(fs.readFileSync(path.join(__dirname, "../migrations/003_check_run_reconciliation.sql"), "utf8"));
+  await pool.query(fs.readFileSync(path.join(__dirname, "../migrations/004_installation_scoped_jobs.sql"), "utf8"));
   schemaReady = true;
   const address = await host.listen({ port: 0, host: "127.0.0.1" });
   const url = `http://127.0.0.1:${address.port}/webhooks/github`;
@@ -85,11 +87,13 @@ test("HTTP webhook host verifies signatures and atomically enqueues PostgreSQL d
       "SELECT delivery_id FROM uci_cd_deliveries WHERE delivery_id = $1", [deliveryId]
     );
     const jobs = await pool.query(
-      "SELECT id FROM uci_cd_jobs WHERE repository = $1 AND pull_request_number = 17 AND head_sha = $2",
+      "SELECT id, installation_id, repository_id FROM uci_cd_jobs WHERE repository = $1 AND pull_request_number = 17 AND head_sha = $2",
       [repository, headSha]
     );
     assert.equal(deliveries.rowCount, 1);
     assert.equal(jobs.rowCount, 1);
+    assert.equal(Number(jobs.rows[0].installation_id), 123);
+    assert.equal(Number(jobs.rows[0].repository_id), 456);
   });
 
   await t.test("same delivery replay is acknowledged as duplicate", async () => {
