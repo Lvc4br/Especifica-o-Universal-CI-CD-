@@ -48,12 +48,6 @@ test("HTTP webhook host verifies signatures and atomically enqueues PostgreSQL d
     workerRuntime
   });
 
-  t.after(async () => {
-    await pool.query("DELETE FROM uci_cd_jobs WHERE repository = $1", [repository]);
-    await pool.query("DELETE FROM uci_cd_deliveries WHERE delivery_id = $1", [deliveryId]);
-    await host?.close();
-    await pool.end();
-  });
 
   await pool.query(fs.readFileSync(
     path.join(__dirname, "../migrations/001_orchestration.sql"), "utf8"
