@@ -67,3 +67,102 @@ test("rejects malformed roots for all protocol documents",()=>{
   assert.equal(auth.validateApprovalGrant("grant").valid,false);
   assert.equal(auth.validateExecutionReceipt(undefined).valid,false);
 });
+
+
+const authorizationContext = {
+  requestDigest: digest,
+  currentWorkspaceIdentityDigest: digest,
+  currentSourceDigest: digest,
+  currentCatalogDigest: digest,
+  currentPolicyRevision: "local-v1",
+  now: "2026-11-29T18:00:30Z"
+};
+
+test("authorizes only an exact current request with a valid single-use trusted-host grant", () => {
+  const result = auth.evaluateExecutionAuthorization(request, policy, grant, authorizationContext);
+  assert.equal(result.authorized, true);
+  assert.deepEqual(result.issues, []);
+});
+
+test("denies stale workspace, source, catalog and policy revisions", () => {
+  for (const context of [
+    { ...authorizationContext, currentWorkspaceIdentityDigest: "b".repeat(64) },
+    { ...authorizationContext, currentSourceDigest: "b".repeat(64) },
+    { ...authorizationContext, currentCatalogDigest: "b".repeat(64) },
+    { ...authorizationContext, currentPolicyRevision: "new-policy" }
+  ]) {
+    const result = auth.evaluateExecutionAuthorization(request, policy, grant, context);
+    assert.equal(result.authorized, false);
+    assert.ok(result.issues.length > 0);
+  }
+});
+
+test("denies grants bound to another request, adapter, action or policy", () => {
+  const changedDigest = { ...grant, requestDigest: "b".repeat(64) };
+  assert.equal(auth.evaluateExecutionAuthorization(request, policy, changedDigest, authorizationContext).authorized, false);
+  assert.equal(auth.evaluateExecutionAuthorization(request, policy, { ...grant, adapterId: "other-adapter" }, authorizationContext).authorized, false);
+  assert.equal(auth.evaluateExecutionAuthorization(request, policy, { ...grant, action: ["read-only"] }, authorizationContext).authorized, false);
+  assert.equal(auth.evaluateExecutionAuthorization(request, policy, { ...grant, policyRevision: "other-policy" }, authorizationContext).authorized, false);
+});
+
+test("denies expired, future and overlong approval grants", () => {
+  const expired = { ...grant, expiresAt: "2026-11-29T18:00:20Z" };
+  const future = { ...grant, approvedAt: "2026-11-29T18:01:00Z", expiresAt: "2026-11-29T18:02:00Z" };
+  const overlong = { ...grant, expiresAt: "2026-11-29T19:00:00Z" };
+  for (const candidate of [expired, future, overlong]) {
+    assert.equal(auth.evaluateExecutionAuthorization(request, policy, candidate, authorizationContext).authorized, false);
+  }
+});
+
+test("denies requests exceeding policy limits or requesting disallowed environment keys", () => {
+  const tooLong = { ...request, limits: { ...request.limits, timeoutMs: 60_001 } };
+  assert.equal(auth.evaluateExecutionAuthorization(tooLong, policy, grant, authorizationContext).authorized, false);
+  const envRequest = { ...request, invocation: { ...request.invocation, environmentKeys: ["TOKEN"] } };
+  assert.equal(auth.evaluateExecutionAuthorization(envRequest, policy, grant, authorizationContext).authorized, false);
+});
+
+test("denies non-tool actions even when the request and grant are structurally valid", () => {
+  const networkRequest = { ...request, action: ["network-access"] };
+  const networkGrant = { ...grant, action: ["network-access"] };
+  const result = auth.evaluateExecutionAuthorization(networkRequest, policy, networkGrant, authorizationContext);
+  assert.equal(result.authorized, false);
+  assert.ok(result.issues.some(issue => issue.code === "AUTH_ACTION_DENIED"));
+});
+
+test("fails closed when trusted current-state context is missing or malformed", () => {
+  assert.equal(auth.evaluateExecutionAuthorization(request, policy, grant, undefined).authorized, false);
+  assert.equal(auth.evaluateExecutionAuthorization(request, policy, grant, {
+    ...authorizationContext, currentSourceDigest: "not-a-digest"
+  }).authorized, false);
+});
+
+test("denies requests older than 24 hours and grants approved before request creation", () => {
+  const staleRequest = { ...request, createdAt: "2026-11-28T17:59:00Z" };
+  assert.equal(auth.evaluateExecutionAuthorization(staleRequest, policy, grant, authorizationContext).authorized, false);
+  const earlyGrant = { ...grant, approvedAt: "2026-11-29T17:59:00Z", expiresAt: "2026-11-29T18:01:00Z" };
+  assert.equal(auth.evaluateExecutionAuthorization(request, policy, earlyGrant, authorizationContext).authorized, false);
+});
+
+test("denies adapters not present in the active policy allowlist", () => {
+  const result = auth.evaluateExecutionAuthorization(request, { ...policy, allowedAdapterIds: [] }, grant, authorizationContext);
+  assert.equal(result.authorized, false);
+  assert.ok(result.issues.some(issue => issue.code === "AUTH_ADAPTER_DENIED"));
+});
+
+test("canonicalizes validated execution requests independent of object key insertion order", () => {
+  const { canonicalizeExecutionRequest } = require("../dist/execution-authorization.js");
+  const reordered = {
+    policyRevision: request.policyRevision,
+    limits: request.limits,
+    action: request.action,
+    invocation: request.invocation,
+    adapter: request.adapter,
+    source: request.source,
+    workspace: request.workspace,
+    createdAt: request.createdAt,
+    requestId: request.requestId,
+    protocolVersion: request.protocolVersion
+  };
+  assert.equal(canonicalizeExecutionRequest(request), canonicalizeExecutionRequest(reordered));
+  assert.throws(() => canonicalizeExecutionRequest({ ...request, requestId: "bad id" }), /invalid execution request/);
+});
