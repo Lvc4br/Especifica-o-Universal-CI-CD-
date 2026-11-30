@@ -84,6 +84,18 @@ export class CheckRunPublisher {
   ) {}
 
   async publish(input: PublishCheckRunInput): Promise<RemoteCheckRun> {
+    const expectedJobId = [
+      input.installationId,
+      input.repositoryId,
+      input.job.repository.toLowerCase(),
+      input.job.pullRequestNumber,
+      input.job.headSha.toLowerCase()
+    ].join(":");
+    if (input.job.installationId !== input.installationId ||
+        input.job.repositoryId !== input.repositoryId ||
+        input.job.id !== expectedJobId) {
+      throw new TypeError("Check Run publication scope does not match the persisted job identity");
+    }
     const { job } = input;
     const lifecycle = buildCheckRunLifecyclePayload({
       job,
