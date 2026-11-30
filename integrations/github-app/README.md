@@ -142,3 +142,8 @@ This is persistence and coordination only. It does not start workers, execute pu
 ### Raw-body webhook signature verification (pure helper, not wired)
 
 `src/github-webhook-signature.ts` verifies `X-Hub-Signature-256` with HMAC-SHA256 and a constant-time digest comparison. It requires the original request bytes, a configured secret, and a bounded `X-GitHub-Delivery` identifier; it returns the delivery ID and SHA-256 body digest for the durable idempotency layer. The caller must capture the raw body before JSON parsing and load the secret from a deployment secret manager. This helper is not connected to the Probot listener or any public endpoint. It does not persist deliveries, implement replay policy, enqueue jobs, or execute repository code.
+
+
+### Verified webhook intake (framework-neutral, not exposed)
+
+`src/github-webhook-intake.ts` composes raw-body signature verification with the existing atomic orchestration store. It accepts only `pull_request.opened` and `pull_request.synchronize`, validates repository, PR number and full head SHA, enforces a configurable raw-body size limit, and returns accepted/duplicate/stale or ignored dispositions. Delivery ID and body digest are persisted by the injected store in the same transaction that inserts the job. This is a pure intake service: it is not registered as an HTTP endpoint or connected to Probot, does not mint installation tokens, publish Check Runs, or execute repository code. The host must preserve raw request bytes and enforce network-level request limits and secret management.
