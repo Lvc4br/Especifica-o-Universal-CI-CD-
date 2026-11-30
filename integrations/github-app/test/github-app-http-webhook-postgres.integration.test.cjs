@@ -1,0 +1,110 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { randomUUID, createHmac } = require("node:crypto");
+const { Pool } = require("pg");
+const { createGitHubAppHttpHost } = require("../dist/github-app-http-host.js");
+const { GitHubAppWorkerRuntime } = require("../dist/github-app-worker-runtime.js");
+
+const databaseUrl = process.env.DATABASE_URL;
+const secret = "integration-webhook-secret";
+
+function signature(body) {
+  return "sha256=" + createHmac("sha256", secret).update(body).digest("hex");
+}
+
+test("HTTP webhook host verifies signatures and atomically enqueues PostgreSQL deliveries", {
+  skip: !databaseUrl && "DATABASE_URL is not configured"
+}, async (t) => {
+  const pool = new Pool({ connectionString: databaseUrl, max: 6 });
+  const suffix = randomUUID();
+  const repository = "http-integration/" + suffix;
+  const deliveryId = randomUUID();
+  const headSha = "d".repeat(40);
+  const body = JSON.stringify({
+    action: "opened",
+    repository: { full_name: repository },
+    pull_request: { number: 17, head: { sha: headSha } }
+  });
+  const workerRuntime = new GitHubAppWorkerRuntime({
+    worker: { async processNext() { return { status: "idle" }; } },
+    idlePollIntervalMs: 100
+  });
+  const host = await createGitHubAppHttpHost({
+    webhook: {
+      pool,
+      async getWebhookSecret() { return secret; },
+      closePool: async () => pool.end()
+    },
+    workerRuntime
+  });
+
+  await pool.query(fs.readFileSync(
+    path.join(__dirname, "../migrations/001_orchestration.sql"), "utf8"
+  ));
+  const address = await host.listen({ port: 0, host: "127.0.0.1" });
+  const url = `http://127.0.0.1:${address.port}/webhooks/github`;
+
+  t.after(async () => {
+    await pool.query("DELETE FROM uci_cd_jobs WHERE repository = $1", [repository]);
+    await pool.query("DELETE FROM uci_cd_deliveries WHERE delivery_id = $1", [deliveryId]);
+    await host.close();
+  });
+
+  const send = async (id, bodyValue, signatureValue = signature(bodyValue)) => fetch(url, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-hub-signature-256": signatureValue,
+      "x-github-delivery": id,
+      "x-github-event": "pull_request"
+    },
+    body: bodyValue
+  });
+
+  await t.test("accepts a valid signed pull_request event and persists one delivery/job", async () => {
+    const response = await send(deliveryId, body);
+    assert.equal(response.status, 202);
+    assert.deepEqual(await response.json(), { ok: true, disposition: "accepted" });
+    const deliveries = await pool.query(
+      "SELECT delivery_id FROM uci_cd_deliveries WHERE delivery_id = $1", [deliveryId]
+    );
+    const jobs = await pool.query(
+      "SELECT id FROM uci_cd_jobs WHERE repository = $1 AND pull_request_number = 17 AND head_sha = $2",
+      [repository, headSha]
+    );
+    assert.equal(deliveries.rowCount, 1);
+    assert.equal(jobs.rowCount, 1);
+  });
+
+  await t.test("same delivery replay is acknowledged as duplicate", async () => {
+    const response = await send(deliveryId, body);
+    assert.equal(response.status, 202);
+    assert.deepEqual(await response.json(), { ok: true, disposition: "duplicate" });
+  });
+
+  await t.test("new delivery for the same PR head is recorded without a second job", async () => {
+    const secondDelivery = randomUUID();
+    const response = await send(secondDelivery, body);
+    assert.equal(response.status, 202);
+    assert.deepEqual(await response.json(), { ok: true, disposition: "stale" });
+    const jobs = await pool.query(
+      "SELECT id FROM uci_cd_jobs WHERE repository = $1 AND pull_request_number = 17 AND head_sha = $2",
+      [repository, headSha]
+    );
+    assert.equal(jobs.rowCount, 1);
+    await pool.query("DELETE FROM uci_cd_deliveries WHERE delivery_id = $1", [secondDelivery]);
+  });
+
+  await t.test("rejects a bad signature without persisting delivery or job", async () => {
+    const invalidDelivery = randomUUID();
+    const response = await send(invalidDelivery, body, "sha256=" + "0".repeat(64));
+    assert.equal(response.status, 401);
+    assert.deepEqual(await response.json(), { ok: false, errorCode: "invalid_signature" });
+    const deliveries = await pool.query(
+      "SELECT delivery_id FROM uci_cd_deliveries WHERE delivery_id = $1", [invalidDelivery]
+    );
+    assert.equal(deliveries.rowCount, 0);
+  });
+});
