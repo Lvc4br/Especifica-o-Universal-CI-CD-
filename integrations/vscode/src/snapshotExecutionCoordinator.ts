@@ -9,7 +9,7 @@ import {
 import type { SnapshotExecutionApprovalBroker } from "./snapshotExecutionApproval";
 import type { SnapshotExecutionLease, WorkspaceSnapshotRegistry } from "./workspaceSnapshotRegistry";
 import type { IsolatedExecutionProviderCapabilities } from "./executionCoordinator";
-import { createExecutionRequestV2Digest } from "./executionAuthorization";
+import { canonicalizeExecutionValue, createExecutionRequestV2Digest } from "./executionAuthorization";
 
 export interface SnapshotBoundExecutionProvider {
   capabilities: IsolatedExecutionProviderCapabilities;
@@ -30,6 +30,8 @@ export type SnapshotCoordinatorResult =
  * snapshot-aware provider. It is not wired into the production V1 command.
  */
 export class SnapshotExecutionCoordinator {
+  private readonly capabilities: IsolatedExecutionProviderCapabilities;
+
   constructor(
     private readonly approvalBroker: SnapshotExecutionApprovalBroker,
     private readonly registry: WorkspaceSnapshotRegistry,
@@ -39,6 +41,7 @@ export class SnapshotExecutionCoordinator {
         !provider.capabilities || typeof provider.capabilities !== "object") {
       throw new TypeError("A snapshot-bound execution provider is required");
     }
+    this.capabilities = Object.freeze({ ...provider.capabilities });
   }
 
   async executeApproved(
@@ -46,37 +49,45 @@ export class SnapshotExecutionCoordinator {
     policy: ExecutionPolicy,
     grantId: string
   ): Promise<SnapshotCoordinatorResult> {
-    const requestValidation = validateExecutionRequestV2(request);
-    const policyValidation = validateExecutionPolicy(policy);
+    let approvedRequest: ExecutionRequestV2;
+    let approvedPolicy: ExecutionPolicy;
+    try {
+      approvedRequest = deepFreeze(JSON.parse(canonicalizeExecutionValue(request)) as ExecutionRequestV2);
+      approvedPolicy = deepFreeze(JSON.parse(canonicalizeExecutionValue(policy)) as ExecutionPolicy);
+    } catch {
+      return { status: "blocked", reason: "invalid-v2-request-or-policy" };
+    }
+    const requestValidation = validateExecutionRequestV2(approvedRequest);
+    const policyValidation = validateExecutionPolicy(approvedPolicy);
     if (!requestValidation.valid || !policyValidation.valid) {
       return { status: "blocked", reason: "invalid-v2-request-or-policy" };
     }
-    if (request.policyRevision !== policy.revision ||
-        !policy.allowedAdapterIds.includes(request.adapter.id) ||
-        request.action.some(action => !policy.allowedActions.includes(action))) {
+    if (approvedRequest.policyRevision !== approvedPolicy.revision ||
+        !approvedPolicy.allowedAdapterIds.includes(approvedRequest.adapter.id) ||
+        approvedRequest.action.some(action => !approvedPolicy.allowedActions.includes(action))) {
       return { status: "blocked", reason: "policy-denied" };
     }
     const capabilityIssue = validateSnapshotProviderCapabilities(
-      this.provider.capabilities,
-      request.limits.maxProcesses
+      this.capabilities,
+      approvedRequest.limits.maxProcesses
     );
     if (capabilityIssue) return { status: "blocked", reason: capabilityIssue };
 
-    const consumption = this.approvalBroker.consumeGrant(grantId, request, policy);
+    const consumption = this.approvalBroker.consumeGrant(grantId, approvedRequest, approvedPolicy);
     if (!consumption.authorized) return { status: "blocked", reason: "approval-" + consumption.reason };
 
-    const requestDigest = createExecutionRequestV2Digest(request);
+    const requestDigest = createExecutionRequestV2Digest(approvedRequest);
     let lease: SnapshotExecutionLease;
     try {
       lease = await this.registry.acquire(
-        request.snapshot.snapshotId,
+        approvedRequest.snapshot.snapshotId,
         requestDigest,
         grantId,
         {
-          workspaceIdentityDigest: request.workspace.identityDigest,
-          adapterId: request.adapter.id,
-          adapterVersion: request.adapter.version,
-          catalogDigest: request.adapter.catalogDigest
+          workspaceIdentityDigest: approvedRequest.workspace.identityDigest,
+          adapterId: approvedRequest.adapter.id,
+          adapterVersion: approvedRequest.adapter.version,
+          catalogDigest: approvedRequest.adapter.catalogDigest
         }
       );
     } catch {
@@ -86,9 +97,9 @@ export class SnapshotExecutionCoordinator {
     try {
       // Re-check integrity immediately before handing the lease to the provider.
       await lease.verify();
-      const receipt = await this.provider.execute({ request, grantId, snapshot: lease });
+      const receipt = await this.provider.execute({ request: approvedRequest, grantId, snapshot: lease });
       await lease.verify();
-      validateSnapshotReceipt(receipt, request, policy, grantId, requestDigest);
+      validateSnapshotReceipt(receipt, approvedRequest, approvedPolicy, grantId, requestDigest);
       await lease.finish();
       return { status: "completed", receipt };
     } catch (error) {
@@ -96,6 +107,15 @@ export class SnapshotExecutionCoordinator {
       throw error;
     }
   }
+}
+
+
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const child of Object.values(value as unknown as Record<string, unknown>)) deepFreeze(child);
+  }
+  return value;
 }
 
 function validateSnapshotProviderCapabilities(
