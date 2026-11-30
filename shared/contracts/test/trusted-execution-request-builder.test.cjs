@@ -171,3 +171,33 @@ test("rejects missing workspace identity, invalid source digests and invalid tim
     createdAt: "not-a-date"
   })).valid, false);
 });
+
+test("orders execution requests by validated topological workflow order", () => {
+  const graphWithReverseInsertion = {
+    version: "1",
+    name: "Ordered",
+    jobs: {
+      deploy: {
+        needs: ["build"],
+        steps: [{ id: "publish", run: { executable: "node", args: ["--deploy"] } }]
+      },
+      build: {
+        steps: [{ id: "compile", run: { executable: "node", args: ["--version"] } }]
+      }
+    }
+  };
+  const catalogWithDeploy = {
+    ...catalog,
+    adapters: [
+      ...catalog.adapters,
+      { id: "node-deploy", version: "1.0.0", actions: ["tool-execution"], ecosystem: "node", category: "delivery", tool: "node", arguments: ["--deploy"] }
+    ]
+  };
+  const result = builder.buildTrustedExecutionRequests(input({
+    workflowGraph: graphWithReverseInsertion,
+    adapterCatalog: catalogWithDeploy,
+    policy: { ...policy, allowedAdapterIds: ["node-version", "node-test", "node-deploy"] }
+  }));
+  assert.equal(result.valid, true, JSON.stringify(result.issues));
+  assert.deepEqual(result.requests.map(item => item.source.jobId), ["build", "deploy"]);
+});
