@@ -12,6 +12,8 @@ export interface TerminalCheckRunReconcilerOptions {
   publisherFactory: TerminalCheckRunPublisherFactory;
   workerId: string;
   batchSize?: number;
+  retryBaseMs?: number;
+  retryMaxMs?: number;
   now?: () => Date;
 }
 
@@ -31,12 +33,15 @@ export interface TerminalCheckRunReconciliationResult {
  */
 export class TerminalCheckRunReconciler {
   private readonly batchSize: number;
+  private readonly retryBaseMs: number;
+  private readonly retryMaxMs: number;
   private readonly now: () => Date;
 
   constructor(private readonly options: TerminalCheckRunReconcilerOptions) {
     if (!options || !options.store ||
         typeof options.store.listPendingTerminalJobs !== "function" ||
-        typeof options.store.markTerminalCheckRunPublished !== "function") {
+        typeof options.store.markTerminalCheckRunPublished !== "function" ||
+        typeof options.store.recordTerminalCheckRunFailure !== "function") {
       throw new TypeError("Terminal reconciliation store is required");
     }
     if (!options.repositoryContextResolver ||
@@ -53,11 +58,21 @@ export class TerminalCheckRunReconciler {
     if (!Number.isSafeInteger(this.batchSize) || this.batchSize < 1 || this.batchSize > 500) {
       throw new TypeError("batchSize must be between 1 and 500");
     }
+    this.retryBaseMs = options.retryBaseMs ?? 5_000;
+    this.retryMaxMs = options.retryMaxMs ?? 900_000;
+    if (!Number.isSafeInteger(this.retryBaseMs) || this.retryBaseMs < 100 ||
+        !Number.isSafeInteger(this.retryMaxMs) || this.retryMaxMs < this.retryBaseMs || this.retryMaxMs > 86_400_000) {
+      throw new TypeError("retry delay configuration is invalid");
+    }
     this.now = options.now ?? (() => new Date());
   }
 
   async reconcileBatch(): Promise<TerminalCheckRunReconciliationResult> {
-    const jobs = await this.options.store.listPendingTerminalJobs(this.batchSize);
+    const batchAt = this.now();
+    if (!(batchAt instanceof Date) || !Number.isFinite(batchAt.getTime())) {
+      throw new TypeError("Reconciliation clock returned an invalid date");
+    }
+    const jobs = await this.options.store.listPendingTerminalJobs(this.batchSize, batchAt.toISOString());
     const result: TerminalCheckRunReconciliationResult = {
       attempted: jobs.length,
       published: 0,
@@ -72,6 +87,21 @@ export class TerminalCheckRunReconciler {
       } catch {
         result.failed += 1;
         result.failedJobIds.push(job.id);
+        try {
+          const failedAt = this.now();
+          if (failedAt instanceof Date && Number.isFinite(failedAt.getTime())) {
+            const exponent = Math.min(job.reconciliationAttempts, 20);
+            const delay = Math.min(this.retryBaseMs * (2 ** exponent), this.retryMaxMs);
+            await this.options.store.recordTerminalCheckRunFailure({
+              jobId: job.id,
+              failedAt: failedAt.toISOString(),
+              nextRetryAt: new Date(failedAt.getTime() + delay).toISOString(),
+              errorCode: "terminal_check_run_reconcile_failed"
+            });
+          }
+        } catch {
+          // The next scheduled pass will still see the pending terminal row.
+        }
       }
     }
     return result;
