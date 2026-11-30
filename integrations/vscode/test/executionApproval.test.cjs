@@ -21,6 +21,7 @@ const policy = {
 };
 const currentState = {
   currentWorkspaceIdentityDigest: digest,
+  currentWorkspaceSnapshotDigest: digest,
   currentSourceDigest: digest,
   currentCatalogDigest: digest,
   currentPolicyRevision: "local-v1",
@@ -30,7 +31,7 @@ const request = () => ({
   protocolVersion: "1",
   requestId: "req-approval-1",
   createdAt: "2026-11-29T20:00:00.000Z",
-  workspace: { canonicalUri: "file:///workspace", identityDigest: digest },
+  workspace: { canonicalUri: "file:///workspace", identityDigest: digest, snapshotDigest: digest },
   source: {
     format: "universal-workflow-graph",
     version: "1",
