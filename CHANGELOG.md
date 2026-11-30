@@ -3,6 +3,11 @@
 ## Unreleased
 
 ### Security
+- Catálogo de adapters 1.1: declaração explícita de entradas, glob restrito determinístico, exclusões globais, limites de varredura/arquivos/bytes e materialização host-side somente dos arquivos selecionados.
+- Registro host-side de snapshots: ciclo prepared/approved/executing/consumed/cleaned/failed, expiração, vínculo ao request/grant, leases de uso único, proteção contra replay e retenção de falhas de limpeza para nova tentativa.
+- Contratos de autorização V2 separados dos contratos V1: ExecutionRequest e ApprovalGrant passam a ter schemas próprios com snapshot ID e manifest digest; o digest V2 cobre a referência inteira. Os serviços V1 permanecem inalterados.
+- Todos os itens acima ainda são protótipos host-side e contratos; não estão conectados ao provider Docker nem ao fluxo de aprovação. A execução permanece bloqueada até integração, testes adversariais multiplataforma e validação com Docker real.
+
 - Protótipo de materialização de snapshot com manifesto explícito de arquivos, exclusão de caminhos sensíveis/VCS/cache, detecção heurística de credenciais, rejeição de symlinks/hard links e caminhos ambíguos, limites de tamanho, SHA-256 e verificação da árvore completa.
 - Suíte dedicada com 12 cenários e execução multiplataforma Ubuntu/Windows adicionada ao CI da extensão.
 - O snapshot ainda não está conectado ao provider nem vinculado ao digest de aprovação; o provider continua bloqueado com `workspace-files-readable`. O protótipo não é uma fronteira de segurança e não habilita execução.
