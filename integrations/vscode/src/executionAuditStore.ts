@@ -30,6 +30,7 @@ export interface ExecutionAuditEventInput {
   occurredAt: string;
   requestDigest: string;
   workspaceIdentityDigest: string;
+  workspaceSnapshotDigest: string;
   sourceDigest: string;
   catalogDigest: string;
   policyRevision: string;
@@ -53,7 +54,7 @@ const EVENT_TYPES = new Set<ExecutionAuditEventType>([
 ]);
 const OUTCOMES = new Set(["approved", "declined-or-cancelled", "authorized", "denied", "started", "completed", "failed", "cancelled", "timeout", "stale"]);
 const INPUT_KEYS = new Set([
-  "type", "occurredAt", "requestDigest", "workspaceIdentityDigest",
+  "type", "occurredAt", "requestDigest", "workspaceIdentityDigest", "workspaceSnapshotDigest",
   "sourceDigest", "catalogDigest", "policyRevision", "adapterId",
   "grantId", "outcome"
 ]);
@@ -91,6 +92,7 @@ function validateInput(input: ExecutionAuditEventInput): void {
   for (const [key, value] of [
     ["requestDigest", input.requestDigest],
     ["workspaceIdentityDigest", input.workspaceIdentityDigest],
+    ["workspaceSnapshotDigest", input.workspaceSnapshotDigest],
     ["sourceDigest", input.sourceDigest],
     ["catalogDigest", input.catalogDigest]
   ] as const) {
@@ -223,6 +225,7 @@ export class ExecutionAuditStore {
         occurredAt: record.occurredAt,
         requestDigest: record.requestDigest,
         workspaceIdentityDigest: record.workspaceIdentityDigest,
+        workspaceSnapshotDigest: record.workspaceSnapshotDigest,
         sourceDigest: record.sourceDigest,
         catalogDigest: record.catalogDigest,
         policyRevision: record.policyRevision,
