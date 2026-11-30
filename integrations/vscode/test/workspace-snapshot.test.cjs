@@ -171,6 +171,23 @@ test("rejects malformed snapshot manifests", async () => {
     await assert.rejects(
       () => verifyWorkspaceSnapshot(snapshot.directory, {
         ...snapshot.manifest,
+        files: [
+          snapshot.manifest.files[0],
+          { ...snapshot.manifest.files[0], path: "PACKAGE.JSON" }
+        ]
+      }),
+      /unique and bytewise sorted/
+    );
+    await assert.rejects(
+      () => verifyWorkspaceSnapshot(snapshot.directory, {
+        ...snapshot.manifest,
+        files: [...snapshot.manifest.files].reverse()
+      }),
+      /unique and bytewise sorted/
+    );
+    await assert.rejects(
+      () => verifyWorkspaceSnapshot(snapshot.directory, {
+        ...snapshot.manifest,
         files: [{ ...snapshot.manifest.files[0], path: ".env" }]
       }),
       /sensitive path/
