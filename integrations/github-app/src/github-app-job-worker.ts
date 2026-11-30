@@ -223,23 +223,40 @@ export class GitHubAppJobWorker {
         outcome = { state: "failure", errorCode: "execution_provider_failed" };
       }
 
+      let finalRepository: WorkerRepositoryContext;
+      try {
+        finalRepository = await this.options.repositoryContextResolver.resolve(job);
+        validateRepositoryContext(finalRepository);
+      } catch {
+        const lost = await stopHeartbeat();
+        return lost
+          ? { status: "lease-lost", jobId: job.id }
+          : { status: "retryable-failure", jobId: job.id, stage: "repository-context" };
+      }
+
+      const headSuperseded = finalRepository.currentHeadSha.toLowerCase() !== job.headSha.toLowerCase();
+      const finalOutcome: WorkerExecutionOutcome = headSuperseded
+        ? { state: "cancelled", errorCode: "stale_head" }
+        : outcome;
+
       if (await stopHeartbeat()) return { status: "lease-lost", jobId: job.id };
       const completed = await this.options.leaseStore.completeJob({
         jobId: job.id,
         workerId: this.options.workerId,
         leaseGeneration: job.leaseGeneration,
         now: this.now().toISOString(),
-        state: outcome.state,
-        ...(outcome.errorCode ? { errorCode: outcome.errorCode } : {})
+        state: finalOutcome.state,
+        ...(finalOutcome.errorCode ? { errorCode: finalOutcome.errorCode } : {})
       });
       if (!completed) return { status: "lease-lost", jobId: job.id };
 
+      const finalPublisher = publisherFor(finalRepository.installationId);
       try {
-        await publisher.publish({
-          job: { ...job, state: outcome.state, updatedAt: this.now().toISOString() },
-          installationId: repository.installationId,
-          repositoryId: repository.repositoryId,
-          currentHeadSha: repository.currentHeadSha,
+        await finalPublisher.publish({
+          job: { ...job, state: finalOutcome.state, updatedAt: this.now().toISOString() },
+          installationId: finalRepository.installationId,
+          repositoryId: finalRepository.repositoryId,
+          currentHeadSha: finalRepository.currentHeadSha,
           now: this.now().toISOString(),
           workerId: this.options.workerId,
           leaseGeneration: job.leaseGeneration
@@ -248,10 +265,12 @@ export class GitHubAppJobWorker {
         return {
           status: "terminal-publication-failed",
           jobId: job.id,
-          state: outcome.state
+          state: finalOutcome.state
         };
       }
-      return { status: "completed", jobId: job.id, state: outcome.state };
+      return headSuperseded
+        ? { status: "stale-head", jobId: job.id }
+        : { status: "completed", jobId: job.id, state: finalOutcome.state };
     } finally {
       await stopHeartbeat();
     }
