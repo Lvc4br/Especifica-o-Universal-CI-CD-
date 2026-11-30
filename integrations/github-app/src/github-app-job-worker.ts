@@ -158,9 +158,12 @@ export class GitHubAppJobWorker {
         repository = await this.options.repositoryContextResolver.resolve(job);
         validateRepositoryContext(repository);
       } catch {
-        await stopHeartbeat();
-        return { status: "retryable-failure", jobId: job.id, stage: "repository-context" };
+        const lost = await stopHeartbeat();
+        return lost
+          ? { status: "lease-lost", jobId: job.id }
+          : { status: "retryable-failure", jobId: job.id, stage: "repository-context" };
       }
+      if (leaseLost || controller.signal.aborted) return { status: "lease-lost", jobId: job.id };
 
       const publisher = publisherFor(repository.installationId);
       if (repository.currentHeadSha.toLowerCase() !== job.headSha.toLowerCase()) {
@@ -201,9 +204,12 @@ export class GitHubAppJobWorker {
           leaseGeneration: job.leaseGeneration
         });
       } catch {
-        await stopHeartbeat();
-        return { status: "retryable-failure", jobId: job.id, stage: "check-run-running" };
+        const lost = await stopHeartbeat();
+        return lost
+          ? { status: "lease-lost", jobId: job.id }
+          : { status: "retryable-failure", jobId: job.id, stage: "check-run-running" };
       }
+      if (leaseLost || controller.signal.aborted) return { status: "lease-lost", jobId: job.id };
 
       let outcome: WorkerExecutionOutcome;
       try {
