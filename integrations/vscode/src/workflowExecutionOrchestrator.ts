@@ -67,11 +67,21 @@ export class WorkflowExecutionOrchestrator {
         };
       }
 
-      const execution = await this.coordinator.executeApproved(
-        request,
-        input.policy,
-        approval.grant.grantId
-      );
+      let execution;
+      try {
+        execution = await this.coordinator.executeApproved(
+          request,
+          input.policy,
+          approval.grant.grantId
+        );
+      } catch {
+        return {
+          status: "failed",
+          requestId: request.requestId,
+          reason: "execution-provider-error",
+          completedReceipts
+        };
+      }
       if (execution.status === "blocked") {
         return {
           status: "failed",
