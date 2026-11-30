@@ -10,6 +10,7 @@ import {
 import {
   ExecutionCoordinator
 } from "./executionCoordinator";
+import { WorkflowExecutionOrchestrator } from "./workflowExecutionOrchestrator";
 import {
   createVsCodeExecutionApprovalPrompt,
   type ModalApprovalHost
@@ -33,6 +34,7 @@ export function createDockerExecutionServices(
   approvalBroker: ExecutionApprovalBroker;
   provider: DockerSandboxProvider;
   coordinator: ExecutionCoordinator;
+  workflowOrchestrator: WorkflowExecutionOrchestrator;
 } {
   const prompt = createVsCodeExecutionApprovalPrompt(options.modalHost);
   const approvalBroker = new ExecutionApprovalBroker({
@@ -44,6 +46,7 @@ export function createDockerExecutionServices(
   });
   const provider = new DockerSandboxProvider(options);
   const coordinator = new ExecutionCoordinator(approvalBroker, provider);
+  const workflowOrchestrator = new WorkflowExecutionOrchestrator(approvalBroker, coordinator);
 
-  return { approvalBroker, provider, coordinator };
+  return { approvalBroker, provider, coordinator, workflowOrchestrator };
 }

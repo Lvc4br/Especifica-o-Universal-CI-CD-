@@ -155,3 +155,8 @@ Consulte [Pipeline Format Conversion v1](../../Docs/PIPELINE_FORMAT_CONVERSION_V
 ### Docker execution services composition
 
 `src/dockerExecutionServices.ts` composes the modal prompt adapter, single-use approval broker, Docker sandbox provider and receipt-validating execution coordinator. The host injects the modal API, pinned runtime image, trusted adapter registry, Docker runner, receipt/grant ID factories and clock. Composition itself performs no work. The caller must first request approval; only an approved or policy-authorized single-use grant can be passed to the coordinator. A denied prompt never starts Docker. This factory is not registered as a VS Code command and is not activated by default; a later reviewed UI workflow must build the trusted request and invoke it explicitly.
+
+
+### Topological workflow execution orchestrator
+
+`src/workflowExecutionOrchestrator.ts` consumes the trusted request builder's deterministic topological order and runs one step at a time. Each step gets its own one-time approval immediately before execution. A denied prompt, provider error, blocked result or non-success receipt stops all downstream steps; completed receipts are returned so partial work is visible. The orchestrator does not roll back prior successful steps and does not parallelize independent jobs in v1. Invalid graphs/policies are blocked before prompting or invoking Docker. It is not registered as a VS Code command yet; the user-facing workflow and runtime configuration still require a reviewed integration step.
