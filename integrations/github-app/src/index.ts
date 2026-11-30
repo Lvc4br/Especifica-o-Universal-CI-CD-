@@ -126,3 +126,11 @@ export type {
   TerminalCheckRunReconciliationRuntimeHealth,
   TerminalCheckRunReconciliationRuntimeState
 } from "./terminal-check-run-reconciliation-runtime.js";
+
+export { createGitHubAppHttpHost } from "./github-app-http-host.js";
+export type {
+  GitHubAppHttpHost,
+  GitHubAppHttpHostState,
+  GitHubAppHttpHostHealth,
+  GitHubAppHttpListenOptions
+} from "./github-app-http-host.js";
