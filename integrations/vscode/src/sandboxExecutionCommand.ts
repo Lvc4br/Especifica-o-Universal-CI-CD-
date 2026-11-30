@@ -189,28 +189,28 @@ export async function executeWorkflowInSandbox(
       return result;
     }
     if (result.status === "denied") {
-      appendReceipts(host.output, result.completedReceipts);
+      appendReceipts(host.output, result.completedSteps);
       host.output.appendLine(`Execução interrompida por recusa na etapa ${result.requestId}.`);
       await host.showWarningMessage("Universal CI/CD: execução interrompida pela decisão do usuário.");
       return {
         status: "denied",
         requestId: result.requestId,
-        completedSteps: result.completedReceipts.length
+        completedSteps: result.completedSteps.length
       };
     }
     if (result.status === "failed") {
-      appendReceipts(host.output, result.completedReceipts);
+      appendReceipts(host.output, result.completedSteps);
       host.output.appendLine(`Falha na etapa ${result.requestId}: ${result.reason}`);
       await host.showErrorMessage("Universal CI/CD: uma etapa falhou ou foi bloqueada. As etapas seguintes não foram executadas.");
       return {
         status: "failed",
         requestId: result.requestId,
         reason: result.reason,
-        completedSteps: result.completedReceipts.length
+        completedSteps: result.completedSteps.length
       };
     }
 
-    appendReceipts(host.output, result.receipts);
+    appendReceipts(host.output, result.steps);
     host.output.appendLine(`Concluído: ${result.receipts.length} etapa(s).`);
     await host.showInformationMessage(`Universal CI/CD: ${result.receipts.length} etapa(s) concluída(s) no sandbox Docker.`);
     return { status: "completed", completedSteps: result.receipts.length };
@@ -344,19 +344,24 @@ function sha256(value: string | Buffer): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
-function appendReceipts(output: SandboxExecutionOutput, receipts: Array<{
-  source: { jobId: string; stepId: string };
-  adapter: { id: string; version: string };
-  outcome: string;
-  exitCode?: number;
-  stdout: { bytes: number };
-  stderr: { bytes: number };
+function appendReceipts(output: SandboxExecutionOutput, steps: Array<{
+  request: {
+    source: { jobId: string; stepId: string };
+    adapter: { id: string; version: string };
+  };
+  receipt: {
+    outcome: string;
+    exitCode?: number;
+    stdout: { bytes: number };
+    stderr: { bytes: number };
+  };
 }>): void {
   output.appendLine("");
   output.appendLine("Recibos de execução:");
-  for (const receipt of receipts) {
+  for (const step of steps) {
+    const { request, receipt } = step;
     output.appendLine(
-      `• ${receipt.source.jobId}/${receipt.source.stepId} — ${receipt.adapter.id}@${receipt.adapter.version}: ${receipt.outcome}` +
+      `• ${request.source.jobId}/${request.source.stepId} — ${request.adapter.id}@${request.adapter.version}: ${receipt.outcome}` +
       ` (exit=${receipt.exitCode ?? "n/a"}, stdout=${receipt.stdout.bytes} B, stderr=${receipt.stderr.bytes} B)`
     );
   }
