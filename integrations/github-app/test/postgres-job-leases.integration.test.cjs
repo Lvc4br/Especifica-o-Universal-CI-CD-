@@ -25,6 +25,7 @@ test("PostgreSQL integration: worker leases, fencing and retry limit", {
   const migrationDir = path.join(__dirname, "../migrations");
   await pool.query(fs.readFileSync(path.join(migrationDir, "001_orchestration.sql"), "utf8"));
   await pool.query(fs.readFileSync(path.join(migrationDir, "002_job_leases.sql"), "utf8"));
+  await pool.query(fs.readFileSync(path.join(migrationDir, "004_installation_scoped_jobs.sql"), "utf8"));
 
   const store = new PostgresJobLeaseStore(pool);
   const sha = "a".repeat(40);
@@ -33,8 +34,8 @@ test("PostgreSQL integration: worker leases, fencing and retry limit", {
     createdIds.push(id);
     await pool.query(
       `INSERT INTO uci_cd_jobs
-       (id, repository, pull_request_number, head_sha, state, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, 'queued', $5, $5)`,
+       (id, installation_id, repository_id, repository, pull_request_number, head_sha, state, created_at, updated_at)
+       VALUES ($1, 123, 456, $2, $3, $4, 'queued', $5, $5)`,
       [id, repository, Number(suffix), sha, createdAt]
     );
     return id;
