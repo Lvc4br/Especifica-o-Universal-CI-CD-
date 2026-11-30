@@ -1,0 +1,170 @@
+import type { PipelineJob } from "./orchestration.js";
+import type { JobLeaseStore, LeasedPipelineJob } from "./lease-store.js";
+import type { CheckRunPublisher } from "./check-run-publisher.js";
+
+export interface WorkerRepositoryContext {
+  installationId: number;
+  repositoryId: number;
+  currentHeadSha: string;
+}
+
+export interface WorkerExecutionResult {
+  state: "success" | "failure" | "cancelled";
+  /** Stable, non-sensitive identifier; never pass raw exception messages here. */
+  errorCode?: string;
+}
+
+/**
+ * Host-owned execution boundary. Production implementations must delegate to
+ * a separately isolated executor with explicit policy/approval and resource
+ * limits. This interface is not permission to execute PR code in this process.
+ */
+export interface TrustedExecutionAdapter {
+  execute(input: {
+    job: PipelineJob;
+    lease: Pick<LeasedPipelineJob, "leaseOwner" | "leaseGeneration" | "attemptCount">;
+    context: WorkerRepositoryContext;
+  }): Promise<WorkerExecutionResult>;
+}
+
+export interface WorkerCycleInput {
+  workerId: string;
+  now?: () => Date;
+  leaseDurationSeconds: number;
+  maxAttempts: number;
+  leases: JobLeaseStore;
+  publisher: CheckRunPublisher;
+  execution: TrustedExecutionAdapter;
+  resolveRepositoryContext(job: PipelineJob): Promise<WorkerRepositoryContext>;
+}
+
+export type WorkerCycleResult =
+  | { status: "idle" }
+  | { status: "lease-lost"; jobId: string }
+  | { status: "completed"; jobId: string; state: "success" | "failure" | "cancelled" };
+
+/**
+ * Claims and processes at most one durable job.
+ *
+ * Publication and execution are gated by a current PR-head lookup. Lease
+ * fencing is checked again when completing. The executor is injected and must
+ * live behind a separate isolation boundary; this cycle never shells out,
+ * loads repository files, or evaluates workflow-provided commands itself.
+ */
+export async function runOneWorkerCycle(input: WorkerCycleInput): Promise<WorkerCycleResult> {
+  const now = (input.now ?? (() => new Date()))();
+  if (!(now instanceof Date) || !Number.isFinite(now.getTime())) {
+    throw new TypeError("worker clock returned an invalid date");
+  }
+  if (!input.workerId.trim()) throw new TypeError("workerId is required");
+  const timestamp = now.toISOString();
+
+  const leased = await input.leases.claimNextQueuedJob({
+    workerId: input.workerId,
+    now: timestamp,
+    leaseDurationSeconds: input.leaseDurationSeconds,
+    maxAttempts: input.maxAttempts
+  });
+  if (!leased) return { status: "idle" };
+
+  const context = await input.resolveRepositoryContext(leased);
+  validateRepositoryContext(context);
+
+  if (context.currentHeadSha.toLowerCase() !== leased.headSha.toLowerCase()) {
+    const completed = await input.leases.completeJob({
+      jobId: leased.id,
+      workerId: input.workerId,
+      leaseGeneration: leased.leaseGeneration,
+      now: timestamp,
+      state: "cancelled"
+    });
+    if (!completed) return { status: "lease-lost", jobId: leased.id };
+
+    await input.publisher.publish({
+      job: { ...leased, state: "cancelled", updatedAt: timestamp },
+      installationId: context.installationId,
+      repositoryId: context.repositoryId,
+      currentHeadSha: context.currentHeadSha,
+      now: timestamp,
+      workerId: input.workerId,
+      leaseGeneration: leased.leaseGeneration
+    });
+    return { status: "completed", jobId: leased.id, state: "cancelled" };
+  }
+
+  await input.publisher.publish({
+    job: leased,
+    installationId: context.installationId,
+    repositoryId: context.repositoryId,
+    currentHeadSha: context.currentHeadSha,
+    now: timestamp,
+    workerId: input.workerId,
+    leaseGeneration: leased.leaseGeneration
+  });
+
+  let result: WorkerExecutionResult;
+  try {
+    result = await input.execution.execute({
+      job: leased,
+      lease: {
+        leaseOwner: leased.leaseOwner,
+        leaseGeneration: leased.leaseGeneration,
+        attemptCount: leased.attemptCount
+      },
+      context
+    });
+  } catch {
+    // Do not persist arbitrary exception text, which may contain secrets.
+    result = { state: "failure", errorCode: "executor_error" };
+  }
+
+  validateExecutionResult(result);
+  const completedAt = (input.now ?? (() => new Date()))();
+  if (!(completedAt instanceof Date) || !Number.isFinite(completedAt.getTime())) {
+    throw new TypeError("worker clock returned an invalid date");
+  }
+  const completedTimestamp = completedAt.toISOString();
+
+  const saved = await input.leases.completeJob({
+    jobId: leased.id,
+    workerId: input.workerId,
+    leaseGeneration: leased.leaseGeneration,
+    now: completedTimestamp,
+    state: result.state,
+    ...(result.errorCode ? { errorCode: result.errorCode } : {})
+  });
+  if (!saved) return { status: "lease-lost", jobId: leased.id };
+
+  await input.publisher.publish({
+    job: { ...leased, state: result.state, updatedAt: completedTimestamp },
+    installationId: context.installationId,
+    repositoryId: context.repositoryId,
+    currentHeadSha: context.currentHeadSha,
+    now: completedTimestamp,
+    workerId: input.workerId,
+    leaseGeneration: leased.leaseGeneration
+  });
+
+  return { status: "completed", jobId: leased.id, state: result.state };
+}
+
+function validateRepositoryContext(context: WorkerRepositoryContext): void {
+  if (!context || !Number.isSafeInteger(context.installationId) || context.installationId <= 0) {
+    throw new TypeError("installationId must be a positive safe integer");
+  }
+  if (!Number.isSafeInteger(context.repositoryId) || context.repositoryId <= 0) {
+    throw new TypeError("repositoryId must be a positive safe integer");
+  }
+  if (!/^[a-f0-9]{40}$/i.test(context.currentHeadSha)) {
+    throw new TypeError("currentHeadSha must be a full commit SHA");
+  }
+}
+
+function validateExecutionResult(result: WorkerExecutionResult): void {
+  if (!result || !["success", "failure", "cancelled"].includes(result.state)) {
+    throw new TypeError("executor returned an invalid terminal state");
+  }
+  if (result.errorCode !== undefined && !/^[a-z0-9_.-]{1,80}$/.test(result.errorCode)) {
+    throw new TypeError("executor returned an invalid error code");
+  }
+}
