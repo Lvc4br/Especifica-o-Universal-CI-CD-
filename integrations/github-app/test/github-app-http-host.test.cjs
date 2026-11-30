@@ -59,6 +59,8 @@ test("validates host bind address and requires reconciliation configuration befo
   const { createGitHubAppHttpHost } = await hostModule;
   const host = await createGitHubAppHttpHost(await options());
   await assert.rejects(() => host.listen({ port: 0, host: "bad\nhost" }), /host/);
+  await host.listen({ port: 0, host: "127.0.0.1" });
+  assert.throws(() => host.startReconciliation(), /not configured/);
   await host.close();
 });
 
