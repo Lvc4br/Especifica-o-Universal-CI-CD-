@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
+  canonicalizeExecutionRequest,
   validateApprovalGrant,
   validateExecutionRequest,
   type ApprovalGrant,
@@ -32,17 +33,8 @@ export interface ApprovalGrantIssueResult {
   requestDigest: string;
 }
 
-function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
-  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
-  const record = value as Record<string, unknown>;
-  return "{" + Object.keys(record).sort().map(key =>
-    JSON.stringify(key) + ":" + canonicalJson(record[key])
-  ).join(",") + "}";
-}
-
 export function digestExecutionRequest(request: ExecutionRequest): string {
-  return createHash("sha256").update(canonicalJson(request), "utf8").digest("hex");
+  return createHash("sha256").update(canonicalizeExecutionRequest(request), "utf8").digest("hex");
 }
 
 /**
