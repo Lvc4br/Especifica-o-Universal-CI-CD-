@@ -20,9 +20,9 @@ test("adapter catalog 1.1 is a separate schema and requires explicit bounded inp
   ]);
   assert.equal(inputs.properties.include.minItems, 1);
   assert.equal(inputs.properties.include.maxItems, 32);
-  assert.equal(inputs.properties.maxFiles.maximum, 10000);
-  assert.equal(inputs.properties.maxFileBytes.maximum, 104857600);
-  assert.equal(inputs.properties.maxTotalBytes.maximum, 1073741824);
+  assert.equal(inputs.properties.maxFiles.maximum, 2000);
+  assert.equal(inputs.properties.maxFileBytes.maximum, 10485760);
+  assert.equal(inputs.properties.maxTotalBytes.maximum, 104857600);
   assert.equal(inputs.properties.fileTypes.const, "utf8-text");
 });
 
