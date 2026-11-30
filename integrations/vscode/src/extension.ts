@@ -14,6 +14,8 @@ import { openWorkflowGraphPanel } from "./workflowGraph";
 import { analyzeWorkspaceEntries, WorkspaceEntry } from "./workspaceAnalysis";
 import { registerNativePlanningCommand } from "./nativePlanningCommand";
 import type { NativeWorkspacePlan } from "./nativePlan";
+import { executeWorkflowInSandbox } from "./sandboxExecutionCommand";
+import type { DockerAdapterRuntime } from "./dockerSandboxProvider";
 
 const output = vscode.window.createOutputChannel("Universal CI/CD");
 const MAX_DISPLAY_CHARS = 1_000_000;
@@ -932,6 +934,62 @@ async function executeWithApproval(command: "run" | "run-workspaces"): Promise<v
   await execute(command, true);
 }
 
+async function executeSandboxWorkflowCommand(context: vscode.ExtensionContext): Promise<void> {
+  const workspace = vscode.workspace.workspaceFolders?.[0];
+  if (!workspace) {
+    void vscode.window.showWarningMessage("Abra uma pasta de projeto antes de executar um Workflow Graph no sandbox.");
+    return;
+  }
+  const config = vscode.workspace.getConfiguration("universalCicd.execution");
+  await executeWorkflowInSandbox({
+    workspace: {
+      scheme: workspace.uri.scheme,
+      uri: workspace.uri.toString(),
+      fsPath: workspace.uri.fsPath,
+      name: workspace.name
+    },
+    settings: {
+      enabled: config.get<boolean>("enabled", false),
+      runtimeImage: config.get<string>("runtimeImage", ""),
+      adapters: config.get<Record<string, DockerAdapterRuntime>>("adapters", {}),
+      dockerExecutable: config.get<string>("dockerExecutable", "docker"),
+      maxTimeoutSeconds: config.get<number>("maxTimeoutSeconds", 300),
+      memoryMb: config.get<number>("memoryMb", 512),
+      cpuCount: config.get<number>("cpuCount", 1),
+      tmpfsMb: config.get<number>("tmpfsMb", 64),
+      maxProcesses: config.get<number>("maxProcesses", 4)
+    },
+    output,
+    selectWorkflowGraph: async defaultDirectory => {
+      const selected = await vscode.window.showOpenDialog({
+        canSelectFiles: true,
+        canSelectFolders: false,
+        canSelectMany: false,
+        defaultUri: vscode.Uri.file(defaultDirectory),
+        filters: { JSON: ["json"] },
+        openLabel: "Selecionar Workflow Graph"
+      });
+      return selected?.[0]?.fsPath;
+    },
+    findProjectFiles: async (exclude, limit) => {
+      const files = await vscode.workspace.findFiles("**/*", exclude, limit);
+      return files.map(file => file.fsPath);
+    },
+    showApprovalModal: (message, options, ...items) =>
+      vscode.window.showWarningMessage(message, options, ...items),
+    showWarningMessage: (message, ...items) =>
+      vscode.window.showWarningMessage(message, ...items),
+    showInformationMessage: message => vscode.window.showInformationMessage(message),
+    showErrorMessage: message => vscode.window.showErrorMessage(message),
+    openSettings: async section => {
+      await vscode.commands.executeCommand("workbench.action.openSettings", section);
+    }
+  }, {
+    extensionPath: context.extensionPath,
+    appVersion: String(context.extension.packageJSON.version ?? "0.0.0")
+  });
+}
+
 export function activate(context: vscode.ExtensionContext): void {
   output.appendLine("Universal CI/CD extension activated.");
   context.subscriptions.push(output);
@@ -1017,6 +1075,7 @@ export function activate(context: vscode.ExtensionContext): void {
     ["universalCicd.inspectUps", () => inspectWorkflowGraphFile(context)],
     ["universalCicd.convertPipelineFormat", () => convertPipelineFormat(context)],
     ["universalCicd.inspectUpsWithEngine", () => inspectAdapterUpsWithEngine()],
+    ["universalCicd.executeWorkflowInSandbox", () => executeSandboxWorkflowCommand(context)],
     ["universalCicd.openDashboard", () => {
       dashboardPanel = openDashboardPanel(context, () => {
         const workspace = vscode.workspace.workspaceFolders?.[0];
