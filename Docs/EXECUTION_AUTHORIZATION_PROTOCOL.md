@@ -157,7 +157,7 @@ The following boundaries are implemented in the current draft work:
 - The builder requires a default-deny policy, an allowlisted adapter, `tool-execution` action and mandatory trusted-host approval. It rejects network, secret and workspace-write permissions and does not copy environment values.
 - If any step fails validation, the builder returns no requests.
 - `integrations/vscode/src/executionApproval.ts` can issue a short-lived, single-use local grant only after an injected trusted-host confirmation callback explicitly approves; its in-memory vault consumes the grant once and binds it to the exact request digest, workspace, adapter, action and policy revision.
-- `shared/contracts/src/execution-authorization.ts` includes `evaluateExecutionAuthorization`, a pure fail-closed evaluator that rechecks current workspace/source/catalog digests, policy revision, adapter/action allowlists, environment keys, limits, grant binding, expiry and request freshness. The VS Code in-memory vault calls this evaluator when consuming a grant, so consumption requires current policy and source state. It does not dispatch a process.
+- `shared/contracts/src/execution-authorization.ts` includes `evaluateExecutionAuthorization`, a pure fail-closed evaluator that rechecks current workspace identity/content snapshot/source/catalog digests, policy revision, adapter/action allowlists, environment keys, limits, grant binding, expiry and request freshness. The VS Code in-memory vault calls this evaluator when consuming a grant, so consumption requires current policy and source state. It does not dispatch a process.
 - `integrations/vscode/src/executionApprovalCommand.ts` exposes a modal, per-step approval flow. It reads the allowlist only from user-level machine settings; the default allowlist is empty.
 - `integrations/vscode/src/executionAuditStore.ts` records request-prepared and approval-granted/denied events in a local JSONL SHA-256 hash chain. It stores digests and identifiers only, fails closed on corruption/capacity, and does not claim tamper-proof or remote audit.
 
@@ -165,7 +165,7 @@ The following are explicitly **not implemented** and must remain disabled until 
 
 - Authenticated principal identity/SSO, enterprise roles, quorum and separation-of-duties. The current VS Code modal is an explicit local user action, not federated identity.
 - Durable Approval Grant persistence, revocation and cross-process replay protection. The current in-memory vault is process-local and is cleared on restart.
-- Remote/signed audit, retention/export/rotation, execution lifecycle events and multi-process tamper resistance. The current local hash-chain log covers request preparation and approval outcomes only.
+- Immutable workspace copy at dispatch, remote/signed audit, retention/export/rotation, execution lifecycle events and multi-process tamper resistance. The current local hash-chain log covers request preparation and approval outcomes only.
 - Revalidation of source commit, workspace, catalog and policy immediately before execution.
 - Isolated local or remote runner, resource/network/filesystem sandboxing, secret brokering and artifact handling.
 - Any automatic Check Run publication or webhook-triggered execution.
