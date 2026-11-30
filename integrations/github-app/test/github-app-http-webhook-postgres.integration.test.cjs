@@ -22,12 +22,20 @@ test("HTTP webhook host verifies signatures and atomically enqueues PostgreSQL d
   const suffix = randomUUID();
   const repository = "http-integration/" + suffix;
   const deliveryId = randomUUID();
+  const deliveryIds = [deliveryId];
   const headSha = "d".repeat(40);
   const body = JSON.stringify({
     action: "opened",
     repository: { full_name: repository },
     pull_request: { number: 17, head: { sha: headSha } }
   });
+  t.after(async () => {
+    await pool.query("DELETE FROM uci_cd_jobs WHERE repository = $1", [repository]);
+    await pool.query("DELETE FROM uci_cd_deliveries WHERE delivery_id = ANY($1::text[])", [deliveryIds]);
+    await host?.close();
+    await pool.end();
+  });
+
   const workerRuntime = new GitHubAppWorkerRuntime({
     worker: { async processNext() { return { status: "idle" }; } },
     idlePollIntervalMs: 100
@@ -88,6 +96,7 @@ test("HTTP webhook host verifies signatures and atomically enqueues PostgreSQL d
 
   await t.test("new delivery for the same PR head is recorded without a second job", async () => {
     const secondDelivery = randomUUID();
+    deliveryIds.push(secondDelivery);
     const response = await send(secondDelivery, body);
     assert.equal(response.status, 202);
     assert.deepEqual(await response.json(), { ok: true, disposition: "stale" });
@@ -96,11 +105,11 @@ test("HTTP webhook host verifies signatures and atomically enqueues PostgreSQL d
       [repository, headSha]
     );
     assert.equal(jobs.rowCount, 1);
-    await pool.query("DELETE FROM uci_cd_deliveries WHERE delivery_id = $1", [secondDelivery]);
   });
 
   await t.test("rejects a bad signature without persisting delivery or job", async () => {
     const invalidDelivery = randomUUID();
+    deliveryIds.push(invalidDelivery);
     const response = await send(invalidDelivery, body, "sha256=" + "0".repeat(64));
     assert.equal(response.status, 401);
     assert.deepEqual(await response.json(), { ok: false, errorCode: "invalid_signature" });
