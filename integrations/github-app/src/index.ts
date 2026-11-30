@@ -79,3 +79,6 @@ export type { GitHubWebhookNodeHandlerOptions } from "./github-webhook-node-hand
 
 export { createGitHubAppWebhookService } from "./github-app-webhook-service.js";
 export type { GitHubAppWebhookService, GitHubAppWebhookServiceOptions } from "./github-app-webhook-service.js";
+
+export { createProbotInstallationTokenMinter } from "./probot-installation-token-minter.js";
+export type { ProbotInstallationAuth, ProbotInstallationAuthResult } from "./probot-installation-token-minter.js";
