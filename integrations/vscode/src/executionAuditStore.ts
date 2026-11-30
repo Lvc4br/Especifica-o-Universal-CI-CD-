@@ -51,6 +51,7 @@ const EVENT_TYPES = new Set<ExecutionAuditEventType>([
   "authorization-denied", "execution-started", "execution-completed",
   "execution-failed", "execution-cancelled"
 ]);
+const OUTCOMES = new Set(["approved", "declined-or-cancelled", "authorized", "denied", "started", "completed", "failed", "cancelled", "timeout", "stale"]);
 const INPUT_KEYS = new Set([
   "type", "occurredAt", "requestDigest", "workspaceIdentityDigest",
   "sourceDigest", "catalogDigest", "policyRevision", "adapterId",
