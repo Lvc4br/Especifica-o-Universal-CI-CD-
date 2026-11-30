@@ -18,6 +18,7 @@ test("HTTP webhook host verifies signatures and atomically enqueues PostgreSQL d
   skip: !databaseUrl && "DATABASE_URL is not configured"
 }, async (t) => {
   const pool = new Pool({ connectionString: databaseUrl, max: 6 });
+  let host;
   const suffix = randomUUID();
   const repository = "http-integration/" + suffix;
   const deliveryId = randomUUID();
@@ -31,13 +32,19 @@ test("HTTP webhook host verifies signatures and atomically enqueues PostgreSQL d
     worker: { async processNext() { return { status: "idle" }; } },
     idlePollIntervalMs: 100
   });
-  const host = await createGitHubAppHttpHost({
+  host = await createGitHubAppHttpHost({
     webhook: {
       pool,
-      async getWebhookSecret() { return secret; },
-      closePool: async () => pool.end()
+      async getWebhookSecret() { return secret; }
     },
     workerRuntime
+  });
+
+  t.after(async () => {
+    await pool.query("DELETE FROM uci_cd_jobs WHERE repository = $1", [repository]);
+    await pool.query("DELETE FROM uci_cd_deliveries WHERE delivery_id = $1", [deliveryId]);
+    await host?.close();
+    await pool.end();
   });
 
   await pool.query(fs.readFileSync(
@@ -46,11 +53,6 @@ test("HTTP webhook host verifies signatures and atomically enqueues PostgreSQL d
   const address = await host.listen({ port: 0, host: "127.0.0.1" });
   const url = `http://127.0.0.1:${address.port}/webhooks/github`;
 
-  t.after(async () => {
-    await pool.query("DELETE FROM uci_cd_jobs WHERE repository = $1", [repository]);
-    await pool.query("DELETE FROM uci_cd_deliveries WHERE delivery_id = $1", [deliveryId]);
-    await host.close();
-  });
 
   const send = async (id, bodyValue, signatureValue = signature(bodyValue)) => fetch(url, {
     method: "POST",
