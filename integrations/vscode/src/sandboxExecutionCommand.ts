@@ -167,7 +167,7 @@ export async function executeWorkflowInSandbox(
     host.output.appendLine("Universal CI/CD — execução local isolada");
     host.output.appendLine(`Workspace: ${host.workspace.name}`);
     host.output.appendLine(`Runtime: ${host.settings.runtimeImage}`);
-    host.output.appendLine("Isolamento: Docker efêmero, sem rede, workspace somente leitura, sem secrets.");
+    host.output.appendLine("Segurança: arquivos do workspace ainda seriam legíveis; a execução permanece bloqueada até snapshot filtrado.");
     host.output.appendLine("Aprovação: modal única por etapa; execução sequencial na ordem topológica.");
     host.output.show(true);
 
