@@ -61,3 +61,18 @@ test("validates host bind address and requires reconciliation configuration befo
   await assert.rejects(() => host.listen({ port: 0, host: "bad\nhost" }), /host/);
   await host.close();
 });
+
+test("serializes concurrent listen calls and lets close win a startup race", async () => {
+  const { createGitHubAppHttpHost } = await hostModule;
+  const host = await createGitHubAppHttpHost(await options());
+  const firstListen = host.listen({ port: 0, host: "127.0.0.1" });
+  await assert.rejects(
+    () => host.listen({ port: 0, host: "127.0.0.1" }),
+    /only listen once/
+  );
+  const closing = host.close();
+  await firstListen;
+  await closing;
+  assert.equal(host.getHealth().state, "closed");
+  assert.equal(host.getHealth().address, undefined);
+});
