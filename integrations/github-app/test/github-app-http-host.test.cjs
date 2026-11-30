@@ -76,3 +76,11 @@ test("serializes concurrent listen calls and lets close win a startup race", asy
   assert.equal(host.getHealth().state, "closed");
   assert.equal(host.getHealth().address, undefined);
 });
+
+test("validates bounded HTTP request, header and keep-alive timeouts before service creation", async () => {
+  const { createGitHubAppHttpHost } = await hostModule;
+  const base = await options();
+  await assert.rejects(() => createGitHubAppHttpHost({ ...base, requestTimeoutMs: 500 }), /requestTimeoutMs/);
+  await assert.rejects(() => createGitHubAppHttpHost({ ...base, headersTimeoutMs: 40_000 }), /headersTimeoutMs/);
+  await assert.rejects(() => createGitHubAppHttpHost({ ...base, keepAliveTimeoutMs: 500 }), /keepAliveTimeoutMs/);
+});
