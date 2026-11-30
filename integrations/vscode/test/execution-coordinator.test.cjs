@@ -91,6 +91,18 @@ test("blocks providers without strict isolation capabilities before consuming ap
   assert.equal(broker.consumeGrant("grant-001", request, policy).authorized, true);
 });
 
+test("blocks providers whose read-only workspace can expose credential files", async () => {
+  const broker = await createApprovedBroker();
+  const coordinator = new ExecutionCoordinator(broker, provider(
+    async () => { throw new Error("must not execute"); },
+    { ...capabilities, secretAccess: "workspace-files-readable" }
+  ));
+  assert.deepEqual(await coordinator.executeApproved(request, policy, "grant-001"), {
+    status: "blocked", reason: "provider-workspace-files-may-expose-secrets"
+  });
+  assert.equal(broker.consumeGrant("grant-001", request, policy).authorized, true);
+});
+
 test("blocks when the one-time grant is missing or already consumed", async () => {
   const broker = await createApprovedBroker();
   const coordinator = new ExecutionCoordinator(broker, provider(async input => receipt(input.grantId)));
