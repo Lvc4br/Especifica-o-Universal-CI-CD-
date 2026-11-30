@@ -1,6 +1,6 @@
 # Docker Sandbox — Snapshot Approval and Lifecycle Integration V1
 
-Status: integration design plus disconnected host-side prototypes for input resolution, snapshot materialization, and lifecycle registry. Approval binding and Docker integration remain incomplete; this document does not authorize Docker execution.
+Status: integration design plus disconnected host-side prototypes for input resolution, snapshot materialization, lifecycle registry, V2 approval/coordinator, and a snapshot-only Docker mount path. Command integration and security release gates remain incomplete; this document does not authorize Docker execution.
 
 ## 1. Non-negotiable gate
 
@@ -164,3 +164,9 @@ A separate `SnapshotExecutionApprovalBroker` prototype now presents the exact sn
 A disconnected `SnapshotExecutionCoordinator` V2 prototype now sequences V2 grant consumption, registry lease acquisition, pre-provider and post-provider snapshot verification, receipt binding to the V2 request digest, and lease cleanup. It rejects providers whose declared capabilities still expose workspace files. Tests cover the successful lease path, capability rejection before grant consumption, provider failure, and receipt mismatch. This coordinator accepts a snapshot-aware provider interface; the existing Docker provider has not been adapted and no live execution path uses it.
 
 The V2 coordinator also canonical-clones and deep-freezes the request and policy before grant consumption, and freezes the provider capability declaration at construction. A provider cannot mutate the approved request object after the coordinator validates its digest.
+
+## 12. Snapshot-only Docker mount path prototype
+
+The existing `DockerSandboxProvider` now exposes a separate V2 adapter method that validates the V2 request, matches snapshot ID/manifest digest/file count/bytes against the host-only lease, resolves the working directory relative to the snapshot, and builds Docker arguments with exactly the snapshot directory as the sole bind mount. It verifies the lease immediately before Docker start and retains the existing pinned-image, networkless, read-only-root, non-root, capability-drop, process/memory/CPU, tmpfs, timeout, output-cap, and container-cleanup controls.
+
+The legacy V1 `execute` method and its capability declaration remain unchanged. Importantly, the V2 adapter still reports `secretAccess: workspace-files-readable`: the path/content scanner is heuristic and cannot prove that selected files contain no secrets. Therefore the V2 coordinator rejects this provider adapter today. This is intentional fail-closed behavior, not an execution-ready claim. The VS Code command does not construct or invoke the V2 path.
