@@ -24,6 +24,7 @@ export interface TrustedExecutionAdapter {
     job: PipelineJob;
     lease: Pick<LeasedPipelineJob, "leaseOwner" | "leaseGeneration" | "attemptCount">;
     context: WorkerRepositoryContext;
+    signal: AbortSignal;
   }): Promise<WorkerExecutionResult>;
 }
 
@@ -32,6 +33,7 @@ export interface WorkerCycleInput {
   now?: () => Date;
   leaseDurationSeconds: number;
   maxAttempts: number;
+  heartbeatIntervalMs?: number;
   leases: JobLeaseStore;
   publisher: CheckRunPublisher;
   execution: TrustedExecutionAdapter;
@@ -102,22 +104,60 @@ export async function runOneWorkerCycle(input: WorkerCycleInput): Promise<Worker
     leaseGeneration: leased.leaseGeneration
   });
 
+  const heartbeatIntervalMs = input.heartbeatIntervalMs ?? Math.max(1_000, Math.floor(input.leaseDurationSeconds * 1_000 / 3));
+  if (!Number.isSafeInteger(heartbeatIntervalMs) || heartbeatIntervalMs < 1 ||
+      heartbeatIntervalMs >= input.leaseDurationSeconds * 1_000) {
+    throw new TypeError("heartbeatIntervalMs must be positive and shorter than the lease duration");
+  }
+  const abortController = new AbortController();
+  let leaseLost = false;
+  let heartbeatInFlight: Promise<void> | undefined;
+  const heartbeat = setInterval(() => {
+    if (heartbeatInFlight || leaseLost) return;
+    heartbeatInFlight = (async () => {
+      try {
+        const heartbeatAt = (input.now ?? (() => new Date()))();
+        if (!(heartbeatAt instanceof Date) || !Number.isFinite(heartbeatAt.getTime())) {
+          throw new TypeError("worker clock returned an invalid date");
+        }
+        const renewed = await input.leases.renewJobLease({
+          jobId: leased.id,
+          workerId: input.workerId,
+          leaseGeneration: leased.leaseGeneration,
+          now: heartbeatAt.toISOString(),
+          leaseDurationSeconds: input.leaseDurationSeconds
+        });
+        if (!renewed) throw new Error("lease renewal rejected");
+      } catch {
+        leaseLost = true;
+        abortController.abort();
+      }
+    })().finally(() => { heartbeatInFlight = undefined; });
+  }, heartbeatIntervalMs);
+
   let result: WorkerExecutionResult;
   try {
-    result = await input.execution.execute({
-      job: leased,
-      lease: {
-        leaseOwner: leased.leaseOwner,
-        leaseGeneration: leased.leaseGeneration,
-        attemptCount: leased.attemptCount
-      },
-      context
-    });
-  } catch {
-    // Do not persist arbitrary exception text, which may contain secrets.
-    result = { state: "failure", errorCode: "executor_error" };
+    try {
+      result = await input.execution.execute({
+        job: leased,
+        lease: {
+          leaseOwner: leased.leaseOwner,
+          leaseGeneration: leased.leaseGeneration,
+          attemptCount: leased.attemptCount
+        },
+        context,
+        signal: abortController.signal
+      });
+    } catch {
+      // Do not persist arbitrary exception text, which may contain secrets.
+      result = { state: "failure", errorCode: "executor_error" };
+    }
+  } finally {
+    clearInterval(heartbeat);
+    if (heartbeatInFlight) await heartbeatInFlight;
   }
 
+  if (leaseLost) return { status: "lease-lost", jobId: leased.id };
   validateExecutionResult(result);
   const completedAt = (input.now ?? (() => new Date()))();
   if (!(completedAt instanceof Date) || !Number.isFinite(completedAt.getTime())) {
