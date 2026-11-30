@@ -291,7 +291,9 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
    */
   createSnapshotBoundProvider(): SnapshotBoundExecutionProvider {
     return Object.freeze({
-      capabilities: Object.freeze({ ...this.capabilities, secretAccess: "disabled" as const }),
+      // A filtered snapshot reduces exposure but the heuristic scanner cannot
+      // prove selected files are secret-free. Keep the coordinator fail-closed.
+      capabilities: Object.freeze({ ...this.capabilities, secretAccess: "workspace-files-readable" as const }),
       execute: (input: {
         request: ExecutionRequestV2;
         grantId: string;
