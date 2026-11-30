@@ -283,7 +283,7 @@ function validateOutcome(outcome: WorkerExecutionOutcome): void {
 
 function validateLeasedJob(job: LeasedPipelineJob, workerId: string, now: string): void {
   if (!job || typeof job.id !== "string" || !job.id.trim() ||
-      typeof job.repository !== "string" || !/^[^/\\s]+\\/[^/\\s]+$/.test(job.repository) ||
+      typeof job.repository !== "string" || !/^[^/\s]+\/[^/\s]+$/.test(job.repository) ||
       !Number.isSafeInteger(job.pullRequestNumber) || job.pullRequestNumber <= 0 ||
       !/^[a-f0-9]{40}$/i.test(job.headSha) ||
       job.state !== "running" ||
