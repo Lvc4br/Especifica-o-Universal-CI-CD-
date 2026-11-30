@@ -139,3 +139,6 @@ Consulte [Pipeline Format Conversion v1](../../Docs/PIPELINE_FORMAT_CONVERSION_V
 ## Trusted execution request construction — preview only
 
 The host-side request builder is an internal security boundary under development. It accepts a Workflow Graph and Adapter Catalog, verifies exact command-to-adapter matches, binds requests to the original document/catalog digests and canonical workspace identity, and rejects unsafe working directories. Requests are default-deny, limited by policy, and require trusted-host approval. The builder does not create approval grants, execute processes, start runners, access secrets or enable network/workspace writes. No command is exposed in the Command Palette by this milestone.
+## Local approval grant boundary — not an execution switch
+
+The extension code includes a trusted-host grant issuer and bounded in-memory single-use vault. A grant is issued only when a host-provided confirmation callback explicitly approves the exact request; it expires within five minutes and is bound to the request digest, workspace identity, adapter, actions and policy revision. The current module is not yet connected to a VS Code modal or command, does not authenticate an enterprise identity, and does not execute or dispatch anything. Grants are process-local and must be revalidated by any future executor.

@@ -156,11 +156,12 @@ The following boundaries are implemented in the current draft work:
 - The builder hashes the original graph and catalog bytes, binds the canonical workspace URI, resolves working directories with `realpath`, rejects paths outside the workspace, and uses only catalog-owned executable identifiers and arguments.
 - The builder requires a default-deny policy, an allowlisted adapter, `tool-execution` action and mandatory trusted-host approval. It rejects network, secret and workspace-write permissions and does not copy environment values.
 - If any step fails validation, the builder returns no requests.
+- `integrations/vscode/src/executionApproval.ts` can issue a short-lived, single-use local grant only after an injected trusted-host confirmation callback explicitly approves; its in-memory vault consumes the grant once and binds it to the exact request digest, workspace, adapter, action and policy revision.
 
 The following are explicitly **not implemented** and must remain disabled until separately reviewed:
 
-- Human approval UI and authenticated principal identity.
-- Single-use Approval Grant issuance, persistence, revocation and replay protection.
+- A production human approval UI and authenticated principal identity/SSO. The current grant issuer accepts a host confirmation callback but is not yet wired to a VS Code confirmation surface.
+- Durable Approval Grant persistence, revocation and cross-process replay protection. The current in-memory vault is process-local and is cleared on restart.
 - Append-only audit records and policy/approval digest evaluation.
 - Revalidation of source commit, workspace, catalog and policy immediately before execution.
 - Isolated local or remote runner, resource/network/filesystem sandboxing, secret brokering and artifact handling.
