@@ -14,9 +14,9 @@ Status: schema contract only. The runtime loader, deterministic glob expander, s
 Each adapter's `inputs` object requires:
 
 - `include`: 1–32 repository-relative POSIX glob patterns.
-- `maxFiles`: 1–10,000.
-- `maxFileBytes`: 1–100 MiB.
-- `maxTotalBytes`: 1 byte–1 GiB.
+- `maxFiles`: 1–2,000.
+- `maxFileBytes`: 1–10 MiB.
+- `maxTotalBytes`: 1 byte–100 MiB.
 - `fileTypes`: currently the literal `utf8-text`.
 
 Optional `required` and `exclude` arrays are bounded and unique. Required paths must be a subset of the declared include set after normalization; this semantic rule must be enforced by the future host validator, not assumed from JSON Schema.
