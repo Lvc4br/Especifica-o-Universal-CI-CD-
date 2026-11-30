@@ -93,11 +93,15 @@ export async function ingestGitHubPullRequestWebhook(
   const repositoryFullName = requireRepositoryFullName(payload.repository?.full_name);
   const headSha = requireFullSha(payload.pull_request?.head?.sha);
 
-  if (payload.pull_request?.draft === true) {
+  if (typeof payload.pull_request?.draft !== "boolean" ||
+      typeof payload.pull_request?.merged !== "boolean" ||
+      typeof payload.pull_request?.state !== "string") {
+    throw new TypeError("GitHub webhook pull_request state fields are malformed");
+  }
+  if (payload.pull_request.draft) {
     return { status: "ignored", reason: "draft-pull-request" };
   }
-  if (payload.pull_request?.merged === true ||
-      payload.pull_request?.state === "closed") {
+  if (payload.pull_request.merged || payload.pull_request.state !== "open") {
     return { status: "ignored", reason: "closed-pull-request" };
   }
 
