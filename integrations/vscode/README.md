@@ -135,3 +135,8 @@ A Command Palette também oferece **Universal CI/CD: Converter formato de pipeli
 O conversor preserva dependências quando representáveis e rejeita comandos que não correspondem exatamente a um adaptador único. Ele não executa nada, não modifica o arquivo original e não sobrescreve arquivos existentes. UPS Adapter Pipeline 1.0 continua sendo inspecionado em modo somente leitura; o comando `run` do motor PowerShell executa um plano gerado separadamente.
 
 Consulte [Pipeline Format Conversion v1](../../Docs/PIPELINE_FORMAT_CONVERSION_V1.md) para os limites e regras de conversão.
+
+
+## Host-side execution approval broker (not wired to an executor)
+
+`src/executionApproval.ts` implements a testable trusted-host approval broker. It validates the request and current default-deny policy before prompting, displays a bounded summary without environment values, and issues a short-lived single-use grant bound to the canonical request digest, workspace identity, adapter/version, action set and policy revision. Grant consumption removes the grant before checking bindings, so mismatched or expired attempts burn it and cannot be replayed. Grants are held in memory only and are lost on extension-host restart. Tool execution always requires a prompt even if a policy accidentally omits it from `requireApprovalFor`; read-only actions may proceed without a grant only when policy says approval is not required. This module does not launch processes, mint remote credentials, or authorize network/write/deploy actions.
