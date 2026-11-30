@@ -121,3 +121,31 @@ test("rejects symlink audit files and invalid storage settings", async () => {
     fs.rmSync(outside, { recursive: true, force: true });
   }
 });
+
+test("rejects unknown audit fields even when an attacker recomputes the record hash", async () => {
+  const { ExecutionAuditStore } = await auditModule;
+  const { createHash } = require("node:crypto");
+  const directory = tempDirectory();
+  const canonical = value => {
+    if (value === null || typeof value !== "object") return JSON.stringify(value);
+    if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
+    return "{" + Object.keys(value).sort().map(key =>
+      JSON.stringify(key) + ":" + canonical(value[key])
+    ).join(",") + "}";
+  };
+  try {
+    const store = new ExecutionAuditStore(directory);
+    store.initialize();
+    store.append(event());
+    const file = path.join(directory, "execution-audit.jsonl");
+    const record = JSON.parse(fs.readFileSync(file, "utf8"));
+    record.accessToken = "must-not-be-stored";
+    const unsigned = { ...record };
+    delete unsigned.eventHash;
+    record.eventHash = createHash("sha256").update(canonical(unsigned)).digest("hex");
+    fs.writeFileSync(file, JSON.stringify(record) + "\n");
+    assert.throws(() => new ExecutionAuditStore(directory).initialize(), /hash chain verification failed/);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
