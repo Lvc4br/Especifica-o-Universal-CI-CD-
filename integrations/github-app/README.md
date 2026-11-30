@@ -178,3 +178,10 @@ This composition still does not create installation tokens, call the Checks API,
 ### PostgreSQL Check Run publication authorizer
 
 `PostgresCheckRunPublicationAuthorizer` checks the durable job row immediately before each publisher operation. Queued publication requires an unleased queued row; running publication requires the exact worker ID, fencing generation and unexpired lease; terminal publication requires the matching terminal state, generation and cleared lease fields. Missing rows, stale generations, state mismatches and expired leases deny publication. The host must still supply this authorizer to the publisher; it does not grant execution authority.
+### Lease-aware worker core (one iteration; not started)
+
+`GitHubAppJobWorker.processNext()` claims one queued job with a fencing generation, resolves the repository installation/current head, publishes the in-progress Check Run, renews the lease while an injected execution provider runs, completes the durable job, and publishes the terminal Check Run. A superseded PR head is cancelled without invoking the execution provider. Lost leases prevent completion/publication by the stale worker.
+
+The worker requires an injected provider declaring container/VM isolation, disabled network, no secrets and an ephemeral workspace copy. This declaration is a host contract, not independent sandbox attestation; the provider implementation must be separately audited. The worker core does not spawn processes, create containers, parse workflow commands or execute repository code itself. It processes one job per call and does not start a polling loop.
+
+**Deployment boundary:** instantiate this worker only in a dedicated worker process, never in the Probot/HTTP webhook process. No production worker is started by this package, no runner provider is shipped here, and no Check Run has been published against a real repository.
