@@ -67,3 +67,28 @@ jobs:
           path: integrations/vscode/universal-cicd-0.9.2.vsix
           if-no-files-found: error
           retention-days: 14
+
+  snapshot-cross-platform:
+    name: VS Code tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install monorepo dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build shared contracts
+        run: npm run build --workspace=@universal-cicd/contracts
+
+      - name: Build and test VS Code extension
+        run: npm test --workspace=universal-cicd-vscode
