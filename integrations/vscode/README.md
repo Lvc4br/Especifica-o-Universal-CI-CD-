@@ -136,28 +136,20 @@ O conversor preserva dependências quando representáveis e rejeita comandos que
 
 Consulte [Pipeline Format Conversion v1](../../Docs/PIPELINE_FORMAT_CONVERSION_V1.md) para os limites e regras de conversão.
 
-## Trusted execution request construction — preview only
+## Trusted execution request construction and approval preview
 
-The host-side request builder is an internal security boundary under development. It accepts a Workflow Graph and Adapter Catalog, verifies exact command-to-adapter matches, binds requests to the original document/catalog digests and canonical workspace identity, and rejects unsafe working directories. Requests are default-deny, limited by policy, and require trusted-host approval. The builder does not create approval grants, execute processes, start runners, access secrets or enable network/workspace writes. No command is exposed in the Command Palette by this milestone.
-## Local approval grant boundary — not an execution switch
+The command **Universal CI/CD: Preparar e revisar solicitações de execução (sem executar)** lets the user select a Workflow Graph, validates it against the packaged Adapter Catalog, resolves the canonical workspace and creates one bounded request per step. Executable identifiers and arguments come only from exact catalog matches; arbitrary workflow commands are rejected. The command is preview/approval only: it does not start a process, runner or workflow.
 
-The extension code includes a trusted-host grant issuer and bounded in-memory single-use vault. A grant is issued only when a host-provided confirmation callback explicitly approves the exact request; it expires within five minutes and is bound to the request digest, workspace identity, adapter, actions and policy revision. The current module is not yet connected to a VS Code modal or command, does not authenticate an enterprise identity, and does not execute or dispatch anything. Grants are process-local and must be revalidated by any future executor.
-## Preparar solicitações de execução (sem executar)
+By default, no adapter is allowed. Configure `universalCicd.execution.allowedAdapterIds` in **User Settings** (not `.vscode/settings.json`). Example: `["python-lint", "python-tests"]`. The timeout, stdout and stderr limits are also configurable in User Settings.
 
-O comando **Universal CI/CD: Preparar e revisar solicitações de execução (sem executar)** permite selecionar um Workflow Graph, validá-lo contra o Adapter Catalog empacotado e revisar cada etapa em uma confirmação modal. Cada aprovação gera apenas um grant local de uso único, com validade de 60 segundos, guardado em memória e removido quando a extensão é desativada. Nenhum processo, runner ou workflow é iniciado por esse comando.
+Only use reviewed IDs from the Adapter Catalog. The policy remains default-deny; network, secrets, workspace writes and environment values stay blocked. The allowlist is read from machine-scoped user settings, so repository settings cannot grant themselves execution permission.
 
-Por padrão, a política nega todos os adapters. Para permitir a preparação de solicitações, configure a allowlist nas **Configurações de Usuário** (não em `.vscode/settings.json`):
+## Local approval grant and vault
 
-```json
-{
-  "universalCicd.execution.allowedAdapterIds": ["python-lint", "python-tests"],
-  "universalCicd.execution.maxTimeoutMs": 600000,
-  "universalCicd.execution.maxStdoutBytes": 65536,
-  "universalCicd.execution.maxStderrBytes": 65536
-}
-```
+Each step requires its own VS Code modal confirmation. Approval creates a local single-use grant with a 60-second lifetime, bound to the exact request digest, workspace identity, adapter/version, action and policy revision. The in-memory vault revalidates current policy and workspace/source/catalog digests when a future consumer attempts to consume the grant; failed attempts burn the grant. Grants are cleared when the extension is deactivated.
 
-Use somente IDs revisados do Adapter Catalog. A política permanece default-deny; rede, acesso a secrets, escrita no workspace e valores de ambiente continuam bloqueados. A confirmação local não autentica uma identidade corporativa. O grant ainda não está conectado a um executor.
+The modal is an explicit local user action, not enterprise SSO or federated identity. No executor currently consumes these grants. The new preview command does not change the separate legacy PowerShell `run` commands, which still use their own confirmation flow and are not a sandbox.
 
-**Importante:** esse comando de preview/aprovação não altera o comportamento dos comandos legados `Executar pipeline` e `Executar projetos do workspace`, que continuam usando o motor PowerShell existente e sua própria confirmação. Não confunda a geração de um grant com a execução ou com uma sandbox.
-The process-local grant vault is exposed through a narrow host API (`storeLocalExecutionGrant`, `consumeLocalExecutionGrant`, `clearLocalExecutionGrants`). Consumption requires the current policy revision and current workspace/source/catalog digests and runs the fail-closed authorization evaluator before returning a grant. Failed consumption attempts burn the grant. This API is a handoff boundary for a future executor; it is not itself an executor.
+## Local execution audit
+
+Request preparation and approval/denial outcomes are recorded in `execution-audit.jsonl` under the VS Code workspace storage (or extension global storage when workspace storage is unavailable). The log uses a SHA-256 hash chain and records only request/workspace/source/catalog digests, policy revision, adapter ID, grant ID and event metadata. It does not store raw arguments, stdout/stderr, environment values or secrets. Corruption or capacity exhaustion blocks new grants. The hash chain detects accidental modification but is not a cryptographic signature or protection against a local administrator; remote audit, retention/export, rotation and execution lifecycle events remain future work.
