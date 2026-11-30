@@ -121,7 +121,7 @@ test("kills execution on timeout or output overflow and verifies cleanup", async
 });
 
 test("rejects unpinned images, untrusted adapters and unsafe entrypoints", async () => {
-  assert.throws(() => provider(fakeRunner(), { runtimeImage: "runner:latest" }), /pinned by a sha256 digest/);
+  assert.throws(() => provider(fakeRunner(), { runtimeImage: "runner:latest" }), /repository sha256 digest or local sha256 image ID/);
   const untrusted = provider(fakeRunner(), {
     adapters: { "other-adapter": { version: "1.0.0", entrypoint: "/usr/bin/node" } }
   });
@@ -167,6 +167,12 @@ test("Node command runner rejects invalid limits", async () => {
 
 test.after(() => {
   fs.rmSync(root, { recursive: true, force: true });
+});
+
+
+test("accepts immutable local Docker image IDs without a registry push", () => {
+  const localImageId = "sha256:" + "c".repeat(64);
+  assert.doesNotThrow(() => provider(fakeRunner(), { runtimeImage: localImageId }));
 });
 
 test("snapshots the trusted adapter registry at provider construction", async () => {
