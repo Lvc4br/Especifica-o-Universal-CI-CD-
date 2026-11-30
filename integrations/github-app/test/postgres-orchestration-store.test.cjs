@@ -52,7 +52,7 @@ test("commits delivery and job in one transaction", async () => {
   assert.equal(fake.calls[0].sql, "BEGIN");
   assert.equal(fake.calls[3].sql, "COMMIT");
   assert.match(fake.calls[1].sql, /ON CONFLICT \(delivery_id\) DO NOTHING/);
-  assert.match(fake.calls[2].sql, /ON CONFLICT \(repository, pull_request_number, head_sha\) DO NOTHING/);
+  assert.match(fake.calls[2].sql, /ON CONFLICT \\(installation_id, repository_id, pull_request_number, head_sha\\) DO NOTHING/);
   assert.equal(fake.released, true);
 });
 
