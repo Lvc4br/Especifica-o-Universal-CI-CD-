@@ -76,3 +76,6 @@ export type { GitHubWebhookHttpResponse, RawGitHubWebhookHttpRequest } from "./g
 
 export { createGitHubWebhookNodeHandler } from "./github-webhook-node-handler.js";
 export type { GitHubWebhookNodeHandlerOptions } from "./github-webhook-node-handler.js";
+
+export { createGitHubAppWebhookService } from "./github-app-webhook-service.js";
+export type { GitHubAppWebhookService, GitHubAppWebhookServiceOptions } from "./github-app-webhook-service.js";
