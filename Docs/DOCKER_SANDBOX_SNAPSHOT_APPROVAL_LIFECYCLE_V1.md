@@ -156,3 +156,5 @@ Separate V2 contracts and JSON Schemas have been added without changing the V1 d
 - V1 validators remain strict and do not accept the V2-only fields.
 
 These are data contracts only. The existing V1 broker, orchestrator, coordinator, provider, and receipt lifecycle do not issue or consume V2 grants yet. Do not send V2 requests through V1 execution services or treat schema validity as approval.
+
+A host-side `createExecutionRequestV2Digest` helper validates V2 and hashes its canonical JSON, including every snapshot reference field. Tests assert that changing the snapshot ID, manifest digest, or declared counts changes the digest. This helper does not issue a V2 grant or make the existing V1 coordinator accept V2.
