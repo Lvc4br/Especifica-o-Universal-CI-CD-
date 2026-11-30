@@ -161,3 +161,6 @@ This is persistence and coordination only. It does not start workers, execute pu
 ### Raw HTTP webhook adapter (not mounted)
 
 `src/github-webhook-http-adapter.ts` adapts a framework request containing the exact original body bytes and GitHub headers to `GitHubAppRuntime.handleWebhook`. It does not parse JSON, open a listener, register a Probot route or start a server. It returns safe HTTP status/error codes without exposing internal exception messages. The deployment host must install bounded raw-body capture before any JSON parser, enforce TLS/rate limits, and mount the adapter only after a separate security review. No public endpoint is enabled by this package change.
+### Node HTTP raw-body handler (factory only; no listener)
+
+`src/github-webhook-node-handler.ts` creates a bounded `IncomingMessage`/`ServerResponse` handler for `POST /webhooks/github` (configurable path). It captures exact bytes with a streaming body limit before JSON parsing, rejects wrong methods/paths and malformed/oversized Content-Length, and delegates to the raw HTTP adapter. It does not call `http.createServer`, bind a port or listen. The host must configure TLS, request/header timeouts, proxy trust, rate limits and shutdown before mounting the returned callback. Public exposure remains disabled until deployment/security approval.
