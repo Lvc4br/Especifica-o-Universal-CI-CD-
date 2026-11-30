@@ -191,7 +191,7 @@ test("removes partial snapshots when any later input is rejected", async () => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "uci-snapshot-temp-"));
   try {
     await assert.rejects(
-      () => createWorkspaceSnapshot(root, ["package.json", "missing.js"], { tempRoot }),
+      () => createWorkspaceSnapshot(root, ["package.json", "z-missing.js"], { tempRoot }),
       /ENOENT|no such file/i
     );
     assert.deepEqual(fs.readdirSync(tempRoot), []);
