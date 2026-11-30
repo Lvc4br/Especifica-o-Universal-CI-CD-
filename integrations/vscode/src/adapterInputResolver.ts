@@ -130,7 +130,7 @@ function matchSegment(pattern: string, value: string): boolean {
   for (const character of pattern) {
     if (character === "*") expression += ".*";
     else if (character === "?") expression += ".";
-    else expression += character.replace(/[|\\{}()[\]^$+?.]/g, "\\$&");
+    else expression += character === "." ? "\\." : character;
   }
   return new RegExp(expression + "$").test(value);
 }
