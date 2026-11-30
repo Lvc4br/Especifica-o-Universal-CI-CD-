@@ -159,3 +159,12 @@ test("mutating a returned grant cannot alter the stored single-use grant", async
   const result = instance.consumeGrant("grant-001", request, policy);
   assert.equal(result.authorized, true);
 });
+
+test("tool execution still requires a prompt when policy approval list is empty", async () => {
+  const { instance, prompts } = broker({ approved: false });
+  const result = await instance.requestApproval(request, {
+    ...policy, requireApprovalFor: []
+  });
+  assert.deepEqual(result, { status: "denied" });
+  assert.equal(prompts.length, 1);
+});
