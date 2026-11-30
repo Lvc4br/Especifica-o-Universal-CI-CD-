@@ -3,6 +3,29 @@ const assert = require("node:assert/strict");
 const approvalModule = import("../out/executionApproval.js");
 
 const digest = "a".repeat(64);
+const policy = {
+  protocolVersion: "1",
+  revision: "local-v1",
+  defaultEffect: "deny",
+  allowedAdapterIds: ["node-build"],
+  allowedActions: ["tool-execution"],
+  maxTimeoutMs: 60_000,
+  maxStdoutBytes: 65_536,
+  maxStderrBytes: 65_536,
+  maxProcesses: 1,
+  allowNetwork: false,
+  allowSecrets: false,
+  allowWorkspaceWrites: false,
+  allowedEnvironmentKeys: [],
+  requireApprovalFor: ["tool-execution"]
+};
+const currentState = {
+  currentWorkspaceIdentityDigest: digest,
+  currentSourceDigest: digest,
+  currentCatalogDigest: digest,
+  currentPolicyRevision: "local-v1",
+  now: "2026-11-29T20:00:30.000Z"
+};
 const request = () => ({
   protocolVersion: "1",
   requestId: "req-approval-1",
@@ -84,7 +107,7 @@ test("vault consumes a grant exactly once and binds it to the exact request", as
   const vault = new InMemoryApprovalGrantVault();
   vault.store(issued.grant);
   assert.equal(vault.size, 1);
-  assert.equal(vault.consume(issued.grant.grantId, request(), new Date("2026-11-29T20:00:30.000Z")).grantId, issued.grant.grantId);
+  assert.equal(vault.consume(issued.grant.grantId, request(), policy, currentState).grantId, issued.grant.grantId);
   assert.equal(vault.size, 0);
   assert.equal(vault.consume(issued.grant.grantId, request(), new Date("2026-11-29T20:00:30.000Z")), undefined);
 });
