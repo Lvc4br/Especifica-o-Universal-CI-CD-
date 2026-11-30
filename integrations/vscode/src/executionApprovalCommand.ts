@@ -125,6 +125,7 @@ async function findProjectMarkers(workspace: vscode.WorkspaceFolder, root: strin
 
 function formatApprovalPrompt(summary: {
   requestId: string;
+  workspaceSnapshotDigest: string;
   adapterId: string;
   adapterVersion: string;
   executableId: string;
@@ -138,6 +139,7 @@ function formatApprovalPrompt(summary: {
   return [
     "Aprovar esta etapa para uma autorização local de uso único?",
     "",
+    "Workspace snapshot SHA-256: " + summary.workspaceSnapshotDigest.slice(0, 16) + "…",
     "Adapter: " + summary.adapterId + " (catálogo " + summary.adapterVersion + ")",
     "Executável confiável: " + summary.executableId,
     "Argumentos: " + JSON.stringify(summary.args),
@@ -215,6 +217,7 @@ export function registerExecutionApprovalCommand(
           occurredAt: new Date().toISOString(),
           requestDigest: digestExecutionRequest(request),
           workspaceIdentityDigest: request.workspace.identityDigest,
+          workspaceSnapshotDigest: request.workspace.snapshotDigest,
           sourceDigest: request.source.documentDigest,
           catalogDigest: request.adapter.catalogDigest,
           policyRevision: request.policyRevision,
