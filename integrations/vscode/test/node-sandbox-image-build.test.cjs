@@ -22,7 +22,7 @@ test("local image builder verifies a digest-pinned Alpine base and never pushes"
   assert.match(buildScript, /@sha256:\[a-f0-9\]\{64\}/);
   assert.match(buildScript, /alpine@sha256:/);
   assert.match(buildScript, /docker image inspect/);
-  assert.match(buildScript, /--pull=never/);
+  assert.match(buildScript, /--pull=false/);
   assert.match(buildScript, /docker image inspect --format/);
   assert.match(buildScript, /No image was pushed/);
   assert.doesNotMatch(buildScript, /docker push/);
