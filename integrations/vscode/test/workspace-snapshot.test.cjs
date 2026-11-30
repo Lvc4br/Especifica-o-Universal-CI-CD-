@@ -185,3 +185,18 @@ test("detects common cloud and API credential formats in otherwise ordinary file
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("removes partial snapshots when any later input is rejected", async () => {
+  const root = fixture();
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "uci-snapshot-temp-"));
+  try {
+    await assert.rejects(
+      () => createWorkspaceSnapshot(root, ["package.json", "missing.js"], { tempRoot }),
+      /ENOENT|no such file/i
+    );
+    assert.deepEqual(fs.readdirSync(tempRoot), []);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
+});
