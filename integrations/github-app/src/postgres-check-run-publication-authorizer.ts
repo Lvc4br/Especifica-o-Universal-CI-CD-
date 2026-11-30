@@ -42,13 +42,15 @@ export class PostgresCheckRunPublicationAuthorizer implements CheckRunPublicatio
       if (!row) return false;
 
       if (input.intent === "queued") {
-        return row.state === "queued" && row.lease_owner == null;
+        return input.job.state === "queued" && row.state === "queued" &&
+          row.lease_owner == null && row.lease_expires_at == null;
       }
 
       const generation = Number(row.lease_generation);
       if (!Number.isSafeInteger(generation) || generation !== input.leaseGeneration) return false;
 
       if (input.intent === "running") {
+        if (input.job.state !== "running") return false;
         const expiresAt = row.lease_expires_at instanceof Date
           ? row.lease_expires_at.getTime()
           : Date.parse(String(row.lease_expires_at ?? ""));
@@ -60,7 +62,7 @@ export class PostgresCheckRunPublicationAuthorizer implements CheckRunPublicatio
 
       return ["success", "failure", "cancelled"].includes(input.job.state) &&
         row.state === input.job.state &&
-        row.lease_owner == null;
+        row.lease_owner == null && row.lease_expires_at == null;
     } finally {
       client.release();
     }
