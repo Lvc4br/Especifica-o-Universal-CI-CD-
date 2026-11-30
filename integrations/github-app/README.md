@@ -207,3 +207,6 @@ Apply `migrations/003_check_run_reconciliation.sql` after migrations 001 and 002
 ### Terminal reconciliation runtime
 
 `src/terminal-check-run-reconciliation-runtime.ts` provides an explicit polling lifecycle for `TerminalCheckRunReconciler`, with configurable normal/idle/failure intervals, graceful stop, health counters and sanitized error callbacks. It is not started by the webhook or worker service. The host must explicitly start it after migration 003 is applied and database/API readiness is established. Shutdown waits for the active batch before the host closes shared resources.
+
+
+The combined `GitHubAppService` can optionally receive a `TerminalCheckRunReconciliationRuntime`. The host must call `startReconciliation()` explicitly after applying migration 003 and checking readiness; `startWorker()` and webhook handler creation do not start it. Shutdown order is worker drain, reconciliation batch drain, then webhook/pool shutdown so a finishing job can be reconciled before shared database resources close.
