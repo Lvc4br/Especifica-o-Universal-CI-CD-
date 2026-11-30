@@ -12,6 +12,7 @@ import {
 
 export interface ExecutionApprovalSummary {
   requestId: string;
+  workspaceSnapshotDigest: string;
   adapterId: string;
   adapterVersion: string;
   executableId: string;
@@ -72,6 +73,7 @@ export async function issueExecutionApprovalGrant(
   const requestDigest = digestExecutionRequest(request);
   const summary: ExecutionApprovalSummary = {
     requestId: request.requestId,
+    workspaceSnapshotDigest: request.workspace.snapshotDigest,
     adapterId: request.adapter.id,
     adapterVersion: request.adapter.version,
     executableId: request.invocation.executableId,
@@ -91,6 +93,7 @@ export async function issueExecutionApprovalGrant(
     protocolVersion: "1",
     requestDigest,
     workspaceIdentityDigest: request.workspace.identityDigest,
+    workspaceSnapshotDigest: request.workspace.snapshotDigest,
     adapterId: request.adapter.id,
     adapterVersion: request.adapter.version,
     action: [...request.action],
