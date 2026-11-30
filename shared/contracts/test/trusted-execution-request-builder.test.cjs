@@ -201,3 +201,13 @@ test("orders execution requests by validated topological workflow order", () => 
   assert.equal(result.valid, true, JSON.stringify(result.issues));
   assert.deepEqual(result.requests.map(item => item.source.jobId), ["build", "deploy"]);
 });
+
+test("accepts Windows workspace paths without treating separators as control characters", () => {
+  const result = builder.buildTrustedExecutionRequests(input({
+    resolveWorkingDirectory: () => ({
+      path: "C:" + String.fromCharCode(92) + "workspace",
+      withinWorkspace: true
+    })
+  }));
+  assert.equal(result.valid, true, JSON.stringify(result.issues));
+});
