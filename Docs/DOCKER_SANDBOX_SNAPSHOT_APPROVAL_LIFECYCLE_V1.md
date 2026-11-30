@@ -1,6 +1,6 @@
 # Docker Sandbox — Snapshot Approval and Lifecycle Integration V1
 
-Status: integration design. The materializer remains a prototype; this document does not authorize Docker execution.
+Status: integration design plus disconnected host-side prototypes for input resolution, snapshot materialization, and lifecycle registry. Approval binding and Docker integration remain incomplete; this document does not authorize Docker execution.
 
 ## 1. Non-negotiable gate
 
@@ -139,3 +139,9 @@ Unit and adversarial tests must cover:
 - Windows and Linux CI, plus isolated real Docker integration tests.
 
 Keep Docker execution blocked until all gates pass, a security review is complete, and the PR is explicitly reviewed. A green mocked CI run does not attest to Docker Desktop or host isolation.
+
+## 10. Host-side registry prototype status
+
+A process-local `WorkspaceSnapshotRegistry` prototype now implements prepared, approved, executing, consumed, cleaned, and failed lifecycle states. It binds workspace identity, adapter ID/version, catalog digest, manifest digest, request digest, and grant ID; rejects duplicate IDs and concurrent/replayed leases; expires prepared/approved entries; and provides explicit finish/fail cleanup operations. When configured with a private root, registration resolves both root and snapshot directory before enforcing containment.
+
+The registry is not yet connected to `createHostApprovalService`, `ExecutionCoordinator`, or `DockerSandboxProvider`. It is not a substitute for an approval grant, and its existence does not change provider capabilities. In particular, no execution request V1 or approval digest format has been changed.
