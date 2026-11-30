@@ -12,7 +12,7 @@ import {
   statSync,
   writeSync
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 export type ExecutionAuditEventType =
   | "request-prepared"
@@ -126,7 +126,7 @@ export class ExecutionAuditStore {
     if (!Number.isSafeInteger(maxBytes) || maxBytes < 1024 || maxBytes > 100 * 1024 * 1024) {
       throw new TypeError("Audit maxBytes must be between 1 KB and 100 MB");
     }
-    this.filePath = join(storageDirectory, "execution-audit.jsonl");
+    this.filePath = resolve(storageDirectory, "execution-audit.jsonl");
   }
 
   initialize(): void {
@@ -168,7 +168,8 @@ export class ExecutionAuditStore {
           hash(unsigned) !== eventHash) {
         throw new Error("Audit hash chain verification failed at line " + (index + 1));
       }
-      validateInput(record);
+      const { schemaVersion: _schemaVersion, sequence: _sequence, previousHash: _previousHash, eventHash: _eventHash, ...eventInput } = record;
+      validateInput(eventInput);
       expectedSequence += 1;
       expectedPreviousHash = eventHash;
     }
