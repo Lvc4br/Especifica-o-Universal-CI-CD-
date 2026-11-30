@@ -161,3 +161,39 @@ test("rejects a recovered Check Run whose SHA or correlation ID differs", async 
   await assert.rejects(() => publisher.publish(input()), /correlation does not match/);
   assert.equal(h.calls.some((call) => call[0] === "update"), false);
 });
+
+test("preserves an immutable completed Check Run when its PR head has advanced", async () => {
+  const h = harness({
+    current: {
+      id: 321,
+      name: "Universal CI/CD",
+      head_sha: sha,
+      external_id: "universal-cicd:11:22:7:" + sha,
+      status: "completed",
+      conclusion: "success"
+    }
+  });
+  const publisher = await h.publisher;
+  const result = await publisher.publish({
+    ...input("success"),
+    currentHeadSha: "b".repeat(40)
+  });
+  assert.equal(result.status, "completed");
+  assert.equal(result.conclusion, "success");
+  assert.equal(h.calls.some(call => call[0] === "update"), false);
+});
+
+test("still rejects a mismatched conclusion on the same current head", async () => {
+  const h = harness({
+    current: {
+      id: 322,
+      name: "Universal CI/CD",
+      head_sha: sha,
+      external_id: "universal-cicd:11:22:7:" + sha,
+      status: "completed",
+      conclusion: "failure"
+    }
+  });
+  const publisher = await h.publisher;
+  await assert.rejects(() => publisher.publish(input("success")), /already completed Check Run/);
+});
