@@ -242,7 +242,6 @@ export async function verifyWorkspaceSnapshot(
     const bytes = await fs.readFile(target);
     const digest = createHash("sha256").update(bytes).digest("hex");
     if (digest !== entry.sha256) throw new Error("Workspace snapshot digest mismatch: " + relativePath);
-    totalBytes += bytes.length;
     canonicalEntries.push({ path: relativePath, size: bytes.length, sha256: digest });
   }
   if (totalBytes !== manifest.totalBytes) throw new Error("Workspace snapshot aggregate size mismatch");
