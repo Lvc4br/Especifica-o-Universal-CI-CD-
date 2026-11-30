@@ -64,7 +64,7 @@ test("processes one leased job through Check Run lifecycle and isolated provider
   const result = await worker.processNext();
   assert.deepEqual(result, { status: "completed", jobId: job.id, state: "success" });
   assert.deepEqual(deps.events, [
-    "claim", "resolve", "publisher:123", "publish:running", "execute", "complete:success", "publish:success"
+    "claim", "resolve", "publisher:123", "publish:running", "execute", "resolve", "complete:success", "publisher:123", "publish:success"
   ]);
 });
 
@@ -149,5 +149,27 @@ test("does not publish terminal state when the fencing-token completion fails", 
   const result = await worker.processNext();
   assert.deepEqual(result, { status: "lease-lost", jobId: job.id });
   assert.ok(deps.events.includes("execute"));
+  assert.equal(deps.events.includes("publish:success"), false);
+});
+
+test("revalidates PR head after execution and cancels a result for a superseded commit", async () => {
+  const { GitHubAppJobWorker } = await workerModule;
+  let resolutions = 0;
+  const deps = makeDependencies({
+    resolver: {
+      async resolve() {
+        resolutions += 1;
+        return resolutions === 1
+          ? repository
+          : { ...repository, currentHeadSha: "b".repeat(40) };
+      }
+    }
+  });
+  const worker = new GitHubAppJobWorker(deps.options);
+  const result = await worker.processNext();
+  assert.deepEqual(result, { status: "stale-head", jobId: job.id });
+  assert.equal(resolutions, 2);
+  assert.ok(deps.events.includes("complete:cancelled"));
+  assert.ok(deps.events.includes("publish:cancelled"));
   assert.equal(deps.events.includes("publish:success"), false);
 });
