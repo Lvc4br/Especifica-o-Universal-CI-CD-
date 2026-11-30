@@ -185,3 +185,5 @@ This composition still does not create installation tokens, call the Checks API,
 The worker requires an injected provider declaring container/VM isolation, disabled network, no secrets and an ephemeral workspace copy. This declaration is a host contract, not independent sandbox attestation; the provider implementation must be separately audited. The worker core does not spawn processes, create containers, parse workflow commands or execute repository code itself. It processes one job per call and does not start a polling loop.
 
 **Deployment boundary:** instantiate this worker only in a dedicated worker process, never in the Probot/HTTP webhook process. No production worker is started by this package, no runner provider is shipped here, and no Check Run has been published against a real repository.
+
+Worker safety note: the lease-aware worker resolves the PR head both before and after isolated execution. If the head changes while a job is running, the job is finalized as cancelled with `stale_head`; the old execution result is never published as success for the newer revision. Terminal publication failures are surfaced distinctly for reconciliation.
