@@ -14,6 +14,7 @@ import { openWorkflowGraphPanel } from "./workflowGraph";
 import { analyzeWorkspaceEntries, WorkspaceEntry } from "./workspaceAnalysis";
 import { registerNativePlanningCommand } from "./nativePlanningCommand";
 import type { NativeWorkspacePlan } from "./nativePlan";
+import { registerExecutionApprovalCommand, clearExecutionApprovalGrants } from "./executionApprovalCommand";
 
 const output = vscode.window.createOutputChannel("Universal CI/CD");
 const MAX_DISPLAY_CHARS = 1_000_000;
@@ -936,6 +937,8 @@ export function activate(context: vscode.ExtensionContext): void {
   output.appendLine("Universal CI/CD extension activated.");
   context.subscriptions.push(output);
 
+  registerExecutionApprovalCommand(context, output);
+
   registerNativePlanningCommand(context, plan => {
     latestNativePlan = plan;
     dashboardView?.postNativePlan(plan);
@@ -1056,6 +1059,7 @@ export function activate(context: vscode.ExtensionContext): void {
 }
 
 export function deactivate(): void {
+  clearExecutionApprovalGrants();
   dashboard?.dispose();
   output.dispose();
 }
