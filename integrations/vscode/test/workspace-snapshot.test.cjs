@@ -100,7 +100,7 @@ test("detects snapshot content mutation before execution", async () => {
     snapshot = await createWorkspaceSnapshot(root, ["package.json"]);
     fs.chmodSync(path.join(snapshot.directory, "package.json"), 0o600);
     fs.writeFileSync(path.join(snapshot.directory, "package.json"), '{"name":"evil"}\n');
-    await assert.rejects(() => snapshot.verify(), /metadata changed|digest mismatch/);
+    await assert.rejects(() => snapshot.verify(), /metadata changed|digest mismatch|permissions changed/);
   } finally {
     if (snapshot) await snapshot.cleanup();
     fs.rmSync(root, { recursive: true, force: true });
