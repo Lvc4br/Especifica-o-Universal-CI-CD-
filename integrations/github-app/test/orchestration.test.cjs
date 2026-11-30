@@ -5,6 +5,8 @@ const orchestration = import("../dist/orchestration.js");
 const sha = "a".repeat(40);
 const input = (deliveryId = "delivery-1", headSha = sha) => ({
   delivery: { deliveryId, receivedAt: "2026-11-24T00:00:00Z", payloadDigest: "digest" },
+  installationId: 123,
+  repositoryId: 456,
   repository: "owner/repo",
   pullRequestNumber: 7,
   headSha,
@@ -35,7 +37,7 @@ test("accepts first delivery and atomically queues a job", async () => {
   const { enqueueJob, makeJobId } = await orchestration;
   const store = storeStub();
   assert.equal(await enqueueJob(store, input()), "accepted");
-  const job = store.jobs.get(makeJobId("owner/repo", 7, sha));
+  const job = store.jobs.get(makeJobId(123, 456, "owner/repo", 7, sha));
   assert.equal(job.state, "queued");
   assert.equal(job.headSha, sha);
   assert.equal(store.deliveries.size, 1);
@@ -82,6 +84,12 @@ test("rejects invalid input before calling the store", async () => {
     }
   };
   await assert.rejects(
+    enqueueJob(store, { ...input(), installationId: 0 }),
+    /installationId/);
+  await assert.rejects(
+    enqueueJob(store, { ...input(), repositoryId: 0 }),
+    /repositoryId/);
+  await assert.rejects(
     enqueueJob(store, { ...input(), headSha: "bad" }),
     /headSha must be a full SHA/
   );
@@ -122,4 +130,18 @@ test("detects superseded PR heads", async () => {
   const job = { headSha: sha };
   assert.equal(isCurrentHead(job, sha), true);
   assert.equal(isCurrentHead(job, "b".repeat(40)), false);
+});
+
+test("separates identical repository heads across distinct GitHub App installations", async () => {
+  const { enqueueJob } = await orchestration;
+  const store = storeStub();
+  assert.equal(await enqueueJob(store, input("delivery-installation-a")), "accepted");
+  assert.equal(await enqueueJob(store, {
+    ...input("delivery-installation-b"),
+    installationId: 999
+  }), "accepted");
+  assert.equal(store.jobs.size, 2);
+  const jobs = [...store.jobs.values()];
+  assert.notEqual(jobs[0].id, jobs[1].id);
+  assert.deepEqual(new Set(jobs.map(job => job.installationId)), new Set([123, 999]));
 });
