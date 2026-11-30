@@ -32,7 +32,7 @@ function isExcludedFile(name: string): boolean {
     lower.startsWith("secrets.") ||
     lower.startsWith("id_rsa") ||
     lower.startsWith("id_ed25519") ||
-    /\.(pem|key|p12|pfx|jks|keystore|tfstate|tfstate\.backup)$/i.test(lower);
+    /\.(pem|key|p12|pfx|jks|keystore|tfstate|tfstate\.backup|secret|secrets|token|password)$/i.test(lower);
 }
 
 /**
