@@ -149,3 +149,55 @@ test("denying the first modal prevents Docker execution", async () => {
     fs.rmSync(extensionRoot, { recursive: true, force: true });
   }
 });
+
+test("rejects a symlinked workflow file before requesting approval", async () => {
+  const workspaceRoot = fs.mkdtempSync(path.join(os.tmpdir(), "uci-sandbox-symlink-workspace-"));
+  const extensionRoot = fs.mkdtempSync(path.join(os.tmpdir(), "uci-sandbox-symlink-extension-"));
+  const outsideRoot = fs.mkdtempSync(path.join(os.tmpdir(), "uci-sandbox-symlink-outside-"));
+  try {
+    const outsideWorkflow = path.join(outsideRoot, "workflow.json");
+    fs.writeFileSync(outsideWorkflow, JSON.stringify({
+      version: "1", name: "External",
+      jobs: { quality: { steps: [{ id: "lint", run: { executable: "node", args: ["--version"] } }] } }
+    }));
+    const linkedWorkflow = path.join(workspaceRoot, "linked-workflow.json");
+    fs.symlinkSync(outsideWorkflow, linkedWorkflow);
+
+    const catalogPath = path.join(
+      extensionRoot, "out", "node_modules", "@universal-cicd", "contracts", "adapter-catalog.json"
+    );
+    fs.mkdirSync(path.dirname(catalogPath), { recursive: true });
+    fs.writeFileSync(catalogPath, JSON.stringify({
+      schemaVersion: "1.0",
+      kind: "universal-adapter-catalog",
+      adapters: [{
+        id: "node-lint", ecosystem: "node", category: "quality",
+        version: "1.0.0", actions: ["tool-execution"],
+        tool: "node", arguments: ["--version"]
+      }]
+    }));
+
+    let prompts = 0;
+    const h = host({
+      workspace: {
+        scheme: "file",
+        uri: pathToFileURL(workspaceRoot).toString(),
+        fsPath: workspaceRoot,
+        name: "local"
+      },
+      async selectWorkflowGraph() { return linkedWorkflow; },
+      async findProjectFiles() { return []; },
+      async showApprovalModal() { prompts += 1; return "Aprovar uma vez"; }
+    });
+    const result = await executeWorkflowInSandbox(h, {
+      extensionPath: extensionRoot,
+      appVersion: "0.9.2"
+    });
+    assert.equal(result.status, "blocked");
+    assert.equal(prompts, 0);
+  } finally {
+    fs.rmSync(workspaceRoot, { recursive: true, force: true });
+    fs.rmSync(extensionRoot, { recursive: true, force: true });
+    fs.rmSync(outsideRoot, { recursive: true, force: true });
+  }
+});
