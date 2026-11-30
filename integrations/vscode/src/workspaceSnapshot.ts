@@ -82,12 +82,12 @@ export async function createWorkspaceSnapshot(
   const snapshotId = randomUUID();
   const tempRoot = options.tempRoot ?? tmpdir();
   const directory = await fs.mkdtemp(join(tempRoot, "uci-snapshot-"));
-  await fs.chmod(directory, 0o700);
   const entries: WorkspaceSnapshotEntry[] = [];
   let totalBytes = 0;
   let succeeded = false;
 
   try {
+    await fs.chmod(directory, 0o700);
     for (const relativePath of normalized) {
       assertNotSensitive(relativePath);
       const sourcePath = resolve(root, ...relativePath.split("/"));
