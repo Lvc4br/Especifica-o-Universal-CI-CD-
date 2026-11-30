@@ -220,3 +220,8 @@ The combined `GitHubAppService` can optionally receive a `TerminalCheckRunReconc
 ### HTTP host request limits
 
 The explicit Node HTTP host applies bounded transport defaults before creating the webhook service: a 30-second request timeout, 10-second header timeout, 5-second keep-alive timeout, at most 50 request headers, and at most 100 requests per socket. The timeout options can be overridden by the deployment host within validated ranges (request: 1–300 seconds, headers: 1 second up to the request timeout, keep-alive: 1–120 seconds). These limits do not replace reverse-proxy limits, TLS, rate limiting, connection limits, or deployment-specific monitoring. Bind address and port remain explicit at `listen({ port, host })`.
+
+
+### Installation-scoped job identity (migration 004)
+
+Apply `migrations/004_installation_scoped_jobs.sql` after migrations 001–003 and while worker/reconciliation runtimes are stopped. Verified `installation.id` and `repository.id` from the signed webhook are persisted on every new job, included in the job ID and uniqueness key, and checked again by the worker, publisher and terminal reconciler before any installation-scoped GitHub API call. This prevents resolving an installation token from an ambiguous repository name or publishing a Check Run under the wrong installation. Legacy queued/running jobs without numeric identity are fenced to terminal failure with `installation_identity_missing` rather than guessed; legacy terminal rows without identity are excluded from automatic reconciliation and need explicit administrative repair if their publication must be retried. New events create installation-scoped jobs.
