@@ -50,3 +50,6 @@ export type {
 
 export { verifyGitHubWebhook } from "./github-webhook-signature.js";
 export type { VerifiedGitHubWebhook } from "./github-webhook-signature.js";
+
+export { ingestGitHubWebhook } from "./github-webhook-intake.js";
+export type { GitHubWebhookIntakeOptions, WebhookIntakeResult } from "./github-webhook-intake.js";
