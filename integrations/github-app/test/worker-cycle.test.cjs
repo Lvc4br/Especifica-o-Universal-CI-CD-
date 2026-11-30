@@ -111,3 +111,39 @@ test("rejects malformed executor results and repository context", async () => {
   });
   await assert.rejects(() => runOneWorkerCycle(badContext.input), /installationId/);
 });
+
+test("renews a lease while the injected executor is running", async () => {
+  const { runOneWorkerCycle } = await workerModule;
+  const { input, calls } = dependencies();
+  input.heartbeatIntervalMs = 5;
+  let renewals = 0;
+  input.leases.renewJobLease = async () => { renewals += 1; return true; };
+  input.execution.execute = async () => {
+    await new Promise(resolve => setTimeout(resolve, 25));
+    return { state: "success" };
+  };
+  const result = await runOneWorkerCycle(input);
+  assert.equal(result.status, "completed");
+  assert.ok(renewals >= 1);
+});
+
+test("aborts execution and refuses completion when lease renewal is rejected", async () => {
+  const { runOneWorkerCycle } = await workerModule;
+  const { input, calls } = dependencies();
+  input.heartbeatIntervalMs = 5;
+  input.leases.renewJobLease = async () => false;
+  input.execution.execute = async ({ signal }) => new Promise(resolve => {
+    signal.addEventListener("abort", () => resolve({ state: "cancelled" }), { once: true });
+  });
+  const result = await runOneWorkerCycle(input);
+  assert.deepEqual(result, { status: "lease-lost", jobId: "owner/repo:12:" + sha });
+  assert.equal(calls.completes.length, 0);
+  assert.equal(calls.publications.length, 1);
+});
+
+test("rejects a heartbeat interval that is not shorter than the lease", async () => {
+  const { runOneWorkerCycle } = await workerModule;
+  const { input } = dependencies();
+  input.heartbeatIntervalMs = 300_000;
+  await assert.rejects(() => runOneWorkerCycle(input), /heartbeatIntervalMs/);
+});
