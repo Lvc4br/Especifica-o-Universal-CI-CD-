@@ -137,8 +137,9 @@ test("rejects workspace escape, process-limit overflow and adapter version misma
   const escaped = { ...request, invocation: { ...request.invocation, workingDirectory: outside } };
   await assert.rejects(() => executeResult(fakeRunner(), escaped), /escapes the canonical workspace/);
 
-  const tooMany = { ...request, limits: { ...request.limits, maxProcesses: 33 } };
-  await assert.rejects(() => executeResult(fakeRunner(), tooMany), /exceeds Docker provider capability/);
+  const tooMany = { ...request, limits: { ...request.limits, maxProcesses: 3 } };
+  const lowCapacity = provider(fakeRunner(), { maxProcesses: 2 });
+  await assert.rejects(() => lowCapacity.execute({ request: tooMany, grantId: "grant-1" }), /exceeds Docker provider capability/);
 
   const wrongVersion = provider(fakeRunner(), {
     adapters: { "node-build": { version: "2.0.0", entrypoint: "/usr/bin/node" } }
