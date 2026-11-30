@@ -168,8 +168,18 @@ export class ExecutionAuditStore {
           hash(unsigned) !== eventHash) {
         throw new Error("Audit hash chain verification failed at line " + (index + 1));
       }
-      const { schemaVersion: _schemaVersion, sequence: _sequence, previousHash: _previousHash, eventHash: _eventHash, ...eventInput } = record;
-      validateInput(eventInput);
+      validateInput({
+        type: record.type,
+        occurredAt: record.occurredAt,
+        requestDigest: record.requestDigest,
+        workspaceIdentityDigest: record.workspaceIdentityDigest,
+        sourceDigest: record.sourceDigest,
+        catalogDigest: record.catalogDigest,
+        policyRevision: record.policyRevision,
+        adapterId: record.adapterId,
+        ...(record.grantId === undefined ? {} : { grantId: record.grantId }),
+        ...(record.outcome === undefined ? {} : { outcome: record.outcome })
+      });
       expectedSequence += 1;
       expectedPreviousHash = eventHash;
     }
