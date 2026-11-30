@@ -59,6 +59,14 @@ export async function runOneWorkerCycle(input: WorkerCycleInput): Promise<Worker
     throw new TypeError("worker clock returned an invalid date");
   }
   if (!input.workerId.trim()) throw new TypeError("workerId is required");
+  if (!Number.isSafeInteger(input.leaseDurationSeconds) || input.leaseDurationSeconds < 5 || input.leaseDurationSeconds > 86_400) {
+    throw new TypeError("leaseDurationSeconds must be between 5 and 86400");
+  }
+  const heartbeatIntervalMs = input.heartbeatIntervalMs ?? Math.max(1_000, Math.floor(input.leaseDurationSeconds * 1_000 / 3));
+  if (!Number.isSafeInteger(heartbeatIntervalMs) || heartbeatIntervalMs < 1 ||
+      heartbeatIntervalMs >= input.leaseDurationSeconds * 1_000) {
+    throw new TypeError("heartbeatIntervalMs must be positive and shorter than the lease duration");
+  }
   const timestamp = now.toISOString();
 
   const leased = await input.leases.claimNextQueuedJob({
@@ -104,11 +112,6 @@ export async function runOneWorkerCycle(input: WorkerCycleInput): Promise<Worker
     leaseGeneration: leased.leaseGeneration
   });
 
-  const heartbeatIntervalMs = input.heartbeatIntervalMs ?? Math.max(1_000, Math.floor(input.leaseDurationSeconds * 1_000 / 3));
-  if (!Number.isSafeInteger(heartbeatIntervalMs) || heartbeatIntervalMs < 1 ||
-      heartbeatIntervalMs >= input.leaseDurationSeconds * 1_000) {
-    throw new TypeError("heartbeatIntervalMs must be positive and shorter than the lease duration");
-  }
   const abortController = new AbortController();
   let leaseLost = false;
   let heartbeatInFlight: Promise<void> | undefined;
