@@ -206,3 +206,126 @@ export function validateExecutionReceipt(v: unknown): ExecutionAuthorizationVali
   }
   return {valid:issues.length===0,issues};
 }
+
+
+export interface ExecutionAuthorizationContext {
+  requestDigest: string;
+  currentWorkspaceIdentityDigest: string;
+  currentSourceDigest: string;
+  currentCatalogDigest: string;
+  currentPolicyRevision: string;
+  now: string;
+}
+
+export interface ExecutionAuthorizationEvaluationResult {
+  authorized: boolean;
+  issues: ExecutionAuthorizationIssue[];
+}
+
+/**
+ * Re-evaluate a request against current trusted state immediately before a
+ * future dispatch. This is a pure decision helper: it does not consume grants,
+ * persist audit events, authenticate principals, or launch processes.
+ */
+export function evaluateExecutionAuthorization(
+  requestValue: unknown,
+  policyValue: unknown,
+  grantValue: unknown,
+  context: ExecutionAuthorizationContext
+): ExecutionAuthorizationEvaluationResult {
+  const issues: ExecutionAuthorizationIssue[] = [];
+  const requestValidation = validateExecutionRequest(requestValue);
+  const policyValidation = validateExecutionPolicy(policyValue);
+  const grantValidation = validateApprovalGrant(grantValue);
+  for (const item of requestValidation.issues) add(issues, item.code, "request." + item.path, item.message);
+  for (const item of policyValidation.issues) add(issues, item.code, "policy." + item.path, item.message);
+  for (const item of grantValidation.issues) add(issues, item.code, "grant." + item.path, item.message);
+  if (!requestValidation.valid || !policyValidation.valid || !grantValidation.valid) {
+    return { authorized: false, issues };
+  }
+
+  const request = requestValue as ExecutionRequest;
+  const policy = policyValue as ExecutionPolicy;
+  const grant = grantValue as ApprovalGrant;
+
+  if (!context || typeof context !== "object") {
+    add(issues, "AUTH_CONTEXT", "context", "Current trusted execution context is required.");
+    return { authorized: false, issues };
+  }
+  if (!digest(context.requestDigest)) add(issues, "AUTH_DIGEST", "context.requestDigest", "Expected a SHA-256 request digest.");
+  if (!digest(context.currentWorkspaceIdentityDigest)) add(issues, "AUTH_DIGEST", "context.currentWorkspaceIdentityDigest", "Expected a SHA-256 workspace identity digest.");
+  if (!digest(context.currentSourceDigest)) add(issues, "AUTH_DIGEST", "context.currentSourceDigest", "Expected a SHA-256 source document digest.");
+  if (!digest(context.currentCatalogDigest)) add(issues, "AUTH_DIGEST", "context.currentCatalogDigest", "Expected a SHA-256 catalog digest.");
+  if (!bounded(context.currentPolicyRevision, 128)) add(issues, "AUTH_POLICY_REVISION", "context.currentPolicyRevision", "Current policy revision is required.");
+  if (!date(context.now)) add(issues, "AUTH_DATE", "context.now", "Current time must be an ISO-8601 timestamp with timezone.");
+  if (issues.length) return { authorized: false, issues };
+
+  if (request.action.length !== 1 || request.action[0] !== "tool-execution") {
+    add(issues, "AUTH_ACTION_DENIED", "request.action", "Protocol v1 dispatch accepts only a single tool-execution action.");
+  }
+  if (policy.defaultEffect !== "deny" ||
+      policy.allowNetwork !== false ||
+      policy.allowSecrets !== false ||
+      policy.allowWorkspaceWrites !== false) {
+    add(issues, "AUTH_POLICY_UNSAFE", "policy", "Dispatch requires default-deny with network, secrets and workspace writes disabled.");
+  }
+  if (!policy.allowedAdapterIds.includes(request.adapter.id)) {
+    add(issues, "AUTH_ADAPTER_DENIED", "request.adapter.id", "Adapter is not allowlisted by the current policy.");
+  }
+  if (!request.action.every(action => policy.allowedActions.includes(action))) {
+    add(issues, "AUTH_ACTION_DENIED", "request.action", "Requested action is not allowed by the current policy.");
+  }
+  if (!request.action.every(action => policy.requireApprovalFor.includes(action))) {
+    add(issues, "AUTH_APPROVAL_REQUIRED", "request.action", "Every tool-execution action must be covered by the approval policy.");
+  }
+  if (!request.invocation.environmentKeys.every(key => policy.allowedEnvironmentKeys.includes(key))) {
+    add(issues, "AUTH_ENV_DENIED", "request.invocation.environmentKeys", "Request includes an environment key outside the current policy allowlist.");
+  }
+  if (request.limits.timeoutMs > policy.maxTimeoutMs ||
+      request.limits.maxStdoutBytes > policy.maxStdoutBytes ||
+      request.limits.maxStderrBytes > policy.maxStderrBytes ||
+      request.limits.maxProcesses > policy.maxProcesses) {
+    add(issues, "AUTH_LIMIT_EXCEEDED", "request.limits", "Request limits exceed the current execution policy.");
+  }
+  if (request.policyRevision !== policy.revision ||
+      request.policyRevision !== context.currentPolicyRevision) {
+    add(issues, "AUTH_POLICY_STALE", "request.policyRevision", "Request was created under a different policy revision.");
+  }
+  if (request.workspace.identityDigest !== context.currentWorkspaceIdentityDigest ||
+      grant.workspaceIdentityDigest !== context.currentWorkspaceIdentityDigest) {
+    add(issues, "AUTH_WORKSPACE_STALE", "workspace.identityDigest", "Workspace identity changed after request approval.");
+  }
+  if (request.source.documentDigest !== context.currentSourceDigest) {
+    add(issues, "AUTH_SOURCE_STALE", "source.documentDigest", "Workflow Graph document changed after request approval.");
+  }
+  if (request.adapter.catalogDigest !== context.currentCatalogDigest) {
+    add(issues, "AUTH_CATALOG_STALE", "adapter.catalogDigest", "Adapter Catalog changed after request approval.");
+  }
+
+  if (grant.requestDigest !== context.requestDigest) {
+    add(issues, "AUTH_GRANT_REQUEST_MISMATCH", "grant.requestDigest", "Approval grant is not bound to the exact current request.");
+  }
+  if (grant.adapterId !== request.adapter.id ||
+      grant.adapterVersion !== request.adapter.version) {
+    add(issues, "AUTH_GRANT_ADAPTER_MISMATCH", "grant.adapterId", "Approval grant adapter binding does not match the request.");
+  }
+  if (grant.policyRevision !== request.policyRevision) {
+    add(issues, "AUTH_GRANT_POLICY_MISMATCH", "grant.policyRevision", "Approval grant policy binding does not match the request.");
+  }
+  if (grant.action.length !== request.action.length ||
+      !grant.action.every(action => request.action.includes(action))) {
+    add(issues, "AUTH_GRANT_ACTION_MISMATCH", "grant.action", "Approval grant action scope does not exactly match the request.");
+  }
+  if (grant.issuer !== "trusted-host" || grant.usage !== "single") {
+    add(issues, "AUTH_GRANT_TRUST", "grant", "Only trusted-host single-use grants are accepted.");
+  }
+
+  const nowMs = Date.parse(context.now);
+  const approvedAtMs = Date.parse(grant.approvedAt);
+  const expiresAtMs = Date.parse(grant.expiresAt);
+  if (approvedAtMs > nowMs || expiresAtMs <= nowMs || expiresAtMs - approvedAtMs > 300_000) {
+    add(issues, "AUTH_GRANT_EXPIRED", "grant.expiresAt", "Grant must be currently valid and expire within five minutes of approval.");
+  }
+
+  return { authorized: issues.length === 0, issues };
+}
