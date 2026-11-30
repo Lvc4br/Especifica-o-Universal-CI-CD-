@@ -40,7 +40,9 @@ const SENSITIVE_SEGMENTS = new Set([
   ".env", ".env.local", ".env.development", ".env.production", ".env.test",
   ".npmrc", ".pypirc", ".netrc", ".git-credentials", "id_rsa", "id_ed25519",
   "credentials", "secrets", "secret", ".ssh", ".aws", ".azure", ".gcloud",
-  ".kube", ".docker", ".terraform", "terraform.tfstate", "terraform.tfstate.backup"
+  ".kube", ".docker", ".terraform", "terraform.tfstate", "terraform.tfstate.backup",
+  ".git", ".svn", ".hg", "node_modules", ".venv", "venv", "vendor", "dist", "build", "out",
+  ".npm", ".cache", ".cargo", ".gradle", ".m2"
 ]);
 const SENSITIVE_EXTENSIONS = new Set([".pem", ".key", ".p12", ".pfx", ".jks", ".keystore"]);
 
@@ -150,7 +152,7 @@ export async function createWorkspaceSnapshot(
       totalBytes,
       digest: createHash("sha256").update(canonical).digest("hex")
     });
-    await fs.chmod(directory, 0o500);
+    await makeTreeReadOnly(directory);
     const snapshot: WorkspaceSnapshot = Object.freeze({
       directory,
       manifest,
@@ -306,4 +308,24 @@ async function makeTreeWritableForCleanup(root: string): Promise<void> {
     }
   };
   await visit(root);
+}
+
+async function makeTreeReadOnly(root: string): Promise<void> {
+  const visit = async (directory: string): Promise<void> => {
+    const entries = await fs.readdir(directory, { withFileTypes: true });
+    for (const entry of entries) {
+      const target = join(directory, entry.name);
+      if (entry.isSymbolicLink()) throw new Error("Workspace snapshot unexpectedly contains a symbolic link");
+      if (entry.isDirectory()) {
+        await visit(target);
+        await fs.chmod(target, 0o500);
+      } else if (entry.isFile()) {
+        await fs.chmod(target, 0o400);
+      } else {
+        throw new Error("Workspace snapshot contains a non-regular filesystem entry");
+      }
+    }
+  };
+  await visit(root);
+  await fs.chmod(root, 0o500);
 }
