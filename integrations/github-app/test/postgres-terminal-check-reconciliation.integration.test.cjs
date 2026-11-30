@@ -14,7 +14,9 @@ test("PostgreSQL integration: terminal Check Run reconciliation and durable retr
   const pool = new Pool({ connectionString: databaseUrl, max: 4 });
   const suffix = randomUUID();
   const repository = "reconcile-integration/" + suffix;
-  const jobId = repository + ":7:" + "a".repeat(40);
+  const installationId = 11;
+  const repositoryId = 22;
+  const jobId = installationId + ":" + repositoryId + ":" + repository + ":7:" + "a".repeat(40);
   t.after(async () => {
     await pool.query("DELETE FROM uci_cd_jobs WHERE repository = $1", [repository]);
     await pool.end();
@@ -24,14 +26,15 @@ test("PostgreSQL integration: terminal Check Run reconciliation and durable retr
   await pool.query(fs.readFileSync(path.join(migrationDir, "001_orchestration.sql"), "utf8"));
   await pool.query(fs.readFileSync(path.join(migrationDir, "002_job_leases.sql"), "utf8"));
   await pool.query(fs.readFileSync(path.join(migrationDir, "003_check_run_reconciliation.sql"), "utf8"));
+  await pool.query(fs.readFileSync(path.join(migrationDir, "004_installation_scoped_jobs.sql"), "utf8"));
 
   const createdAt = "2026-11-29T20:00:00.000Z";
   await pool.query(
     `INSERT INTO uci_cd_jobs
-       (id, repository, pull_request_number, head_sha, state, lease_generation,
+       (id, installation_id, repository_id, repository, pull_request_number, head_sha, state, lease_generation,
         check_run_id, created_at, updated_at)
-     VALUES ($1, $2, 7, $3, 'success', 1, 42, $4, $4)`,
-    [jobId, repository, "a".repeat(40), createdAt]
+     VALUES ($1, $2, $3, $4, 7, $5, 'success', 1, 42, $6, $6)`,
+    [jobId, installationId, repositoryId, repository, "a".repeat(40), createdAt]
   );
 
   const store = new PostgresTerminalCheckRunReconciliationStore(pool);
