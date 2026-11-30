@@ -166,3 +166,22 @@ test("rejects malformed snapshot manifests", async () => {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("detects common cloud and API credential formats in otherwise ordinary files", async () => {
+  const root = fixture();
+  try {
+    const examples = [
+      "aws_secret_access_key = ABCDEFGHIJKLMNOPQRSTUVWXYZ123456",
+      "const key = 'AIza123456789012345678901234567890123456';",
+      "const token = 'sk-abcdefghijklmnopqrstuvwxyz123456';"
+    ];
+    for (let index = 0; index < examples.length; index += 1) {
+      const file = "src/credential-" + index + ".txt";
+      fs.writeFileSync(path.join(root, file), examples[index]);
+      await assert.rejects(() => createWorkspaceSnapshot(root, [file]), /content scanner/);
+      fs.unlinkSync(path.join(root, file));
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
