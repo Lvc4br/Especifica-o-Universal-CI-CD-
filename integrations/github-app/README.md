@@ -157,3 +157,7 @@ This is persistence and coordination only. It does not start workers, execute pu
 ### Framework-neutral webhook runtime lifecycle
 
 `src/github-app-runtime.ts` composes the verified webhook intake with `PostgresOrchestrationStore`, exposes a small health state, rejects new requests while stopping, drains in-flight requests, and optionally closes the pool only when the host explicitly transfers ownership through a callback. It does not open a listener or register routes with Probot. The deployment host remains responsible for HTTP raw-body capture, TLS/network controls, secret retrieval and listener startup/shutdown. A failed pool shutdown is surfaced as a failed runtime state rather than reported as healthy.
+
+### Raw HTTP webhook adapter (not mounted)
+
+`src/github-webhook-http-adapter.ts` adapts a framework request containing the exact original body bytes and GitHub headers to `GitHubAppRuntime.handleWebhook`. It does not parse JSON, open a listener, register a Probot route or start a server. It returns safe HTTP status/error codes without exposing internal exception messages. The deployment host must install bounded raw-body capture before any JSON parser, enforce TLS/rate limits, and mount the adapter only after a separate security review. No public endpoint is enabled by this package change.
