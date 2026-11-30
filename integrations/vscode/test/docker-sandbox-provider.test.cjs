@@ -134,8 +134,12 @@ test("rejects unpinned images, untrusted adapters and unsafe entrypoints", async
 
 test("rejects workspace escape, process-limit overflow and adapter version mismatch", async () => {
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), "uci-outside-"));
-  const escaped = { ...request, invocation: { ...request.invocation, workingDirectory: outside } };
-  await assert.rejects(() => executeResult(fakeRunner(), escaped), /escapes the canonical workspace/);
+  try {
+    const escaped = { ...request, invocation: { ...request.invocation, workingDirectory: outside } };
+    await assert.rejects(() => executeResult(fakeRunner(), escaped), /escapes the canonical workspace/);
+  } finally {
+    fs.rmSync(outside, { recursive: true, force: true });
+  }
 
   const tooMany = { ...request, limits: { ...request.limits, maxProcesses: 3 } };
   const lowCapacity = provider(fakeRunner(), { maxProcesses: 2 });
