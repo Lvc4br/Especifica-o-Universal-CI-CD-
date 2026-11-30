@@ -8,6 +8,12 @@ import {
 
 export type GitHubAppHttpHostState = "created" | "starting" | "listening" | "closing" | "closed" | "failed";
 
+export interface GitHubAppHttpHostOptions extends GitHubAppServiceOptions {
+  requestTimeoutMs?: number;
+  headersTimeoutMs?: number;
+  keepAliveTimeoutMs?: number;
+}
+
 export interface GitHubAppHttpListenOptions {
   port: number;
   /** Bind address must be selected explicitly by the deployment host. */
@@ -34,8 +40,12 @@ export interface GitHubAppHttpHost {
  * remain separately opt-in through startWorker/startReconciliation.
  */
 export async function createGitHubAppHttpHost(
-  options: GitHubAppServiceOptions
+  options: GitHubAppHttpHostOptions
 ): Promise<GitHubAppHttpHost> {
+  const requestTimeoutMs = options.requestTimeoutMs ?? 30_000;
+  const headersTimeoutMs = options.headersTimeoutMs ?? 10_000;
+  const keepAliveTimeoutMs = options.keepAliveTimeoutMs ?? 5_000;
+  validateTimeouts(requestTimeoutMs, headersTimeoutMs, keepAliveTimeoutMs);
   const service: GitHubAppService = await createGitHubAppService(options);
   const server: Server = createServer((request, response) => {
     void service.handler(request, response).catch(() => {
@@ -49,6 +59,12 @@ export async function createGitHubAppHttpHost(
       }
     });
   });
+
+  server.requestTimeout = requestTimeoutMs;
+  server.headersTimeout = headersTimeoutMs;
+  server.keepAliveTimeout = keepAliveTimeoutMs;
+  server.maxHeadersCount = 50;
+  server.maxRequestsPerSocket = 100;
 
   let state: GitHubAppHttpHostState = "created";
   let listenPromise: Promise<AddressInfo> | undefined;
@@ -162,5 +178,18 @@ function validateListenOptions(options: GitHubAppHttpListenOptions): void {
   if (typeof options.host !== "string" || !options.host.trim() ||
       options.host.trim() !== options.host || /[\r\n\0]/.test(options.host)) {
     throw new TypeError("host must be an explicit valid bind address");
+  }
+}
+
+function validateTimeouts(requestTimeoutMs: number, headersTimeoutMs: number, keepAliveTimeoutMs: number): void {
+  if (!Number.isSafeInteger(requestTimeoutMs) || requestTimeoutMs < 1_000 || requestTimeoutMs > 300_000) {
+    throw new TypeError("requestTimeoutMs must be between 1000 and 300000");
+  }
+  if (!Number.isSafeInteger(headersTimeoutMs) || headersTimeoutMs < 1_000 ||
+      headersTimeoutMs > requestTimeoutMs) {
+    throw new TypeError("headersTimeoutMs must be between 1000 and requestTimeoutMs");
+  }
+  if (!Number.isSafeInteger(keepAliveTimeoutMs) || keepAliveTimeoutMs < 1_000 || keepAliveTimeoutMs > 120_000) {
+    throw new TypeError("keepAliveTimeoutMs must be between 1000 and 120000");
   }
 }
