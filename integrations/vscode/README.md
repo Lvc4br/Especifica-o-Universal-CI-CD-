@@ -148,7 +148,7 @@ Only use reviewed IDs from the Adapter Catalog. The policy remains default-deny;
 
 Each step requires its own VS Code modal confirmation. Approval creates a local single-use grant with a 60-second lifetime, bound to the exact request digest, workspace identity and content snapshot, adapter/version, action and policy revision. The in-memory vault revalidates current policy and workspace/source/catalog digests when a future consumer attempts to consume the grant; failed attempts burn the grant. Grants are cleared when the extension is deactivated.
 
-The modal is an explicit local user action, not enterprise SSO or federated identity. No executor currently consumes these grants. The new preview command does not change the separate legacy PowerShell `run` commands, which still use their own confirmation flow and are not a sandbox.
+The request includes a deterministic SHA-256 workspace snapshot digest over regular files (default limits: 20,000 files and 256 MB). Known secret files and generated/dependency directories are excluded; symlinks and special files fail closed. The approval modal displays the snapshot digest prefix, and the grant binds to the full digest. A future executor must recompute the digest while copying into an immutable workspace snapshot before dispatch. The modal is an explicit local user action, not enterprise SSO or federated identity. No executor currently consumes these grants. The new preview command does not change the separate legacy PowerShell `run` commands, which still use their own confirmation flow and are not a sandbox.
 
 ## Local execution audit
 
