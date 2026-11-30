@@ -110,7 +110,6 @@ function validateInput(input: ExecutionAuditEventInput): void {
   if (input.outcome !== undefined &&
       (typeof input.outcome !== "string" || !OUTCOMES.has(input.outcome))) {
     throw new TypeError("Audit outcome is invalid");
-    throw new TypeError("Audit outcome is invalid");
   }
 }
 
