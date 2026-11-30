@@ -6,7 +6,7 @@ import {
   type ExecutionPolicy,
   type ExecutionRequestV2
 } from "@universal-cicd/contracts";
-import { createExecutionRequestV2Digest } from "./executionAuthorization";
+import { canonicalizeExecutionValue, createExecutionRequestV2Digest } from "./executionAuthorization";
 
 export interface SnapshotApprovalSummary {
   workspaceUri: string;
@@ -64,45 +64,53 @@ export class SnapshotExecutionApprovalBroker {
     request: ExecutionRequestV2,
     policy: ExecutionPolicy
   ): Promise<SnapshotApprovalResult> {
-    assertAllowed(request, policy);
+    const approvedRequest = JSON.parse(canonicalizeExecutionValue(request)) as ExecutionRequestV2;
+    const approvedPolicy = JSON.parse(canonicalizeExecutionValue(policy)) as ExecutionPolicy;
+    const requestCanonical = canonicalizeExecutionValue(approvedRequest);
+    const policyCanonical = canonicalizeExecutionValue(approvedPolicy);
+    assertAllowed(approvedRequest, approvedPolicy);
+    const requestDigest = createExecutionRequestV2Digest(approvedRequest);
     const summary: SnapshotApprovalSummary = Object.freeze({
-      workspaceUri: request.workspace.canonicalUri,
-      adapterId: request.adapter.id,
-      adapterVersion: request.adapter.version,
-      executableId: request.invocation.executableId,
-      args: Object.freeze([...request.invocation.args]) as unknown as string[],
-      workingDirectory: request.invocation.workingDirectory,
-      actions: Object.freeze([...request.action]) as unknown as string[],
-      policyRevision: request.policyRevision,
-      timeoutMs: request.limits.timeoutMs,
-      maxProcesses: request.limits.maxProcesses,
-      snapshotId: request.snapshot.snapshotId,
-      manifestDigest: request.snapshot.manifestDigest,
-      fileCount: request.snapshot.fileCount,
-      totalBytes: request.snapshot.totalBytes
+      workspaceUri: approvedRequest.workspace.canonicalUri,
+      adapterId: approvedRequest.adapter.id,
+      adapterVersion: approvedRequest.adapter.version,
+      executableId: approvedRequest.invocation.executableId,
+      args: Object.freeze([...approvedRequest.invocation.args]) as unknown as string[],
+      workingDirectory: approvedRequest.invocation.workingDirectory,
+      actions: Object.freeze([...approvedRequest.action]) as unknown as string[],
+      policyRevision: approvedRequest.policyRevision,
+      timeoutMs: approvedRequest.limits.timeoutMs,
+      maxProcesses: approvedRequest.limits.maxProcesses,
+      snapshotId: approvedRequest.snapshot.snapshotId,
+      manifestDigest: approvedRequest.snapshot.manifestDigest,
+      fileCount: approvedRequest.snapshot.fileCount,
+      totalBytes: approvedRequest.snapshot.totalBytes
     });
     if (!await this.options.prompt(summary)) return { status: "denied" };
 
-    // Revalidate after the asynchronous prompt; the caller must also re-check
-    // workspace/catalog context and the registry binding before provider start.
-    assertAllowed(request, policy);
+    // The user approved the immutable preview, not a mutable caller-owned object.
+    if (canonicalizeExecutionValue(request) !== requestCanonical ||
+        canonicalizeExecutionValue(policy) !== policyCanonical) {
+      throw new Error("V2 request or policy changed while approval was pending");
+    }
+    assertAllowed(approvedRequest, approvedPolicy);
     const now = this.now();
     if (!(now instanceof Date) || !Number.isFinite(now.getTime())) throw new TypeError("Approval clock is invalid");
     const grant: ApprovalGrantV2 = Object.freeze({
       grantId: this.options.createGrantId(),
       protocolVersion: "2",
-      requestDigest: createExecutionRequestV2Digest(request),
-      workspaceIdentityDigest: request.workspace.identityDigest,
-      adapterId: request.adapter.id,
-      adapterVersion: request.adapter.version,
-      action: Object.freeze([...request.action]) as unknown as ApprovalGrantV2["action"],
-      policyRevision: policy.revision,
+      requestDigest,
+      workspaceIdentityDigest: approvedRequest.workspace.identityDigest,
+      adapterId: approvedRequest.adapter.id,
+      adapterVersion: approvedRequest.adapter.version,
+      action: Object.freeze([...approvedRequest.action]) as unknown as ApprovalGrantV2["action"],
+      policyRevision: approvedPolicy.revision,
       approvedAt: now.toISOString(),
       expiresAt: new Date(now.getTime() + this.ttlMs).toISOString(),
       usage: "single",
       issuer: "trusted-host",
-      snapshotId: request.snapshot.snapshotId,
-      manifestDigest: request.snapshot.manifestDigest
+      snapshotId: approvedRequest.snapshot.snapshotId,
+      manifestDigest: approvedRequest.snapshot.manifestDigest
     });
     const validation = validateApprovalGrantV2(grant);
     if (!validation.valid) throw new TypeError("Host generated an invalid V2 grant: " +
