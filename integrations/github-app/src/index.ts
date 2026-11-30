@@ -70,3 +70,6 @@ export type {
   GitHubAppRuntimeState,
   GitHubWebhookRequest
 } from "./github-app-runtime.js";
+
+export { handleRawGitHubWebhookHttpRequest } from "./github-webhook-http-adapter.js";
+export type { GitHubWebhookHttpResponse, RawGitHubWebhookHttpRequest } from "./github-webhook-http-adapter.js";
