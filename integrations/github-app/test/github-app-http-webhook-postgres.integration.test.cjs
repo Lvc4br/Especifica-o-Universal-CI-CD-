@@ -53,6 +53,12 @@ test("HTTP webhook host verifies signatures and atomically enqueues PostgreSQL d
     path.join(__dirname, "../migrations/001_orchestration.sql"), "utf8"
   ));
   await pool.query(fs.readFileSync(
+    path.join(__dirname, "../migrations/002_job_leases.sql"), "utf8"
+  ));
+  await pool.query(fs.readFileSync(
+    path.join(__dirname, "../migrations/003_check_run_reconciliation.sql"), "utf8"
+  ));
+  await pool.query(fs.readFileSync(
     path.join(__dirname, "../migrations/004_installation_scoped_jobs.sql"), "utf8"
   ));
   const address = await host.listen({ port: 0, host: "127.0.0.1" });
