@@ -87,3 +87,5 @@ export type { GitHubCheckRunApiClient } from "./github-check-run-http-transport.
 
 export { createInstallationScopedCheckRunPublisher } from "./installation-scoped-check-run-publisher.js";
 export type { InstallationScopedCheckRunPublisher, InstallationScopedCheckRunPublisherOptions } from "./installation-scoped-check-run-publisher.js";
+
+export { PostgresCheckRunPublicationAuthorizer } from "./postgres-check-run-publication-authorizer.js";
