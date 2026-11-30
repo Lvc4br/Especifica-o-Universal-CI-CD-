@@ -132,16 +132,6 @@ function compileGlob(pattern: string): (path: string) => boolean {
   return path => matcher.test(path);
 }
 
-function matchSegment(pattern: string, value: string): boolean {
-  let expression = "^";
-  for (const character of pattern) {
-    if (character === "*") expression += ".*";
-    else if (character === "?") expression += ".";
-    else expression += character === "." ? "\\." : character;
-  }
-  return new RegExp(expression + "$").test(value);
-}
-
 function isDeniedPath(path: string): boolean {
   const segments = path.toLowerCase().split("/");
   if (segments.some(segment => DENIED_SEGMENTS.has(segment) ||
