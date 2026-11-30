@@ -161,7 +161,6 @@ export async function runOneWorkerCycle(input: WorkerCycleInput): Promise<Worker
   }
 
   if (leaseLost) return { status: "lease-lost", jobId: leased.id };
-  validateExecutionResult(result);
   try {
     validateExecutionResult(result);
   } catch {
