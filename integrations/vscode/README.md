@@ -135,3 +135,7 @@ A Command Palette também oferece **Universal CI/CD: Converter formato de pipeli
 O conversor preserva dependências quando representáveis e rejeita comandos que não correspondem exatamente a um adaptador único. Ele não executa nada, não modifica o arquivo original e não sobrescreve arquivos existentes. UPS Adapter Pipeline 1.0 continua sendo inspecionado em modo somente leitura; o comando `run` do motor PowerShell executa um plano gerado separadamente.
 
 Consulte [Pipeline Format Conversion v1](../../Docs/PIPELINE_FORMAT_CONVERSION_V1.md) para os limites e regras de conversão.
+
+## Trusted execution request construction — preview only
+
+The host-side request builder is an internal security boundary under development. It accepts a Workflow Graph and Adapter Catalog, verifies exact command-to-adapter matches, binds requests to the original document/catalog digests and canonical workspace identity, and rejects unsafe working directories. Requests are default-deny, limited by policy, and require trusted-host approval. The builder does not create approval grants, execute processes, start runners, access secrets or enable network/workspace writes. No command is exposed in the Command Palette by this milestone.
