@@ -5,10 +5,15 @@ import { isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   validateExecutionRequest,
+  validateExecutionRequestV2,
   type ExecutionReceipt,
-  type ExecutionRequest
+  type ExecutionRequest,
+  type ExecutionRequestV2
 } from "@universal-cicd/contracts";
 import { digestExecutionRequest } from "./executionApproval";
+import { createExecutionRequestV2Digest } from "./executionAuthorization";
+import type { SnapshotBoundExecutionProvider } from "./snapshotExecutionCoordinator";
+import type { SnapshotExecutionLease } from "./workspaceSnapshotRegistry";
 import type {
   IsolatedExecutionProvider,
   IsolatedExecutionProviderCapabilities
@@ -276,6 +281,141 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
         platform: process.platform,
         appVersion: this.appVersion
       }
+    };
+  }
+
+  /**
+   * Creates a V2-only provider adapter whose sole workspace mount is the
+   * verified snapshot lease. The legacy V1 provider capability remains
+   * workspace-files-readable and therefore remains blocked.
+   */
+  createSnapshotBoundProvider(): SnapshotBoundExecutionProvider {
+    return Object.freeze({
+      capabilities: Object.freeze({ ...this.capabilities, secretAccess: "disabled" as const }),
+      execute: (input: {
+        request: ExecutionRequestV2;
+        grantId: string;
+        snapshot: SnapshotExecutionLease;
+      }) => this.executeSnapshot(input)
+    });
+  }
+
+  private async executeSnapshot(input: {
+    request: ExecutionRequestV2;
+    grantId: string;
+    snapshot: SnapshotExecutionLease;
+  }): Promise<ExecutionReceipt> {
+    const request = input.request;
+    const validation = validateExecutionRequestV2(request);
+    if (!validation.valid) throw new TypeError("Docker snapshot provider received an invalid V2 request");
+    if (!input.grantId || input.grantId.trim() !== input.grantId) throw new TypeError("grantId is required");
+    if (request.limits.maxProcesses > this.maxProcesses) throw new Error("Request process limit exceeds Docker provider capability");
+
+    const adapter = this.adapters[request.adapter.id];
+    if (!adapter || adapter.version !== request.adapter.version ||
+        request.invocation.executableId !== request.adapter.id ||
+        !isSafeContainerEntrypoint(adapter.entrypoint)) {
+      throw new Error("Adapter is not registered in the trusted Docker runtime catalog");
+    }
+
+    const manifest = input.snapshot.manifest;
+    if (manifest.protocolVersion !== "1" ||
+        manifest.snapshotId !== request.snapshot.snapshotId ||
+        manifest.digest !== request.snapshot.manifestDigest ||
+        manifest.files.length !== request.snapshot.fileCount ||
+        manifest.totalBytes !== request.snapshot.totalBytes) {
+      throw new Error("Snapshot lease metadata does not match the approved V2 request");
+    }
+
+    const snapshotRoot = await fs.realpath(input.snapshot.directory);
+    const rootInfo = await fs.lstat(snapshotRoot);
+    if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) throw new Error("Snapshot mount root is not a regular directory");
+    const relativeWorkingDirectory = request.invocation.workingDirectory;
+    const hostWorkingDirectory = relativeWorkingDirectory === "."
+      ? snapshotRoot
+      : resolve(snapshotRoot, ...relativeWorkingDirectory.split("/"));
+    const resolvedWorkingDirectory = await fs.realpath(hostWorkingDirectory);
+    const pathFromSnapshot = relative(snapshotRoot, resolvedWorkingDirectory);
+    if (pathFromSnapshot === ".." || pathFromSnapshot.startsWith(".." + sep) ||
+        isAbsolute(pathFromSnapshot) || !(await fs.stat(resolvedWorkingDirectory)).isDirectory()) {
+      throw new Error("Snapshot working directory escapes the approved snapshot");
+    }
+    if (snapshotRoot.includes(",") || /[\r\n\0]/.test(snapshotRoot)) {
+      throw new Error("Snapshot path cannot be represented safely in Docker mount syntax");
+    }
+    const containerWorkingDirectory = relativeWorkingDirectory === "."
+      ? "/workspace"
+      : "/workspace/" + relativeWorkingDirectory;
+
+    const requestDigest = createExecutionRequestV2Digest(request);
+    const containerName = "uci-" + randomUUID();
+    const dockerArgs = buildDockerRunArgs({
+      containerName,
+      workspaceRoot: snapshotRoot,
+      containerWorkingDirectory,
+      runtimeImage: this.runtimeImage,
+      entrypoint: adapter.entrypoint,
+      args: request.invocation.args,
+      memoryBytes: this.memoryBytes,
+      cpuCount: this.cpuCount,
+      tmpfsBytes: this.tmpfsBytes,
+      maxProcesses: request.limits.maxProcesses
+    });
+
+    // Re-verify immediately before Docker receives the only bind mount.
+    await input.snapshot.verify();
+    const startedAt = this.readClock().toISOString();
+    let result: DockerSandboxCommandResult | undefined;
+    let executionError: unknown;
+    let completedAt: string | undefined;
+    try {
+      result = await this.runner.run(this.dockerExecutable, dockerArgs, {
+        timeoutMs: request.limits.timeoutMs,
+        maxStdoutBytes: request.limits.maxStdoutBytes,
+        maxStderrBytes: request.limits.maxStderrBytes
+      });
+    } catch (error) {
+      executionError = error;
+    }
+    try {
+      completedAt = this.readClock().toISOString();
+    } catch (clockError) {
+      executionError ??= clockError;
+    }
+    try {
+      await this.cleanupContainer(containerName);
+    } catch (cleanupError) {
+      if (executionError) throw new AggregateError([executionError, cleanupError], "Docker snapshot execution and cleanup both failed");
+      throw cleanupError;
+    }
+    if (executionError) throw executionError;
+    if (!result || !completedAt) throw new Error("Docker runner returned no valid snapshot result");
+    assertDockerCommandResult(result);
+
+    const warnings: string[] = [];
+    if (result.timedOut) warnings.push("execution_timeout_reached");
+    if (result.stdoutLimitExceeded) warnings.push("stdout_limit_exceeded");
+    if (result.stderrLimitExceeded) warnings.push("stderr_limit_exceeded");
+    const outcome = result.timedOut ? "timed-out" :
+      result.stdoutLimitExceeded || result.stderrLimitExceeded ? "failed" :
+      result.exitCode === 0 ? "succeeded" : "failed";
+    return {
+      receiptVersion: "1",
+      receiptId: this.createReceiptId(),
+      requestDigest,
+      workspaceIdentityDigest: request.workspace.identityDigest,
+      adapterId: request.adapter.id,
+      adapterVersion: request.adapter.version,
+      policyRevision: request.policyRevision,
+      grantId: input.grantId,
+      startedAt,
+      completedAt,
+      outcome,
+      ...(result.exitCode === null ? {} : { exitCode: result.exitCode }),
+      stdout: { bytes: Math.min(result.stdoutBytes, request.limits.maxStdoutBytes), truncated: result.stdoutLimitExceeded },
+      stderr: { bytes: Math.min(result.stderrBytes, request.limits.maxStderrBytes), truncated: result.stderrLimitExceeded },
+      warnings,
+      host: { platform: process.platform, appVersion: this.appVersion }
     };
   }
 
