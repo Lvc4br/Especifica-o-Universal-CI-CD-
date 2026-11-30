@@ -1,0 +1,104 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const {
+  createWorkspaceSnapshot,
+  verifyWorkspaceSnapshot
+} = require("../out/workspaceSnapshot.js");
+
+function fixture() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "uci-snapshot-source-"));
+  fs.writeFileSync(path.join(root, "package.json"), '{"name":"demo"}\n');
+  fs.mkdirSync(path.join(root, "src"));
+  fs.writeFileSync(path.join(root, "src", "index.js"), "console.log('safe');\n");
+  return root;
+}
+
+test("creates a deterministic-content snapshot from explicit paths only and verifies it", async () => {
+  const root = fixture();
+  let snapshot;
+  try {
+    fs.writeFileSync(path.join(root, "ignored.txt"), "not selected");
+    snapshot = await createWorkspaceSnapshot(root, ["src/index.js", "package.json"]);
+    assert.deepEqual(snapshot.manifest.files.map(file => file.path), ["package.json", "src/index.js"]);
+    assert.equal(fs.readFileSync(path.join(snapshot.directory, "package.json"), "utf8"), '{"name":"demo"}\n');
+    assert.equal(fs.existsSync(path.join(snapshot.directory, "ignored.txt")), false);
+    await snapshot.verify();
+    await verifyWorkspaceSnapshot(snapshot.directory, snapshot.manifest);
+    assert.equal(fs.statSync(snapshot.directory).mode & 0o777, 0o500);
+  } finally {
+    if (snapshot) await snapshot.cleanup();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("rejects empty, duplicate, absolute, traversal, backslash and Windows drive paths", async () => {
+  const root = fixture();
+  try {
+    for (const paths of [[], ["package.json", "package.json"], ["/etc/passwd"], ["../outside"], ["src\\index.js"], ["C:/secret"]]) {
+      await assert.rejects(() => createWorkspaceSnapshot(root, paths));
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("rejects known credential paths and content-based secret indicators", async () => {
+  const root = fixture();
+  try {
+    fs.writeFileSync(path.join(root, ".env"), "TOKEN=abc");
+    fs.writeFileSync(path.join(root, "src", "settings.js"), 'const password = "very-secret-value";');
+    await assert.rejects(() => createWorkspaceSnapshot(root, [".env"]), /sensitive path/);
+    await assert.rejects(() => createWorkspaceSnapshot(root, ["src/settings.js"]), /content scanner/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("rejects symbolic links and non-regular files", async t => {
+  const root = fixture();
+  const outside = path.join(os.tmpdir(), "uci-snapshot-outside-" + process.pid);
+  fs.writeFileSync(outside, "outside");
+  try {
+    try {
+      fs.symlinkSync(outside, path.join(root, "linked.txt"));
+    } catch (error) {
+      if (error.code === "EPERM" || error.code === "EACCES") {
+        t.skip("Symlink creation is not permitted in this environment");
+        return;
+      }
+      throw error;
+    }
+    await assert.rejects(() => createWorkspaceSnapshot(root, ["linked.txt"]), /symbolic links|regular files/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(outside, { force: true });
+  }
+});
+
+test("enforces file count, per-file and aggregate byte limits", async () => {
+  const root = fixture();
+  try {
+    await assert.rejects(() => createWorkspaceSnapshot(root, ["package.json", "src/index.js"], { maxFiles: 1 }), /file-count/);
+    await assert.rejects(() => createWorkspaceSnapshot(root, ["package.json"], { maxFileBytes: 2 }), /per-file/);
+    await assert.rejects(() => createWorkspaceSnapshot(root, ["package.json", "src/index.js"], { maxTotalBytes: 4 }), /aggregate/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("detects snapshot content mutation before execution", async () => {
+  const root = fixture();
+  let snapshot;
+  try {
+    snapshot = await createWorkspaceSnapshot(root, ["package.json"]);
+    fs.chmodSync(path.join(snapshot.directory, "package.json"), 0o600);
+    fs.writeFileSync(path.join(snapshot.directory, "package.json"), '{"tampered":true}');
+    await assert.rejects(() => snapshot.verify(), /digest mismatch/);
+  } finally {
+    if (snapshot) await snapshot.cleanup();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
