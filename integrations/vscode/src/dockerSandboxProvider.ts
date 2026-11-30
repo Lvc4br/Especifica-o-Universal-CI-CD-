@@ -141,7 +141,7 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
       isolation: "ephemeral",
       workspaceAccess: "read-only",
       networkAccess: "disabled",
-      secretAccess: "disabled",
+      secretAccess: "workspace-files-readable",
       hostFilesystemAccess: "disabled",
       timeoutEnforced: true,
       outputCapsEnforced: true,
