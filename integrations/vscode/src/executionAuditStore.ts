@@ -164,7 +164,7 @@ export class ExecutionAuditStore {
       };
       const eventHash = hash(unsigned);
       const record: ExecutionAuditRecord = { ...unsigned, eventHash };
-      const line = Buffer.from(JSON.stringify(record) + "\\n", "utf8");
+      const line = Buffer.from(JSON.stringify(record) + "\n", "utf8");
       if (statSync(this.filePath).size + line.byteLength > this.maxBytes) {
         throw new Error("Audit log capacity reached; refusing to drop or rotate security events");
       }
@@ -202,7 +202,7 @@ export class ExecutionAuditStore {
     const raw = readFileSync(this.filePath, "utf8");
     let expectedSequence = 1;
     let expectedPreviousHash = ZERO_HASH;
-    for (const [index, line] of raw.split("\\n").entries()) {
+    for (const [index, line] of raw.split("\n").entries()) {
       if (!line) continue;
       let record: ExecutionAuditRecord;
       try {
