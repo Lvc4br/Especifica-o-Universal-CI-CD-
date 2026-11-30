@@ -6,7 +6,7 @@ import {
   type TrustedExecutionRequestBuildIssue
 } from "@universal-cicd/contracts";
 import type { ExecutionApprovalBroker } from "./executionApproval";
-import type { ExecutionCoordinator } from "./executionCoordinator";
+import type { ExecutionCoordinator, ExecutionCoordinatorResult } from "./executionCoordinator";
 
 export interface WorkflowExecutionInput extends Omit<TrustedExecutionRequestBuildInput, "policy"> {
   policy: ExecutionPolicy;
@@ -67,7 +67,7 @@ export class WorkflowExecutionOrchestrator {
         };
       }
 
-      let execution;
+      let execution: ExecutionCoordinatorResult;
       try {
         execution = await this.coordinator.executeApproved(
           request,
