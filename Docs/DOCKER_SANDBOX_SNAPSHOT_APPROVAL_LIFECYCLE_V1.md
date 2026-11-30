@@ -145,3 +145,14 @@ Keep Docker execution blocked until all gates pass, a security review is complet
 A process-local `WorkspaceSnapshotRegistry` prototype now implements prepared, approved, executing, consumed, cleaned, and failed lifecycle states. It binds workspace identity, adapter ID/version, catalog digest, manifest digest, request digest, and grant ID; rejects duplicate IDs and concurrent/replayed leases; expires prepared/approved entries; and provides explicit finish/fail cleanup operations. When configured with a private root, registration resolves both root and snapshot directory before enforcing containment.
 
 The registry is not yet connected to `createHostApprovalService`, `ExecutionCoordinator`, or `DockerSandboxProvider`. It is not a substitute for an approval grant, and its existence does not change provider capabilities. In particular, no execution request V1 or approval digest format has been changed.
+
+## 11. Versioned snapshot-bound authorization contract prototype
+
+Separate V2 contracts and JSON Schemas have been added without changing the V1 definitions:
+
+- `shared/contracts/execution-request-v2.schema.json` requires an opaque snapshot reference containing protocol version, UUID, manifest digest, file count, and total bytes.
+- `shared/contracts/approval-grant-v2.schema.json` requires the snapshot UUID and manifest digest in addition to the normal single-use grant bindings.
+- `validateExecutionRequestV2` reuses the V1 field validation after validating the additional snapshot reference; `validateApprovalGrantV2` applies the same compatibility pattern for grants.
+- V1 validators remain strict and do not accept the V2-only fields.
+
+These are data contracts only. The existing V1 broker, orchestrator, coordinator, provider, and receipt lifecycle do not issue or consume V2 grants yet. Do not send V2 requests through V1 execution services or treat schema validity as approval.
