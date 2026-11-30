@@ -65,3 +65,8 @@ Test: .env and nested credentials; private keys/certificates; cloud, package-man
 Enable execution only after adapter declarations and snapshot implementation are complete; adversarial tests pass on Windows and Linux; CI includes snapshot and real Docker integration tests in an isolated environment; security review confirms residual risks; provider capability accurately describes verified behavior; and approval UI/docs explain the boundaries.
 
 Until then, preserve the coordinator and command-level fail-closed gates.
+## Implementation status — prototype only
+
+A host-side materializer prototype now exists at `integrations/vscode/src/workspaceSnapshot.ts`, with focused tests in `integrations/vscode/test/workspace-snapshot.test.cjs`. It accepts only explicit relative paths, rejects known sensitive path patterns, scans a small set of common secret indicators, rejects binary/non-UTF-8 inputs and symlinks, applies size limits, writes restrictive files, and verifies file hashes plus the exact snapshot tree.
+
+**This prototype is not yet a security boundary and is not wired into Docker execution.** In particular, Node's path-based filesystem APIs cannot eliminate every parent-directory replacement/TOCTOU race on every supported platform; the content scanner is heuristic; and the manifest is not yet bound into the approval request digest or adapter catalog contract. The Docker provider still mounts the live workspace and continues to declare `workspace-files-readable`; both fail-closed gates must remain. Do not change the capability or enable execution based on this prototype.
