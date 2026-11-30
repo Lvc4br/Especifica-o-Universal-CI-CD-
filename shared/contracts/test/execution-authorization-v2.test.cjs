@@ -48,7 +48,7 @@ test("accepts V2 approval grants bound to the exact snapshot ID and manifest dig
 });
 
 test("V1 and V2 JSON schemas remain separate and V2 requires snapshot metadata", () => {
-  const root = path.resolve(__dirname, "../../..");
+  const root = path.resolve(__dirname, "..");
   const v1 = JSON.parse(fs.readFileSync(path.join(root, "execution-request.schema.json"), "utf8"));
   const v2 = JSON.parse(fs.readFileSync(path.join(root, "execution-request-v2.schema.json"), "utf8"));
   const grant1 = JSON.parse(fs.readFileSync(path.join(root, "approval-grant.schema.json"), "utf8"));
