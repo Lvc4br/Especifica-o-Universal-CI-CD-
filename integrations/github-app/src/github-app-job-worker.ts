@@ -116,6 +116,7 @@ export class GitHubAppJobWorker {
       maxAttempts: this.maxAttempts
     });
     if (!job) return { status: "idle" };
+    validateLeasedJob(job, this.options.workerId, claimedAt);
 
     const controller = new AbortController();
     let leaseLost = false;
@@ -277,5 +278,20 @@ function validateOutcome(outcome: WorkerExecutionOutcome): void {
   }
   if (outcome.errorCode !== undefined && !/^[a-z0-9_.-]{1,80}$/.test(outcome.errorCode)) {
     throw new TypeError("Execution provider returned an unsafe error code");
+  }
+}
+
+function validateLeasedJob(job: LeasedPipelineJob, workerId: string, now: string): void {
+  if (!job || typeof job.id !== "string" || !job.id.trim() ||
+      typeof job.repository !== "string" || !/^[^/\\s]+\\/[^/\\s]+$/.test(job.repository) ||
+      !Number.isSafeInteger(job.pullRequestNumber) || job.pullRequestNumber <= 0 ||
+      !/^[a-f0-9]{40}$/i.test(job.headSha) ||
+      job.state !== "running" ||
+      job.leaseOwner !== workerId ||
+      !Number.isSafeInteger(job.leaseGeneration) || job.leaseGeneration < 1 ||
+      !Number.isSafeInteger(job.attemptCount) || job.attemptCount < 1 ||
+      !Number.isFinite(Date.parse(job.leaseExpiresAt)) ||
+      Date.parse(job.leaseExpiresAt) <= Date.parse(now)) {
+    throw new TypeError("Claimed job lease is invalid or does not belong to this worker");
   }
 }
