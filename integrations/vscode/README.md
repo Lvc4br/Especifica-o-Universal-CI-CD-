@@ -142,3 +142,21 @@ The host-side request builder is an internal security boundary under development
 ## Local approval grant boundary — not an execution switch
 
 The extension code includes a trusted-host grant issuer and bounded in-memory single-use vault. A grant is issued only when a host-provided confirmation callback explicitly approves the exact request; it expires within five minutes and is bound to the request digest, workspace identity, adapter, actions and policy revision. The current module is not yet connected to a VS Code modal or command, does not authenticate an enterprise identity, and does not execute or dispatch anything. Grants are process-local and must be revalidated by any future executor.
+## Preparar solicitações de execução (sem executar)
+
+O comando **Universal CI/CD: Preparar e revisar solicitações de execução (sem executar)** permite selecionar um Workflow Graph, validá-lo contra o Adapter Catalog empacotado e revisar cada etapa em uma confirmação modal. Cada aprovação gera apenas um grant local de uso único, com validade de 60 segundos, guardado em memória e removido quando a extensão é desativada. Nenhum processo, runner ou workflow é iniciado por esse comando.
+
+Por padrão, a política nega todos os adapters. Para permitir a preparação de solicitações, configure a allowlist nas **Configurações de Usuário** (não em `.vscode/settings.json`):
+
+```json
+{
+  "universalCicd.execution.allowedAdapterIds": ["python-lint", "python-tests"],
+  "universalCicd.execution.maxTimeoutMs": 600000,
+  "universalCicd.execution.maxStdoutBytes": 65536,
+  "universalCicd.execution.maxStderrBytes": 65536
+}
+```
+
+Use somente IDs revisados do Adapter Catalog. A política permanece default-deny; rede, acesso a secrets, escrita no workspace e valores de ambiente continuam bloqueados. A confirmação local não autentica uma identidade corporativa. O grant ainda não está conectado a um executor.
+
+**Importante:** esse comando de preview/aprovação não altera o comportamento dos comandos legados `Executar pipeline` e `Executar projetos do workspace`, que continuam usando o motor PowerShell existente e sua própria confirmação. Não confunda a geração de um grant com a execução ou com uma sandbox.
