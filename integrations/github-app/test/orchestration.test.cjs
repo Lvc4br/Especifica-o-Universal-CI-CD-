@@ -5,6 +5,8 @@ const orchestration = import("../dist/orchestration.js");
 const sha = "a".repeat(40);
 const input = (deliveryId = "delivery-1", headSha = sha) => ({
   delivery: { deliveryId, receivedAt: "2026-11-24T00:00:00Z", payloadDigest: "digest" },
+  installationId: 123,
+  repositoryId: 456,
   repository: "owner/repo",
   pullRequestNumber: 7,
   headSha,
@@ -35,7 +37,7 @@ test("accepts first delivery and atomically queues a job", async () => {
   const { enqueueJob, makeJobId } = await orchestration;
   const store = storeStub();
   assert.equal(await enqueueJob(store, input()), "accepted");
-  const job = store.jobs.get(makeJobId("owner/repo", 7, sha));
+  const job = store.jobs.get(makeJobId(123, 456, "owner/repo", 7, sha));
   assert.equal(job.state, "queued");
   assert.equal(job.headSha, sha);
   assert.equal(store.deliveries.size, 1);
@@ -81,6 +83,12 @@ test("rejects invalid input before calling the store", async () => {
       return "accepted";
     }
   };
+  await assert.rejects(
+    enqueueJob(store, { ...input(), installationId: 0 }),
+    /installationId/);
+  await assert.rejects(
+    enqueueJob(store, { ...input(), repositoryId: 0 }),
+    /repositoryId/);
   await assert.rejects(
     enqueueJob(store, { ...input(), headSha: "bad" }),
     /headSha must be a full SHA/
