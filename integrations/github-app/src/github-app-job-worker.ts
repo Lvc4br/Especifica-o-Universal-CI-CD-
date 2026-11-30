@@ -309,12 +309,15 @@ function validateOutcome(outcome: WorkerExecutionOutcome): void {
 }
 
 function validateLeasedJob(job: LeasedPipelineJob, workerId: string, now: string): void {
-  if (!job || typeof job.id !== "string" || !job.id.trim() ||
-      !Number.isSafeInteger(job.installationId) || job.installationId <= 0 ||
-      !Number.isSafeInteger(job.repositoryId) || job.repositoryId <= 0 ||
-      typeof job.repository !== "string" || !/^[^/\s]+\/[^/\s]+$/.test(job.repository) ||
-      !Number.isSafeInteger(job.pullRequestNumber) || job.pullRequestNumber <= 0 ||
-      !/^[a-f0-9]{40}$/i.test(job.headSha) ||
+  const validIdentity = job &&
+    Number.isSafeInteger(job.installationId) && job.installationId > 0 &&
+    Number.isSafeInteger(job.repositoryId) && job.repositoryId > 0 &&
+    typeof job.repository === "string" && /^[^/\s]+\/[^/\s]+$/.test(job.repository) &&
+    Number.isSafeInteger(job.pullRequestNumber) && job.pullRequestNumber > 0 &&
+    typeof job.headSha === "string" && /^[a-f0-9]{40}$/i.test(job.headSha) &&
+    job.id === [job.installationId, job.repositoryId, job.repository.toLowerCase(),
+      job.pullRequestNumber, job.headSha.toLowerCase()].join(":");
+  if (!job || typeof job.id !== "string" || !job.id.trim() || !validIdentity ||
       job.state !== "running" ||
       job.leaseOwner !== workerId ||
       !Number.isSafeInteger(job.leaseGeneration) || job.leaseGeneration < 1 ||
