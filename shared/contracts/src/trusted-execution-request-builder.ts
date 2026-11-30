@@ -233,7 +233,7 @@ export function buildTrustedExecutionRequests(
       if (!resolvedDirectory || resolvedDirectory.withinWorkspace !== true ||
           typeof resolvedDirectory.path !== "string" ||
           !resolvedDirectory.path.trim() || resolvedDirectory.path.length > 2048 ||
-          /[\\u0000-\\u001f\\u007f]/.test(resolvedDirectory.path)) {
+          /[\u0000-\u001f\u007f]/.test(resolvedDirectory.path)) {
         addIssue(issues, "EXECUTION_WORKDIR_ESCAPE", path + ".run.cwd", "Resolved working directory must remain inside the canonical workspace.");
         continue;
       }
