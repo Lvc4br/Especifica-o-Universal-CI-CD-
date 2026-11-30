@@ -3,14 +3,15 @@ const assert = require("node:assert/strict");
 const hostModule = import("../dist/github-app-http-host.js");
 const runtimeModule = import("../dist/github-app-worker-runtime.js");
 
-function options(onClose = () => {}) {
+async function options(onClose = () => {}) {
+  const { GitHubAppWorkerRuntime } = await runtimeModule;
   return {
     webhook: {
       pool: { async connect() { throw new Error("no database access expected"); } },
       async getWebhookSecret() { return "test-secret"; },
       async closePool() { onClose(); }
     },
-    workerRuntime: new (require("../dist/github-app-worker-runtime.js").GitHubAppWorkerRuntime)({
+    workerRuntime: new GitHubAppWorkerRuntime({
       worker: { async processNext() { return { status: "idle" }; } },
       idlePollIntervalMs: 100
     })
@@ -19,7 +20,7 @@ function options(onClose = () => {}) {
 
 test("constructs without listening and requires explicit bind options", async () => {
   const { createGitHubAppHttpHost } = await hostModule;
-  const host = await createGitHubAppHttpHost(options());
+  const host = await createGitHubAppHttpHost(await options());
   assert.equal(host.getHealth().state, "created");
   await assert.rejects(() => host.listen({ port: -1, host: "127.0.0.1" }), /port/);
   await host.close();
@@ -29,7 +30,7 @@ test("constructs without listening and requires explicit bind options", async ()
 test("listens on an explicitly selected ephemeral loopback port and closes gracefully", async () => {
   const { createGitHubAppHttpHost } = await hostModule;
   let poolClosed = false;
-  const host = await createGitHubAppHttpHost(options(() => { poolClosed = true; }));
+  const host = await createGitHubAppHttpHost(await options(() => { poolClosed = true; }));
   const address = await host.listen({ port: 0, host: "127.0.0.1" });
   assert.ok(address.port > 0);
   assert.equal(host.getHealth().state, "listening");
