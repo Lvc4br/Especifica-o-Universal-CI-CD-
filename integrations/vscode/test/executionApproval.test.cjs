@@ -127,11 +127,11 @@ test("expired and not-yet-approved grants cannot be consumed", async () => {
   const issued = await approvedGrant();
   const expiredVault = new InMemoryApprovalGrantVault();
   expiredVault.store(issued.grant);
-  assert.equal(expiredVault.consume(issued.grant.grantId, request(), new Date("2026-11-29T20:02:00.000Z")), undefined);
+  assert.equal(expiredVault.consume(issued.grant.grantId, request(), policy, { ...currentState, now: "2026-11-29T20:02:00.000Z" }), undefined);
 
   const futureVault = new InMemoryApprovalGrantVault();
   futureVault.store(issued.grant);
-  assert.equal(futureVault.consume(issued.grant.grantId, request(), new Date("2026-11-29T19:59:00.000Z")), undefined);
+  assert.equal(futureVault.consume(issued.grant.grantId, request(), policy, { ...currentState, now: "2026-11-29T19:59:00.000Z" }), undefined);
 });
 
 test("vault rejects duplicate IDs, over-capacity and invalid lifetime grants", async () => {
@@ -145,4 +145,21 @@ test("vault rejects duplicate IDs, over-capacity and invalid lifetime grants", a
   assert.throws(() => new InMemoryApprovalGrantVault(0), /maxGrants/);
   vault.clear();
   assert.equal(vault.size, 0);
+});
+
+test("vault refuses to consume when the active policy or source digest changed", async () => {
+  const { InMemoryApprovalGrantVault } = await approvalModule;
+  const issued = await approvedGrant();
+  const policyVault = new InMemoryApprovalGrantVault();
+  policyVault.store(issued.grant);
+  assert.equal(policyVault.consume(
+    issued.grant.grantId, request(), { ...policy, revision: "changed" }, currentState
+  ), undefined);
+
+  const sourceVault = new InMemoryApprovalGrantVault();
+  sourceVault.store(issued.grant);
+  assert.equal(sourceVault.consume(
+    issued.grant.grantId, request(), policy,
+    { ...currentState, currentSourceDigest: "b".repeat(64) }
+  ), undefined);
 });
