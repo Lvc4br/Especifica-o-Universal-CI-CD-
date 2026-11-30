@@ -109,7 +109,7 @@ test("vault consumes a grant exactly once and binds it to the exact request", as
   assert.equal(vault.size, 1);
   assert.equal(vault.consume(issued.grant.grantId, request(), policy, currentState).grantId, issued.grant.grantId);
   assert.equal(vault.size, 0);
-  assert.equal(vault.consume(issued.grant.grantId, request(), new Date("2026-11-29T20:00:30.000Z")), undefined);
+  assert.equal(vault.consume(issued.grant.grantId, request(), policy, currentState), undefined);
 });
 
 test("mismatched request consumes but never receives a grant", async () => {
@@ -118,7 +118,7 @@ test("mismatched request consumes but never receives a grant", async () => {
   const vault = new InMemoryApprovalGrantVault();
   vault.store(issued.grant);
   const changed = { ...request(), invocation: { ...request().invocation, args: ["whoami"] } };
-  assert.equal(vault.consume(issued.grant.grantId, changed), undefined);
+  assert.equal(vault.consume(issued.grant.grantId, changed, policy, currentState), undefined);
   assert.equal(vault.size, 0);
 });
 
