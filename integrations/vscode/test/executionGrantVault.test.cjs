@@ -14,7 +14,7 @@ const policy = {
 };
 const request = {
   protocolVersion: "1", requestId: "vault-request-1", createdAt: "2026-11-29T20:00:00.000Z",
-  workspace: { canonicalUri: "file:///workspace", identityDigest: digest },
+  workspace: { canonicalUri: "file:///workspace", identityDigest: digest, snapshotDigest: digest },
   source: { format: "universal-workflow-graph", version: "1", documentDigest: digest, jobId: "build", stepId: "compile" },
   adapter: { id: "node-build", version: "1.0", catalogDigest: digest },
   invocation: { executableId: "node", args: ["--version"], workingDirectory: "/workspace", environmentKeys: [] },
@@ -24,6 +24,7 @@ const request = {
 };
 const current = {
   currentWorkspaceIdentityDigest: digest,
+  currentWorkspaceSnapshotDigest: digest,
   currentSourceDigest: digest,
   currentCatalogDigest: digest,
   currentPolicyRevision: "vault-policy-v1",
