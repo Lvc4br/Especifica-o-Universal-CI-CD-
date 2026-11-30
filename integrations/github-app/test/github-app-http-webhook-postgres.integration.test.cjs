@@ -19,6 +19,7 @@ test("HTTP webhook host verifies signatures and atomically enqueues PostgreSQL d
 }, async (t) => {
   const pool = new Pool({ connectionString: databaseUrl, max: 6 });
   let host;
+  let schemaReady = false;
   const suffix = randomUUID();
   const repository = "http-integration/" + suffix;
   const deliveryId = randomUUID();
@@ -30,10 +31,18 @@ test("HTTP webhook host verifies signatures and atomically enqueues PostgreSQL d
     pull_request: { number: 17, head: { sha: headSha } }
   });
   t.after(async () => {
-    await pool.query("DELETE FROM uci_cd_jobs WHERE repository = $1", [repository]);
-    await pool.query("DELETE FROM uci_cd_deliveries WHERE delivery_id = ANY($1::text[])", [deliveryIds]);
-    await host?.close();
-    await pool.end();
+    try {
+      if (schemaReady) {
+        await pool.query("DELETE FROM uci_cd_jobs WHERE repository = $1", [repository]);
+        await pool.query("DELETE FROM uci_cd_deliveries WHERE delivery_id = ANY($1::text[])", [deliveryIds]);
+      }
+    } finally {
+      try {
+        await host?.close();
+      } finally {
+        await pool.end();
+      }
+    }
   });
 
   const workerRuntime = new GitHubAppWorkerRuntime({
@@ -52,6 +61,7 @@ test("HTTP webhook host verifies signatures and atomically enqueues PostgreSQL d
   await pool.query(fs.readFileSync(
     path.join(__dirname, "../migrations/001_orchestration.sql"), "utf8"
   ));
+  schemaReady = true;
   const address = await host.listen({ port: 0, host: "127.0.0.1" });
   const url = `http://127.0.0.1:${address.port}/webhooks/github`;
 
