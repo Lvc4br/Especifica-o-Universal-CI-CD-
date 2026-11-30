@@ -73,11 +73,15 @@ export class GitHubAppRuntime {
       });
     } finally {
       this.activeRequests -= 1;
-      if (this.state === "stopping" && this.activeRequests === 0) {
+      if (this.isStopping() && this.activeRequests === 0) {
         this.resolveDrain?.();
         this.resolveDrain = undefined;
       }
     }
+  }
+
+  private isStopping(): boolean {
+    return this.state === "stopping";
   }
 
   shutdown(): Promise<void> {
