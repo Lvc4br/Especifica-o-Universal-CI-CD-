@@ -42,7 +42,7 @@ test("listens on an explicitly selected ephemeral loopback port and closes grace
 
 test("background services cannot start before the HTTP listener is ready", async () => {
   const { createGitHubAppHttpHost } = await hostModule;
-  const host = await createGitHubAppHttpHost(options());
+  const host = await createGitHubAppHttpHost(await options());
   assert.throws(() => host.startWorker(), /must be listening/);
   assert.throws(() => host.startReconciliation(), /must be listening/);
   await host.close();
@@ -50,14 +50,14 @@ test("background services cannot start before the HTTP listener is ready", async
 
 test("close is idempotent and host cannot listen after close", async () => {
   const { createGitHubAppHttpHost } = await hostModule;
-  const host = await createGitHubAppHttpHost(options());
+  const host = await createGitHubAppHttpHost(await options());
   await Promise.all([host.close(), host.close()]);
   await assert.rejects(() => host.listen({ port: 0, host: "127.0.0.1" }), /only listen once/);
 });
 
 test("validates host bind address and requires reconciliation configuration before activation", async () => {
   const { createGitHubAppHttpHost } = await hostModule;
-  const host = await createGitHubAppHttpHost(options());
+  const host = await createGitHubAppHttpHost(await options());
   await assert.rejects(() => host.listen({ port: 0, host: "bad\nhost" }), /host/);
   await host.close();
 });
