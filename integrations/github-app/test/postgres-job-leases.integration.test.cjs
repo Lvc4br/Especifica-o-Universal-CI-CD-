@@ -30,7 +30,7 @@ test("PostgreSQL integration: worker leases, fencing and retry limit", {
   const store = new PostgresJobLeaseStore(pool);
   const sha = "a".repeat(40);
   const insertJob = async (suffix, createdAt) => {
-    const id = repository + ":" + suffix + ":" + sha;
+    const id = "123:456:" + repository + ":" + suffix + ":" + sha;
     createdIds.push(id);
     await pool.query(
       `INSERT INTO uci_cd_jobs
