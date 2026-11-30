@@ -441,7 +441,7 @@ function buildDockerRunArgs(input: {
     "--ipc=private",
     "--pid=private",
     "--uts=private",
-    "--tmpfs", `/tmp:rw,noexec,nosuid,nodev,size=${input.tmpfsBytes}`,
+    "--tmpfs", `/tmp:rw,noexec,nosuid,nodev,uid=65532,gid=65532,mode=1777,size=${input.tmpfsBytes}`,
     "--env", "HOME=/tmp",
     "--env", "TMPDIR=/tmp",
     "--mount", `type=bind,source=${input.workspaceRoot},target=/workspace,readonly`,
