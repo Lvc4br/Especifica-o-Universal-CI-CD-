@@ -164,3 +164,8 @@ This is persistence and coordination only. It does not start workers, execute pu
 ### Node HTTP raw-body handler (factory only; no listener)
 
 `src/github-webhook-node-handler.ts` creates a bounded `IncomingMessage`/`ServerResponse` handler for `POST /webhooks/github` (configurable path). It captures exact bytes with a streaming body limit before JSON parsing, rejects wrong methods/paths and malformed/oversized Content-Length, and delegates to the raw HTTP adapter. It does not call `http.createServer`, bind a port or listen. The host must configure TLS, request/header timeouts, proxy trust, rate limits and shutdown before mounting the returned callback. Public exposure remains disabled until deployment/security approval.
+### Composed webhook service (factory; no listener)
+
+`createGitHubAppWebhookService` composes the PostgreSQL-backed orchestration store, webhook runtime lifecycle, secret-manager callback and bounded Node raw-body handler. It retrieves the webhook secret once at service creation and keeps it only in runtime memory. The returned service exposes `handler`, `getHealth` and `shutdown`; it does not create an HTTP server or bind a port. Pool closure occurs only when the host explicitly supplies `closePool`.
+
+This composition still does not create installation tokens, call the Checks API, publish Check Runs, start a worker or execute repository code. The deployment host must own listener/TLS/rate-limit configuration and must separately review public exposure.
