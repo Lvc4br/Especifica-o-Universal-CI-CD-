@@ -53,3 +53,12 @@ export type { VerifiedGitHubWebhook } from "./github-webhook-signature.js";
 
 export { ingestGitHubWebhook } from "./github-webhook-intake.js";
 export type { GitHubWebhookIntakeOptions, WebhookIntakeResult } from "./github-webhook-intake.js";
+
+export { createGitHubAppInstallationTokenMinter } from "./github-app-auth-minter.js";
+export type {
+  GitHubAppAuthFactory,
+  GitHubAppAuthFactoryOptions,
+  GitHubAppAuthStrategy,
+  GitHubAppInstallationAuthResult,
+  GitHubAppInstallationTokenMinterOptions
+} from "./github-app-auth-minter.js";
