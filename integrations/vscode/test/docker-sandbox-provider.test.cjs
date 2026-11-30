@@ -165,3 +165,26 @@ test("Node command runner rejects invalid limits", async () => {
 test.after(() => {
   fs.rmSync(root, { recursive: true, force: true });
 });
+
+test("snapshots the trusted adapter registry at provider construction", async () => {
+  const runtime = { version: "1.0.0", entrypoint: "/usr/bin/node" };
+  const runner = fakeRunner([commandResult(), commandResult()]);
+  const instance = provider(runner, { adapters: { "node-build": runtime } });
+  runtime.entrypoint = "/bin/sh";
+  await instance.execute({ request, grantId: "grant-1" });
+  assert.ok(runner.calls[0].args.includes("/usr/bin/node"));
+  assert.ok(!runner.calls[0].args.includes("/bin/sh"));
+});
+
+test("always attempts cleanup even if the completion clock fails", async () => {
+  const runner = fakeRunner([commandResult(), commandResult()]);
+  let tick = 0;
+  const instance = provider(runner, {
+    now: () => {
+      tick += 1;
+      return tick === 1 ? new Date("2026-11-29T20:00:00Z") : new Date("invalid");
+    }
+  });
+  await assert.rejects(() => instance.execute({ request, grantId: "grant-1" }), /clock returned an invalid date/);
+  assert.equal(runner.calls.length, 2);
+});
