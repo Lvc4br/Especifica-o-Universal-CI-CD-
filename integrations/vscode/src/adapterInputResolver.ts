@@ -104,25 +104,32 @@ export async function resolveAdapterInputPaths(
 }
 
 function compileGlob(pattern: string): (path: string) => boolean {
-  const segments = pattern.split("/");
-  const memo = new Map<string, boolean>();
-  const match = (paths: string[], patternIndex: number, pathIndex: number): boolean => {
-    const key = patternIndex + ":" + pathIndex;
-    const cached = memo.get(key);
-    if (cached !== undefined) return cached;
-    let result: boolean;
-    if (patternIndex === segments.length) result = pathIndex === paths.length;
-    else if (segments[patternIndex] === "**") {
-      result = match(paths, patternIndex + 1, pathIndex) ||
-        (pathIndex < paths.length && match(paths, patternIndex, pathIndex + 1));
+  // Translate the bounded declaration grammar into a path-aware regular
+  // expression. A **/ prefix may match zero directories (e.g. src/**/*.ts
+  // matches both src/file.ts and src/nested/file.ts).
+  let expression = "^";
+  for (let index = 0; index < pattern.length; index += 1) {
+    const character = pattern[index];
+    if (character === "*") {
+      if (pattern[index + 1] === "*") {
+        index += 1;
+        if (pattern[index + 1] === "/") {
+          index += 1;
+          expression += "(?:.*/)?";
+        } else {
+          expression += ".*";
+        }
+      } else {
+        expression += "[^/]*";
+      }
+    } else if (character === "?") {
+      expression += "[^/]";
     } else {
-      result = pathIndex < paths.length && matchSegment(segments[patternIndex], paths[pathIndex]) &&
-        match(paths, patternIndex + 1, pathIndex + 1);
+      expression += character.replace(/[.\\+^$(){}|\[\]]/g, "\\$&");
     }
-    memo.set(key, result);
-    return result;
-  };
-  return path => match(path.split("/"), 0, 0);
+  }
+  const matcher = new RegExp(expression + "$");
+  return path => matcher.test(path);
 }
 
 function matchSegment(pattern: string, value: string): boolean {
