@@ -90,7 +90,7 @@ function catalogMarkers(catalogJson: string): string[] {
       for (const variant of adapter.variants ?? []) {
         const marker = variant.when?.fileExists;
         if (typeof marker === "string" && marker.length > 0 && marker.length <= 1024 &&
-            !marker.startsWith("/") && !marker.startsWith("\\") && !/^[A-Za-z]:/.test(marker) &&
+            !marker.startsWith("/") && !marker.startsWith("\\") && !/^[A-Za-z]:/.test(marker) && !/[*?{}\[\]]/.test(marker) &&
             !marker.split(/[\\/]/).some(part => part === ".." || part === "." || part.length === 0)) {
           markers.add(marker.replace(/\\/g, "/"));
         }
