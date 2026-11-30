@@ -73,3 +73,7 @@ A host-side materializer prototype now exists at `integrations/vscode/src/worksp
 
 
 The prototype also rejects hard links, case-fold collisions, non-NFC paths, Windows reserved device names, and validates manifest structure before verification. POSIX read-only permission bits are applied recursively; on Windows these mode bits are not a substitute for restrictive ACLs. This remains a prototype and the Docker read-only mount plus pre/post digest checks are still required.
+
+### Additional manifest verification hardening
+
+The prototype verifier now independently rejects manifests whose paths are duplicated, case-colliding, non-bytewise-sorted, or point to known sensitive locations. It also enforces per-file and aggregate size ceilings while validating the manifest, rather than relying only on the creation path. Focused tests cover duplicate-path, sensitive-path, and oversized-entry tampering. This is defense-in-depth only; it does not change the prototype's non-security-boundary status or enable Docker execution.
