@@ -4,7 +4,8 @@ import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from "nod
 import { isAbsolute, relative, resolve, sep, join } from "node:path";
 import type { ExecutionPolicy } from "@universal-cicd/contracts";
 import { buildTrustedExecutionRequests } from "./executionRequestBuilder";
-import { issueExecutionApprovalGrant } from "./executionApproval";
+import { digestExecutionRequest, issueExecutionApprovalGrant } from "./executionApproval";
+import { ExecutionAuditStore } from "./executionAuditStore";
 import { clearLocalExecutionGrants, storeLocalExecutionGrant } from "./executionGrantVault";
 
 const MAX_JSON_BYTES = 2_000_000;
@@ -183,6 +184,8 @@ export function registerExecutionApprovalCommand(
     output.appendLine("UNIVERSAL CI/CD — SOLICITAÇÕES DE EXECUÇÃO");
     output.appendLine("Modo: PREVIEW + APROVAÇÃO LOCAL; NENHUM COMANDO SERÁ EXECUTADO.");
     try {
+      const auditStore = new ExecutionAuditStore(context.storageUri?.fsPath ?? context.globalStorageUri.fsPath);
+      auditStore.initialize();
       const workspaceRoot = realpathSync(workspace.uri.fsPath);
       const graphJson = readWorkspaceJson(selected[0].fsPath, workspaceRoot);
       const catalogJson = readPackagedCatalog(context.extensionPath);
@@ -206,6 +209,18 @@ export function registerExecutionApprovalCommand(
 
       output.appendLine("Solicitações validadas: " + result.requests.length);
       output.appendLine("Policy revision: " + policy.revision);
+      for (const request of result.requests) {
+        auditStore.append({
+          type: "request-prepared",
+          occurredAt: new Date().toISOString(),
+          requestDigest: digestExecutionRequest(request),
+          workspaceIdentityDigest: request.workspace.identityDigest,
+          sourceDigest: request.source.documentDigest,
+          catalogDigest: request.adapter.catalogDigest,
+          policyRevision: request.policyRevision,
+          adapterId: request.adapter.id
+        });
+      }
       let issued = 0;
       for (const request of result.requests) {
         const approval = await issueExecutionApprovalGrant(request, {
@@ -220,9 +235,32 @@ export function registerExecutionApprovalCommand(
           }
         });
         if (!approval.approved || !approval.grant) {
+          auditStore.append({
+            type: "approval-denied",
+            occurredAt: new Date().toISOString(),
+            requestDigest: approval.requestDigest,
+            workspaceIdentityDigest: request.workspace.identityDigest,
+            sourceDigest: request.source.documentDigest,
+            catalogDigest: request.adapter.catalogDigest,
+            policyRevision: request.policyRevision,
+            adapterId: request.adapter.id,
+            outcome: "declined-or-cancelled"
+          });
           output.appendLine("Aprovação recusada/cancelada. Nenhuma etapa posterior recebeu grant.");
           break;
         }
+        auditStore.append({
+          type: "approval-granted",
+          occurredAt: new Date().toISOString(),
+          requestDigest: approval.requestDigest,
+          workspaceIdentityDigest: request.workspace.identityDigest,
+          sourceDigest: request.source.documentDigest,
+          catalogDigest: request.adapter.catalogDigest,
+          policyRevision: request.policyRevision,
+          adapterId: request.adapter.id,
+          grantId: approval.grant.grantId,
+          outcome: "approved"
+        });
         storeLocalExecutionGrant(approval.grant);
         issued += 1;
         output.appendLine("Grant local de uso único emitido para " + request.source.jobId + "/" + request.source.stepId +
