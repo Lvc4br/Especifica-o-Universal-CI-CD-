@@ -147,3 +147,8 @@ This is persistence and coordination only. It does not start workers, execute pu
 ### Verified webhook intake (framework-neutral, not exposed)
 
 `src/github-webhook-intake.ts` composes raw-body signature verification with the existing atomic orchestration store. It accepts only `pull_request.opened` and `pull_request.synchronize`, validates repository, PR number and full head SHA, enforces a configurable raw-body size limit, and returns accepted/duplicate/stale or ignored dispositions. Delivery ID and body digest are persisted by the injected store in the same transaction that inserts the job. This is a pure intake service: it is not registered as an HTTP endpoint or connected to Probot, does not mint installation tokens, publish Check Runs, or execute repository code. The host must preserve raw request bytes and enforce network-level request limits and secret management.
+
+
+### Octokit-compatible installation auth adapter (injected)
+
+`src/github-app-auth-minter.ts` adapts an injected `createAppAuth`-compatible factory to `InstallationTokenProvider`. The host supplies the App ID and private key (loaded from a secret manager); the adapter requests an installation-scoped token for the supplied installation ID and returns its expiry to the provider. The adapter validates configuration and grant shape but never persists or logs credentials. It does not import an auth library, access environment variables, decide App permissions, or connect itself to Probot. Keep the registered App at the currently documented read-only permission set; this change does not request `checks: write` or any other permission increase. The deployment host remains responsible for key rotation, installation authorization, request timeouts, and permission review.
