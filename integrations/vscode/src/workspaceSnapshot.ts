@@ -1,0 +1,270 @@
+import { createHash, randomUUID } from "node:crypto";
+import { constants } from "node:fs";
+import { promises as fs } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { tmpdir } from "node:os";
+
+export interface WorkspaceSnapshotEntry {
+  path: string;
+  size: number;
+  sha256: string;
+}
+
+export interface WorkspaceSnapshotManifest {
+  protocolVersion: "1";
+  snapshotId: string;
+  files: readonly WorkspaceSnapshotEntry[];
+  totalBytes: number;
+  digest: string;
+}
+
+export interface WorkspaceSnapshot {
+  readonly directory: string;
+  readonly manifest: WorkspaceSnapshotManifest;
+  verify(): Promise<void>;
+  cleanup(): Promise<void>;
+}
+
+export interface WorkspaceSnapshotOptions {
+  maxFiles?: number;
+  maxFileBytes?: number;
+  maxTotalBytes?: number;
+  tempRoot?: string;
+}
+
+const DEFAULT_MAX_FILES = 2_000;
+const DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024;
+const DEFAULT_MAX_TOTAL_BYTES = 100 * 1024 * 1024;
+const NO_FOLLOW = constants.O_NOFOLLOW ?? 0;
+const SENSITIVE_SEGMENTS = new Set([
+  ".env", ".env.local", ".env.development", ".env.production", ".env.test",
+  ".npmrc", ".pypirc", ".netrc", ".git-credentials", "id_rsa", "id_ed25519",
+  "credentials", "secrets", "secret", ".ssh", ".aws", ".azure", ".gcloud",
+  ".kube", ".docker", ".terraform", "terraform.tfstate", "terraform.tfstate.backup"
+]);
+const SENSITIVE_EXTENSIONS = new Set([".pem", ".key", ".p12", ".pfx", ".jks", ".keystore"]);
+
+export async function createWorkspaceSnapshot(
+  workspaceRoot: string,
+  requestedPaths: readonly string[],
+  options: WorkspaceSnapshotOptions = {}
+): Promise<WorkspaceSnapshot> {
+  if (!Array.isArray(requestedPaths) || requestedPaths.length === 0) {
+    throw new TypeError("An explicit, non-empty workspace input manifest is required");
+  }
+  const maxFiles = options.maxFiles ?? DEFAULT_MAX_FILES;
+  const maxFileBytes = options.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES;
+  const maxTotalBytes = options.maxTotalBytes ?? DEFAULT_MAX_TOTAL_BYTES;
+  if (!Number.isSafeInteger(maxFiles) || maxFiles < 1 ||
+      !Number.isSafeInteger(maxFileBytes) || maxFileBytes < 1 ||
+      !Number.isSafeInteger(maxTotalBytes) || maxTotalBytes < 1) {
+    throw new TypeError("Workspace snapshot limits must be positive safe integers");
+  }
+  if (requestedPaths.length > maxFiles) throw new Error("Workspace snapshot file-count limit exceeded");
+
+  const root = await fs.realpath(workspaceRoot);
+  const rootInfo = await fs.stat(root);
+  if (!rootInfo.isDirectory()) throw new TypeError("Workspace snapshot root must be a directory");
+
+  const normalized = requestedPaths.map(normalizeRelativePath);
+  if (new Set(normalized).size !== normalized.length) {
+    throw new Error("Workspace snapshot manifest contains duplicate paths");
+  }
+  normalized.sort((a, b) => a.localeCompare(b, "en"));
+
+  const snapshotId = randomUUID();
+  const tempRoot = options.tempRoot ?? tmpdir();
+  const directory = await fs.mkdtemp(join(tempRoot, "uci-snapshot-"));
+  await fs.chmod(directory, 0o700);
+  const entries: WorkspaceSnapshotEntry[] = [];
+  let totalBytes = 0;
+  let succeeded = false;
+
+  try {
+    for (const relativePath of normalized) {
+      assertNotSensitive(relativePath);
+      const sourcePath = resolve(root, ...relativePath.split("/"));
+      const pathFromRoot = relative(root, sourcePath);
+      if (pathFromRoot === ".." || pathFromRoot.startsWith(".." + sep) || isAbsolute(pathFromRoot)) {
+        throw new Error("Workspace snapshot path escapes the canonical workspace");
+      }
+      await assertNoSymlinkParents(root, sourcePath);
+      const before = await fs.lstat(sourcePath);
+      if (!before.isFile() || before.isSymbolicLink()) {
+        throw new Error("Workspace snapshot accepts regular files only: " + relativePath);
+      }
+      if (before.size > maxFileBytes) throw new Error("Workspace snapshot per-file size limit exceeded");
+      totalBytes += before.size;
+      if (!Number.isSafeInteger(totalBytes) || totalBytes > maxTotalBytes) {
+        throw new Error("Workspace snapshot aggregate size limit exceeded");
+      }
+
+      const flags = constants.O_RDONLY | NO_FOLLOW;
+      const handle = await fs.open(sourcePath, flags);
+      let bytes: Buffer;
+      try {
+        const opened = await handle.stat();
+        if (!opened.isFile() || opened.dev !== before.dev || opened.ino !== before.ino ||
+            opened.size !== before.size || opened.mtimeMs !== before.mtimeMs) {
+          throw new Error("Workspace file changed while opening snapshot input: " + relativePath);
+        }
+        bytes = await handle.readFile();
+        const after = await handle.stat();
+        if (after.dev !== opened.dev || after.ino !== opened.ino ||
+            after.size !== opened.size || after.mtimeMs !== opened.mtimeMs ||
+            bytes.length !== opened.size) {
+          throw new Error("Workspace file changed while reading snapshot input: " + relativePath);
+        }
+      } finally {
+        await handle.close();
+      }
+
+      assertNoDetectedSecrets(relativePath, bytes);
+      const destination = resolve(directory, ...relativePath.split("/"));
+      await fs.mkdir(dirname(destination), { recursive: true, mode: 0o700 });
+      const output = await fs.open(destination, "wx", 0o400);
+      try {
+        await output.writeFile(bytes);
+        await output.sync();
+      } finally {
+        await output.close();
+      }
+      await fs.chmod(destination, 0o400);
+      entries.push({
+        path: relativePath,
+        size: bytes.length,
+        sha256: createHash("sha256").update(bytes).digest("hex")
+      });
+    }
+
+    const canonical = JSON.stringify({
+      protocolVersion: "1",
+      snapshotId,
+      files: entries,
+      totalBytes
+    });
+    const manifest: WorkspaceSnapshotManifest = Object.freeze({
+      protocolVersion: "1",
+      snapshotId,
+      files: Object.freeze(entries.map(entry => Object.freeze({ ...entry }))),
+      totalBytes,
+      digest: createHash("sha256").update(canonical).digest("hex")
+    });
+    await fs.chmod(directory, 0o500);
+    const snapshot: WorkspaceSnapshot = Object.freeze({
+      directory,
+      manifest,
+      verify: async () => verifyWorkspaceSnapshot(directory, manifest),
+      cleanup: async () => {
+        await fs.chmod(directory, 0o700).catch(() => undefined);
+        await fs.rm(directory, { recursive: true, force: false, maxRetries: 3, retryDelay: 100 });
+      }
+    });
+    succeeded = true;
+    return snapshot;
+  } finally {
+    if (!succeeded) {
+      await fs.chmod(directory, 0o700).catch(() => undefined);
+      await fs.rm(directory, { recursive: true, force: true }).catch(() => undefined);
+    }
+  }
+}
+
+export async function verifyWorkspaceSnapshot(
+  directory: string,
+  manifest: WorkspaceSnapshotManifest
+): Promise<void> {
+  if (!manifest || manifest.protocolVersion !== "1" ||
+      !Array.isArray(manifest.files) || !/^[a-f0-9]{64}$/.test(manifest.digest)) {
+    throw new TypeError("Workspace snapshot manifest is invalid");
+  }
+  let totalBytes = 0;
+  const canonicalEntries: WorkspaceSnapshotEntry[] = [];
+  for (const entry of manifest.files) {
+    const relativePath = normalizeRelativePath(entry.path);
+    const target = resolve(directory, ...relativePath.split("/"));
+    const pathFromRoot = relative(directory, target);
+    if (pathFromRoot === ".." || pathFromRoot.startsWith(".." + sep) || isAbsolute(pathFromRoot)) {
+      throw new Error("Snapshot manifest path escapes snapshot root");
+    }
+    const info = await fs.lstat(target);
+    if (!info.isFile() || info.isSymbolicLink() || info.size !== entry.size) {
+      throw new Error("Workspace snapshot file metadata changed: " + relativePath);
+    }
+    const bytes = await fs.readFile(target);
+    const digest = createHash("sha256").update(bytes).digest("hex");
+    if (digest !== entry.sha256) throw new Error("Workspace snapshot digest mismatch: " + relativePath);
+    totalBytes += bytes.length;
+    canonicalEntries.push({ path: relativePath, size: bytes.length, sha256: digest });
+  }
+  if (totalBytes !== manifest.totalBytes) throw new Error("Workspace snapshot aggregate size mismatch");
+  const canonical = JSON.stringify({
+    protocolVersion: "1",
+    snapshotId: manifest.snapshotId,
+    files: canonicalEntries,
+    totalBytes
+  });
+  if (createHash("sha256").update(canonical).digest("hex") !== manifest.digest) {
+    throw new Error("Workspace snapshot manifest digest mismatch");
+  }
+}
+
+function normalizeRelativePath(value: string): string {
+  if (typeof value !== "string" || !value || value.length > 2048 ||
+      value.includes("\\") || value.includes("\0") || /[\x00-\x1f\x7f]/.test(value) ||
+      isAbsolute(value) || /^[A-Za-z]:/.test(value) || value.startsWith("//")) {
+    throw new TypeError("Workspace snapshot paths must be safe relative POSIX paths");
+  }
+  const segments = value.split("/");
+  if (segments.some(segment => !segment || segment === "." || segment === "..")) {
+    throw new TypeError("Workspace snapshot path contains an unsafe segment");
+  }
+  return segments.join("/");
+}
+
+async function assertNoSymlinkParents(root: string, target: string): Promise<void> {
+  const relativePath = relative(root, target);
+  const segments = relativePath.split(sep);
+  let current = root;
+  for (let index = 0; index < segments.length; index += 1) {
+    current = join(current, segments[index]);
+    const info = await fs.lstat(current);
+    if (info.isSymbolicLink()) throw new Error("Workspace snapshot rejects symbolic links");
+    if (index < segments.length - 1 && !info.isDirectory()) {
+      throw new Error("Workspace snapshot parent is not a directory");
+    }
+  }
+}
+
+function assertNotSensitive(relativePath: string): void {
+  const segments = relativePath.toLowerCase().split("/");
+  for (const segment of segments) {
+    if (SENSITIVE_SEGMENTS.has(segment) || segment.startsWith(".env.")) {
+      throw new Error("Workspace snapshot rejects known sensitive path: " + basename(relativePath));
+    }
+    const extension = segment.slice(segment.lastIndexOf("."));
+    if (SENSITIVE_EXTENSIONS.has(extension)) {
+      throw new Error("Workspace snapshot rejects private-key or certificate files");
+    }
+  }
+}
+
+function assertNoDetectedSecrets(relativePath: string, bytes: Buffer): void {
+  if (bytes.includes(0)) {
+    throw new Error("Workspace snapshot rejects binary inputs until an adapter declares binary-safe handling: " + basename(relativePath));
+  }
+  const text = bytes.toString("utf8");
+  if (Buffer.from(text, "utf8").compare(bytes) !== 0) {
+    throw new Error("Workspace snapshot rejects non-UTF-8 text inputs");
+  }
+  const patterns = [
+    /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/,
+    /\b(?:api[_-]?key|access[_-]?token|client[_-]?secret|password)\s*[:=]\s*["']?[^\s"'#]{8,}/i,
+    /\bAKIA[0-9A-Z]{16}\b/,
+    /\bgh[pousr]_[A-Za-z0-9]{20,}\b/,
+    /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/
+  ];
+  if (patterns.some(pattern => pattern.test(text))) {
+    throw new Error("Workspace snapshot content scanner detected a possible secret: " + basename(relativePath));
+  }
+}
