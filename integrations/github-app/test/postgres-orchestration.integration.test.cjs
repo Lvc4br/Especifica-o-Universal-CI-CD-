@@ -25,12 +25,17 @@ test("PostgreSQL integration: atomic idempotency and concurrent enqueue", {
 
   const migrationPath = path.join(__dirname, "../migrations/001_orchestration.sql");
   await pool.query(fs.readFileSync(migrationPath, "utf8"));
+  await pool.query(fs.readFileSync(path.join(__dirname, "../migrations/004_installation_scoped_jobs.sql"), "utf8"));
 
   const store = new PostgresOrchestrationStore(pool);
   const now = new Date().toISOString();
+  const installationId = 123;
+  const repositoryId = 456;
   const headSha = "b".repeat(40);
   const makeJob = (sha = headSha, state = "queued") => ({
-    id: repository + ":12:" + sha,
+    id: installationId + ":" + repositoryId + ":" + repository + ":12:" + sha,
+    installationId,
+    repositoryId,
     repository,
     pullRequestNumber: 12,
     headSha: sha,
