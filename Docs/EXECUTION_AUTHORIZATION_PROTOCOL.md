@@ -163,7 +163,7 @@ The following boundaries are implemented in the current draft work:
 
 The following are explicitly **not implemented** and must remain disabled until separately reviewed:
 
-- Authenticated principal identity/SSO, enterprise roles, quorum and separation-of-duties. The current VS Code modal is an explicit local user action, not federated identity.
+- Authenticated principal identity/SSO, enterprise roles, quorum and separation-of-duties. The current VS Code modal is an explicit local user action, not federated identity. Requests bind a deterministic workspace snapshot digest (regular files, bounded to 20,000 files/256 MB; known secret/generated paths excluded; symlinks rejected). The future executor must recompute this digest while creating an immutable copy before dispatch.
 - Durable Approval Grant persistence, revocation and cross-process replay protection. The current in-memory vault is process-local and is cleared on restart.
 - Immutable workspace copy at dispatch, remote/signed audit, retention/export/rotation, execution lifecycle events and multi-process tamper resistance. The current local hash-chain log covers request preparation and approval outcomes only.
 - Revalidation of source commit, workspace, catalog and policy immediately before execution.
