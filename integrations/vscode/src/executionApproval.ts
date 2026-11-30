@@ -19,6 +19,11 @@ export interface ExecutionApprovalSummary {
   actions: ExecutionAction[];
   timeoutMs: number;
   policyRevision: string;
+  runtimeImage?: string;
+  isolation?: string;
+  workspaceAccess?: string;
+  networkAccess?: string;
+  secretAccess?: string;
 }
 
 export type ExecutionApprovalPrompt = (
@@ -37,6 +42,8 @@ export interface ExecutionApprovalBrokerOptions {
   now?: () => Date;
   createGrantId: () => string;
   grantTtlMs?: number;
+  approvalContext?: Pick<ExecutionApprovalSummary,
+    "runtimeImage" | "isolation" | "workspaceAccess" | "networkAccess" | "secretAccess">;
 }
 
 export type ExecutionApprovalResult =
@@ -104,7 +111,10 @@ export class ExecutionApprovalBroker {
       policy.requireApprovalFor.includes(action) || action === "tool-execution"
     );
     if (requiresApproval) {
-      const approved = await this.options.prompt(toApprovalSummary(request));
+      const approved = await this.options.prompt({
+        ...toApprovalSummary(request),
+        ...this.options.approvalContext
+      });
       if (!approved) return { status: "denied" };
     }
 
