@@ -111,8 +111,10 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
     if (!this.dockerExecutable.trim() || /[\r\n\0]/.test(this.dockerExecutable)) {
       throw new TypeError("dockerExecutable is invalid");
     }
-    if (!/^[A-Za-z0-9][A-Za-z0-9._:/-]+@sha256:[a-f0-9]{64}$/i.test(this.runtimeImage)) {
-      throw new TypeError("runtimeImage must be pinned by a sha256 digest");
+    const repositoryDigest = /^[A-Za-z0-9][A-Za-z0-9._:/-]+@sha256:[a-f0-9]{64}$/i.test(this.runtimeImage);
+    const localImageId = /^sha256:[a-f0-9]{64}$/i.test(this.runtimeImage);
+    if (!repositoryDigest && !localImageId) {
+      throw new TypeError("runtimeImage must be a repository sha256 digest or local sha256 image ID");
     }
     if (!Number.isSafeInteger(this.memoryBytes) ||
         this.memoryBytes < 64 * 1024 * 1024 || this.memoryBytes > 8 * 1024 * 1024 * 1024) {
