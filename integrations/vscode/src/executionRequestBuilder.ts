@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { realpathSync, statSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { buildWorkspaceSnapshotManifest } from "./workspaceSnapshot";
 import {
   convertWorkflowGraphToUps,
   validateExecutionPolicy,
@@ -182,6 +183,14 @@ export function buildTrustedExecutionRequests(
 
   const canonicalUri = pathToFileURL(workspaceRoot).href;
   const workspaceIdentityDigest = sha256(canonicalUri);
+  let workspaceSnapshotDigest: string;
+  try {
+    workspaceSnapshotDigest = buildWorkspaceSnapshotManifest(workspaceRoot).digest;
+  } catch (error) {
+    const code = error instanceof RangeError ? "REQUEST_WORKSPACE_SNAPSHOT_LIMIT" : "REQUEST_WORKSPACE_SNAPSHOT";
+    add(issues, code, "workspace.snapshotDigest", "Workspace content could not be safely snapshotted within the configured limits.");
+    return { valid: false, requests: [], issues };
+  }
   const documentDigest = sha256(input.graphJson);
   const catalogDigest = sha256(input.catalogJson);
   const sourceSteps = new Map<string, { jobId: string; step: GraphStep }>();
@@ -242,7 +251,7 @@ export function buildTrustedExecutionRequests(
       protocolVersion: "1",
       requestId: "req-" + sha256(input.requestIdPrefix + ":" + source.jobId + ":" + source.step.id).slice(0, 32),
       createdAt: input.createdAt,
-      workspace: { canonicalUri, identityDigest: workspaceIdentityDigest },
+      workspace: { canonicalUri, identityDigest: workspaceIdentityDigest, snapshotDigest: workspaceSnapshotDigest },
       source: {
         format: "universal-workflow-graph",
         version: "1",
