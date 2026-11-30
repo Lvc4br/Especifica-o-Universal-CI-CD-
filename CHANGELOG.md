@@ -9,6 +9,7 @@
 - Broker de aprovação V2 isolado: exibe metadados do snapshot, congela request/policy antes do modal, rejeita mutação durante a aprovação e consome grants de uso único vinculados ao snapshot.
 - Coordenador V2 isolado: consome o grant, adquire lease único do registro, verifica snapshot antes/depois do provider, valida receipt contra digest V2 e limpa o lease em falhas; não conectado ao Docker provider atual.
 - O coordenador V2 congela request, policy e capacidades do provider antes da execução, impedindo mutação do objeto aprovado durante o ciclo assíncrono.
+- Provider Docker V2 ganhou caminho de bind mount exclusivo para o snapshot e diretório de trabalho relativo ao snapshot; continua declarando `workspace-files-readable` porque o scanner heurístico não prova ausência de segredos, mantendo o coordenador bloqueado.
 - Todos os itens acima ainda são protótipos host-side e contratos; não estão conectados ao provider Docker nem ao fluxo de aprovação. A execução permanece bloqueada até integração, testes adversariais multiplataforma e validação com Docker real.
 
 - Protótipo de materialização de snapshot com manifesto explícito de arquivos, exclusão de caminhos sensíveis/VCS/cache, detecção heurística de credenciais, rejeição de symlinks/hard links e caminhos ambíguos, limites de tamanho, SHA-256 e verificação da árvore completa.
