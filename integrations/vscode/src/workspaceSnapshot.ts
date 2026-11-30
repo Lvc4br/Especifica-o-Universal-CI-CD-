@@ -1,3 +1,6 @@
+
+import { resolveAdapterInputPaths } from "./adapterInputResolver";
+import type { AdapterInputDeclaration } from "@universal-cicd/contracts";
 import { createHash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { promises as fs } from "node:fs";
@@ -185,6 +188,27 @@ export async function createWorkspaceSnapshot(
       await fs.rm(directory, { recursive: true, force: true }).catch(() => undefined);
     }
   }
+}
+
+/**
+ * Resolves a catalog-declared input set and materializes only those files into
+ * the immutable host-side snapshot. This does not authorize execution; callers
+ * must bind the returned manifest digest to a versioned approval grant.
+ */
+export async function createAdapterWorkspaceSnapshot(
+  workspaceRoot: string,
+  declaration: AdapterInputDeclaration,
+  options: WorkspaceSnapshotOptions & { maxScannedEntries?: number } = {}
+): Promise<WorkspaceSnapshot> {
+  const resolution = await resolveAdapterInputPaths(workspaceRoot, declaration, {
+    maxScannedEntries: options.maxScannedEntries
+  });
+  return createWorkspaceSnapshot(workspaceRoot, resolution.paths, {
+    maxFiles: declaration.maxFiles,
+    maxFileBytes: declaration.maxFileBytes,
+    maxTotalBytes: declaration.maxTotalBytes,
+    tempRoot: options.tempRoot
+  });
 }
 
 export async function verifyWorkspaceSnapshot(
