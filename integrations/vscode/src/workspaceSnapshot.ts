@@ -204,6 +204,9 @@ export async function verifyWorkspaceSnapshot(
   if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) {
     throw new Error("Workspace snapshot root is not a regular directory");
   }
+  if (process.platform !== "win32" && (rootInfo.mode & 0o777) !== 0o500) {
+    throw new Error("Workspace snapshot root permissions changed");
+  }
   let totalBytes = 0;
   const canonicalEntries: WorkspaceSnapshotEntry[] = [];
   const seenPaths = new Set<string>();
@@ -236,8 +239,11 @@ export async function verifyWorkspaceSnapshot(
     }
     await assertNoSymlinkParents(directory, target);
     const info = await fs.lstat(target);
-    if (!info.isFile() || info.isSymbolicLink() || info.size !== entry.size) {
-      throw new Error("Workspace snapshot file metadata changed: " + relativePath);
+    if (!info.isFile() || info.isSymbolicLink() || info.nlink > 1 || info.size !== entry.size) {
+      throw new Error("Workspace snapshot file metadata changed or contains a hard link: " + relativePath);
+    }
+    if (process.platform !== "win32" && (info.mode & 0o777) !== 0o400) {
+      throw new Error("Workspace snapshot file permissions changed: " + relativePath);
     }
     const bytes = await fs.readFile(target);
     const digest = createHash("sha256").update(bytes).digest("hex");
@@ -245,10 +251,15 @@ export async function verifyWorkspaceSnapshot(
     canonicalEntries.push({ path: relativePath, size: bytes.length, sha256: digest });
   }
   if (totalBytes !== manifest.totalBytes) throw new Error("Workspace snapshot aggregate size mismatch");
-  const actualPaths = await listSnapshotFiles(directory);
+  const actualTree = await listSnapshotTree(directory);
   const expectedPaths = canonicalEntries.map(entry => entry.path).sort(comparePaths);
-  if (JSON.stringify(actualPaths) !== JSON.stringify(expectedPaths)) {
-    throw new Error("Workspace snapshot contains unexpected or missing files");
+  const expectedDirectories = [...new Set(canonicalEntries.flatMap(entry => {
+    const segments = entry.path.split("/");
+    return segments.slice(1).map((_, index) => segments.slice(0, index + 1).join("/"));
+  }))].sort(comparePaths);
+  if (JSON.stringify(actualTree.files) !== JSON.stringify(expectedPaths) ||
+      JSON.stringify(actualTree.directories) !== JSON.stringify(expectedDirectories)) {
+    throw new Error("Workspace snapshot contains unexpected or missing files or directories");
   }
   const canonical = JSON.stringify({
     protocolVersion: "1",
@@ -328,21 +339,34 @@ function assertNoDetectedSecrets(relativePath: string, bytes: Buffer): void {
   }
 }
 
-async function listSnapshotFiles(root: string): Promise<string[]> {
+async function listSnapshotTree(root: string): Promise<{ files: string[]; directories: string[] }> {
   const files: string[] = [];
+  const directories: string[] = [];
   const visit = async (directory: string, prefix: string): Promise<void> => {
     const entries = await fs.readdir(directory, { withFileTypes: true });
     for (const entry of entries) {
       if (entry.isSymbolicLink()) throw new Error("Workspace snapshot contains a symbolic link");
       const relativePath = prefix ? prefix + "/" + entry.name : entry.name;
       const absolutePath = join(directory, entry.name);
-      if (entry.isDirectory()) await visit(absolutePath, relativePath);
-      else if (entry.isFile()) files.push(relativePath);
-      else throw new Error("Workspace snapshot contains a non-regular filesystem entry");
+      if (entry.isDirectory()) {
+        const info = await fs.lstat(absolutePath);
+        if (process.platform !== "win32" && (info.mode & 0o777) !== 0o500) {
+          throw new Error("Workspace snapshot directory permissions changed: " + relativePath);
+        }
+        directories.push(relativePath);
+        await visit(absolutePath, relativePath);
+      } else if (entry.isFile()) {
+        files.push(relativePath);
+      } else {
+        throw new Error("Workspace snapshot contains a non-regular filesystem entry");
+      }
     }
   };
   await visit(root, "");
-  return files.sort(comparePaths);
+  return {
+    files: files.sort(comparePaths),
+    directories: directories.sort(comparePaths)
+  };
 }
 
 async function makeTreeWritableForCleanup(root: string): Promise<void> {
