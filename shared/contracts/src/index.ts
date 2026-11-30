@@ -85,7 +85,9 @@ export {
   validateExecutionRequest,
   validateExecutionPolicy,
   validateApprovalGrant,
-  validateExecutionReceipt
+  validateExecutionReceipt,
+  validateExecutionRequestV2,
+  validateApprovalGrantV2
 } from "./execution-authorization";
 export type {
   ExecutionAction,
@@ -93,6 +95,9 @@ export type {
   ExecutionPolicy,
   ApprovalGrant,
   ExecutionReceipt,
+  ExecutionRequestV2,
+  ExecutionSnapshotReferenceV1,
+  ApprovalGrantV2,
   ExecutionAuthorizationIssue,
   ExecutionAuthorizationValidationResult
 } from "./execution-authorization";
