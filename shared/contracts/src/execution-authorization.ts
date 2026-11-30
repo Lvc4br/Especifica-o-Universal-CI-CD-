@@ -242,6 +242,10 @@ export function validateExecutionRequestV2(value: unknown): ExecutionAuthorizati
   }
   if (value.protocolVersion !== "2") add(issues, "AUTH_VERSION", "protocolVersion", "Expected protocol version 2.");
   if (keys(value.snapshot, ["protocolVersion","snapshotId","manifestDigest","fileCount","totalBytes"], "snapshot", issues)) {
+    if (typeof value.invocation?.workingDirectory === "string" &&
+        !isSafeSnapshotWorkingDirectory(value.invocation.workingDirectory)) {
+      add(issues, "AUTH_SNAPSHOT_CWD", "invocation.workingDirectory", "V2 working directory must be a safe relative POSIX path inside the snapshot.");
+    }
     if (value.snapshot.protocolVersion !== "1") add(issues, "AUTH_SNAPSHOT_VERSION", "snapshot.protocolVersion", "Expected snapshot manifest protocol version 1.");
     if (typeof value.snapshot.snapshotId !== "string" || !SNAPSHOT_ID.test(value.snapshot.snapshotId)) {
       add(issues, "AUTH_SNAPSHOT_ID", "snapshot.snapshotId", "Expected a host-generated UUID v4 snapshot ID.");
@@ -273,4 +277,13 @@ export function validateApprovalGrantV2(value: unknown): ExecutionAuthorizationV
   const legacy = validateApprovalGrant(base);
   for (const issue of legacy.issues) issues.push(issue);
   return { valid: issues.length === 0, issues };
+}
+
+function isSafeSnapshotWorkingDirectory(value: string): boolean {
+  if (!value || value.length > 2048 || value.includes("\\") || value.includes(":") ||
+      value.startsWith("/") || /[\u0000-\u001f\u007f]/.test(value)) return false;
+  if (value === ".") return true;
+  const segments = value.split("/");
+  return segments.every(segment => segment.length > 0 && segment !== "." && segment !== ".." &&
+    !/[. ]$/.test(segment) && !/^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i.test(segment.split(".")[0]));
 }
