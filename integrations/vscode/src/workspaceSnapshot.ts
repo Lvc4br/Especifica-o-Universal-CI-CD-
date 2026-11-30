@@ -206,12 +206,29 @@ export async function verifyWorkspaceSnapshot(
   }
   let totalBytes = 0;
   const canonicalEntries: WorkspaceSnapshotEntry[] = [];
+  const seenPaths = new Set<string>();
+  const seenFoldedPaths = new Set<string>();
+  let previousPath: string | undefined;
   for (const entry of manifest.files) {
     if (!entry || !Number.isSafeInteger(entry.size) || entry.size < 0 ||
+        entry.size > DEFAULT_MAX_FILE_BYTES ||
         typeof entry.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(entry.sha256)) {
       throw new TypeError("Workspace snapshot manifest entry is invalid");
     }
     const relativePath = normalizeRelativePath(entry.path);
+    assertNotSensitive(relativePath);
+    const foldedPath = relativePath.toLowerCase();
+    if (seenPaths.has(relativePath) || seenFoldedPaths.has(foldedPath) ||
+        (previousPath !== undefined && comparePaths(previousPath, relativePath) >= 0)) {
+      throw new TypeError("Workspace snapshot manifest paths must be unique and bytewise sorted");
+    }
+    seenPaths.add(relativePath);
+    seenFoldedPaths.add(foldedPath);
+    previousPath = relativePath;
+    totalBytes += entry.size;
+    if (!Number.isSafeInteger(totalBytes) || totalBytes > DEFAULT_MAX_TOTAL_BYTES) {
+      throw new TypeError("Workspace snapshot manifest exceeds aggregate size limit");
+    }
     const target = resolve(directory, ...relativePath.split("/"));
     const pathFromRoot = relative(directory, target);
     if (pathFromRoot === ".." || pathFromRoot.startsWith(".." + sep) || isAbsolute(pathFromRoot)) {
