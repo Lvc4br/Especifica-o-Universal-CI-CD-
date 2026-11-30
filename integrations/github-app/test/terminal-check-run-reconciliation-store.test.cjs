@@ -14,7 +14,9 @@ function poolHarness(rows = [], rowCount = 1) {
   return { calls, pool: { async connect() { return client; } } };
 }
 const row = {
-  id: "owner/repo:7:" + "a".repeat(40),
+  id: "11:22:owner/repo:7:" + "a".repeat(40),
+  installation_id: "11",
+  repository_id: "22",
   repository: "owner/repo",
   pull_request_number: "7",
   head_sha: "a".repeat(40),
