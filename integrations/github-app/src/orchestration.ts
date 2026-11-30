@@ -14,6 +14,8 @@ export interface DeliveryRecord {
 
 export interface PipelineJob {
   id: string;
+  installationId: number;
+  repositoryId: number;
   repository: string;
   pullRequestNumber: number;
   headSha: string;
@@ -37,6 +39,8 @@ export interface OrchestrationStore {
 
 export interface CreateJobInput {
   delivery: DeliveryRecord;
+  installationId: number;
+  repositoryId: number;
   repository: string;
   pullRequestNumber: number;
   headSha: string;
@@ -55,6 +59,12 @@ export function validateCreateJobInput(input: CreateJobInput): void {
   requireNonBlank(input.delivery?.receivedAt, "receivedAt");
   requireNonBlank(input.delivery?.payloadDigest, "payloadDigest");
   requireNonBlank(input.repository, "repository");
+  if (!Number.isSafeInteger(input.installationId) || input.installationId <= 0) {
+    throw new TypeError("installationId must be a positive safe integer");
+  }
+  if (!Number.isSafeInteger(input.repositoryId) || input.repositoryId <= 0) {
+    throw new TypeError("repositoryId must be a positive safe integer");
+  }
   if (!Number.isSafeInteger(input.pullRequestNumber) || input.pullRequestNumber <= 0) {
     throw new TypeError("pullRequestNumber must be a positive safe integer");
   }
@@ -64,8 +74,14 @@ export function validateCreateJobInput(input: CreateJobInput): void {
   requireNonBlank(input.now, "now");
 }
 
-export function makeJobId(repository: string, pullRequestNumber: number, headSha: string): string {
-  return [repository.toLowerCase(), pullRequestNumber, headSha.toLowerCase()].join(":");
+export function makeJobId(
+  installationId: number,
+  repositoryId: number,
+  repository: string,
+  pullRequestNumber: number,
+  headSha: string
+): string {
+  return [installationId, repositoryId, repository.toLowerCase(), pullRequestNumber, headSha.toLowerCase()].join(":");
 }
 
 /**
@@ -78,9 +94,11 @@ export async function enqueueJob(
 ): Promise<DeliveryDisposition> {
   validateCreateJobInput(input);
 
-  const id = makeJobId(input.repository, input.pullRequestNumber, input.headSha);
+  const id = makeJobId(input.installationId, input.repositoryId, input.repository, input.pullRequestNumber, input.headSha);
   const job: PipelineJob = {
     id,
+    installationId: input.installationId,
+    repositoryId: input.repositoryId,
     repository: input.repository,
     pullRequestNumber: input.pullRequestNumber,
     headSha: input.headSha.toLowerCase(),
