@@ -193,7 +193,7 @@ test("recovers a stale lock only after its recorded process is gone", async () =
     const store = new ExecutionAuditStore(directory);
     store.initialize();
     const lockPath = path.join(directory, "execution-audit.jsonl.lock");
-    fs.writeFileSync(lockPath, JSON.stringify({ pid: Number.MAX_SAFE_INTEGER, createdAt: "old" }));
+    fs.writeFileSync(lockPath, JSON.stringify({ pid: 999999999, createdAt: "old" }));
     const old = new Date(Date.now() - 60_000);
     fs.utimesSync(lockPath, old, old);
     assert.equal(store.append(event()).sequence, 1);
