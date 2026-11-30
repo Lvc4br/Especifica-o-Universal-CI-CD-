@@ -125,7 +125,7 @@ test("blocks before selecting a workflow or asking for approval while workspace 
   }
 });
 
-test("rejects a symlinked workflow file before requesting approval", async () => {
+test("workspace safety gate blocks before selecting a symlinked workflow", async () => {
   const workspaceRoot = fs.mkdtempSync(path.join(os.tmpdir(), "uci-sandbox-symlink-workspace-"));
   const extensionRoot = fs.mkdtempSync(path.join(os.tmpdir(), "uci-sandbox-symlink-extension-"));
   const outsideRoot = fs.mkdtempSync(path.join(os.tmpdir(), "uci-sandbox-symlink-outside-"));
@@ -153,6 +153,7 @@ test("rejects a symlinked workflow file before requesting approval", async () =>
     }));
 
     let prompts = 0;
+    let selected = false;
     const h = host({
       workspace: {
         scheme: "file",
@@ -160,7 +161,7 @@ test("rejects a symlinked workflow file before requesting approval", async () =>
         fsPath: workspaceRoot,
         name: "local"
       },
-      async selectWorkflowGraph() { return linkedWorkflow; },
+      async selectWorkflowGraph() { selected = true; return linkedWorkflow; },
       async findProjectFiles() { return []; },
       async showApprovalModal() { prompts += 1; return "Aprovar uma vez"; }
     });
@@ -169,6 +170,8 @@ test("rejects a symlinked workflow file before requesting approval", async () =>
       appVersion: "0.9.2"
     });
     assert.equal(result.status, "blocked");
+    assert.equal(result.issues[0].code, "SANDBOX_WORKSPACE_SECRET_FILTER_UNAVAILABLE");
+    assert.equal(selected, false);
     assert.equal(prompts, 0);
   } finally {
     fs.rmSync(workspaceRoot, { recursive: true, force: true });
