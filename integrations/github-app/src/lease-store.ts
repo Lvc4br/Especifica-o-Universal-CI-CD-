@@ -218,6 +218,8 @@ function validateLeaseIdentity(
 function rowToLeasedJob(row: Record<string, unknown>): LeasedPipelineJob {
   return {
     id: String(row.id),
+    installationId: Number(row.installation_id),
+    repositoryId: Number(row.repository_id),
     repository: String(row.repository),
     pullRequestNumber: Number(row.pull_request_number),
     headSha: String(row.head_sha).trim(),
