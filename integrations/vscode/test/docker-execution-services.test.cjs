@@ -75,7 +75,7 @@ test("composes modal approval, one-time grant, Docker provider and receipt coord
 
 test("a denied modal never starts Docker", async () => {
   const calls = [];
-  const services = createServices({ choice: undefined, calls });
+  const services = createServices({ choice: "Cancelar", calls });
   const approval = await services.approvalBroker.requestApproval(request, policy);
   assert.deepEqual(approval, { status: "denied" });
   assert.equal(calls.length, 0);
