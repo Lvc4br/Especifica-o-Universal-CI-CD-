@@ -43,6 +43,9 @@ export async function handleRawGitHubWebhookHttpRequest(
   if (!(request?.rawBody instanceof Uint8Array)) {
     return { statusCode: 400, body: { ok: false, errorCode: "raw_body_required" } };
   }
+  if (!request.headers || typeof request.headers !== "object") {
+    return { statusCode: 400, body: { ok: false, errorCode: "headers_required" } };
+  }
   const webhook: GitHubWebhookRequest = {
     rawBody: request.rawBody,
     signature: singleHeader(request.headers, "x-hub-signature-256"),
@@ -61,7 +64,7 @@ export async function handleRawGitHubWebhookHttpRequest(
     if (error instanceof RangeError && /size limit/.test(message)) {
       return { statusCode: 413, body: { ok: false, errorCode: "payload_too_large" } };
     }
-    if (/signature verification failed/.test(message)) {
+    if (/signature verification failed|signature is missing or malformed/.test(message)) {
       return { statusCode: 401, body: { ok: false, errorCode: "invalid_signature" } };
     }
     if (/delivery ID was reused/.test(message)) {
