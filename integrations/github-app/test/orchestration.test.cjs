@@ -131,3 +131,17 @@ test("detects superseded PR heads", async () => {
   assert.equal(isCurrentHead(job, sha), true);
   assert.equal(isCurrentHead(job, "b".repeat(40)), false);
 });
+
+test("separates identical repository heads across distinct GitHub App installations", async () => {
+  const { enqueueJob } = await orchestration;
+  const store = storeStub();
+  assert.equal(await enqueueJob(store, input("delivery-installation-a")), "accepted");
+  assert.equal(await enqueueJob(store, {
+    ...input("delivery-installation-b"),
+    installationId: 999
+  }), "accepted");
+  assert.equal(store.jobs.size, 2);
+  const jobs = [...store.jobs.values()];
+  assert.notEqual(jobs[0].id, jobs[1].id);
+  assert.deepEqual(new Set(jobs.map(job => job.installationId)), new Set([123, 999]));
+});
