@@ -102,3 +102,17 @@ test("detects snapshot content mutation before execution", async () => {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("detects unexpected files added to the snapshot tree", async () => {
+  const root = fixture();
+  let snapshot;
+  try {
+    snapshot = await createWorkspaceSnapshot(root, ["package.json"]);
+    fs.chmodSync(snapshot.directory, 0o700);
+    fs.writeFileSync(path.join(snapshot.directory, "injected.txt"), "unexpected");
+    await assert.rejects(() => snapshot.verify(), /unexpected or missing files/);
+  } finally {
+    if (snapshot) await snapshot.cleanup();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
