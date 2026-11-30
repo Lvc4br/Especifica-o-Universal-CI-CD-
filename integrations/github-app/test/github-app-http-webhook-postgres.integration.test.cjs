@@ -26,7 +26,8 @@ test("HTTP webhook host verifies signatures and atomically enqueues PostgreSQL d
   const headSha = "d".repeat(40);
   const body = JSON.stringify({
     action: "opened",
-    repository: { full_name: repository },
+    installation: { id: 123 },
+    repository: { id: 456, full_name: repository },
     pull_request: { number: 17, head: { sha: headSha } }
   });
   t.after(async () => {
@@ -48,15 +49,11 @@ test("HTTP webhook host verifies signatures and atomically enqueues PostgreSQL d
     workerRuntime
   });
 
-  t.after(async () => {
-    await pool.query("DELETE FROM uci_cd_jobs WHERE repository = $1", [repository]);
-    await pool.query("DELETE FROM uci_cd_deliveries WHERE delivery_id = $1", [deliveryId]);
-    await host?.close();
-    await pool.end();
-  });
-
   await pool.query(fs.readFileSync(
     path.join(__dirname, "../migrations/001_orchestration.sql"), "utf8"
+  ));
+  await pool.query(fs.readFileSync(
+    path.join(__dirname, "../migrations/004_installation_scoped_jobs.sql"), "utf8"
   ));
   const address = await host.listen({ port: 0, host: "127.0.0.1" });
   const url = `http://127.0.0.1:${address.port}/webhooks/github`;
