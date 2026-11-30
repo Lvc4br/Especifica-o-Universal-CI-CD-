@@ -171,7 +171,7 @@ Antes de habilitar, prepare uma imagem Docker de runtime revisada, disponível l
 ```json
 {
   "universalCicd.execution.enabled": true,
-  "universalCicd.execution.runtimeImage": "ghcr.io/sua-organizacao/runner@sha256:COLOQUE_O_DIGEST_DE_64_HEX",
+  "universalCicd.execution.runtimeImage": "sha256:COLOQUE_O_ID_LOCAL_DE_64_HEX",
   "universalCicd.execution.dockerExecutable": "docker",
   "universalCicd.execution.maxTimeoutSeconds": 300,
   "universalCicd.execution.memoryMb": 512,
