@@ -38,6 +38,11 @@ test("rejects missing, malformed, or over-limit snapshot references", () => {
   assert.equal(auth.validateExecutionRequestV2({ ...requestV2, snapshot:{ ...requestV2.snapshot, fileCount:2001 } }).valid, false);
   assert.equal(auth.validateExecutionRequestV2({ ...requestV2, snapshot:{ ...requestV2.snapshot, totalBytes:104857601 } }).valid, false);
   assert.equal(auth.validateExecutionRequestV2({ ...requestV2, snapshot:{ ...requestV2.snapshot, extra:"path" } }).valid, false);
+  for (const workingDirectory of ["/workspace", "../escape", "src\\\\..\\\\secret", "C:/temp"]) {
+    assert.equal(auth.validateExecutionRequestV2({
+      ...requestV2, invocation:{ ...requestV2.invocation, workingDirectory }
+    }).valid, false, workingDirectory);
+  }
 });
 
 test("accepts V2 approval grants bound to the exact snapshot ID and manifest digest", () => {
