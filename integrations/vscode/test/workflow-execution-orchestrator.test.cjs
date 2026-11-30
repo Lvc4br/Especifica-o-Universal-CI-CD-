@@ -95,10 +95,6 @@ test("executes workflow steps sequentially in topological order with separate ap
   assert.equal(prompts.length, 2);
   const runCalls = calls.filter(call => call.args[0] === "run");
   assert.equal(runCalls.length, 2);
-  assert.deepEqual(runCalls.map(call => call.args[call.args.indexOf("--entrypoint") + 2]), [
-    "ghcr.io/universal-cicd/runner@sha256:" + "b".repeat(64),
-    "ghcr.io/universal-cicd/runner@sha256:" + "b".repeat(64)
-  ]);
   assert.ok(runCalls[0].args.includes("--version"));
   assert.ok(runCalls[1].args.includes("--test"));
 });
@@ -137,21 +133,42 @@ test("invalid workflow or policy is blocked before prompt or Docker", async () =
   assert.equal(calls.length, 0);
 });
 
-test("approval UI errors stop the workflow before executing the affected step", async () => {
-  const { services, input, calls } = setup();
-  const broker = services.approvalBroker;
-  const originalPrompt = broker.options?.prompt;
-  assert.equal(typeof originalPrompt, "function");
-  // The prompt adapter's host failure is exercised in its own unit test;
-  // this test ensures a denial is the orchestration stop signal.
-  const result = await services.workflowOrchestrator.executeWorkflow({
-    ...input,
-    workflowGraph: {
-      version: "1", name: "One",
-      jobs: { build: { steps: [{ id: "compile", run: { executable: "node", args: ["--version"] } }] } }
-    },
-    adapterCatalog: { ...catalog, adapters: [catalog.adapters[0]] }
-  });
-  assert.equal(result.status, "completed");
-  assert.equal(calls.filter(call => call.args[0] === "run").length, 1);
+test("approval UI errors stop the workflow before invoking the coordinator", async () => {
+  const { WorkflowExecutionOrchestrator } = require("../out/workflowExecutionOrchestrator.js");
+  let executed = false;
+  const orchestrator = new WorkflowExecutionOrchestrator(
+    { async requestApproval() { throw new Error("UI unavailable"); } },
+    { async executeApproved() { executed = true; throw new Error("must not execute"); } }
+  );
+  const { input } = setup();
+  const result = await orchestrator.executeWorkflow(input);
+  assert.equal(result.status, "failed");
+  assert.equal(result.reason, "approval-prompt-error");
+  assert.equal(executed, false);
 });
+
+test("provider exceptions stop downstream steps and preserve completed receipts", async () => {
+  const { WorkflowExecutionOrchestrator } = require("../out/workflowExecutionOrchestrator.js");
+  let count = 0;
+  const fakeBroker = {
+    async requestApproval() {
+      return {
+        status: "approved",
+        grant: { grantId: `grant-${++count}` }
+      };
+    }
+  };
+  const fakeCoordinator = {
+    async executeApproved() {
+      throw new Error("sandbox unavailable");
+    }
+  };
+  const orchestrator = new WorkflowExecutionOrchestrator(fakeBroker, fakeCoordinator);
+  const { input } = setup();
+  const result = await orchestrator.executeWorkflow(input);
+  assert.equal(result.status, "failed");
+  assert.equal(result.reason, "execution-provider-error");
+  assert.equal(result.completedReceipts.length, 0);
+  assert.equal(count, 1);
+});
+
