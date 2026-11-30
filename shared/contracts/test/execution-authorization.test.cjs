@@ -102,6 +102,7 @@ test("denies stale workspace, source, catalog and policy revisions", () => {
 test("denies grants bound to another request, adapter, action or policy", () => {
   const changedDigest = { ...grant, requestDigest: "b".repeat(64) };
   assert.equal(auth.evaluateExecutionAuthorization(request, policy, changedDigest, authorizationContext).authorized, false);
+  assert.equal(auth.evaluateExecutionAuthorization(request, policy, { ...grant, workspaceSnapshotDigest: "b".repeat(64) }, authorizationContext).authorized, false);
   assert.equal(auth.evaluateExecutionAuthorization(request, policy, { ...grant, adapterId: "other-adapter" }, authorizationContext).authorized, false);
   assert.equal(auth.evaluateExecutionAuthorization(request, policy, { ...grant, action: ["read-only"] }, authorizationContext).authorized, false);
   assert.equal(auth.evaluateExecutionAuthorization(request, policy, { ...grant, policyRevision: "other-policy" }, authorizationContext).authorized, false);
