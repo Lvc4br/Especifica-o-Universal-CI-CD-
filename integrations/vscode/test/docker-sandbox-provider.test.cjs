@@ -83,6 +83,7 @@ test("builds a hardened Docker command with a pinned image and read-only workspa
   assert.ok(run.args.includes("--cap-drop=ALL"));
   assert.ok(run.args.includes("--security-opt=no-new-privileges:true"));
   assert.ok(run.args.includes("--log-driver=none"));
+  assert.ok(run.args.some(arg => arg.includes("uid=65532,gid=65532,mode=1777")));
   assert.ok(run.args.some(arg => arg.includes("target=/workspace,readonly")));
   assert.ok(run.args.includes("/usr/bin/node"));
   assert.ok(run.args.includes("ghcr.io/universal-cicd/runner@sha256:" + "b".repeat(64)));
