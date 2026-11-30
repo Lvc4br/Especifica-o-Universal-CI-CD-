@@ -7,6 +7,10 @@ import {
   GitHubAppWorkerRuntime,
   type GitHubAppWorkerRuntimeHealth
 } from "./github-app-worker-runtime.js";
+import {
+  TerminalCheckRunReconciliationRuntime,
+  type TerminalCheckRunReconciliationRuntimeHealth
+} from "./terminal-check-run-reconciliation-runtime.js";
 
 export type GitHubAppServiceState = "ready" | "stopping" | "stopped" | "failed";
 
@@ -14,6 +18,8 @@ export interface GitHubAppServiceOptions {
   webhook: GitHubAppWebhookServiceOptions;
   /** Constructed by the host; remains stopped until startWorker() is called. */
   workerRuntime: GitHubAppWorkerRuntime;
+  /** Optional, explicitly started terminal Check Run recovery runtime. */
+  reconciliationRuntime?: TerminalCheckRunReconciliationRuntime;
 }
 
 export interface GitHubAppServiceHealth {
@@ -22,6 +28,8 @@ export interface GitHubAppServiceHealth {
   webhook: ReturnType<GitHubAppWebhookService["getHealth"]>;
   worker: GitHubAppWorkerRuntimeHealth;
   workerRunning: boolean;
+  reconciliation?: TerminalCheckRunReconciliationRuntimeHealth;
+  reconciliationRunning: boolean;
 }
 
 export interface GitHubAppService {
@@ -30,7 +38,9 @@ export interface GitHubAppService {
   getHealth(): GitHubAppServiceHealth;
   /** Explicit opt-in. Webhook startup never starts the worker implicitly. */
   startWorker(): void;
-  /** Stops worker polling/drains its active cycle before draining webhooks. */
+  /** Explicit opt-in; reconciliation is never started by worker or webhook startup. */
+  startReconciliation(): void;
+  /** Stops worker, then reconciliation, then drains webhooks and shared resources. */
   shutdown(): Promise<void>;
 }
 
@@ -49,6 +59,14 @@ export async function createGitHubAppService(
     throw new TypeError("A configured worker runtime is required");
   }
 
+  if (options.reconciliationRuntime !== undefined &&
+      (!options.reconciliationRuntime ||
+       typeof options.reconciliationRuntime.start !== "function" ||
+       typeof options.reconciliationRuntime.stop !== "function" ||
+       typeof options.reconciliationRuntime.getHealth !== "function")) {
+    throw new TypeError("A configured reconciliation runtime is required");
+  }
+
   const webhook = await createGitHubAppWebhookService(options.webhook);
   let state: GitHubAppServiceState = "ready";
   let shutdownPromise: Promise<void> | undefined;
@@ -56,12 +74,15 @@ export async function createGitHubAppService(
   const getHealth = (): GitHubAppServiceHealth => {
     const webhookHealth = webhook.getHealth();
     const workerHealth = options.workerRuntime.getHealth();
+    const reconciliationHealth = options.reconciliationRuntime?.getHealth();
     return {
       state,
-      healthy: state === "ready" && webhookHealth.healthy && workerHealth.state !== "failed",
+      healthy: state === "ready" && webhookHealth.healthy && workerHealth.state !== "failed" && reconciliationHealth?.state !== "failed",
       webhook: webhookHealth,
       worker: workerHealth,
-      workerRunning: workerHealth.state === "running"
+      workerRunning: workerHealth.state === "running",
+      ...(reconciliationHealth ? { reconciliation: reconciliationHealth } : {}),
+      reconciliationRunning: reconciliationHealth?.state === "running"
     };
   };
 
@@ -72,6 +93,11 @@ export async function createGitHubAppService(
       if (state !== "ready") throw new Error("GitHub App service is not ready");
       options.workerRuntime.start();
     },
+    startReconciliation(): void {
+      if (state !== "ready") throw new Error("GitHub App service is not ready");
+      if (!options.reconciliationRuntime) throw new Error("Terminal reconciliation is not configured");
+      options.reconciliationRuntime.start();
+    },
     shutdown(): Promise<void> {
       if (shutdownPromise) return shutdownPromise;
       if (state === "stopped") return Promise.resolve();
@@ -80,6 +106,11 @@ export async function createGitHubAppService(
         const errors: unknown[] = [];
         try {
           await options.workerRuntime.stop();
+        } catch (error) {
+          errors.push(error);
+        }
+        try {
+          await options.reconciliationRuntime?.stop();
         } catch (error) {
           errors.push(error);
         }

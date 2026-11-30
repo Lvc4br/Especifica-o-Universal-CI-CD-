@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const serviceModule = import("../dist/github-app-service.js");
 const runtimeModule = import("../dist/github-app-worker-runtime.js");
+const reconciliationRuntimeModule = import("../dist/terminal-check-run-reconciliation-runtime.js");
 
 function webhookOptions(onClose = () => {}) {
   return {
@@ -96,4 +97,76 @@ test("validates required worker runtime before creating webhook resources", asyn
     webhook: webhookOptions(),
     workerRuntime: {}
   }), /worker runtime/);
+});
+
+test("starts terminal reconciliation only through explicit activation", async () => {
+  const { createGitHubAppService } = await serviceModule;
+  const { GitHubAppWorkerRuntime } = await runtimeModule;
+  const { TerminalCheckRunReconciliationRuntime } = await reconciliationRuntimeModule;
+  let reconciliations = 0;
+  const workerRuntime = new GitHubAppWorkerRuntime({
+    worker: { async processNext() { return { status: "idle" }; } },
+    idlePollIntervalMs: 100
+  });
+  const reconciliationRuntime = new TerminalCheckRunReconciliationRuntime({
+    reconciler: {
+      async reconcileBatch() {
+        reconciliations += 1;
+        return { attempted: 0, published: 0, failed: 0, failedJobIds: [] };
+      }
+    },
+    idlePollIntervalMs: 100
+  });
+  const service = await createGitHubAppService({
+    webhook: webhookOptions(), workerRuntime, reconciliationRuntime
+  });
+  assert.equal(service.getHealth().reconciliation.state, "stopped");
+  assert.equal(service.getHealth().reconciliationRunning, false);
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(reconciliations, 0);
+  service.startReconciliation();
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(reconciliations, 1);
+  assert.equal(service.getHealth().worker.state, "stopped");
+  assert.equal(service.getHealth().reconciliationRunning, true);
+  await service.shutdown();
+  assert.equal(service.getHealth().reconciliation.state, "stopped");
+});
+
+test("shutdown orders worker, reconciliation, then webhook resources", async () => {
+  const { createGitHubAppService } = await serviceModule;
+  const events = [];
+  const workerRuntime = {
+    start() { events.push("worker-start"); },
+    async stop() { events.push("worker-stop"); },
+    getHealth() { return { state: "stopped", activeCycle: false, cyclesCompleted: 0, consecutiveErrors: 0 }; }
+  };
+  const reconciliationRuntime = {
+    start() { events.push("reconciliation-start"); },
+    async stop() { events.push("reconciliation-stop"); },
+    getHealth() { return { state: "stopped", activeCycle: false, cyclesCompleted: 0, consecutiveErrors: 0 }; }
+  };
+  const service = await createGitHubAppService({
+    webhook: webhookOptions(() => events.push("webhook-close")),
+    workerRuntime,
+    reconciliationRuntime
+  });
+  service.startWorker();
+  service.startReconciliation();
+  await service.shutdown();
+  assert.deepEqual(events, [
+    "worker-start", "reconciliation-start",
+    "worker-stop", "reconciliation-stop", "webhook-close"
+  ]);
+});
+
+test("rejects reconciliation activation when it is not configured", async () => {
+  const { createGitHubAppService } = await serviceModule;
+  const { GitHubAppWorkerRuntime } = await runtimeModule;
+  const workerRuntime = new GitHubAppWorkerRuntime({
+    worker: { async processNext() { return { status: "idle" }; } }
+  });
+  const service = await createGitHubAppService({ webhook: webhookOptions(), workerRuntime });
+  assert.throws(() => service.startReconciliation(), /not configured/);
+  await service.shutdown();
 });
