@@ -75,6 +75,8 @@ export class PostgresJobLeaseStore implements JobLeaseStore {
            SELECT id
            FROM uci_cd_jobs
            WHERE attempt_count < $4
+             AND installation_id IS NOT NULL
+             AND repository_id IS NOT NULL
              AND (
                state = 'queued'
                OR (state = 'running' AND lease_expires_at <= $1)
