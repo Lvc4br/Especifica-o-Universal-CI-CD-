@@ -51,6 +51,8 @@ test("PostgreSQL integration: worker leases, fencing and retry limit", {
     });
     assert.equal(claim.id, id);
     assert.equal(claim.state, "running");
+    assert.equal(claim.installationId, 123);
+    assert.equal(claim.repositoryId, 456);
     assert.equal(claim.leaseOwner, "worker-a");
     assert.equal(claim.leaseGeneration, 1);
     assert.equal(claim.attemptCount, 1);
