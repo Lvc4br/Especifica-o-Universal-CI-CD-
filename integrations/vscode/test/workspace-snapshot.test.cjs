@@ -150,9 +150,9 @@ test("detects unexpected empty directories and altered directory permissions", a
   try {
     snapshot = await createWorkspaceSnapshot(root, ["package.json"]);
     fs.chmodSync(snapshot.directory, 0o700);
-    fs.mkdirSync(path.join(snapshot.directory, "empty"));
+    fs.mkdirSync(path.join(snapshot.directory, "empty"), { mode: 0o500 });
     await assert.rejects(() => snapshot.verify(), /unexpected or missing files or directories/);
-    fs.rmdirSync(path.join(snapshot.directory, "empty"));
+    fs.chmodSync(path.join(snapshot.directory, "empty"), 0o700);\n    fs.rmdirSync(path.join(snapshot.directory, "empty"));
     fs.chmodSync(snapshot.directory, 0o700);
     await assert.rejects(() => snapshot.verify(), /root permissions changed/);
   } finally {
