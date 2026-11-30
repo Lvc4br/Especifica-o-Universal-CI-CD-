@@ -148,8 +148,17 @@ export class CheckRunPublisher {
       const current = await this.transport.getById({ repository: job.repository, checkRunId });
       assertCorrelatedCheckRun(current, correlation.head_sha, correlation.external_id);
       if (isCheckRunTerminal(current.status)) {
-        if (lifecycle.status !== "completed" || current.conclusion !== lifecycle.conclusion) {
+        if (lifecycle.status !== "completed") {
           throw new Error("Refusing to modify an already completed Check Run");
+        }
+        if (current.conclusion !== lifecycle.conclusion) {
+          // A completed Check Run belongs to its immutable head SHA. If the PR
+          // has advanced, preserve that historical result; the new head gets
+          // its own job and Check Run instead of rewriting the old commit.
+          if (input.currentHeadSha.toLowerCase() !== job.headSha.toLowerCase()) {
+            return current;
+          }
+          throw new Error("Refusing to change the conclusion of an already completed Check Run");
         }
         return current;
       }
