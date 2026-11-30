@@ -59,3 +59,14 @@ test("factory asks Probot for the exact installation and does not expose tokens"
   assert.equal("token" in publisher, false);
   assert.equal("privateKey" in publisher, false);
 });
+
+test("factory supplies the durable PostgreSQL authorizer when none is injected", async () => {
+  const { createInstallationCheckRunPublisherFactory } = await factoryModule;
+  const pool = { async connect() { throw new Error("authorizer queries only during publish"); } };
+  const factory = createInstallationCheckRunPublisherFactory({
+    app: { async getInstallationOctokit() { return fakeClient(); } },
+    pool
+  });
+  const publisher = await factory.forInstallation(111);
+  assert.equal(typeof publisher.publish, "function");
+});
