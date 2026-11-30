@@ -109,7 +109,7 @@ export class TerminalCheckRunReconciler {
 
   private async reconcileOne(job: PendingTerminalCheckRunJob): Promise<void> {
     const context = await this.options.repositoryContextResolver.resolve(job);
-    validateContext(context);
+    validateContext(context, job);
     const now = this.now();
     if (!(now instanceof Date) || !Number.isFinite(now.getTime())) {
       throw new TypeError("Reconciliation clock returned an invalid date");
@@ -134,10 +134,15 @@ export class TerminalCheckRunReconciler {
   }
 }
 
-function validateContext(context: Awaited<ReturnType<WorkerRepositoryContextResolver["resolve"]>>): void {
+function validateContext(
+  context: Awaited<ReturnType<WorkerRepositoryContextResolver["resolve"]>>,
+  job: PendingTerminalCheckRunJob
+): void {
   if (!context || !Number.isSafeInteger(context.installationId) || context.installationId <= 0 ||
       !Number.isSafeInteger(context.repositoryId) || context.repositoryId <= 0 ||
-      !/^[a-f0-9]{40}$/i.test(context.currentHeadSha)) {
+      !/^[a-f0-9]{40}$/i.test(context.currentHeadSha) ||
+      context.installationId !== job.installationId ||
+      context.repositoryId !== job.repositoryId) {
     throw new TypeError("Resolved repository context is invalid");
   }
 }
