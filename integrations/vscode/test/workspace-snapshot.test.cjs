@@ -121,6 +121,46 @@ test("detects unexpected files added to the snapshot tree", async () => {
   }
 });
 
+test("detects hard links created inside a snapshot after materialization", async t => {
+  const root = fixture();
+  let snapshot;
+  const externalLink = path.join(os.tmpdir(), "uci-snapshot-hardlink-" + process.pid);
+  try {
+    snapshot = await createWorkspaceSnapshot(root, ["package.json"]);
+    try {
+      fs.linkSync(path.join(snapshot.directory, "package.json"), externalLink);
+    } catch (error) {
+      if (["EPERM", "EACCES", "ENOTSUP"].includes(error.code)) {
+        t.skip("Hard links are not supported in this environment");
+        return;
+      }
+      throw error;
+    }
+    await assert.rejects(() => snapshot.verify(), /hard link/);
+  } finally {
+    if (snapshot) await snapshot.cleanup();
+    fs.rmSync(externalLink, { force: true });
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("detects unexpected empty directories and altered directory permissions", async () => {
+  const root = fixture();
+  let snapshot;
+  try {
+    snapshot = await createWorkspaceSnapshot(root, ["package.json"]);
+    fs.chmodSync(snapshot.directory, 0o700);
+    fs.mkdirSync(path.join(snapshot.directory, "empty"));
+    await assert.rejects(() => snapshot.verify(), /unexpected or missing files or directories/);
+    fs.rmdirSync(path.join(snapshot.directory, "empty"));
+    fs.chmodSync(snapshot.directory, 0o700);
+    await assert.rejects(() => snapshot.verify(), /root permissions changed/);
+  } finally {
+    if (snapshot) await snapshot.cleanup();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("rejects hard-linked workspace inputs", async t => {
   const root = fixture();
   try {
