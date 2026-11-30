@@ -152,3 +152,8 @@ This is persistence and coordination only. It does not start workers, execute pu
 ### Octokit-compatible installation auth adapter (injected)
 
 `src/github-app-auth-minter.ts` adapts an injected `createAppAuth`-compatible factory to `InstallationTokenProvider`. The host supplies the App ID and private key (loaded from a secret manager); the adapter requests an installation-scoped token for the supplied installation ID and returns its expiry to the provider. The adapter validates configuration and grant shape but never persists or logs credentials. It does not import an auth library, access environment variables, decide App permissions, or connect itself to Probot. Keep the registered App at the currently documented read-only permission set; this change does not request `checks: write` or any other permission increase. The deployment host remains responsible for key rotation, installation authorization, request timeouts, and permission review.
+
+
+### Framework-neutral webhook runtime lifecycle
+
+`src/github-app-runtime.ts` composes the verified webhook intake with `PostgresOrchestrationStore`, exposes a small health state, rejects new requests while stopping, drains in-flight requests, and optionally closes the pool only when the host explicitly transfers ownership through a callback. It does not open a listener or register routes with Probot. The deployment host remains responsible for HTTP raw-body capture, TLS/network controls, secret retrieval and listener startup/shutdown. A failed pool shutdown is surfaced as a failed runtime state rather than reported as healthy.

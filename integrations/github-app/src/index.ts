@@ -62,3 +62,11 @@ export type {
   GitHubAppInstallationAuthResult,
   GitHubAppInstallationTokenMinterOptions
 } from "./github-app-auth-minter.js";
+
+export { GitHubAppRuntime } from "./github-app-runtime.js";
+export type {
+  GitHubAppRuntimeHealth,
+  GitHubAppRuntimeOptions,
+  GitHubAppRuntimeState,
+  GitHubWebhookRequest
+} from "./github-app-runtime.js";
