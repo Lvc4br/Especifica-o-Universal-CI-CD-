@@ -75,6 +75,8 @@ export class PostgresJobLeaseStore implements JobLeaseStore {
            SELECT id
            FROM uci_cd_jobs
            WHERE attempt_count < $4
+             AND installation_id IS NOT NULL
+             AND repository_id IS NOT NULL
              AND (
                state = 'queued'
                OR (state = 'running' AND lease_expires_at <= $1)
@@ -218,6 +220,8 @@ function validateLeaseIdentity(
 function rowToLeasedJob(row: Record<string, unknown>): LeasedPipelineJob {
   return {
     id: String(row.id),
+    installationId: Number(row.installation_id),
+    repositoryId: Number(row.repository_id),
     repository: String(row.repository),
     pullRequestNumber: Number(row.pull_request_number),
     headSha: String(row.head_sha).trim(),
