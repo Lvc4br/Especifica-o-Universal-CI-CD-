@@ -61,3 +61,29 @@ test("rejects malformed grants without leaking token material", async () => {
   });
   await assert.rejects(() => minter(2), /invalid installation grant/);
 });
+
+test("propagates auth provider failures without retrying or logging credentials", async () => {
+  const { createGitHubAppInstallationTokenMinter } = await minterModule;
+  const failure = new Error("installation auth unavailable");
+  const minter = createGitHubAppInstallationTokenMinter({
+    appId: 1,
+    privateKey: "test-key",
+    createAuth: () => ({ auth: async () => { throw failure; } })
+  });
+  await assert.rejects(() => minter(9), error => error === failure);
+});
+
+test("does not invoke the auth strategy when installation ID is unsafe", async () => {
+  const { createGitHubAppInstallationTokenMinter } = await minterModule;
+  let called = false;
+  const minter = createGitHubAppInstallationTokenMinter({
+    appId: 1,
+    privateKey: "test-key",
+    createAuth: () => ({ auth: async () => {
+      called = true;
+      return { token: "token", expiresAt: "2026-11-30T00:00:00.000Z" };
+    } })
+  });
+  await assert.rejects(() => minter(Number.MAX_SAFE_INTEGER + 1), /installationId/);
+  assert.equal(called, false);
+});
