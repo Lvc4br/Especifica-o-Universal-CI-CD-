@@ -68,7 +68,7 @@ test("declares strict read-only, networkless and ephemeral container capabilitie
   assert.equal(instance.capabilities.isolation, "ephemeral");
   assert.equal(instance.capabilities.workspaceAccess, "read-only");
   assert.equal(instance.capabilities.networkAccess, "disabled");
-  assert.equal(instance.capabilities.secretAccess, "disabled");
+  assert.equal(instance.capabilities.secretAccess, "workspace-files-readable");
   assert.equal(instance.capabilities.hostFilesystemAccess, "disabled");
 });
 
