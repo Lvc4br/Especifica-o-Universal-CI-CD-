@@ -140,7 +140,8 @@ function isDeniedPath(path: string): boolean {
   if (segments.some(segment => DENIED_SEGMENTS.has(segment) ||
     segment === ".env" || segment.startsWith(".env.") ||
     [".npmrc", ".pypirc", ".netrc", ".git-credentials", ".gitconfig",
-      "credentials", "secrets", "secret", "id_rsa", "id_ed25519"].includes(segment))) return true;
+      ".yarnrc", ".yarnrc.yml", ".dockerconfigjson", "terraform.tfstate",
+      "terraform.tfstate.backup", "credentials", "secrets", "secret", "id_rsa", "id_ed25519"].includes(segment))) return true;
   return segments.some(segment => DENIED_EXTENSIONS.has(extensionOf(segment)));
 }
 function extensionOf(value: string): string {
