@@ -62,3 +62,10 @@ export type { GitHubAppHandlerDependencies } from "./probot-runtime.js";
 
 export { createInstallationChecksApi } from "./installation-checks-api.js";
 export type { InstallationChecksApiOptions, InstallationChecksClientFactory, InstallationTokenAccess } from "./installation-checks-api.js";
+
+export { ingestGitHubPullRequestWebhook } from "./github-webhook-ingestion.js";
+export type {
+  GitHubPullRequestWebhookPayload,
+  GitHubWebhookIngestionInput,
+  GitHubWebhookIngestionResult
+} from "./github-webhook-ingestion.js";
