@@ -137,9 +137,17 @@ function rowToPendingJob(row: Record<string, unknown>): PendingTerminalCheckRunJ
   const checkRunId = row.check_run_id == null ? undefined : Number(row.check_run_id);
   const reconciliationAttempts = Number(row.check_run_reconcile_attempts ?? 0);
 
-  if (!id.trim() || !/^[^/\s]+\/[^/\s]+$/.test(repository) ||
+  const expectedId = [
+    installationId, repositoryId, repository.toLowerCase(),
+    pullRequestNumber, headSha
+  ].join(":");
+  if (!id.trim() ||
+      !Number.isSafeInteger(installationId) || installationId <= 0 ||
+      !Number.isSafeInteger(repositoryId) || repositoryId <= 0 ||
+      !/^[^/\\s]+\\/[^/\\s]+$/.test(repository) ||
       !Number.isSafeInteger(pullRequestNumber) || pullRequestNumber <= 0 ||
       !/^[a-f0-9]{40}$/.test(headSha) ||
+      id !== expectedId ||
       !Number.isSafeInteger(leaseGeneration) || leaseGeneration < 1 ||
       !Number.isSafeInteger(reconciliationAttempts) || reconciliationAttempts < 0 ||
       (checkRunId !== undefined && (!Number.isSafeInteger(checkRunId) || checkRunId <= 0))) {
