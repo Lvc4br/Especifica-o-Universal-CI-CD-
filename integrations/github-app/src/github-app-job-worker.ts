@@ -156,7 +156,7 @@ export class GitHubAppJobWorker {
       let repository: WorkerRepositoryContext;
       try {
         repository = await this.options.repositoryContextResolver.resolve(job);
-        validateRepositoryContext(repository);
+        validateRepositoryContext(repository, job);
       } catch {
         const lost = await stopHeartbeat();
         return lost
@@ -226,7 +226,7 @@ export class GitHubAppJobWorker {
       let finalRepository: WorkerRepositoryContext;
       try {
         finalRepository = await this.options.repositoryContextResolver.resolve(job);
-        validateRepositoryContext(finalRepository);
+        validateRepositoryContext(finalRepository, job);
       } catch {
         const lost = await stopHeartbeat();
         return lost
@@ -289,10 +289,12 @@ function assertIsolatedProvider(provider: IsolatedExecutionProvider): void {
   }
 }
 
-function validateRepositoryContext(context: WorkerRepositoryContext): void {
+function validateRepositoryContext(context: WorkerRepositoryContext, job: PipelineJob): void {
   if (!context || !Number.isSafeInteger(context.installationId) || context.installationId <= 0 ||
       !Number.isSafeInteger(context.repositoryId) || context.repositoryId <= 0 ||
-      !/^[a-f0-9]{40}$/i.test(context.currentHeadSha)) {
+      !/^[a-f0-9]{40}$/i.test(context.currentHeadSha) ||
+      context.installationId !== job.installationId ||
+      context.repositoryId !== job.repositoryId) {
     throw new TypeError("Repository context is invalid");
   }
 }
