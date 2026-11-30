@@ -99,3 +99,6 @@ export type {
 
 export { buildTrustedExecutionRequests } from "./trusted-execution-request-builder";
 export type { TrustedExecutionRequestBuildInput, TrustedExecutionRequestBuildIssue, TrustedExecutionRequestBuildResult } from "./trusted-execution-request-builder";
+
+export { validateAdapterInputDeclaration } from "./adapter-input-contract";
+export type { AdapterInputDeclaration, AdapterInputContractIssue, AdapterInputContractValidationResult } from "./adapter-input-contract";
