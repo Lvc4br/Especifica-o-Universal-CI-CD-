@@ -28,7 +28,8 @@ function createPool() {
 function makeRequest(secret, deliveryId = "service-delivery-1") {
   const body = Buffer.from(JSON.stringify({
     action: "opened",
-    repository: { full_name: "owner/repo" },
+    installation: { id: 123 },
+    repository: { id: 456, full_name: "owner/repo" },
     pull_request: { number: 7, head: { sha: "d".repeat(40) } }
   }));
   const stream = Readable.from([body]);

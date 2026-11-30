@@ -156,7 +156,7 @@ export class GitHubAppJobWorker {
       let repository: WorkerRepositoryContext;
       try {
         repository = await this.options.repositoryContextResolver.resolve(job);
-        validateRepositoryContext(repository);
+        validateRepositoryContext(repository, job);
       } catch {
         const lost = await stopHeartbeat();
         return lost
@@ -226,7 +226,7 @@ export class GitHubAppJobWorker {
       let finalRepository: WorkerRepositoryContext;
       try {
         finalRepository = await this.options.repositoryContextResolver.resolve(job);
-        validateRepositoryContext(finalRepository);
+        validateRepositoryContext(finalRepository, job);
       } catch {
         const lost = await stopHeartbeat();
         return lost
@@ -289,10 +289,12 @@ function assertIsolatedProvider(provider: IsolatedExecutionProvider): void {
   }
 }
 
-function validateRepositoryContext(context: WorkerRepositoryContext): void {
+function validateRepositoryContext(context: WorkerRepositoryContext, job: PipelineJob): void {
   if (!context || !Number.isSafeInteger(context.installationId) || context.installationId <= 0 ||
       !Number.isSafeInteger(context.repositoryId) || context.repositoryId <= 0 ||
-      !/^[a-f0-9]{40}$/i.test(context.currentHeadSha)) {
+      !/^[a-f0-9]{40}$/i.test(context.currentHeadSha) ||
+      context.installationId !== job.installationId ||
+      context.repositoryId !== job.repositoryId) {
     throw new TypeError("Repository context is invalid");
   }
 }
@@ -307,10 +309,15 @@ function validateOutcome(outcome: WorkerExecutionOutcome): void {
 }
 
 function validateLeasedJob(job: LeasedPipelineJob, workerId: string, now: string): void {
-  if (!job || typeof job.id !== "string" || !job.id.trim() ||
-      typeof job.repository !== "string" || !/^[^/\s]+\/[^/\s]+$/.test(job.repository) ||
-      !Number.isSafeInteger(job.pullRequestNumber) || job.pullRequestNumber <= 0 ||
-      !/^[a-f0-9]{40}$/i.test(job.headSha) ||
+  const validIdentity = job &&
+    Number.isSafeInteger(job.installationId) && job.installationId > 0 &&
+    Number.isSafeInteger(job.repositoryId) && job.repositoryId > 0 &&
+    typeof job.repository === "string" && /^[^/\s]+\/[^/\s]+$/.test(job.repository) &&
+    Number.isSafeInteger(job.pullRequestNumber) && job.pullRequestNumber > 0 &&
+    typeof job.headSha === "string" && /^[a-f0-9]{40}$/i.test(job.headSha) &&
+    job.id === [job.installationId, job.repositoryId, job.repository.toLowerCase(),
+      job.pullRequestNumber, job.headSha.toLowerCase()].join(":");
+  if (!job || typeof job.id !== "string" || !job.id.trim() || !validIdentity ||
       job.state !== "running" ||
       job.leaseOwner !== workerId ||
       !Number.isSafeInteger(job.leaseGeneration) || job.leaseGeneration < 1 ||

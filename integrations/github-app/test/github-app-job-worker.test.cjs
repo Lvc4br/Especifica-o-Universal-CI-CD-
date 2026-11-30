@@ -4,7 +4,9 @@ const workerModule = import("../dist/github-app-job-worker.js");
 
 const sha = "a".repeat(40);
 const job = {
-  id: "owner/repo:7:" + sha,
+  id: "123:456:owner/repo:7:" + sha,
+  installationId: 123,
+  repositoryId: 456,
   repository: "owner/repo",
   pullRequestNumber: 7,
   headSha: sha,
@@ -172,4 +174,29 @@ test("revalidates PR head after execution and cancels a result for a superseded 
   assert.ok(deps.events.includes("complete:cancelled"));
   assert.ok(deps.events.includes("publish:cancelled"));
   assert.equal(deps.events.includes("publish:success"), false);
+});
+
+test("rejects a resolver context from a different installation before publishing or executing", async () => {
+  const { GitHubAppJobWorker } = await workerModule;
+  const deps = makeDependencies({
+    resolver: { async resolve() { return { ...repository, installationId: 999 }; } }
+  });
+  const worker = new GitHubAppJobWorker(deps.options);
+  const result = await worker.processNext();
+  assert.deepEqual(result, {
+    status: "retryable-failure", jobId: job.id, stage: "repository-context"
+  });
+  assert.equal(deps.events.some(event => event.startsWith("publisher:")), false);
+  assert.equal(deps.events.includes("execute"), false);
+});
+
+test("rejects a claimed job whose ID does not encode its persisted installation scope", async () => {
+  const { GitHubAppJobWorker } = await workerModule;
+  const deps = makeDependencies({
+    store: { async claimNextQueuedJob() { return { ...job, installationId: 999 }; } }
+  });
+  const worker = new GitHubAppJobWorker(deps.options);
+  await assert.rejects(worker.processNext(), /lease is invalid/);
+  assert.equal(deps.events.includes("resolve"), false);
+  assert.equal(deps.events.includes("execute"), false);
 });

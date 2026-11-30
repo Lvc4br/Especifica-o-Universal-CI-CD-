@@ -8,7 +8,9 @@ const record = {
   payloadDigest: "sha256:abc"
 };
 const job = {
-  id: "owner/repo:7:" + "a".repeat(40),
+  id: "123:456:owner/repo:7:" + "a".repeat(40),
+  installationId: 123,
+  repositoryId: 456,
   repository: "owner/repo",
   pullRequestNumber: 7,
   headSha: "a".repeat(40),
@@ -50,7 +52,7 @@ test("commits delivery and job in one transaction", async () => {
   assert.equal(fake.calls[0].sql, "BEGIN");
   assert.equal(fake.calls[3].sql, "COMMIT");
   assert.match(fake.calls[1].sql, /ON CONFLICT \(delivery_id\) DO NOTHING/);
-  assert.match(fake.calls[2].sql, /ON CONFLICT \(repository, pull_request_number, head_sha\) DO NOTHING/);
+  assert.match(fake.calls[2].sql, /ON CONFLICT \(installation_id, repository_id, pull_request_number, head_sha\) DO NOTHING/);
   assert.equal(fake.released, true);
 });
 

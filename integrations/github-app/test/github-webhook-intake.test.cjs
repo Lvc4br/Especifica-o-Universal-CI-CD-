@@ -21,7 +21,8 @@ function request(payload, overrides = {}) {
 function payload(action = "opened") {
   return {
     action,
-    repository: { full_name: "owner/repo" },
+    installation: { id: 123 },
+    repository: { id: 456, full_name: "owner/repo" },
     pull_request: { number: 17, head: { sha } }
   };
 }
@@ -53,6 +54,8 @@ test("verifies, parses and atomically queues a supported pull request event", as
   assert.equal(store.jobs.size, 1);
   assert.equal(store.deliveries.size, 1);
   const job = [...store.jobs.values()][0];
+  assert.equal(job.installationId, 123);
+  assert.equal(job.repositoryId, 456);
   assert.equal(job.repository, "owner/repo");
   assert.equal(job.pullRequestNumber, 17);
   assert.equal(job.headSha, sha);
@@ -141,4 +144,21 @@ test("rejects invalid event header and invalid injected clock", async () => {
     ingestGitHubWebhook({ ...request(payload(), { now: () => new Date("invalid") }), store }),
     /invalid date/
   );
+});
+
+test("rejects missing or invalid installation and repository numeric identities", async () => {
+  const { ingestGitHubWebhook } = await intakeModule;
+  const store = makeStore();
+  let index = 0;
+  for (const badPayload of [
+    { ...payload(), installation: undefined },
+    { ...payload(), installation: { id: 0 } },
+    { ...payload(), repository: { id: 0, full_name: "owner/repo" } },
+    { ...payload(), repository: { id: 456.5, full_name: "owner/repo" } }
+  ]) {
+    await assert.rejects(ingestGitHubWebhook({
+      ...request(badPayload), store, deliveryId: "identity-" + (++index)
+    }), /installation ID|repository ID/);
+  }
+  assert.equal(store.jobs.size, 0);
 });

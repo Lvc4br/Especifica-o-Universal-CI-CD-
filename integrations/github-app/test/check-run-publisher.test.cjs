@@ -4,7 +4,9 @@ const publisherModule = import("../dist/check-run-publisher.js");
 
 const sha = "a".repeat(40);
 const job = (state = "queued") => ({
-  id: "owner/repo:7:" + sha,
+  id: "11:22:owner/repo:7:" + sha,
+  installationId: 11,
+  repositoryId: 22,
   repository: "owner/repo",
   pullRequestNumber: 7,
   headSha: sha,
@@ -196,4 +198,14 @@ test("still rejects a mismatched conclusion on the same current head", async () 
   });
   const publisher = await h.publisher;
   await assert.rejects(() => publisher.publish(input("success")), /already completed Check Run/);
+});
+
+test("rejects Check Run publication when job identity and publisher scope differ", async () => {
+  const h = harness();
+  const publisher = await h.publisher;
+  await assert.rejects(() => publisher.publish({
+    ...input("success"),
+    installationId: 999
+  }), /scope does not match/);
+  assert.equal(h.calls.some(call => call[0] === "authorize"), false);
 });

@@ -18,7 +18,8 @@ export interface GitHubWebhookIntakeOptions {
 
 interface PullRequestWebhookPayload {
   action?: unknown;
-  repository?: { full_name?: unknown };
+  installation?: { id?: unknown };
+  repository?: { id?: unknown; full_name?: unknown };
   pull_request?: {
     number?: unknown;
     head?: { sha?: unknown };
@@ -75,9 +76,17 @@ export async function ingestGitHubWebhook(
     };
   }
 
+  const installationId = payload.installation?.id;
+  const repositoryId = payload.repository?.id;
   const repository = payload.repository?.full_name;
   const pullRequestNumber = payload.pull_request?.number;
   const headSha = payload.pull_request?.head?.sha;
+  if (typeof installationId !== "number" || !Number.isSafeInteger(installationId) || installationId <= 0) {
+    throw new TypeError("Webhook installation ID is invalid");
+  }
+  if (typeof repositoryId !== "number" || !Number.isSafeInteger(repositoryId) || repositoryId <= 0) {
+    throw new TypeError("Webhook repository ID is invalid");
+  }
   if (typeof repository !== "string") {
     throw new TypeError("Webhook repository full_name is invalid");
   }
@@ -105,6 +114,8 @@ export async function ingestGitHubWebhook(
       receivedAt: timestamp,
       payloadDigest: verified.bodySha256
     },
+    installationId,
+    repositoryId,
     repository,
     pullRequestNumber,
     headSha,

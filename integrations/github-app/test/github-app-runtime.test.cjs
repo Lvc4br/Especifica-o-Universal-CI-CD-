@@ -6,7 +6,8 @@ const runtimeModule = import("../dist/github-app-runtime.js");
 const secret = "runtime-test-secret";
 const payload = {
   action: "opened",
-  repository: { full_name: "owner/repo" },
+  installation: { id: 123 },
+  repository: { id: 456, full_name: "owner/repo" },
   pull_request: { number: 8, head: { sha: "b".repeat(40) } }
 };
 function request(deliveryId = "runtime-delivery") {
@@ -39,8 +40,8 @@ function makePool({ gate } = {}) {
             return { rows: [{ payload_digest: deliveries.get(values[0]) }], rowCount: 1 };
           }
           if (sql.startsWith("INSERT INTO uci_cd_jobs")) {
-            const [id, repository, number, sha] = values;
-            const key = [repository, number, sha].join(":");
+            const [id, installationId, repositoryId, repository, number, sha] = values;
+            const key = [installationId, repositoryId, repository, number, sha].join(":");
             if (jobs.has(key)) return { rows: [], rowCount: 0 };
             jobs.set(key, id);
             return { rows: [{ id }], rowCount: 1 };

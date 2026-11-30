@@ -25,16 +25,32 @@ test("PostgreSQL integration: worker leases, fencing and retry limit", {
   const migrationDir = path.join(__dirname, "../migrations");
   await pool.query(fs.readFileSync(path.join(migrationDir, "001_orchestration.sql"), "utf8"));
   await pool.query(fs.readFileSync(path.join(migrationDir, "002_job_leases.sql"), "utf8"));
+  await pool.query(fs.readFileSync(path.join(migrationDir, "003_check_run_reconciliation.sql"), "utf8"));
+  const legacyId = repository + ":legacy:" + "f".repeat(40);
+  createdIds.push(legacyId);
+  await pool.query(
+    `INSERT INTO uci_cd_jobs
+     (id, repository, pull_request_number, head_sha, state, created_at, updated_at)
+     VALUES ($1, $2, 99, $3, 'queued', NOW(), NOW())`,
+    [legacyId, repository, "f".repeat(40)]
+  );
+  await pool.query(fs.readFileSync(path.join(migrationDir, "004_installation_scoped_jobs.sql"), "utf8"));
+  await pool.query(fs.readFileSync(path.join(migrationDir, "004_installation_scoped_jobs.sql"), "utf8"));
+  const legacy = await pool.query(
+    "SELECT state, last_error_code FROM uci_cd_jobs WHERE id = $1", [legacyId]
+  );
+  assert.equal(legacy.rows[0].state, "failure");
+  assert.equal(legacy.rows[0].last_error_code, "installation_identity_missing");
 
   const store = new PostgresJobLeaseStore(pool);
   const sha = "a".repeat(40);
   const insertJob = async (suffix, createdAt) => {
-    const id = repository + ":" + suffix + ":" + sha;
+    const id = "123:456:" + repository + ":" + suffix + ":" + sha;
     createdIds.push(id);
     await pool.query(
       `INSERT INTO uci_cd_jobs
-       (id, repository, pull_request_number, head_sha, state, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, 'queued', $5, $5)`,
+       (id, installation_id, repository_id, repository, pull_request_number, head_sha, state, created_at, updated_at)
+       VALUES ($1, 123, 456, $2, $3, $4, 'queued', $5, $5)`,
       [id, repository, Number(suffix), sha, createdAt]
     );
     return id;
@@ -50,6 +66,8 @@ test("PostgreSQL integration: worker leases, fencing and retry limit", {
     });
     assert.equal(claim.id, id);
     assert.equal(claim.state, "running");
+    assert.equal(claim.installationId, 123);
+    assert.equal(claim.repositoryId, 456);
     assert.equal(claim.leaseOwner, "worker-a");
     assert.equal(claim.leaseGeneration, 1);
     assert.equal(claim.attemptCount, 1);

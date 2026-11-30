@@ -38,11 +38,13 @@ export class PostgresTerminalCheckRunReconciliationStore implements TerminalChec
     const client = await this.pool.connect();
     try {
       const result = await client.query<Record<string, unknown>>(
-        `SELECT id, repository, pull_request_number, head_sha, state,
+        `SELECT id, installation_id, repository_id, repository, pull_request_number, head_sha, state,
                 lease_generation, check_run_id, created_at, updated_at,
                 check_run_reconcile_attempts
          FROM uci_cd_jobs
          WHERE state IN ('success', 'failure', 'cancelled')
+           AND installation_id IS NOT NULL
+           AND repository_id IS NOT NULL
            AND (check_run_published_at IS NULL OR check_run_published_at < updated_at)
            AND (check_run_reconcile_next_at IS NULL OR check_run_reconcile_next_at <= $2)
          ORDER BY check_run_reconcile_next_at ASC NULLS FIRST, updated_at ASC, id ASC
@@ -125,6 +127,8 @@ function rowToPendingJob(row: Record<string, unknown>): PendingTerminalCheckRunJ
   }
   const leaseGeneration = Number(row.lease_generation);
   const pullRequestNumber = Number(row.pull_request_number);
+  const installationId = Number(row.installation_id);
+  const repositoryId = Number(row.repository_id);
   const repository = String(row.repository);
   const headSha = String(row.head_sha).trim().toLowerCase();
   const id = String(row.id);
@@ -133,9 +137,17 @@ function rowToPendingJob(row: Record<string, unknown>): PendingTerminalCheckRunJ
   const checkRunId = row.check_run_id == null ? undefined : Number(row.check_run_id);
   const reconciliationAttempts = Number(row.check_run_reconcile_attempts ?? 0);
 
-  if (!id.trim() || !/^[^/\s]+\/[^/\s]+$/.test(repository) ||
+  const expectedId = [
+    installationId, repositoryId, repository.toLowerCase(),
+    pullRequestNumber, headSha
+  ].join(":");
+  if (!id.trim() ||
+      !Number.isSafeInteger(installationId) || installationId <= 0 ||
+      !Number.isSafeInteger(repositoryId) || repositoryId <= 0 ||
+      !/^[^/\s]+\/[^/\s]+$/.test(repository) ||
       !Number.isSafeInteger(pullRequestNumber) || pullRequestNumber <= 0 ||
       !/^[a-f0-9]{40}$/.test(headSha) ||
+      id !== expectedId ||
       !Number.isSafeInteger(leaseGeneration) || leaseGeneration < 1 ||
       !Number.isSafeInteger(reconciliationAttempts) || reconciliationAttempts < 0 ||
       (checkRunId !== undefined && (!Number.isSafeInteger(checkRunId) || checkRunId <= 0))) {
@@ -143,7 +155,7 @@ function rowToPendingJob(row: Record<string, unknown>): PendingTerminalCheckRunJ
   }
 
   return {
-    id, repository, pullRequestNumber, headSha, state,
+    id, installationId, repositoryId, repository, pullRequestNumber, headSha, state,
     leaseGeneration,
     reconciliationAttempts,
     ...(checkRunId === undefined ? {} : { checkRunId }),
