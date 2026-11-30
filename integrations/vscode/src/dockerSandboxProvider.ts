@@ -129,7 +129,7 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
       throw new TypeError("maxProcesses must be between 1 and 32");
     }
     if (typeof options.createReceiptId !== "function" ||
-        typeof options.appVersion !== "string" || !options.appVersion.trim() || options.appVersion.trim() !== options.appVersion || options.appVersion.length > 64 || /[\\r\\n\\0]/.test(options.appVersion)) {
+        typeof options.appVersion !== "string" || !options.appVersion.trim() || options.appVersion.trim() !== options.appVersion || options.appVersion.length > 64 || /[\r\n\0]/.test(options.appVersion)) {
       throw new TypeError("appVersion and receipt ID factory are required");
     }
 
