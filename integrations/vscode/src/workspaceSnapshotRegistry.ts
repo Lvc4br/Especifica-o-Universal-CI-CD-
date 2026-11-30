@@ -1,3 +1,4 @@
+import { promises as fs } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { WorkspaceSnapshot, WorkspaceSnapshotManifest } from "./workspaceSnapshot";
 
@@ -79,8 +80,11 @@ export class WorkspaceSnapshotRegistry {
       throw new TypeError("Snapshot registry requires a verified V1 snapshot manifest");
     }
     if (this.privateRoot) {
-      const directory = resolve(snapshot.directory);
-      const rel = relative(this.privateRoot, directory);
+      const [canonicalRoot, canonicalDirectory] = await Promise.all([
+        fs.realpath(this.privateRoot),
+        fs.realpath(snapshot.directory)
+      ]);
+      const rel = relative(canonicalRoot, canonicalDirectory);
       if (rel === "" || rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel)) {
         throw new Error("Snapshot directory is outside the registry private root");
       }
@@ -128,6 +132,10 @@ export class WorkspaceSnapshotRegistry {
     if (entry.requestDigest !== requestDigest || entry.grantId !== grantId ||
         !sameBinding(entry.binding, binding) ||
         entry.reference.manifestDigest !== entry.snapshot.manifest.digest) {
+      entry.state = "failed";
+      await entry.snapshot.cleanup().catch(() => undefined);
+      entry.state = "cleaned";
+      this.entries.delete(snapshotId);
       throw new Error("Snapshot lease does not match the approved request and grant");
     }
     // Transition synchronously before the first await to prevent concurrent leases.
@@ -171,7 +179,7 @@ export class WorkspaceSnapshotRegistry {
     const now = this.now();
     let cleaned = 0;
     for (const [snapshotId, entry] of this.entries) {
-      if (entry.state !== "prepared" || now < entry.expiresAt) continue;
+      if ((entry.state !== "prepared" && entry.state !== "approved") || now < entry.expiresAt) continue;
       entry.state = "failed";
       try {
         await entry.snapshot.cleanup();
