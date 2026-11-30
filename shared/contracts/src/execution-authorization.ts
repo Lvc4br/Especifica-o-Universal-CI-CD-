@@ -321,10 +321,15 @@ export function evaluateExecutionAuthorization(
   }
 
   const nowMs = Date.parse(context.now);
+  const requestCreatedAtMs = Date.parse(request.createdAt);
   const approvedAtMs = Date.parse(grant.approvedAt);
   const expiresAtMs = Date.parse(grant.expiresAt);
-  if (approvedAtMs > nowMs || expiresAtMs <= nowMs || expiresAtMs - approvedAtMs > 300_000) {
-    add(issues, "AUTH_GRANT_EXPIRED", "grant.expiresAt", "Grant must be currently valid and expire within five minutes of approval.");
+  if (requestCreatedAtMs > nowMs || nowMs - requestCreatedAtMs > 86_400_000) {
+    add(issues, "AUTH_REQUEST_STALE", "request.createdAt", "Execution request must be current and no more than 24 hours old.");
+  }
+  if (approvedAtMs < requestCreatedAtMs || approvedAtMs > nowMs ||
+      expiresAtMs <= nowMs || expiresAtMs - approvedAtMs > 300_000) {
+    add(issues, "AUTH_GRANT_EXPIRED", "grant.expiresAt", "Grant approval must follow request creation, be current, and expire within five minutes.");
   }
 
   return { authorized: issues.length === 0, issues };
