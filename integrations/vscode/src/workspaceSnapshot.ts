@@ -74,7 +74,7 @@ export async function createWorkspaceSnapshot(
   if (exactPaths.size !== normalized.length || foldedPaths.size !== normalized.length) {
     throw new Error("Workspace snapshot manifest contains duplicate or case-colliding paths");
   }
-  normalized.sort((a, b) => a.localeCompare(b, "en"));
+  normalized.sort(comparePaths);
 
   const snapshotId = randomUUID();
   const tempRoot = options.tempRoot ?? tmpdir();
@@ -227,7 +227,7 @@ export async function verifyWorkspaceSnapshot(
   }
   if (totalBytes !== manifest.totalBytes) throw new Error("Workspace snapshot aggregate size mismatch");
   const actualPaths = await listSnapshotFiles(directory);
-  const expectedPaths = canonicalEntries.map(entry => entry.path).sort((a, b) => a.localeCompare(b, "en"));
+  const expectedPaths = canonicalEntries.map(entry => entry.path).sort(comparePaths);
   if (JSON.stringify(actualPaths) !== JSON.stringify(expectedPaths)) {
     throw new Error("Workspace snapshot contains unexpected or missing files");
   }
@@ -321,7 +321,7 @@ async function listSnapshotFiles(root: string): Promise<string[]> {
     }
   };
   await visit(root, "");
-  return files.sort((a, b) => a.localeCompare(b, "en"));
+  return files.sort(comparePaths);
 }
 
 async function makeTreeWritableForCleanup(root: string): Promise<void> {
@@ -355,4 +355,8 @@ async function makeTreeReadOnly(root: string): Promise<void> {
   };
   await visit(root);
   await fs.chmod(root, 0o500);
+}
+
+function comparePaths(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
 }
