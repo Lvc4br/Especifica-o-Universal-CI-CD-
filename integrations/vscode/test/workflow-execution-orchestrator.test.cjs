@@ -111,7 +111,7 @@ test("workspace secret gate stops the workflow before requesting later approvals
 });
 
 test("workspace secret gate takes precedence over adapter execution failures", async () => {
-  const { services, input, calls } = setup({
+  const { services, input, calls, prompts } = setup({
     mainResults: [commandResult({ exitCode: 17 })]
   });
   const result = await services.workflowOrchestrator.executeWorkflow(input);
