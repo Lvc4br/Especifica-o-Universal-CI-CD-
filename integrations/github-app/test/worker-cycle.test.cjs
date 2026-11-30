@@ -147,3 +147,29 @@ test("rejects a heartbeat interval that is not shorter than the lease", async ()
   input.heartbeatIntervalMs = 300_000;
   await assert.rejects(() => runOneWorkerCycle(input), /heartbeatIntervalMs/);
 });
+
+test("rechecks the PR head after execution and cancels a superseded result", async () => {
+  const { runOneWorkerCycle } = await workerModule;
+  const { input, calls } = dependencies();
+  let lookups = 0;
+  input.resolveRepositoryContext = async () => ({
+    installationId: 44,
+    repositoryId: 55,
+    currentHeadSha: ++lookups === 1 ? sha : "c".repeat(40)
+  });
+  const result = await runOneWorkerCycle(input);
+  assert.equal(result.status, "completed");
+  assert.equal(result.state, "cancelled");
+  assert.equal(calls.completes[0].state, "cancelled");
+  assert.equal(calls.publications[1].job.state, "cancelled");
+  assert.equal(calls.publications[1].currentHeadSha, "c".repeat(40));
+});
+
+test("converts malformed executor output into a safe terminal failure", async () => {
+  const { runOneWorkerCycle } = await workerModule;
+  const { input, calls } = dependencies({ executionResult: { state: "queued" } });
+  const result = await runOneWorkerCycle(input);
+  assert.equal(result.status, "completed");
+  assert.equal(result.state, "failure");
+  assert.equal(calls.completes[0].errorCode, "executor_invalid_result");
+});
