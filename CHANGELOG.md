@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Security
+- Sandbox Docker: nomes de containers passam a ser únicos por tentativa, evitando colisões entre execuções concorrentes do mesmo request e impedindo que a rotina de limpeza de uma tentativa alcance o container de outra.
+
 ### Added
 - CI: verificação de integridade do VSIX 0.9.0, identidade/versionamento do manifesto e presença do entrypoint e runtime compartilhado.
 
