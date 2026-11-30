@@ -7,6 +7,7 @@
 - A confirmação de execução agora informa explicitamente que arquivos sensíveis existentes no workspace continuam legíveis, mesmo com o bind mount somente leitura; o host não injeta valores de segredos, mas não filtra arquivos do projeto.
 - O provider Docker declara `workspace-files-readable` e o coordenador bloqueia a execução antes de consumir a aprovação ou iniciar o container enquanto o workspace inteiro continuar montado.
 - O comando VS Code também falha de forma preventiva antes de selecionar workflow ou solicitar aprovação, enquanto não houver snapshot filtrado e verificado.
+- Os testes do orquestrador agora validam o bloqueio do provider Docker antes de iniciar containers e antes de solicitar aprovações para etapas posteriores.
 - O construtor local de imagem usa `docker build --pull=false` (opção booleana do build), sem buscar automaticamente uma base que não esteja presente localmente.
 
 ### Added
