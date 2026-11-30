@@ -70,6 +70,7 @@ export async function createGitHubAppHttpHost(
   let state: GitHubAppHttpHostState = "created";
   let listenPromise: Promise<AddressInfo> | undefined;
   let closePromise: Promise<void> | undefined;
+  const isClosing = (): boolean => state === "closing";
 
   const getHealth = (): GitHubAppHttpHostHealth => {
     const address = server.address();
@@ -82,8 +83,8 @@ export async function createGitHubAppHttpHost(
 
   return {
     getHealth,
-    listen(listenOptions): Promise<AddressInfo> {
-      if (state !== "created") return Promise.reject(new Error("HTTP host can only listen once"));
+    async listen(listenOptions): Promise<AddressInfo> {
+      if (state !== "created") throw new Error("HTTP host can only listen once");
       validateListenOptions(listenOptions);
       // Reserve the transition synchronously so concurrent listen() calls cannot
       // race into server.listen() or shut down a server started by the first call.
@@ -111,7 +112,7 @@ export async function createGitHubAppHttpHost(
           if (state === "starting") state = "listening";
           return address;
         } catch (error) {
-          if (state !== "closing") {
+          if (!isClosing()) {
             state = "failed";
             try {
               await service.shutdown();
