@@ -39,7 +39,7 @@ test("creates a deterministic-content snapshot from explicit paths only and veri
 test("rejects empty, duplicate, absolute, traversal, backslash and Windows drive paths", async () => {
   const root = fixture();
   try {
-    for (const paths of [[], ["package.json", "package.json"], ["/etc/passwd"], ["../outside"], ["src\\index.js"], ["C:/secret"]]) {
+    for (const paths of [[], ["package.json", "package.json"], ["Package.json", "package.json"], ["/etc/passwd"], ["../outside"], ["src\\index.js"], ["C:/secret"], ["CON.txt"], ["e\\u0301.txt"]]) {
       await assert.rejects(() => createWorkspaceSnapshot(root, paths));
     }
   } finally {
@@ -115,6 +115,24 @@ test("detects unexpected files added to the snapshot tree", async () => {
     await assert.rejects(() => snapshot.verify(), /unexpected or missing files/);
   } finally {
     if (snapshot) await snapshot.cleanup();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("rejects hard-linked workspace inputs", async t => {
+  const root = fixture();
+  try {
+    try {
+      fs.linkSync(path.join(root, "package.json"), path.join(root, "linked-package.json"));
+    } catch (error) {
+      if (["EPERM", "EACCES", "ENOTSUP"].includes(error.code)) {
+        t.skip("Hard links are not supported in this environment");
+        return;
+      }
+      throw error;
+    }
+    await assert.rejects(() => createWorkspaceSnapshot(root, ["linked-package.json"]), /hard-linked/);
+  } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
