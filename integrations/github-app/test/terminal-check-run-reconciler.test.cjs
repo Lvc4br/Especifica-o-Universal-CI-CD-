@@ -41,7 +41,7 @@ function setup(overrides = {}) {
       };
     }
   };
-  return { calls, store, resolver, publisherFactory };
+  return { calls, store, repositoryContextResolver: resolver, publisherFactory };
 }
 
 test("reconciles a terminal job and persists its publication marker", async () => {
