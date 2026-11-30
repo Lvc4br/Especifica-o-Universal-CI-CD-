@@ -91,6 +91,21 @@ export async function executeWorkflowInSandbox(
     }] };
   }
 
+  // Fail closed before selecting a workflow or asking for approval. The current
+  // Docker provider mounts the entire workspace, so repository code could read
+  // credentials stored in project files even though the mount is read-only.
+  const workspaceSafetyIssue = {
+    code: "SANDBOX_WORKSPACE_SECRET_FILTER_UNAVAILABLE",
+    path: "workspace",
+    message: "A execução Docker está bloqueada: arquivos sensíveis do workspace ainda podem ser lidos. Um snapshot filtrado e verificado é obrigatório antes de habilitar a execução."
+  };
+  host.output.clear();
+  host.output.appendLine("Universal CI/CD — execução bloqueada por segurança");
+  host.output.appendLine(workspaceSafetyIssue.message);
+  host.output.show(true);
+  await host.showErrorMessage("Universal CI/CD: execução bloqueada até a proteção dos arquivos sensíveis do workspace.");
+  return { status: "blocked", issues: [workspaceSafetyIssue] };
+
   try {
     const workspaceRoot = realpathSync(host.workspace.fsPath);
     const workspaceInfo = lstatSync(workspaceRoot);
