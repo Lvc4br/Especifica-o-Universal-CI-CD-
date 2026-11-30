@@ -83,6 +83,8 @@ test("acquires, verifies, and cleans the exact approved snapshot lease", async (
   const result=await coordinator.executeApproved(state.value,state.rules,state.grantId);
   assert.equal(result.status,"completed");
   assert.equal(providerInput.snapshot.directory,state.snap.directory);
+  assert.equal(Object.isFrozen(providerInput.request),true);
+  assert.equal(Object.isFrozen(providerInput.request.snapshot),true);
   assert.equal(state.snap.counts().cleaned,1);
   assert.ok(state.snap.counts().verified>=4);
   assert.equal(state.registry.size,0);
