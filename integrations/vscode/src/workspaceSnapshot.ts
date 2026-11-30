@@ -164,6 +164,12 @@ export async function createWorkspaceSnapshot(
       manifest,
       verify: async () => verifyWorkspaceSnapshot(directory, manifest),
       cleanup: async () => {
+        try {
+          await fs.lstat(directory);
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+          throw error;
+        }
         await makeTreeWritableForCleanup(directory);
         await fs.rm(directory, { recursive: true, force: false, maxRetries: 3, retryDelay: 100 });
       }
@@ -183,7 +189,12 @@ export async function verifyWorkspaceSnapshot(
   manifest: WorkspaceSnapshotManifest
 ): Promise<void> {
   if (!manifest || manifest.protocolVersion !== "1" ||
-      !Array.isArray(manifest.files) || !/^[a-f0-9]{64}$/.test(manifest.digest)) {
+      typeof manifest.snapshotId !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(manifest.snapshotId) ||
+      !Array.isArray(manifest.files) || manifest.files.length < 1 ||
+      manifest.files.length > DEFAULT_MAX_FILES ||
+      !Number.isSafeInteger(manifest.totalBytes) || manifest.totalBytes < 0 ||
+      !/^[a-f0-9]{64}$/.test(manifest.digest)) {
     throw new TypeError("Workspace snapshot manifest is invalid");
   }
   const rootInfo = await fs.lstat(directory);
@@ -193,12 +204,17 @@ export async function verifyWorkspaceSnapshot(
   let totalBytes = 0;
   const canonicalEntries: WorkspaceSnapshotEntry[] = [];
   for (const entry of manifest.files) {
+    if (!entry || !Number.isSafeInteger(entry.size) || entry.size < 0 ||
+        typeof entry.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(entry.sha256)) {
+      throw new TypeError("Workspace snapshot manifest entry is invalid");
+    }
     const relativePath = normalizeRelativePath(entry.path);
     const target = resolve(directory, ...relativePath.split("/"));
     const pathFromRoot = relative(directory, target);
     if (pathFromRoot === ".." || pathFromRoot.startsWith(".." + sep) || isAbsolute(pathFromRoot)) {
       throw new Error("Snapshot manifest path escapes snapshot root");
     }
+    await assertNoSymlinkParents(directory, target);
     const info = await fs.lstat(target);
     if (!info.isFile() || info.isSymbolicLink() || info.size !== entry.size) {
       throw new Error("Workspace snapshot file metadata changed: " + relativePath);
