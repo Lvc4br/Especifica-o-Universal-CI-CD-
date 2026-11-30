@@ -49,7 +49,10 @@ export interface CheckRunPublicationStore {
 
 export interface CheckRunPublicationAuthorizer {
   /**
-   * Must verify current durable ownership for running/terminal updates.
+   * Running publication must verify the active worker lease and fencing token.
+   * Terminal publication happens after the terminal job state is committed, so
+   * it must verify that durable terminal state and the same fencing generation;
+   * it must not require the lease owner to remain set after completion clears it.
    * Queued publication must be authorized by the caller's trusted webhook path.
    */
   canPublish(input: {
