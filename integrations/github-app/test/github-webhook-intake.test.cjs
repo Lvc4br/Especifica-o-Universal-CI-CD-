@@ -107,13 +107,15 @@ test("rejects malformed JSON and untrusted repository or PR fields", async () =>
   await assert.rejects(ingestGitHubWebhook({
     ...request(payload(), { rawBody: malformed, signature: malformedSignature }), store
   }), /valid JSON/);
+  let invalidIndex = 0;
   for (const badPayload of [
+    { ...payload(), repository: { full_name: "owner/.." } },
     { ...payload(), repository: { full_name: "owner/../repo" } },
     { ...payload(), pull_request: { number: 0, head: { sha } } },
     { ...payload(), pull_request: { number: 17, head: { sha: "short" } } }
   ]) {
     await assert.rejects(ingestGitHubWebhook({
-      ...request(badPayload, { deliveryId: `bad-${Math.random()}` }), store
+      ...request(badPayload, { deliveryId: `bad-${++invalidIndex}` }), store
     }));
   }
   assert.equal(store.jobs.size, 0);
