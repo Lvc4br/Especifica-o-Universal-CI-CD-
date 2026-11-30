@@ -4,7 +4,9 @@ const reconcilerModule = import("../dist/terminal-check-run-reconciler.js");
 
 const sha = "a".repeat(40);
 const job = {
-  id: "owner/repo:7:" + sha,
+  id: "123:456:owner/repo:7:" + sha,
+  installationId: 11,
+  repositoryId: 22,
   repository: "owner/repo",
   pullRequestNumber: 7,
   headSha: sha,
