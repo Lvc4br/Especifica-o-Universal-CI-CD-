@@ -78,6 +78,8 @@ test("rejects raw commands, output, secrets and unknown event fields", async () 
     assert.throws(() => store.append({ ...event(), stdout: "sensitive output" }), /forbidden field/);
     assert.throws(() => store.append({ ...event(), token: "secret-token" }), /forbidden field/);
     assert.throws(() => store.append({ ...event(), requestDigest: "not-a-digest" }), /SHA-256/);
+    assert.throws(() => store.append({ ...event(), outcome: "raw-secret-value" }), /outcome is invalid/);
+    assert.throws(() => store.append({ ...event(), policyRevision: "Bearer-secret-token" }), /policy revision is invalid/);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
@@ -92,7 +94,7 @@ test("enforces audit size limits without silently truncating the chain", async (
     let appended = 0;
     while (true) {
       try {
-        store.append(event({ outcome: "x".repeat(100) }));
+        store.append(event({ outcome: "approved" }));
         appended += 1;
       } catch (error) {
         assert.match(error.message, /capacity reached/);
