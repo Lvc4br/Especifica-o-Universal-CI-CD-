@@ -1,6 +1,6 @@
 # Adapter Catalog 1.1 — Explicit Workspace Inputs
 
-Status: schema contract only. The runtime loader, deterministic glob expander, snapshot materializer, approval binding, and Docker provider are not integrated. The existing canonical catalog remains schema 1.0 and remains the only catalog accepted by the current execution path.
+Status: versioned schema plus disconnected host-side resolver/snapshot prototype. The canonical runtime loader, approval binding, and Docker provider are not integrated. The existing canonical catalog remains schema 1.0 and remains the only catalog accepted by the current execution path.
 
 ## Compatibility
 
@@ -34,3 +34,9 @@ Until that work and adversarial Windows/Linux tests are complete, retain all cur
 The VS Code integration now contains a deterministic resolver for this restricted glob grammar. It sorts directory entries and selected paths, supports segment wildcards `*` and `?`, and supports `**` only as a complete path segment. It applies adapter exclusions and a second global deny-list, requires each declared required pattern to select at least one eligible file, rejects symlinks and special filesystem entries, and enforces traversal, file-count, per-file, and aggregate-byte limits.
 
 The resolver is still a disconnected host-side prototype. It does not read file contents, prove that files are secret-free, eliminate every filesystem race, create a snapshot, or authorize execution. Its output must be revalidated by the snapshot materializer immediately before copying. The Docker execution path remains blocked.
+
+## Snapshot materialization prototype
+
+`createAdapterWorkspaceSnapshot` now composes the resolver with the existing host-side snapshot copier. It materializes only the resolved paths, applies the same per-file/file-count/aggregate limits, and retains the existing path, hard-link, symlink, content-scanning, hash, and immutable-tree verification checks. The V1.1 declaration maxima were reduced to match those verifier limits (2,000 files, 10 MiB per file, 100 MiB total), rather than advertising limits the snapshot verifier cannot honor.
+
+This is still not wired into the Docker execution command or approval broker. No snapshot identifier or manifest digest is yet included in the approved request, so the provider remains blocked and the capability must not be reported as secret-isolated.
