@@ -6,7 +6,7 @@ import {
   type GitHubAppServiceHealth
 } from "./github-app-service.js";
 
-export type GitHubAppHttpHostState = "created" | "listening" | "closing" | "closed" | "failed";
+export type GitHubAppHttpHostState = "created" | "starting" | "listening" | "closing" | "closed" | "failed";
 
 export interface GitHubAppHttpListenOptions {
   port: number;
@@ -51,6 +51,7 @@ export async function createGitHubAppHttpHost(
   });
 
   let state: GitHubAppHttpHostState = "created";
+  let listenPromise: Promise<AddressInfo> | undefined;
   let closePromise: Promise<void> | undefined;
 
   const getHealth = (): GitHubAppHttpHostHealth => {
@@ -64,38 +65,47 @@ export async function createGitHubAppHttpHost(
 
   return {
     getHealth,
-    async listen(listenOptions): Promise<AddressInfo> {
-      if (state !== "created") throw new Error("HTTP host can only listen once");
+    listen(listenOptions): Promise<AddressInfo> {
+      if (state !== "created") return Promise.reject(new Error("HTTP host can only listen once"));
       validateListenOptions(listenOptions);
-      try {
-        await new Promise<void>((resolve, reject) => {
-          const onError = (error: Error) => {
-            server.off("listening", onListening);
-            reject(error);
-          };
-          const onListening = () => {
-            server.off("error", onError);
-            resolve();
-          };
-          server.once("error", onError);
-          server.once("listening", onListening);
-          server.listen(listenOptions.port, listenOptions.host);
-        });
-        const address = server.address();
-        if (!address || typeof address === "string") {
-          throw new Error("HTTP server did not return a TCP address");
-        }
-        state = "listening";
-        return address;
-      } catch (error) {
-        state = "failed";
+      // Reserve the transition synchronously so concurrent listen() calls cannot
+      // race into server.listen() or shut down a server started by the first call.
+      state = "starting";
+      listenPromise = (async (): Promise<AddressInfo> => {
         try {
-          await service.shutdown();
-        } catch {
-          // Preserve the original listen failure.
+          await new Promise<void>((resolve, reject) => {
+            const onError = (error: Error) => {
+              server.off("listening", onListening);
+              reject(error);
+            };
+            const onListening = () => {
+              server.off("error", onError);
+              resolve();
+            };
+            server.once("error", onError);
+            server.once("listening", onListening);
+            server.listen(listenOptions.port, listenOptions.host);
+          });
+          const address = server.address();
+          if (!address || typeof address === "string") {
+            throw new Error("HTTP server did not return a TCP address");
+          }
+          // close() may have been requested while the OS was binding the socket.
+          if (state === "starting") state = "listening";
+          return address;
+        } catch (error) {
+          if (state !== "closing") {
+            state = "failed";
+            try {
+              await service.shutdown();
+            } catch {
+              // Preserve the original listen failure.
+            }
+          }
+          throw error;
         }
-        throw error;
-      }
+      })();
+      return listenPromise;
     },
     startWorker(): void {
       if (state !== "listening") throw new Error("HTTP host must be listening before worker activation");
@@ -111,6 +121,15 @@ export async function createGitHubAppHttpHost(
       state = "closing";
       closePromise = (async () => {
         const errors: unknown[] = [];
+        // If close races with listen(), wait for the bind attempt before deciding
+        // whether a listening socket must be drained and closed.
+        if (listenPromise) {
+          try {
+            await listenPromise;
+          } catch {
+            // The listen caller receives the bind error; shutdown continues here.
+          }
+        }
         if (server.listening) {
           try {
             await new Promise<void>((resolve, reject) => {
