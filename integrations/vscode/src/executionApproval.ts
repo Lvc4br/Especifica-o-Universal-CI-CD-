@@ -24,6 +24,10 @@ export interface ExecutionApprovalSummary {
   workspaceAccess?: string;
   networkAccess?: string;
   secretAccess?: string;
+  memoryLimitBytes?: number;
+  cpuLimit?: number;
+  tmpfsLimitBytes?: number;
+  processLimit?: number;
 }
 
 export type ExecutionApprovalPrompt = (
@@ -43,7 +47,8 @@ export interface ExecutionApprovalBrokerOptions {
   createGrantId: () => string;
   grantTtlMs?: number;
   approvalContext?: Pick<ExecutionApprovalSummary,
-    "runtimeImage" | "isolation" | "workspaceAccess" | "networkAccess" | "secretAccess">;
+    "runtimeImage" | "isolation" | "workspaceAccess" | "networkAccess" | "secretAccess" |
+    "memoryLimitBytes" | "cpuLimit" | "tmpfsLimitBytes" | "processLimit">;
 }
 
 export type ExecutionApprovalResult =
