@@ -47,6 +47,7 @@ test("authorizes a running publication only for the current unexpired lease gene
 test("rejects wrong worker, stale generation, expired lease and missing row", async () => {
   const { PostgresCheckRunPublicationAuthorizer } = await authorizerModule;
   const authorizer = new PostgresCheckRunPublicationAuthorizer(poolWith(runningRow));
+  assert.equal(await authorizer.canPublish({ ...baseInput, job: { ...job, state: "queued" } }), false);
   assert.equal(await authorizer.canPublish({ ...baseInput, workerId: "worker-b" }), false);
   assert.equal(await authorizer.canPublish({ ...baseInput, leaseGeneration: 8 }), false);
   assert.equal(await authorizer.canPublish({ ...baseInput, now: "2026-11-29T20:02:01.000Z" }), false);
@@ -62,6 +63,9 @@ test("queued publication requires an unleased queued job and no worker credentia
   assert.equal(await queued.canPublish({
     job: { ...job, state: "queued" }, intent: "queued", workerId: "worker-a", now: baseInput.now
   }), false);
+  assert.equal(await new PostgresCheckRunPublicationAuthorizer(poolWith({
+    state: "queued", lease_owner: null, lease_generation: 0, lease_expires_at: "2026-11-29T20:02:00.000Z"
+  })).canPublish({ job: { ...job, state: "queued" }, intent: "queued", now: baseInput.now }), false);
   assert.equal(await new PostgresCheckRunPublicationAuthorizer(poolWith({
     state: "running", lease_owner: "worker-a", lease_generation: 9,
     lease_expires_at: runningRow.lease_expires_at
