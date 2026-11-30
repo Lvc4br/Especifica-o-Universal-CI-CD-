@@ -77,6 +77,28 @@
           "items": {
             "$ref": "#/$defs/variant"
           }
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 7,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "read-only",
+              "tool-execution",
+              "workspace-write",
+              "network-access",
+              "secret-access",
+              "publish",
+              "deploy"
+            ]
+          }
         }
       },
       "oneOf": [
