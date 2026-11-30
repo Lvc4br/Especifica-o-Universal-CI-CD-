@@ -126,10 +126,9 @@ test("rejects unpinned images, untrusted adapters and unsafe entrypoints", async
     adapters: { "other-adapter": { version: "1.0.0", entrypoint: "/usr/bin/node" } }
   });
   await assert.rejects(() => untrusted.execute({ request, grantId: "grant-1" }), /not registered/);
-  const unsafe = provider(fakeRunner(), {
+  assert.throws(() => provider(fakeRunner(), {
     adapters: { "node-build": { version: "1.0.0", entrypoint: "/bin/../bin/sh" } }
-  });
-  await assert.rejects(() => unsafe.execute({ request, grantId: "grant-1" }), /entrypoint is invalid/);
+  }), /runtime registry contains an invalid entry/);
 });
 
 test("rejects workspace escape, process-limit overflow and adapter version mismatch", async () => {
