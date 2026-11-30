@@ -15,7 +15,7 @@ export interface IsolatedExecutionProviderCapabilities {
   isolation: "ephemeral";
   workspaceAccess: "read-only" | "copy-on-write";
   networkAccess: "disabled";
-  secretAccess: "disabled";
+  secretAccess: "disabled" | "workspace-files-readable";
   hostFilesystemAccess: "disabled";
   timeoutEnforced: true;
   outputCapsEnforced: true;
@@ -95,7 +95,7 @@ function validateProviderCapabilities(
   if (!capabilities || capabilities.isolation !== "ephemeral") return "provider-not-ephemeral";
   if (capabilities.workspaceAccess !== "read-only" && capabilities.workspaceAccess !== "copy-on-write") return "provider-workspace-isolation-required";
   if (capabilities.networkAccess !== "disabled") return "provider-network-must-be-disabled";
-  if (capabilities.secretAccess !== "disabled") return "provider-secrets-must-be-disabled";
+  if (capabilities.secretAccess !== "disabled") return "provider-workspace-files-may-expose-secrets";
   if (capabilities.hostFilesystemAccess !== "disabled") return "provider-host-filesystem-must-be-disabled";
   if (capabilities.timeoutEnforced !== true) return "provider-timeout-enforcement-required";
   if (capabilities.outputCapsEnforced !== true) return "provider-output-caps-required";
