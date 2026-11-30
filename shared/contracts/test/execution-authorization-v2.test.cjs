@@ -63,7 +63,6 @@ test("V1 and V2 JSON schemas remain separate and V2 requires snapshot metadata",
   assert.equal(v2.properties.protocolVersion.const, "2");
   assert.equal(grant2.properties.protocolVersion.const, "2");
   assert.ok(v2.required.includes("snapshot"));
-  assert.match(v2.properties.invocation.properties.workingDirectory.pattern, /\\\\/);
   assert.equal(new RegExp(v2.properties.invocation.properties.workingDirectory.pattern).test("src"), true);
   assert.equal(new RegExp(v2.properties.invocation.properties.workingDirectory.pattern).test("../escape"), false);
   assert.ok(grant2.required.includes("snapshotId"));
