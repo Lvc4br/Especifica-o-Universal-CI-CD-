@@ -54,6 +54,7 @@ function createServices({ choice = "Aprovar uma vez", calls = [] } = {}) {
         assert.ok(options.detail.includes("Imagem runtime: ghcr.io/universal-cicd/runner@sha256:"));
         assert.ok(options.detail.includes("Rede: desabilitada"));
         assert.ok(options.detail.includes("Workspace: somente leitura"));
+        assert.ok(options.detail.includes("arquivos sensíveis presentes no workspace continuam legíveis"));
         return choice;
       }
     }
