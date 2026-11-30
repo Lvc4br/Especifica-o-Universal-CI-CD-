@@ -119,3 +119,10 @@ export type {
   TerminalCheckRunReconcilerOptions,
   TerminalCheckRunReconciliationResult
 } from "./terminal-check-run-reconciler.js";
+
+export { TerminalCheckRunReconciliationRuntime } from "./terminal-check-run-reconciliation-runtime.js";
+export type {
+  TerminalCheckRunReconciliationRuntimeOptions,
+  TerminalCheckRunReconciliationRuntimeHealth,
+  TerminalCheckRunReconciliationRuntimeState
+} from "./terminal-check-run-reconciliation-runtime.js";
