@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Security
+- Protótipo de materialização de snapshot com manifesto explícito de arquivos, exclusão de caminhos sensíveis/VCS/cache, detecção heurística de credenciais, rejeição de symlinks/hard links e caminhos ambíguos, limites de tamanho, SHA-256 e verificação da árvore completa.
+- Suíte dedicada com 12 cenários e execução multiplataforma Ubuntu/Windows adicionada ao CI da extensão.
+- O snapshot ainda não está conectado ao provider nem vinculado ao digest de aprovação; o provider continua bloqueado com `workspace-files-readable`. O protótipo não é uma fronteira de segurança e não habilita execução.
 - Sandbox Docker: nomes de containers passam a ser únicos por tentativa, evitando colisões entre execuções concorrentes do mesmo request e impedindo que a rotina de limpeza de uma tentativa alcance o container de outra.
 - A confirmação de execução agora informa explicitamente que arquivos sensíveis existentes no workspace continuam legíveis, mesmo com o bind mount somente leitura; o host não injeta valores de segredos, mas não filtra arquivos do projeto.
 - O provider Docker declara `workspace-files-readable` e o coordenador bloqueia a execução antes de consumir a aprovação ou iniciar o container enquanto o workspace inteiro continuar montado.
