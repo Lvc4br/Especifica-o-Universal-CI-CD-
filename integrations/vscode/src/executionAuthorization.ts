@@ -1,11 +1,13 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
   validateExecutionRequest,
-  validateApprovalGrant
+  validateApprovalGrant,
+  validateExecutionRequestV2
 } from "@universal-cicd/contracts";
 import type {
   ApprovalGrant,
-  ExecutionRequest
+  ExecutionRequest,
+  ExecutionRequestV2
 } from "@universal-cicd/contracts";
 
 /**
@@ -204,3 +206,17 @@ export class HostApprovalGrantStore {
     return this.grants.size;
   }
 }
+
+/**
+ * Canonical digest for the snapshot-bound protocol V2 request. The complete
+ * opaque snapshot reference is part of the serialized request and therefore
+ * changes the digest whenever the snapshot ID, manifest, or limits change.
+ */
+export function createExecutionRequestV2Digest(
+  request: ExecutionRequestV2
+): string {
+  const validation = validateExecutionRequestV2(request);
+  if (!validation.valid) throw new TypeError("Cannot digest an invalid V2 execution request.");
+  return createHash("sha256").update(canonicalizeExecutionValue(request), "utf8").digest("hex");
+}
+
