@@ -144,7 +144,7 @@ function rowToPendingJob(row: Record<string, unknown>): PendingTerminalCheckRunJ
   if (!id.trim() ||
       !Number.isSafeInteger(installationId) || installationId <= 0 ||
       !Number.isSafeInteger(repositoryId) || repositoryId <= 0 ||
-      !/^[^/\\s]+\\/[^/\\s]+$/.test(repository) ||
+      !/^[^/\s]+\/[^/\s]+$/.test(repository) ||
       !Number.isSafeInteger(pullRequestNumber) || pullRequestNumber <= 0 ||
       !/^[a-f0-9]{40}$/.test(headSha) ||
       id !== expectedId ||
