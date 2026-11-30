@@ -30,6 +30,8 @@ function isExcludedFile(name: string): boolean {
     lower.startsWith(".env") ||
     lower.startsWith("credentials.") ||
     lower.startsWith("secrets.") ||
+    lower.startsWith("id_rsa") ||
+    lower.startsWith("id_ed25519") ||
     /\.(pem|key|p12|pfx|jks|keystore|tfstate|tfstate\.backup)$/i.test(lower);
 }
 
@@ -92,7 +94,7 @@ export function buildWorkspaceSnapshotManifest(
         throw new RangeError("Workspace snapshot exceeds the configured byte limit");
       }
       const bytes = readFileSync(canonical);
-      if (/[\\u0000-\\u001f\\u007f]/.test(relativePath)) {
+      if (/[\u0000-\u001f\u007f]/.test(relativePath)) {
         throw new Error("Workspace snapshot path contains unsupported control characters");
       }
       totalBytes += bytes.byteLength;
