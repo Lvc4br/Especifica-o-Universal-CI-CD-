@@ -215,3 +215,8 @@ The combined `GitHubAppService` can optionally receive a `TerminalCheckRunReconc
 ### Explicit Node HTTP host
 
 `src/github-app-http-host.ts` binds the composed GitHub App service to Node's HTTP server only when the deployment host calls `listen({ port, host })`. Constructing the host opens no listener. The bind address is explicit; the host does not default to a public interface. It sets bounded request/header/keep-alive timeouts and caps header count and requests per socket. This helper uses plain Node HTTP: production deployments must terminate TLS at a trusted reverse proxy/load balancer, restrict ingress, and apply IP/rate limiting there. Worker and reconciliation activation are separate methods and are rejected until the listener is ready. `close()` stops accepting new HTTP requests, waits for active requests to drain, then shuts down worker/reconciliation services and closes shared resources. The host factory does not read environment variables, create credentials, apply migrations, or start background services automatically.
+
+
+### HTTP host request limits
+
+The explicit Node HTTP host applies bounded transport defaults before creating the webhook service: a 30-second request timeout, 10-second header timeout, 5-second keep-alive timeout, at most 50 request headers, and at most 100 requests per socket. The timeout options can be overridden by the deployment host within validated ranges (request: 1–300 seconds, headers: 1 second up to the request timeout, keep-alive: 1–120 seconds). These limits do not replace reverse-proxy limits, TLS, rate limiting, connection limits, or deployment-specific monitoring. Bind address and port remain explicit at `listen({ port, host })`.
