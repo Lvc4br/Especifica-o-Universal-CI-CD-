@@ -187,3 +187,8 @@ The worker requires an injected provider declaring container/VM isolation, disab
 **Deployment boundary:** instantiate this worker only in a dedicated worker process, never in the Probot/HTTP webhook process. No production worker is started by this package, no runner provider is shipped here, and no Check Run has been published against a real repository.
 
 Worker safety note: the lease-aware worker resolves the PR head both before and after isolated execution. If the head changes while a job is running, the job is finalized as cancelled with `stale_head`; the old execution result is never published as success for the newer revision. Terminal publication failures are surfaced distinctly for reconciliation.
+
+
+### Worker polling lifecycle (explicit host start)
+
+`src/github-app-worker-runtime.ts` wraps the one-iteration `GitHubAppJobWorker` with an explicit polling lifecycle. The host must call `start()`; importing the module or starting the webhook service does not start workers. It supports idempotent start, graceful stop, configurable normal/idle/failure delays, and health counters without exposing raw exception messages. `stop()` stops future polling and waits for the active cycle to finish; it does not forcibly terminate a running sandbox. The isolated provider must enforce its own hard timeout and honor the worker's lease-abort signal. This runtime is a library component only and is not started by the current app composition root.

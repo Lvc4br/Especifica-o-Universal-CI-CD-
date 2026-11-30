@@ -92,3 +92,10 @@ export { PostgresCheckRunPublicationAuthorizer } from "./postgres-check-run-publ
 
 export { GitHubAppJobWorker } from "./github-app-job-worker.js";
 export type { GitHubAppJobWorkerOptions, WorkerProcessResult, WorkerExecutionOutcome, WorkerRepositoryContext, IsolatedExecutionProvider, IsolatedExecutionProviderCapabilities, WorkerRepositoryContextResolver, WorkerCheckRunPublisherFactory } from "./github-app-job-worker.js";
+
+export { GitHubAppWorkerRuntime } from "./github-app-worker-runtime.js";
+export type {
+  GitHubAppWorkerRuntimeOptions,
+  GitHubAppWorkerRuntimeHealth,
+  GitHubAppWorkerRuntimeState
+} from "./github-app-worker-runtime.js";
