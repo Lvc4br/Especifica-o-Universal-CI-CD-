@@ -53,3 +53,12 @@ export type { VerifiedGitHubWebhook } from "./github-webhook-signature.js";
 
 export { ingestGitHubWebhook } from "./github-webhook-ingress.js";
 export type { GitHubWebhookIngressInput, GitHubWebhookIngressResult } from "./github-webhook-ingress.js";
+
+export { runOneWorkerCycle } from "./worker-cycle.js";
+export type {
+  WorkerRepositoryContext,
+  WorkerExecutionResult,
+  TrustedExecutionAdapter,
+  WorkerCycleInput,
+  WorkerCycleResult
+} from "./worker-cycle.js";
