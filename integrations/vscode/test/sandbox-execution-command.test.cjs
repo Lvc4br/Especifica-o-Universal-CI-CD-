@@ -96,34 +96,10 @@ test("remote workspaces are blocked before file selection", async () => {
   assert.equal(selected, false);
 });
 
-test("denying the first modal prevents Docker execution", async () => {
+test("blocks before selecting a workflow or asking for approval while workspace filtering is unavailable", async () => {
   const workspaceRoot = fs.mkdtempSync(path.join(os.tmpdir(), "uci-sandbox-command-workspace-"));
-  const extensionRoot = fs.mkdtempSync(path.join(os.tmpdir(), "uci-sandbox-command-extension-"));
   try {
-    const workflowPath = path.join(workspaceRoot, "workflow.json");
-    fs.writeFileSync(workflowPath, JSON.stringify({
-      version: "1",
-      name: "Local lint",
-      jobs: {
-        quality: {
-          steps: [{ id: "lint", run: { executable: "node", args: ["--version"] } }]
-        }
-      }
-    }));
-    const catalogPath = path.join(
-      extensionRoot, "out", "node_modules", "@universal-cicd", "contracts", "adapter-catalog.json"
-    );
-    fs.mkdirSync(path.dirname(catalogPath), { recursive: true });
-    fs.writeFileSync(catalogPath, JSON.stringify({
-      schemaVersion: "1.0",
-      kind: "universal-adapter-catalog",
-      adapters: [{
-        id: "node-lint", ecosystem: "node", category: "quality",
-        version: "1.0.0", actions: ["tool-execution"],
-        tool: "node", arguments: ["--version"]
-      }]
-    }));
-
+    let selected = false;
     let promptCount = 0;
     const h = host({
       workspace: {
@@ -132,21 +108,20 @@ test("denying the first modal prevents Docker execution", async () => {
         fsPath: workspaceRoot,
         name: "local"
       },
-      async selectWorkflowGraph() { return workflowPath; },
-      async findProjectFiles() { return []; },
-      async showApprovalModal() { promptCount += 1; return "Cancelar"; }
+      async selectWorkflowGraph() { selected = true; return undefined; },
+      async showApprovalModal() { promptCount += 1; return "Aprovar uma vez"; }
     });
     const result = await executeWorkflowInSandbox(h, {
-      extensionPath: extensionRoot,
+      extensionPath: "/extension",
       appVersion: "0.9.2"
     });
-    assert.equal(result.status, "denied");
-    assert.equal(result.completedSteps, 0);
-    assert.equal(promptCount, 1);
-    assert.ok(h.log.lines.some(line => line.includes("interrompida por recusa")));
+    assert.equal(result.status, "blocked");
+    assert.equal(result.issues[0].code, "SANDBOX_WORKSPACE_SECRET_FILTER_UNAVAILABLE");
+    assert.equal(selected, false);
+    assert.equal(promptCount, 0);
+    assert.ok(h.log.lines.some(line => line.includes("arquivos sensíveis do workspace ainda podem ser lidos")));
   } finally {
     fs.rmSync(workspaceRoot, { recursive: true, force: true });
-    fs.rmSync(extensionRoot, { recursive: true, force: true });
   }
 });
 
