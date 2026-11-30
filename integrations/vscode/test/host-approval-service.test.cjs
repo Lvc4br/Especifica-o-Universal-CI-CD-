@@ -95,6 +95,11 @@ test("workspace changes while the modal is open block approval", async () => {
   assert.deepEqual(await h.service.requestApproval(makeCandidate()), { status: "blocked" });
 });
 
+test("workspace snapshot changes while the modal is open block approval", async () => {
+  const h = setup({ onPrompt: () => { h.context.workspaceSnapshotDigest = "b".repeat(64); } });
+  assert.deepEqual(await h.service.requestApproval(makeCandidate()), { status: "blocked" });
+});
+
 test("policy revision changes while the modal is open block approval", async () => {
   const h = setup({ onPrompt: () => { h.policy.revision = "local-v2"; } });
   assert.deepEqual(await h.service.requestApproval(makeCandidate()), { status: "blocked" });
