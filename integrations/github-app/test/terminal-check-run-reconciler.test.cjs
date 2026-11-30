@@ -116,3 +116,13 @@ test("validates retry delay configuration", async () => {
     ...h, workerId: "reconciler-1", retryBaseMs: 5_000, retryMaxMs: 1_000
   }), /retry delay configuration/);
 });
+
+test("refuses to reconcile a terminal job through another installation", async () => {
+  const { TerminalCheckRunReconciler } = await reconcilerModule;
+  const h = setup({ context: { installationId: 999, repositoryId: 22, currentHeadSha: sha } });
+  const reconciler = new TerminalCheckRunReconciler({ ...h, workerId: "reconciler-1" });
+  const result = await reconciler.reconcileBatch();
+  assert.equal(result.failed, 1);
+  assert.equal(h.calls.some(call => call[0] === "publish"), false);
+  assert.equal(h.calls.some(call => call[0] === "retry"), true);
+});
