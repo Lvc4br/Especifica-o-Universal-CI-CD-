@@ -97,7 +97,7 @@ function validateInput(input: ExecutionAuditEventInput): void {
     if (!isDigest(value)) throw new TypeError(key + " must be a SHA-256 digest");
   }
   if (typeof input.policyRevision !== "string" ||
-      !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(input.policyRevision)) {
+      !/^[a-z0-9][a-z0-9._:-]{0,127}$/.test(input.policyRevision)) {
     throw new TypeError("Audit policy revision is invalid");
   }
   if (typeof input.adapterId !== "string" || !/^[a-z][a-z0-9-]{1,63}$/.test(input.adapterId)) {
