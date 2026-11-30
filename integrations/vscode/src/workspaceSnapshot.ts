@@ -156,7 +156,7 @@ export async function createWorkspaceSnapshot(
       manifest,
       verify: async () => verifyWorkspaceSnapshot(directory, manifest),
       cleanup: async () => {
-        await fs.chmod(directory, 0o700).catch(() => undefined);
+        await makeTreeWritableForCleanup(directory);
         await fs.rm(directory, { recursive: true, force: false, maxRetries: 3, retryDelay: 100 });
       }
     });
@@ -178,6 +178,10 @@ export async function verifyWorkspaceSnapshot(
       !Array.isArray(manifest.files) || !/^[a-f0-9]{64}$/.test(manifest.digest)) {
     throw new TypeError("Workspace snapshot manifest is invalid");
   }
+  const rootInfo = await fs.lstat(directory);
+  if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) {
+    throw new Error("Workspace snapshot root is not a regular directory");
+  }
   let totalBytes = 0;
   const canonicalEntries: WorkspaceSnapshotEntry[] = [];
   for (const entry of manifest.files) {
@@ -198,6 +202,11 @@ export async function verifyWorkspaceSnapshot(
     canonicalEntries.push({ path: relativePath, size: bytes.length, sha256: digest });
   }
   if (totalBytes !== manifest.totalBytes) throw new Error("Workspace snapshot aggregate size mismatch");
+  const actualPaths = await listSnapshotFiles(directory);
+  const expectedPaths = canonicalEntries.map(entry => entry.path).sort((a, b) => a.localeCompare(b, "en"));
+  if (JSON.stringify(actualPaths) !== JSON.stringify(expectedPaths)) {
+    throw new Error("Workspace snapshot contains unexpected or missing files");
+  }
   const canonical = JSON.stringify({
     protocolVersion: "1",
     snapshotId: manifest.snapshotId,
@@ -267,4 +276,34 @@ function assertNoDetectedSecrets(relativePath: string, bytes: Buffer): void {
   if (patterns.some(pattern => pattern.test(text))) {
     throw new Error("Workspace snapshot content scanner detected a possible secret: " + basename(relativePath));
   }
+}
+
+async function listSnapshotFiles(root: string): Promise<string[]> {
+  const files: string[] = [];
+  const visit = async (directory: string, prefix: string): Promise<void> => {
+    const entries = await fs.readdir(directory, { withFileTypes: true });
+    for (const entry of entries) {
+      if (entry.isSymbolicLink()) throw new Error("Workspace snapshot contains a symbolic link");
+      const relativePath = prefix ? prefix + "/" + entry.name : entry.name;
+      const absolutePath = join(directory, entry.name);
+      if (entry.isDirectory()) await visit(absolutePath, relativePath);
+      else if (entry.isFile()) files.push(relativePath);
+      else throw new Error("Workspace snapshot contains a non-regular filesystem entry");
+    }
+  };
+  await visit(root, "");
+  return files.sort((a, b) => a.localeCompare(b, "en"));
+}
+
+async function makeTreeWritableForCleanup(root: string): Promise<void> {
+  const visit = async (directory: string): Promise<void> => {
+    await fs.chmod(directory, 0o700).catch(() => undefined);
+    const entries = await fs.readdir(directory, { withFileTypes: true }).catch(() => []);
+    for (const entry of entries) {
+      const target = join(directory, entry.name);
+      if (entry.isDirectory() && !entry.isSymbolicLink()) await visit(target);
+      else if (entry.isFile()) await fs.chmod(target, 0o600).catch(() => undefined);
+    }
+  };
+  await visit(root);
 }
