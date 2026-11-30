@@ -334,3 +334,24 @@ export function evaluateExecutionAuthorization(
 
   return { authorized: issues.length === 0, issues };
 }
+
+
+/** Canonical, key-sorted JSON for hashing an already validated execution request. */
+export function canonicalizeExecutionRequest(value: unknown): string {
+  const validation = validateExecutionRequest(value);
+  if (!validation.valid) throw new TypeError("Cannot canonicalize an invalid execution request");
+  const serialize = (item: unknown): string => {
+    if (item === null) return "null";
+    if (typeof item === "string" || typeof item === "number" || typeof item === "boolean") {
+      return JSON.stringify(item) ?? "null";
+    }
+    if (Array.isArray(item)) return "[" + item.map(serialize).join(",") + "]";
+    if (record(item)) {
+      return "{" + Object.keys(item).sort().map(key =>
+        JSON.stringify(key) + ":" + serialize(item[key])
+      ).join(",") + "}";
+    }
+    throw new TypeError("Execution request contains a non-JSON value");
+  };
+  return serialize(value);
+}
