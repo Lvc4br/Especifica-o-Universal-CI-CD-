@@ -12,6 +12,7 @@ function event(overrides = {}) {
     occurredAt: "2026-11-29T20:00:00.000Z",
     requestDigest: digest,
     workspaceIdentityDigest: digest,
+    workspaceSnapshotDigest: digest,
     sourceDigest: digest,
     catalogDigest: digest,
     policyRevision: "local-v1",
