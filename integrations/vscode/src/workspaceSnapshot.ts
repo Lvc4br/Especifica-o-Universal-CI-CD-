@@ -69,8 +69,10 @@ export async function createWorkspaceSnapshot(
   if (!rootInfo.isDirectory()) throw new TypeError("Workspace snapshot root must be a directory");
 
   const normalized = requestedPaths.map(normalizeRelativePath);
-  if (new Set(normalized).size !== normalized.length) {
-    throw new Error("Workspace snapshot manifest contains duplicate paths");
+  const exactPaths = new Set(normalized);
+  const foldedPaths = new Set(normalized.map(value => value.toLowerCase()));
+  if (exactPaths.size !== normalized.length || foldedPaths.size !== normalized.length) {
+    throw new Error("Workspace snapshot manifest contains duplicate or case-colliding paths");
   }
   normalized.sort((a, b) => a.localeCompare(b, "en"));
 
@@ -95,6 +97,9 @@ export async function createWorkspaceSnapshot(
       if (!before.isFile() || before.isSymbolicLink()) {
         throw new Error("Workspace snapshot accepts regular files only: " + relativePath);
       }
+      if (before.nlink > 1) {
+        throw new Error("Workspace snapshot rejects hard-linked inputs: " + relativePath);
+      }
       if (before.size > maxFileBytes) throw new Error("Workspace snapshot per-file size limit exceeded");
       totalBytes += before.size;
       if (!Number.isSafeInteger(totalBytes) || totalBytes > maxTotalBytes) {
@@ -107,14 +112,15 @@ export async function createWorkspaceSnapshot(
       try {
         const opened = await handle.stat();
         if (!opened.isFile() || opened.dev !== before.dev || opened.ino !== before.ino ||
-            opened.size !== before.size || opened.mtimeMs !== before.mtimeMs) {
+            opened.size !== before.size || opened.mtimeMs !== before.mtimeMs ||
+            opened.ctimeMs !== before.ctimeMs) {
           throw new Error("Workspace file changed while opening snapshot input: " + relativePath);
         }
         bytes = await handle.readFile();
         const after = await handle.stat();
         if (after.dev !== opened.dev || after.ino !== opened.ino ||
             after.size !== opened.size || after.mtimeMs !== opened.mtimeMs ||
-            bytes.length !== opened.size) {
+            after.ctimeMs !== opened.ctimeMs || bytes.length !== opened.size) {
           throw new Error("Workspace file changed while reading snapshot input: " + relativePath);
         }
       } finally {
@@ -222,13 +228,15 @@ export async function verifyWorkspaceSnapshot(
 
 function normalizeRelativePath(value: string): string {
   if (typeof value !== "string" || !value || value.length > 2048 ||
-      value.includes("\\") || value.includes("\0") || /[\x00-\x1f\x7f]/.test(value) ||
+      value !== value.normalize("NFC") || value.includes("\\") || value.includes("\0") ||
+      value.includes(":") || /[\x00-\x1f\x7f]/.test(value) ||
       isAbsolute(value) || /^[A-Za-z]:/.test(value) || value.startsWith("//")) {
     throw new TypeError("Workspace snapshot paths must be safe relative POSIX paths");
   }
   const segments = value.split("/");
-  if (segments.some(segment => !segment || segment === "." || segment === "..")) {
-    throw new TypeError("Workspace snapshot path contains an unsafe segment");
+  if (segments.some(segment => !segment || segment === "." || segment === ".." ||
+      /[. ]$/.test(segment) || /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\..*)?$/i.test(segment))) {
+    throw new TypeError("Workspace snapshot path contains an unsafe or platform-reserved segment");
   }
   return segments.join("/");
 }
