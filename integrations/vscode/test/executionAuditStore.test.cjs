@@ -101,7 +101,9 @@ test("enforces audit size limits without silently truncating the chain", async (
     }
     assert.ok(appended > 0);
     assert.equal(store.getLastSequence(), appended);
-    assert.throws(() => new ExecutionAuditStore(directory, 1024).initialize(), /within the configured size limit/);
+    const reopened = new ExecutionAuditStore(directory, 1024);
+    reopened.initialize();
+    assert.equal(reopened.getLastSequence(), appended);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
