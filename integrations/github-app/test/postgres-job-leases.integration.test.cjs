@@ -35,6 +35,7 @@ test("PostgreSQL integration: worker leases, fencing and retry limit", {
     [legacyId, repository, "f".repeat(40)]
   );
   await pool.query(fs.readFileSync(path.join(migrationDir, "004_installation_scoped_jobs.sql"), "utf8"));
+  await pool.query(fs.readFileSync(path.join(migrationDir, "004_installation_scoped_jobs.sql"), "utf8"));
   const legacy = await pool.query(
     "SELECT state, last_error_code FROM uci_cd_jobs WHERE id = $1", [legacyId]
   );
