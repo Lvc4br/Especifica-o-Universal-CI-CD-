@@ -163,7 +163,10 @@ export class ExecutionAuditStore {
         throw new Error("Audit log contains malformed JSON at line " + (index + 1));
       }
       const { eventHash, ...unsigned } = record;
-      if (record.schemaVersion !== 1 || record.sequence !== expectedSequence ||
+      const allowedRecordKeys = new Set([...INPUT_KEYS, "schemaVersion", "sequence", "previousHash", "eventHash"]);
+      if (Object.keys(record).some(key => !allowedRecordKeys.has(key)) ||
+          record.schemaVersion !== 1 || !Number.isSafeInteger(record.sequence) ||
+          record.sequence !== expectedSequence || !isDigest(record.previousHash) ||
           record.previousHash !== expectedPreviousHash || !isDigest(eventHash) ||
           hash(unsigned) !== eventHash) {
         throw new Error("Audit hash chain verification failed at line " + (index + 1));
@@ -207,9 +210,14 @@ export class ExecutionAuditStore {
     try {
       let offset = 0;
       while (offset < line.byteLength) {
-        offset += writeSync(fd, line, offset, line.byteLength - offset);
+        const written = writeSync(fd, line, offset, line.byteLength - offset);
+        if (written <= 0) throw new Error("Audit append made no forward progress");
+        offset += written;
       }
       fsyncSync(fd);
+    } catch (error) {
+      this.initialized = false;
+      throw error;
     } finally {
       closeSync(fd);
     }
