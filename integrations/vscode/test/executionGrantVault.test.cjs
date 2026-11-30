@@ -49,6 +49,7 @@ test("vault API denies a grant when source, policy or workspace state is stale",
   const vault = await vaultModule;
   for (const altered of [
     { ...current, currentSourceDigest: "d".repeat(64) },
+    { ...current, currentWorkspaceSnapshotDigest: "d".repeat(64) },
     { ...current, currentPolicyRevision: "new-policy" },
     { ...current, currentWorkspaceIdentityDigest: "d".repeat(64) }
   ]) {
