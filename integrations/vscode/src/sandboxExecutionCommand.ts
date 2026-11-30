@@ -295,6 +295,10 @@ function collectProjectEvidence(workspaceRoot: string, paths: readonly string[])
 }
 
 function readBoundedWorkspaceFile(workspaceRoot: string, candidate: string, label: string): Buffer {
+  const originalInfo = lstatSync(candidate);
+  if (!originalInfo.isFile() || originalInfo.isSymbolicLink() || originalInfo.size > MAX_INPUT_BYTES) {
+    throw new Error(`${label} deve ser um arquivo regular de até 1 MB.`);
+  }
   const resolved = realpathSync(candidate);
   const relativePath = relative(workspaceRoot, resolved);
   if (relativePath === ".." || relativePath.startsWith(".." + sep) || isAbsolute(relativePath)) {
@@ -308,6 +312,10 @@ function readBoundedWorkspaceFile(workspaceRoot: string, candidate: string, labe
 }
 
 function readBoundedExtensionFile(candidate: string, label: string): Buffer {
+  const originalInfo = lstatSync(candidate);
+  if (!originalInfo.isFile() || originalInfo.isSymbolicLink() || originalInfo.size > MAX_INPUT_BYTES) {
+    throw new Error(`${label} deve ser um arquivo regular de até 1 MB.`);
+  }
   const resolved = realpathSync(candidate);
   const info = lstatSync(resolved);
   if (!info.isFile() || info.isSymbolicLink() || info.size > MAX_INPUT_BYTES) {
