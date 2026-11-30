@@ -1,6 +1,6 @@
 # Docker Sandbox — Workspace Snapshot V1
 
-Status: design specification only. It is not implemented and does not authorize enabling Docker execution.
+Status: design specification plus disconnected host-side prototype. It does not authorize enabling Docker execution.
 
 ## 1. Security objective
 
@@ -72,8 +72,12 @@ A host-side materializer prototype now exists at `integrations/vscode/src/worksp
 **This prototype is not yet a security boundary and is not wired into Docker execution.** In particular, Node's path-based filesystem APIs cannot eliminate every parent-directory replacement/TOCTOU race on every supported platform; the content scanner is heuristic; and the manifest is not yet bound into the approval request digest or adapter catalog contract. The Docker provider still mounts the live workspace and continues to declare `workspace-files-readable`; both fail-closed gates must remain. Do not change the capability or enable execution based on this prototype.
 
 
-The prototype also rejects hard links, case-fold collisions, non-NFC paths, Windows reserved device names, and validates manifest structure before verification. POSIX read-only permission bits are applied recursively; on Windows these mode bits are not a substitute for restrictive ACLs. This remains a prototype and the Docker read-only mount plus pre/post digest checks are still required.
+The prototype also rejects hard links in source inputs and in the materialized snapshot, case-fold collisions, non-NFC paths, Windows reserved device names, and validates manifest structure before verification. Verification compares the exact file and directory trees (including unexpected empty directories), checks snapshot file link counts, and checks POSIX read-only permission bits for the root, nested directories, and files. On Windows these mode bits are not a substitute for restrictive ACLs, which remain unimplemented. This remains a prototype and the Docker read-only mount plus pre/post digest checks are still required.
 
 ### Additional manifest verification hardening
 
 The prototype verifier now independently rejects manifests whose paths are duplicated, case-colliding, non-bytewise-sorted, or point to known sensitive locations. It also enforces per-file and aggregate size ceilings while validating the manifest, rather than relying only on the creation path. Focused tests cover duplicate-path, sensitive-path, and oversized-entry tampering. This is defense-in-depth only; it does not change the prototype's non-security-boundary status or enable Docker execution.
+
+### Snapshot tree and hard-link verification update
+
+The disconnected verifier now rejects hard-linked files created inside the snapshot, checks exact expected directories as well as files (so injected empty directories are detected), and validates POSIX permission bits for the root, nested directories, and files. Tests cover snapshot hard-link tampering, unexpected empty directories, and root permission changes. Windows ACL enforcement and elimination of all filesystem TOCTOU races remain unresolved; the provider remains blocked.
