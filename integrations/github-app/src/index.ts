@@ -1,4 +1,5 @@
 export { PostgresCheckRunPublicationAuthorizer } from "./postgres-check-run-publication-authorizer.js";
+export { PostgresCheckRunPublicationAuthorizer } from "./postgres-check-run-publication-authorizer.js";
 export { createInstallationCheckRunPublisherFactory, InstallationCheckRunPublisherFactory } from "./installation-check-run-publisher.js";
 export { assertGitHubAppSchema, registerGitHubAppRuntime } from "./runtime.js";
 export { createGitHubAppIngestionPlugin, ingestPullRequestWebhook } from "./event-ingestion.js";
