@@ -1,4 +1,5 @@
 import { validateWorkflowGraph } from "./workflow-graph-validator";
+import type { ExecutionAction } from "./execution-authorization";
 
 export interface AdapterCatalogVariant {
   when: { fileExists?: string; default?: true };
@@ -10,6 +11,10 @@ export interface AdapterCatalogEntry {
   id: string;
   ecosystem: string;
   category: "quality" | "test" | "build" | "security" | "delivery";
+  /** Required by trusted execution; optional for inspection-only catalogs. */
+  version?: string;
+  /** Declared capabilities of the adapter, not inferred from command text. */
+  actions?: ExecutionAction[];
   tool?: string;
   arguments?: string[];
   variants?: AdapterCatalogVariant[];
@@ -74,7 +79,7 @@ function validateCatalog(value: unknown, issues: PipelineConversionIssue[]): Ada
   for (let index = 0; index < value.adapters.length; index++) {
     const entry = value.adapters[index];
     const path = "catalog.adapters[" + index + "]";
-    if (!isRecord(entry) || Object.keys(entry).some(key => !["id", "ecosystem", "category", "tool", "arguments", "variants"].includes(key)) ||
+    if (!isRecord(entry) || Object.keys(entry).some(key => !["id", "ecosystem", "category", "version", "actions", "tool", "arguments", "variants"].includes(key)) ||
         typeof entry.id !== "string" || !/^[a-z][a-z0-9-]{1,63}$/.test(entry.id) || ids.has(entry.id) ||
         typeof entry.ecosystem !== "string" || entry.ecosystem.length === 0 ||
         !["quality", "test", "build", "security", "delivery"].includes(String(entry.category))) {
@@ -82,6 +87,18 @@ function validateCatalog(value: unknown, issues: PipelineConversionIssue[]): Ada
       continue;
     }
     ids.add(entry.id);
+    if (entry.version !== undefined &&
+        (typeof entry.version !== "string" || !entry.version.trim() || entry.version.length > 64)) {
+      addIssue(issues, "error", "CONVERSION_CATALOG_VERSION", path + ".version", "Adapter version must be a non-empty string up to 64 characters.");
+    }
+    if (entry.actions !== undefined) {
+      const allowedActions = ["read-only", "tool-execution", "workspace-write", "network-access", "secret-access", "publish", "deploy"];
+      if (!Array.isArray(entry.actions) || entry.actions.length < 1 ||
+          entry.actions.some(action => typeof action !== "string" || !allowedActions.includes(action)) ||
+          new Set(entry.actions).size !== entry.actions.length) {
+        addIssue(issues, "error", "CONVERSION_CATALOG_ACTIONS", path + ".actions", "Adapter actions must be unique supported action classes.");
+      }
+    }
     const hasStatic = typeof entry.tool === "string" && Array.isArray(entry.arguments);
     const hasVariants = Array.isArray(entry.variants) && entry.variants.length > 0;
     if (hasStatic === hasVariants) {

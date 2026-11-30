@@ -96,3 +96,6 @@ export type {
   ExecutionAuthorizationIssue,
   ExecutionAuthorizationValidationResult
 } from "./execution-authorization";
+
+export { buildTrustedExecutionRequests } from "./trusted-execution-request-builder";
+export type { TrustedExecutionRequestBuildInput, TrustedExecutionRequestBuildIssue, TrustedExecutionRequestBuildResult } from "./trusted-execution-request-builder";
