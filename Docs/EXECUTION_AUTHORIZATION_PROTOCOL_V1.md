@@ -354,3 +354,6 @@ This is an authorization primitive, not a complete execution path. It does not y
 
 
 `ExecutionPolicy.requireApprovalFor` may be an empty array when no action class is policy-mandated to prompt. The VS Code broker remains stricter for protocol v1: `tool-execution` always requires an explicit one-time confirmation, even if that list is empty. This prevents an accidental policy omission from silently authorizing process execution.
+
+
+Execution requests are emitted in the deterministic topological order produced by the validated Workflow Graph conversion. Job dependencies and intra-job step order are preserved; consumers must not reorder the returned request array when running a workflow sequentially.
