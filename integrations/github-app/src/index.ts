@@ -82,3 +82,8 @@ export type { GitHubAppWebhookService, GitHubAppWebhookServiceOptions } from "./
 
 export { createProbotInstallationTokenMinter } from "./probot-installation-token-minter.js";
 export type { ProbotInstallationAuth, ProbotInstallationAuthResult } from "./probot-installation-token-minter.js";
+
+export type { GitHubCheckRunApiClient } from "./github-check-run-http-transport.js";
+
+export { createInstallationScopedCheckRunPublisher } from "./installation-scoped-check-run-publisher.js";
+export type { InstallationScopedCheckRunPublisher, InstallationScopedCheckRunPublisherOptions } from "./installation-scoped-check-run-publisher.js";
