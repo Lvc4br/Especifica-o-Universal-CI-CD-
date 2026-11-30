@@ -64,8 +64,9 @@ export interface DockerSandboxProviderOptions {
 /**
  * Executes a trusted catalog adapter in a disposable, networkless Docker
  * container. The repository workspace is mounted read-only; scratch writes
- * are confined to a small tmpfs. No user environment values or secrets are
- * passed to the container.
+ * are confined to a small tmpfs. No user environment values or secret values
+ * are injected, but every readable file in the mounted workspace (including
+ * any credentials or .env files present there) remains accessible to the job.
  */
 export class DockerSandboxProvider implements IsolatedExecutionProvider {
   readonly capabilities: IsolatedExecutionProviderCapabilities;
