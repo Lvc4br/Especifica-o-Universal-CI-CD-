@@ -178,7 +178,7 @@ export async function createWorkspaceSnapshot(
     return snapshot;
   } finally {
     if (!succeeded) {
-      await fs.chmod(directory, 0o700).catch(() => undefined);
+      await makeTreeWritableForCleanup(directory).catch(() => undefined);
       await fs.rm(directory, { recursive: true, force: true }).catch(() => undefined);
     }
   }
