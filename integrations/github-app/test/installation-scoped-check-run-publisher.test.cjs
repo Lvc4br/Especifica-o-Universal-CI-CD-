@@ -7,7 +7,9 @@ const installationId = 123;
 const repositoryId = 456;
 const externalId = `universal-cicd:${installationId}:${repositoryId}:7:${sha}`;
 const job = {
-  id: "owner/repo:7:" + sha,
+  id: "123:456:owner/repo:7:" + sha,
+  installationId,
+  repositoryId,
   repository: "owner/repo",
   pullRequestNumber: 7,
   headSha: sha,
