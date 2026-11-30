@@ -14,7 +14,7 @@ export interface ExecutionRequest {
   protocolVersion: "1";
   requestId: string;
   createdAt: string;
-  workspace: { canonicalUri: string; identityDigest: string };
+  workspace: { canonicalUri: string; identityDigest: string; snapshotDigest: string };
   source: { format: "universal-workflow-graph"; version: "1"; documentDigest: string; jobId: string; stepId: string };
   adapter: { id: string; version: string; catalogDigest: string };
   invocation: { executableId: string; args: string[]; workingDirectory: string; environmentKeys: string[] };
@@ -45,6 +45,7 @@ export interface ApprovalGrant {
   protocolVersion: "1";
   requestDigest: string;
   workspaceIdentityDigest: string;
+  workspaceSnapshotDigest: string;
   adapterId: string;
   adapterVersion: string;
   action: ExecutionAction[];
@@ -60,6 +61,7 @@ export interface ExecutionReceipt {
   receiptId: string;
   requestDigest: string;
   workspaceIdentityDigest: string;
+  workspaceSnapshotDigest: string;
   adapterId: string;
   adapterVersion: string;
   policyRevision: string;
@@ -114,9 +116,10 @@ export function validateExecutionRequest(v: unknown): ExecutionAuthorizationVali
   if (v.protocolVersion !== "1") add(issues,"AUTH_VERSION","protocolVersion","Expected protocol version 1.");
   if (!bounded(v.requestId,128) || !ID.test(String(v.requestId))) add(issues,"AUTH_REQUEST_ID","requestId","Invalid request ID.");
   if (!date(v.createdAt)) add(issues,"AUTH_DATE","createdAt","Expected an ISO-8601 timestamp with timezone.");
-  if (keys(v.workspace,["canonicalUri","identityDigest"],"workspace",issues)) {
+  if (keys(v.workspace,["canonicalUri","identityDigest","snapshotDigest"],"workspace",issues)) {
     if (!bounded(v.workspace.canonicalUri,2048)) add(issues,"AUTH_WORKSPACE_URI","workspace.canonicalUri","Workspace URI is required and bounded.");
     if (!digest(v.workspace.identityDigest)) add(issues,"AUTH_DIGEST","workspace.identityDigest","Expected a SHA-256 hex digest.");
+    if (!digest(v.workspace.snapshotDigest)) add(issues,"AUTH_DIGEST","workspace.snapshotDigest","Expected a SHA-256 workspace snapshot digest.");
   }
   if (keys(v.source,["format","version","documentDigest","jobId","stepId"],"source",issues)) {
     if (v.source.format !== "universal-workflow-graph" || v.source.version !== "1") add(issues,"AUTH_SOURCE","source","Unsupported source format or version.");
@@ -169,10 +172,10 @@ export function validateExecutionPolicy(v: unknown): ExecutionAuthorizationValid
 
 export function validateApprovalGrant(v: unknown): ExecutionAuthorizationValidationResult {
   const issues: ExecutionAuthorizationIssue[] = [];
-  if (!keys(v,["grantId","protocolVersion","requestDigest","workspaceIdentityDigest","adapterId","adapterVersion","action","policyRevision","approvedAt","expiresAt","usage","issuer"],"$",issues)) return {valid:false,issues};
+  if (!keys(v,["grantId","protocolVersion","requestDigest","workspaceIdentityDigest","workspaceSnapshotDigest","adapterId","adapterVersion","action","policyRevision","approvedAt","expiresAt","usage","issuer"],"$",issues)) return {valid:false,issues};
   if (!bounded(v.grantId,128) || !ID.test(String(v.grantId))) add(issues,"AUTH_GRANT_ID","grantId","Invalid grant ID.");
   if (v.protocolVersion !== "1") add(issues,"AUTH_VERSION","protocolVersion","Expected protocol version 1.");
-  if (!digest(v.requestDigest) || !digest(v.workspaceIdentityDigest)) add(issues,"AUTH_DIGEST","requestDigest","Grant digests must be SHA-256 hex strings.");
+  if (!digest(v.requestDigest) || !digest(v.workspaceIdentityDigest) || !digest(v.workspaceSnapshotDigest)) add(issues,"AUTH_DIGEST","requestDigest","Grant request, workspace identity and snapshot digests must be SHA-256 hex strings.");
   if (!bounded(v.adapterId,128) || !ID.test(String(v.adapterId))) add(issues,"AUTH_ADAPTER_ID","adapterId","Invalid adapter ID.");
   if (!bounded(v.adapterVersion,64)) add(issues,"AUTH_ADAPTER_VERSION","adapterVersion","Adapter version is required.");
   if (!actionArray(v.action)) add(issues,"AUTH_ACTION","action","Grant must bind unique action classes.");
@@ -185,10 +188,10 @@ export function validateApprovalGrant(v: unknown): ExecutionAuthorizationValidat
 
 export function validateExecutionReceipt(v: unknown): ExecutionAuthorizationValidationResult {
   const issues: ExecutionAuthorizationIssue[] = [];
-  if (!keys(v,["receiptVersion","receiptId","requestDigest","workspaceIdentityDigest","adapterId","adapterVersion","policyRevision","grantId","startedAt","completedAt","outcome","exitCode","stdout","stderr","warnings","host"],"$",issues)) return {valid:false,issues};
+  if (!keys(v,["receiptVersion","receiptId","requestDigest","workspaceIdentityDigest","workspaceSnapshotDigest","adapterId","adapterVersion","policyRevision","grantId","startedAt","completedAt","outcome","exitCode","stdout","stderr","warnings","host"],"$",issues)) return {valid:false,issues};
   if (v.receiptVersion !== "1") add(issues,"AUTH_RECEIPT_VERSION","receiptVersion","Expected receipt version 1.");
   for (const key of ["receiptId","adapterId","grantId"] as const) if (!bounded(v[key],128) || !ID.test(String(v[key]))) add(issues,"AUTH_RECEIPT_ID",key,"Invalid identifier.");
-  if (!digest(v.requestDigest) || !digest(v.workspaceIdentityDigest)) add(issues,"AUTH_DIGEST","requestDigest","Receipt digests must be SHA-256 hex strings.");
+  if (!digest(v.requestDigest) || !digest(v.workspaceIdentityDigest) || !digest(v.workspaceSnapshotDigest)) add(issues,"AUTH_DIGEST","requestDigest","Receipt request, workspace identity and snapshot digests must be SHA-256 hex strings.");
   if (!bounded(v.adapterVersion,64) || !bounded(v.policyRevision,128)) add(issues,"AUTH_RECEIPT_METADATA","adapterVersion","Adapter version and policy revision are required.");
   if (!date(v.startedAt) || !date(v.completedAt) || (date(v.startedAt)&&date(v.completedAt)&&Date.parse(v.completedAt)<Date.parse(v.startedAt))) add(issues,"AUTH_RECEIPT_TIME","completedAt","Receipt timestamps must be valid and ordered.");
   if (!["succeeded","failed","timed-out","cancelled","blocked"].includes(String(v.outcome))) add(issues,"AUTH_RECEIPT_OUTCOME","outcome","Unknown execution outcome.");
@@ -211,6 +214,7 @@ export function validateExecutionReceipt(v: unknown): ExecutionAuthorizationVali
 export interface ExecutionAuthorizationContext {
   requestDigest: string;
   currentWorkspaceIdentityDigest: string;
+  currentWorkspaceSnapshotDigest: string;
   currentSourceDigest: string;
   currentCatalogDigest: string;
   currentPolicyRevision: string;
@@ -254,6 +258,7 @@ export function evaluateExecutionAuthorization(
   }
   if (!digest(context.requestDigest)) add(issues, "AUTH_DIGEST", "context.requestDigest", "Expected a SHA-256 request digest.");
   if (!digest(context.currentWorkspaceIdentityDigest)) add(issues, "AUTH_DIGEST", "context.currentWorkspaceIdentityDigest", "Expected a SHA-256 workspace identity digest.");
+  if (!digest(context.currentWorkspaceSnapshotDigest)) add(issues, "AUTH_DIGEST", "context.currentWorkspaceSnapshotDigest", "Expected a SHA-256 workspace snapshot digest.");
   if (!digest(context.currentSourceDigest)) add(issues, "AUTH_DIGEST", "context.currentSourceDigest", "Expected a SHA-256 source document digest.");
   if (!digest(context.currentCatalogDigest)) add(issues, "AUTH_DIGEST", "context.currentCatalogDigest", "Expected a SHA-256 catalog digest.");
   if (!bounded(context.currentPolicyRevision, 128)) add(issues, "AUTH_POLICY_REVISION", "context.currentPolicyRevision", "Current policy revision is required.");
@@ -294,6 +299,10 @@ export function evaluateExecutionAuthorization(
   if (request.workspace.identityDigest !== context.currentWorkspaceIdentityDigest ||
       grant.workspaceIdentityDigest !== context.currentWorkspaceIdentityDigest) {
     add(issues, "AUTH_WORKSPACE_STALE", "workspace.identityDigest", "Workspace identity changed after request approval.");
+  }
+  if (request.workspace.snapshotDigest !== context.currentWorkspaceSnapshotDigest ||
+      grant.workspaceSnapshotDigest !== context.currentWorkspaceSnapshotDigest) {
+    add(issues, "AUTH_WORKSPACE_CONTENT_STALE", "workspace.snapshotDigest", "Workspace content changed after request approval.");
   }
   if (request.source.documentDigest !== context.currentSourceDigest) {
     add(issues, "AUTH_SOURCE_STALE", "source.documentDigest", "Workflow Graph document changed after request approval.");

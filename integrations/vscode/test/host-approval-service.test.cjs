@@ -7,7 +7,7 @@ const makeRequest = () => ({
   protocolVersion: "1",
   requestId: "req-host-approval-001",
   createdAt: "2026-11-29T18:00:00Z",
-  workspace: { canonicalUri: "file:///workspace", identityDigest: digest },
+  workspace: { canonicalUri: "file:///workspace", identityDigest: digest, snapshotDigest: digest },
   source: { format: "universal-workflow-graph", version: "1", documentDigest: digest, jobId: "build", stepId: "compile" },
   adapter: { id: "node-build", version: "1.0.0", catalogDigest: digest },
   invocation: { executableId: "node", args: ["--version"], workingDirectory: "/workspace", environmentKeys: ["CI"] },
@@ -23,7 +23,7 @@ const makePolicy = () => ({
   allowedEnvironmentKeys: ["CI"], requireApprovalFor: ["tool-execution"]
 });
 const makeContext = () => ({
-  workspaceIdentityDigest: digest, policyRevision: "local-v1",
+  workspaceIdentityDigest: digest, workspaceSnapshotDigest: digest, policyRevision: "local-v1",
   adapterId: "node-build", adapterVersion: "1.0.0", catalogDigest: digest
 });
 const makeCandidate = (request = makeRequest(), overrides = {}) => ({
@@ -92,6 +92,11 @@ test("approval preview is bounded, sanitized and contains environment names only
 
 test("workspace changes while the modal is open block approval", async () => {
   const h = setup({ onPrompt: () => { h.context.workspaceIdentityDigest = "b".repeat(64); } });
+  assert.deepEqual(await h.service.requestApproval(makeCandidate()), { status: "blocked" });
+});
+
+test("workspace snapshot changes while the modal is open block approval", async () => {
+  const h = setup({ onPrompt: () => { h.context.workspaceSnapshotDigest = "b".repeat(64); } });
   assert.deepEqual(await h.service.requestApproval(makeCandidate()), { status: "blocked" });
 });
 

@@ -21,6 +21,7 @@ const policy = {
 };
 const currentState = {
   currentWorkspaceIdentityDigest: digest,
+  currentWorkspaceSnapshotDigest: digest,
   currentSourceDigest: digest,
   currentCatalogDigest: digest,
   currentPolicyRevision: "local-v1",
@@ -30,7 +31,7 @@ const request = () => ({
   protocolVersion: "1",
   requestId: "req-approval-1",
   createdAt: "2026-11-29T20:00:00.000Z",
-  workspace: { canonicalUri: "file:///workspace", identityDigest: digest },
+  workspace: { canonicalUri: "file:///workspace", identityDigest: digest, snapshotDigest: digest },
   source: {
     format: "universal-workflow-graph",
     version: "1",
@@ -71,6 +72,8 @@ test("issues a short-lived grant only after explicit trusted-host confirmation",
   assert.equal(result.grant.usage, "single");
   assert.equal(result.grant.requestDigest, result.requestDigest);
   assert.equal(result.grant.workspaceIdentityDigest, digest);
+  assert.equal(result.grant.workspaceSnapshotDigest, digest);
+  assert.equal(summary.workspaceSnapshotDigest, digest);
   assert.equal(Date.parse(result.grant.expiresAt) - Date.parse(result.grant.approvedAt), 60_000);
   assert.equal(summary.executableId, "node");
   assert.deepEqual(summary.args, ["--version"]);
@@ -160,6 +163,7 @@ test("vault refuses to consume when the active policy or source digest changed",
   sourceVault.store(issued.grant);
   assert.equal(sourceVault.consume(
     issued.grant.grantId, request(), policy,
-    { ...currentState, currentSourceDigest: "b".repeat(64) }
+    { ...currentState, currentSourceDigest: "b".repeat(64) },
+    { ...currentState, currentWorkspaceSnapshotDigest: "b".repeat(64) }
   ), undefined);
 });

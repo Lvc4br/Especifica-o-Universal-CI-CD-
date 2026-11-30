@@ -4,7 +4,7 @@ const auth = require("../dist/execution-authorization.js");
 const digest = "a".repeat(64);
 const request = {
   protocolVersion:"1", requestId:"req-001", createdAt:"2026-11-29T18:00:00Z",
-  workspace:{canonicalUri:"file:///workspace",identityDigest:digest},
+  workspace:{canonicalUri:"file:///workspace",identityDigest:digest,snapshotDigest:digest},
   source:{format:"universal-workflow-graph",version:"1",documentDigest:digest,jobId:"build",stepId:"compile"},
   adapter:{id:"node-build",version:"1.0.0",catalogDigest:digest},
   invocation:{executableId:"node",args:["--version"],workingDirectory:"/workspace",environmentKeys:[]},
@@ -16,11 +16,11 @@ const policy = {
   allowNetwork:false,allowSecrets:false,allowWorkspaceWrites:false,allowedEnvironmentKeys:[],requireApprovalFor:["tool-execution"]
 };
 const grant = {
-  grantId:"grant-001",protocolVersion:"1",requestDigest:digest,workspaceIdentityDigest:digest,adapterId:"node-build",adapterVersion:"1.0.0",
+  grantId:"grant-001",protocolVersion:"1",requestDigest:digest,workspaceIdentityDigest:digest,workspaceSnapshotDigest:digest,adapterId:"node-build",adapterVersion:"1.0.0",
   action:["tool-execution"],policyRevision:"local-v1",approvedAt:"2026-11-29T18:00:00Z",expiresAt:"2026-11-29T18:01:00Z",usage:"single",issuer:"trusted-host"
 };
 const receipt = {
-  receiptVersion:"1",receiptId:"receipt-001",requestDigest:digest,workspaceIdentityDigest:digest,adapterId:"node-build",adapterVersion:"1.0.0",
+  receiptVersion:"1",receiptId:"receipt-001",requestDigest:digest,workspaceIdentityDigest:digest,workspaceSnapshotDigest:digest,adapterId:"node-build",adapterVersion:"1.0.0",
   policyRevision:"local-v1",grantId:"grant-001",startedAt:"2026-11-29T18:00:01Z",completedAt:"2026-11-29T18:00:02Z",outcome:"succeeded",
   exitCode:0,stdout:{bytes:10,redactedPreview:"ok",truncated:false},stderr:{bytes:0,truncated:false},warnings:[],host:{platform:"win32",appVersion:"0.9.2"}
 };
@@ -72,6 +72,7 @@ test("rejects malformed roots for all protocol documents",()=>{
 const authorizationContext = {
   requestDigest: digest,
   currentWorkspaceIdentityDigest: digest,
+  currentWorkspaceSnapshotDigest: digest,
   currentSourceDigest: digest,
   currentCatalogDigest: digest,
   currentPolicyRevision: "local-v1",
@@ -87,6 +88,7 @@ test("authorizes only an exact current request with a valid single-use trusted-h
 test("denies stale workspace, source, catalog and policy revisions", () => {
   for (const context of [
     { ...authorizationContext, currentWorkspaceIdentityDigest: "b".repeat(64) },
+    { ...authorizationContext, currentWorkspaceSnapshotDigest: "b".repeat(64) },
     { ...authorizationContext, currentSourceDigest: "b".repeat(64) },
     { ...authorizationContext, currentCatalogDigest: "b".repeat(64) },
     { ...authorizationContext, currentPolicyRevision: "new-policy" }
@@ -100,6 +102,7 @@ test("denies stale workspace, source, catalog and policy revisions", () => {
 test("denies grants bound to another request, adapter, action or policy", () => {
   const changedDigest = { ...grant, requestDigest: "b".repeat(64) };
   assert.equal(auth.evaluateExecutionAuthorization(request, policy, changedDigest, authorizationContext).authorized, false);
+  assert.equal(auth.evaluateExecutionAuthorization(request, policy, { ...grant, workspaceSnapshotDigest: "b".repeat(64) }, authorizationContext).authorized, false);
   assert.equal(auth.evaluateExecutionAuthorization(request, policy, { ...grant, adapterId: "other-adapter" }, authorizationContext).authorized, false);
   assert.equal(auth.evaluateExecutionAuthorization(request, policy, { ...grant, action: ["read-only"] }, authorizationContext).authorized, false);
   assert.equal(auth.evaluateExecutionAuthorization(request, policy, { ...grant, policyRevision: "other-policy" }, authorizationContext).authorized, false);

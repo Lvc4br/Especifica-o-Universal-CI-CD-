@@ -143,6 +143,7 @@ export class HostApprovalGrantStore {
       protocolVersion: "1",
       requestDigest,
       workspaceIdentityDigest: request.workspace.identityDigest,
+      workspaceSnapshotDigest: request.workspace.snapshotDigest,
       adapterId: request.adapter.id,
       adapterVersion: request.adapter.version,
       action: Object.freeze([...request.action]) as unknown as ApprovalGrant["action"],
@@ -185,6 +186,7 @@ export class HostApprovalGrantStore {
 
     if (currentDigest !== grant.requestDigest ||
         request.workspace.identityDigest !== grant.workspaceIdentityDigest ||
+        request.workspace.snapshotDigest !== grant.workspaceSnapshotDigest ||
         request.adapter.id !== grant.adapterId ||
         request.adapter.version !== grant.adapterVersion ||
         request.policyRevision !== grant.policyRevision ||

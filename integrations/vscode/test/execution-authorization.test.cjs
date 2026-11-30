@@ -11,7 +11,7 @@ const makeRequest = () => ({
   protocolVersion: "1",
   requestId: "req-authorization-001",
   createdAt: "2026-11-29T18:00:00Z",
-  workspace: { canonicalUri: "file:///workspace", identityDigest: digest },
+  workspace: { canonicalUri: "file:///workspace", identityDigest: digest, snapshotDigest: digest },
   source: {
     format: "universal-workflow-graph",
     version: "1",
