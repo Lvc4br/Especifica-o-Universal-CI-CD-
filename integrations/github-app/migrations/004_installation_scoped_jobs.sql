@@ -5,6 +5,8 @@ ALTER TABLE uci_cd_jobs
   ADD COLUMN IF NOT EXISTS repository_id BIGINT;
 
 ALTER TABLE uci_cd_jobs
+  DROP CONSTRAINT IF EXISTS uci_cd_jobs_installation_id_positive,
+  DROP CONSTRAINT IF EXISTS uci_cd_jobs_repository_id_positive,
   ADD CONSTRAINT uci_cd_jobs_installation_id_positive
     CHECK (installation_id IS NULL OR installation_id > 0),
   ADD CONSTRAINT uci_cd_jobs_repository_id_positive
@@ -12,6 +14,9 @@ ALTER TABLE uci_cd_jobs
 
 ALTER TABLE uci_cd_jobs
   DROP CONSTRAINT IF EXISTS uci_cd_jobs_pr_head_unique;
+
+ALTER TABLE uci_cd_jobs
+  DROP CONSTRAINT IF EXISTS uci_cd_jobs_installation_pr_head_unique;
 
 ALTER TABLE uci_cd_jobs
   ADD CONSTRAINT uci_cd_jobs_installation_pr_head_unique
