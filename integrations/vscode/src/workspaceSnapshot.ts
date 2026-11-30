@@ -87,7 +87,14 @@ export function buildWorkspaceSnapshotManifest(
       if (!relativePath || relativePath === ".." || relativePath.startsWith("../")) {
         throw new Error("Workspace snapshot path escaped the canonical root");
       }
+      const fileSize = statSync(canonical).size;
+      if (fileSize > maxBytes - totalBytes) {
+        throw new RangeError("Workspace snapshot exceeds the configured byte limit");
+      }
       const bytes = readFileSync(canonical);
+      if (/[\\u0000-\\u001f\\u007f]/.test(relativePath)) {
+        throw new Error("Workspace snapshot path contains unsupported control characters");
+      }
       totalBytes += bytes.byteLength;
       if (totalBytes > maxBytes) throw new RangeError("Workspace snapshot exceeds the configured byte limit");
       entries.push({
