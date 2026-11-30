@@ -6,11 +6,12 @@ import { GitHubCheckRunHttpTransport } from "./github-check-run-http-transport.j
 import type { GitHubApiRetryOptions } from "./github-api-retry.js";
 import type { PgPoolLike } from "./postgres-store.js";
 import { InstallationClientProvider } from "./installation-client-provider.js";
+import { PostgresCheckRunPublicationAuthorizer } from "./postgres-check-run-publication-authorizer.js";
 
 export interface InstallationCheckRunPublisherDependencies {
   app: Probot;
   pool: PgPoolLike;
-  authorizer: CheckRunPublicationAuthorizer;
+  authorizer?: CheckRunPublicationAuthorizer;
   retryOptions?: GitHubApiRetryOptions;
 }
 
@@ -22,6 +23,7 @@ export interface InstallationCheckRunPublisherDependencies {
 export class InstallationCheckRunPublisherFactory {
   private readonly clients: InstallationClientProvider<Awaited<ReturnType<Probot["getInstallationOctokit"]>>>;
   private readonly store: PostgresCheckRunPublicationStore;
+  private readonly authorizer: CheckRunPublicationAuthorizer;
 
   constructor(private readonly dependencies: InstallationCheckRunPublisherDependencies) {
     this.clients = new InstallationClientProvider({
@@ -29,6 +31,7 @@ export class InstallationCheckRunPublisherFactory {
         dependencies.app.getInstallationOctokit(installationId)
     });
     this.store = new PostgresCheckRunPublicationStore(dependencies.pool);
+    this.authorizer = dependencies.authorizer ?? new PostgresCheckRunPublicationAuthorizer(dependencies.pool);
   }
 
   async forInstallation(installationId: number): Promise<CheckRunPublisher> {
@@ -40,7 +43,7 @@ export class InstallationCheckRunPublisherFactory {
     return new CheckRunPublisher(
       transport,
       this.store,
-      this.dependencies.authorizer
+      this.authorizer
     );
   }
 }

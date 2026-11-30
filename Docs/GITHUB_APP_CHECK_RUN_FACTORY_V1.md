@@ -7,9 +7,9 @@ Status: **implemented as an injectable composition factory; not connected to web
 - Probot-managed installation-scoped Octokit client and token lifecycle.
 - `GitHubCheckRunHttpTransport` with bounded safe retries.
 - `PostgresCheckRunPublicationStore` with a cross-process advisory lock.
-- The host-supplied durable publication authorizer.
+- By default the factory supplies `PostgresCheckRunPublicationAuthorizer`; a stricter host authorizer may be injected.
 
-The factory never reads a private key, creates an app JWT, handles tokens directly, or publishes by itself. API calls happen only when the returned publisher's `publish` method is explicitly called.
+The PostgreSQL authorizer checks exact repository/PR/head/installation identity. Queued publication requires a persisted queued job; running publication requires the current owner, fencing generation, and unexpired lease; terminal publication requires the persisted terminal state and matching fencing generation. The factory never reads a private key, creates an app JWT, handles tokens directly, or publishes by itself. API calls happen only when the returned publisher's `publish` method is explicitly called.
 
 ## Permission boundary
 
