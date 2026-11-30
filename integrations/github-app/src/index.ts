@@ -107,3 +107,15 @@ export type {
   GitHubAppServiceHealth,
   GitHubAppServiceState
 } from "./github-app-service.js";
+
+export { PostgresTerminalCheckRunReconciliationStore } from "./terminal-check-run-reconciliation-store.js";
+export type {
+  PendingTerminalCheckRunJob,
+  TerminalCheckRunReconciliationStore
+} from "./terminal-check-run-reconciliation-store.js";
+export { TerminalCheckRunReconciler } from "./terminal-check-run-reconciler.js";
+export type {
+  TerminalCheckRunPublisherFactory,
+  TerminalCheckRunReconcilerOptions,
+  TerminalCheckRunReconciliationResult
+} from "./terminal-check-run-reconciler.js";
