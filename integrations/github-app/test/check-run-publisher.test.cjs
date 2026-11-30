@@ -4,7 +4,9 @@ const publisherModule = import("../dist/check-run-publisher.js");
 
 const sha = "a".repeat(40);
 const job = (state = "queued") => ({
-  id: "owner/repo:7:" + sha,
+  id: "11:22:owner/repo:7:" + sha,
+  installationId: 11,
+  repositoryId: 22,
   repository: "owner/repo",
   pullRequestNumber: 7,
   headSha: sha,
