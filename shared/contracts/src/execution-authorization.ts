@@ -242,7 +242,7 @@ export function validateExecutionRequestV2(value: unknown): ExecutionAuthorizati
   }
   if (value.protocolVersion !== "2") add(issues, "AUTH_VERSION", "protocolVersion", "Expected protocol version 2.");
   if (keys(value.snapshot, ["protocolVersion","snapshotId","manifestDigest","fileCount","totalBytes"], "snapshot", issues)) {
-    if (typeof value.invocation?.workingDirectory === "string" &&
+    if (record(value.invocation) && typeof value.invocation.workingDirectory === "string" &&
         !isSafeSnapshotWorkingDirectory(value.invocation.workingDirectory)) {
       add(issues, "AUTH_SNAPSHOT_CWD", "invocation.workingDirectory", "V2 working directory must be a safe relative POSIX path inside the snapshot.");
     }
