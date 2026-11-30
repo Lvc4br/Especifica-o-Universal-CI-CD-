@@ -27,9 +27,11 @@ test("creates a deterministic-content snapshot from explicit paths only and veri
     assert.equal(fs.existsSync(path.join(snapshot.directory, "ignored.txt")), false);
     await snapshot.verify();
     await verifyWorkspaceSnapshot(snapshot.directory, snapshot.manifest);
-    assert.equal(fs.statSync(snapshot.directory).mode & 0o777, 0o500);
-    assert.equal(fs.statSync(path.join(snapshot.directory, "src")).mode & 0o777, 0o500);
-    assert.equal(fs.statSync(path.join(snapshot.directory, "src", "index.js")).mode & 0o777, 0o400);
+    if (process.platform !== "win32") {
+      assert.equal(fs.statSync(snapshot.directory).mode & 0o777, 0o500);
+      assert.equal(fs.statSync(path.join(snapshot.directory, "src")).mode & 0o777, 0o500);
+      assert.equal(fs.statSync(path.join(snapshot.directory, "src", "index.js")).mode & 0o777, 0o400);
+    }
   } finally {
     if (snapshot) await snapshot.cleanup();
     fs.rmSync(root, { recursive: true, force: true });
@@ -133,6 +135,34 @@ test("rejects hard-linked workspace inputs", async t => {
     }
     await assert.rejects(() => createWorkspaceSnapshot(root, ["linked-package.json"]), /hard-linked/);
   } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("cleanup is idempotent", async () => {
+  const root = fixture();
+  const snapshot = await createWorkspaceSnapshot(root, ["package.json"]);
+  await snapshot.cleanup();
+  await snapshot.cleanup();
+  assert.equal(fs.existsSync(snapshot.directory), false);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test("rejects malformed snapshot manifests", async () => {
+  const root = fixture();
+  let snapshot;
+  try {
+    snapshot = await createWorkspaceSnapshot(root, ["package.json"]);
+    await assert.rejects(
+      () => verifyWorkspaceSnapshot(snapshot.directory, { ...snapshot.manifest, snapshotId: "not-a-uuid" }),
+      /manifest is invalid/
+    );
+    await assert.rejects(
+      () => verifyWorkspaceSnapshot(snapshot.directory, { ...snapshot.manifest, files: [{ path: "package.json", size: -1, sha256: "bad" }] }),
+      /manifest entry is invalid/
+    );
+  } finally {
+    if (snapshot) await snapshot.cleanup();
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
