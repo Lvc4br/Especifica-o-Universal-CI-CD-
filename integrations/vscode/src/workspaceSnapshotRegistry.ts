@@ -133,9 +133,13 @@ export class WorkspaceSnapshotRegistry {
         !sameBinding(entry.binding, binding) ||
         entry.reference.manifestDigest !== entry.snapshot.manifest.digest) {
       entry.state = "failed";
-      await entry.snapshot.cleanup().catch(() => undefined);
-      entry.state = "cleaned";
-      this.entries.delete(snapshotId);
+      try {
+        await entry.snapshot.cleanup();
+        entry.state = "cleaned";
+        this.entries.delete(snapshotId);
+      } catch {
+        entry.state = "failed";
+      }
       throw new Error("Snapshot lease does not match the approved request and grant");
     }
     // Transition synchronously before the first await to prevent concurrent leases.
