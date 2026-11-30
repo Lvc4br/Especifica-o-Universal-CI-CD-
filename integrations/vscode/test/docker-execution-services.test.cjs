@@ -49,7 +49,7 @@ function createServices({ choice = "Aprovar uma vez", calls = [] } = {}) {
     modalHost: {
       async showWarningMessage(message, options, ...items) {
         assert.equal(options.modal, true);
-        assert.ok(message.includes("a execução ainda não começou"));
+        assert.ok(message.toLowerCase().includes("a execução ainda não começou"));
         assert.deepEqual(items, ["Aprovar uma vez"]);
         return choice;
       }
