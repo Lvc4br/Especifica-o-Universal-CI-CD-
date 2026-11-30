@@ -1,8 +1,8 @@
 # Execution Authorization & Human Approval Protocol — design v0.1
 
-**Status:** design proposal; not implemented and not an execution control.
-**Depends on:** UPS v1 plan, Pipeline Intelligence, Policy & Trust assessment.
-**Security posture:** default deny. No runner or command execution is enabled by this document.
+**Status:** protocol v1 data contracts and the VS Code trusted-host request builder are implemented in draft changes; approval issuance, durable decision audit, authorization evaluation, and isolated execution remain unimplemented.
+**Depends on:** validated Workflow Graph 1, Adapter Catalog 1.0, execution policy and canonical workspace identity.
+**Security posture:** default deny. The builder creates bounded requests only; it does not approve, authorize, or execute them.
 
 ## 1. Purpose and separation of responsibilities
 
@@ -35,7 +35,7 @@ flowchart TD
   K --> L[Future isolated executor]
 ```
 
-The diagram is a target architecture only. The current product does not implement this execution path.
+The diagram remains the target architecture. Current implementation covers request validation and host-side request construction only; no approval service, grant issuer, authorization control plane, or executor is connected.
 
 ## 3. Approval request — required binding
 
@@ -146,3 +146,24 @@ Before code can issue authorization:
 - isolated runner and credential boundary independently reviewed.
 
 Until all gates are met, the feature remains design-only and all execution paths remain disabled.
+
+## 11. Implementation status — protocol v1
+
+The following boundaries are implemented in the current draft work:
+
+- `shared/contracts/src/execution-authorization.ts` validates Execution Request, Execution Policy, Approval Grant and Execution Receipt data.
+- `integrations/vscode/src/executionRequestBuilder.ts` builds requests in the trusted VS Code host from a validated Workflow Graph and exact Adapter Catalog matches.
+- The builder hashes the original graph and catalog bytes, binds the canonical workspace URI, resolves working directories with `realpath`, rejects paths outside the workspace, and uses only catalog-owned executable identifiers and arguments.
+- The builder requires a default-deny policy, an allowlisted adapter, `tool-execution` action and mandatory trusted-host approval. It rejects network, secret and workspace-write permissions and does not copy environment values.
+- If any step fails validation, the builder returns no requests.
+
+The following are explicitly **not implemented** and must remain disabled until separately reviewed:
+
+- Human approval UI and authenticated principal identity.
+- Single-use Approval Grant issuance, persistence, revocation and replay protection.
+- Append-only audit records and policy/approval digest evaluation.
+- Revalidation of source commit, workspace, catalog and policy immediately before execution.
+- Isolated local or remote runner, resource/network/filesystem sandboxing, secret brokering and artifact handling.
+- Any automatic Check Run publication or webhook-triggered execution.
+
+The `adapter.version` in the current request builder is the Adapter Catalog schema version (`1.0`); the exact catalog SHA-256 digest additionally binds the selected adapter definition. A future catalog revision should add explicit per-adapter versioning before independent adapter releases are supported.
