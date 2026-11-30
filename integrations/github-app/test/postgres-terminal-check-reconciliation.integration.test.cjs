@@ -43,6 +43,8 @@ test("PostgreSQL integration: terminal Check Run reconciliation and durable retr
     const job = pending.find(item => item.id === jobId);
     assert.ok(job);
     assert.equal(job.state, "success");
+    assert.equal(job.installationId, 11);
+    assert.equal(job.repositoryId, 22);
     assert.equal(job.checkRunId, 42);
     assert.equal(job.reconciliationAttempts, 0);
   });
