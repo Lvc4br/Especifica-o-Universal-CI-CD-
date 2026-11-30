@@ -71,6 +71,14 @@ test("rejects invalid limits, identifiers, timestamps and database rows", async 
   await assert.rejects(() => store.listPendingTerminalJobs(0, "2026-11-29T20:02:00.000Z"), /limit/);
   await assert.rejects(() => store.listPendingTerminalJobs(501, "2026-11-29T20:02:00.000Z"), /limit/);
   await assert.rejects(() => store.listPendingTerminalJobs(1, "2026-11-29T20:02:00.000Z"), /malformed/);
+  for (const malformed of [
+    { ...row, installation_id: "0", id: "0:22:owner/repo:7:" + "a".repeat(40) },
+    { ...row, repository_id: "0", id: "11:0:owner/repo:7:" + "a".repeat(40) },
+    { ...row, id: "99:22:owner/repo:7:" + "a".repeat(40) }
+  ]) {
+    const malformedStore = new PostgresTerminalCheckRunReconciliationStore(poolHarness([malformed]).pool);
+    await assert.rejects(() => malformedStore.listPendingTerminalJobs(1, "2026-11-29T20:02:00.000Z"), /malformed/);
+  }
   const validStore = new PostgresTerminalCheckRunReconciliationStore(poolHarness().pool);
   await assert.rejects(() => validStore.markTerminalCheckRunPublished({
     jobId: "", checkRunId: 0, publishedAt: "bad"
