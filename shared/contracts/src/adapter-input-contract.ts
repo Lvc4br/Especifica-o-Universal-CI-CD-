@@ -129,6 +129,6 @@ function isSafeGlobPattern(pattern: string): boolean {
   return segments.every(segment => {
     if (segment === "**") return true;
     if (segment.includes("**")) return false;
-    return /^[A-Za-z0-9._*?-]+$/.test(segment) && !segment.startsWith(".");
+    return /^[A-Za-z0-9._*?-]+$/.test(segment);
   });
 }
