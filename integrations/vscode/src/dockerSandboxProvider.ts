@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { promises as fs } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
@@ -182,7 +183,10 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
     }
 
     const requestDigest = digestExecutionRequest(request);
-    const containerName = "uci-" + requestDigest.slice(0, 24);
+    // A request digest is stable across retries and approvals. Container names
+    // must instead be per-attempt so concurrent retries cannot collide or
+    // clean up one another's running containers.
+    const containerName = "uci-" + randomUUID();
     const dockerArgs = buildDockerRunArgs({
       containerName,
       workspaceRoot,
