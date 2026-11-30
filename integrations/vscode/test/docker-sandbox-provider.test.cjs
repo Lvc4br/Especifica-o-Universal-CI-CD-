@@ -198,3 +198,16 @@ test("always attempts cleanup even if the completion clock fails", async () => {
   await assert.rejects(() => instance.execute({ request, grantId: "grant-1" }), /clock returned an invalid date/);
   assert.equal(runner.calls.length, 2);
 });
+
+test("uses a unique container name for each attempt of the same request", async () => {
+  const firstRunner = fakeRunner([commandResult(), commandResult()]);
+  const secondRunner = fakeRunner([commandResult(), commandResult()]);
+  await executeResult(firstRunner);
+  await executeResult(secondRunner);
+  const firstName = firstRunner.calls[0].args[firstRunner.calls[0].args.indexOf("--name") + 1];
+  const secondName = secondRunner.calls[0].args[secondRunner.calls[0].args.indexOf("--name") + 1];
+  assert.match(firstName, /^uci-[0-9a-f-]{36}$/);
+  assert.match(secondName, /^uci-[0-9a-f-]{36}$/);
+  assert.notEqual(firstName, secondName);
+  assert.match(firstRunner.calls[1].args[3], new RegExp("^name=\\^/" + firstName + "\\$"));
+});
