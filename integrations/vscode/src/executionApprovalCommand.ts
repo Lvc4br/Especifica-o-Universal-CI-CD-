@@ -4,11 +4,11 @@ import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from "nod
 import { isAbsolute, relative, resolve, sep, join } from "node:path";
 import type { ExecutionPolicy } from "@universal-cicd/contracts";
 import { buildTrustedExecutionRequests } from "./executionRequestBuilder";
-import { InMemoryApprovalGrantVault, issueExecutionApprovalGrant } from "./executionApproval";
+import { issueExecutionApprovalGrant } from "./executionApproval";
+import { clearLocalExecutionGrants, storeLocalExecutionGrant } from "./executionGrantVault";
 
 const MAX_JSON_BYTES = 2_000_000;
 const EXCLUDES = "**/{node_modules,.git,.hg,.svn,dist,build,out,.next,.venv,coverage}/**";
-const grantVault = new InMemoryApprovalGrantVault();
 
 function isWithin(root: string, candidate: string): boolean {
   const rel = relative(root, candidate);
@@ -223,7 +223,7 @@ export function registerExecutionApprovalCommand(
           output.appendLine("Aprovação recusada/cancelada. Nenhuma etapa posterior recebeu grant.");
           break;
         }
-        grantVault.store(approval.grant);
+        storeLocalExecutionGrant(approval.grant);
         issued += 1;
         output.appendLine("Grant local de uso único emitido para " + request.source.jobId + "/" + request.source.stepId +
           "; expira em " + approval.grant.expiresAt + ".");
@@ -247,5 +247,5 @@ export function registerExecutionApprovalCommand(
 }
 
 export function clearExecutionApprovalGrants(): void {
-  grantVault.clear();
+  clearLocalExecutionGrants();
 }
