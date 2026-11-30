@@ -157,6 +157,7 @@ The following boundaries are implemented in the current draft work:
 - The builder requires a default-deny policy, an allowlisted adapter, `tool-execution` action and mandatory trusted-host approval. It rejects network, secret and workspace-write permissions and does not copy environment values.
 - If any step fails validation, the builder returns no requests.
 - `integrations/vscode/src/executionApproval.ts` can issue a short-lived, single-use local grant only after an injected trusted-host confirmation callback explicitly approves; its in-memory vault consumes the grant once and binds it to the exact request digest, workspace, adapter, action and policy revision.
+- `shared/contracts/src/execution-authorization.ts` includes `evaluateExecutionAuthorization`, a pure fail-closed evaluator that rechecks current workspace/source/catalog digests, policy revision, adapter/action allowlists, environment keys, limits, grant binding, expiry and request freshness. It does not consume the grant or dispatch a process.
 
 The following are explicitly **not implemented** and must remain disabled until separately reviewed:
 
