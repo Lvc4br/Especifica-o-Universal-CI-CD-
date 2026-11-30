@@ -151,3 +151,54 @@ test("rejects unknown audit fields even when an attacker recomputes the record h
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("serializes separate extension-host stores and preserves one monotonic sequence", async () => {
+  const { ExecutionAuditStore } = await auditModule;
+  const directory = tempDirectory();
+  try {
+    const first = new ExecutionAuditStore(directory);
+    const second = new ExecutionAuditStore(directory);
+    first.initialize();
+    second.initialize();
+    assert.equal(first.append(event({ outcome: "first" })).sequence, 1);
+    assert.equal(second.append(event({ outcome: "second" })).sequence, 2);
+    assert.equal(first.append(event({ outcome: "third" })).sequence, 3);
+    const reopened = new ExecutionAuditStore(directory);
+    reopened.initialize();
+    assert.equal(reopened.getLastSequence(), 3);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("fails closed while another live host owns the audit lock", async () => {
+  const { ExecutionAuditStore } = await auditModule;
+  const directory = tempDirectory();
+  try {
+    const store = new ExecutionAuditStore(directory);
+    store.initialize();
+    fs.writeFileSync(path.join(directory, "execution-audit.jsonl.lock"), JSON.stringify({
+      pid: process.pid, createdAt: new Date().toISOString()
+    }));
+    assert.throws(() => store.append(event()), /busy in another extension host|still running/);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("recovers a stale lock only after its recorded process is gone", async () => {
+  const { ExecutionAuditStore } = await auditModule;
+  const directory = tempDirectory();
+  try {
+    const store = new ExecutionAuditStore(directory);
+    store.initialize();
+    const lockPath = path.join(directory, "execution-audit.jsonl.lock");
+    fs.writeFileSync(lockPath, JSON.stringify({ pid: Number.MAX_SAFE_INTEGER, createdAt: "old" }));
+    const old = new Date(Date.now() - 60_000);
+    fs.utimesSync(lockPath, old, old);
+    assert.equal(store.append(event()).sequence, 1);
+    assert.equal(fs.existsSync(lockPath), false);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
