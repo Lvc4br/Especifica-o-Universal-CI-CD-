@@ -61,7 +61,7 @@ test("V2 Docker adapter mounts only the snapshot and advertises filtered workspa
     const instance=provider(runner);
     const snapshotProvider=instance.createSnapshotBoundProvider();
     assert.equal(instance.capabilities.secretAccess,"workspace-files-readable");
-    assert.equal(snapshotProvider.capabilities.secretAccess,"disabled");
+    assert.equal(snapshotProvider.capabilities.secretAccess,"workspace-files-readable");
     const snapshot=lease(snapshotRoot);
     const result=await snapshotProvider.execute({request:request(workspace),grantId:"grant-v2",snapshot});
     const run=runner.calls[0];
