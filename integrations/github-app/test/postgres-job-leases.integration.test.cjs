@@ -25,6 +25,7 @@ test("PostgreSQL integration: worker leases, fencing and retry limit", {
   const migrationDir = path.join(__dirname, "../migrations");
   await pool.query(fs.readFileSync(path.join(migrationDir, "001_orchestration.sql"), "utf8"));
   await pool.query(fs.readFileSync(path.join(migrationDir, "002_job_leases.sql"), "utf8"));
+  await pool.query(fs.readFileSync(path.join(migrationDir, "003_check_run_reconciliation.sql"), "utf8"));
   const legacyId = repository + ":legacy:" + "f".repeat(40);
   createdIds.push(legacyId);
   await pool.query(
