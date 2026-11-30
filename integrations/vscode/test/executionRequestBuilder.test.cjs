@@ -84,6 +84,7 @@ test("builds host-owned execution requests from exact catalog matches", async ()
     assert.equal(request.limits.timeoutMs, 20_000);
     assert.equal(request.workspace.canonicalUri, pathToFileURL(fs.realpathSync(root)).href);
     assert.match(request.workspace.identityDigest, /^[a-f0-9]{64}$/);
+    assert.match(request.workspace.snapshotDigest, /^[a-f0-9]{64}$/);
     assert.match(request.source.documentDigest, /^[a-f0-9]{64}$/);
     assert.match(request.adapter.catalogDigest, /^[a-f0-9]{64}$/);
   } finally {
@@ -221,4 +222,38 @@ test("fails closed for malformed catalog, request IDs and missing workspace root
     const missingRoot = await build(root, { workspaceRootPath: path.join(root, "missing") });
     assert.equal(missingRoot.valid, false);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("binds requests to workspace content and ignores excluded secret files", async () => {
+  const root = setup();
+  try {
+    fs.writeFileSync(path.join(root, "source.js"), "console.log('one')");
+    fs.writeFileSync(path.join(root, ".env"), "TOKEN=first-secret");
+    const first = await build(root);
+    fs.writeFileSync(path.join(root, ".env"), "TOKEN=second-secret");
+    const secretChanged = await build(root);
+    assert.equal(first.valid, true);
+    assert.equal(secretChanged.valid, true);
+    assert.equal(first.requests[0].workspace.snapshotDigest, secretChanged.requests[0].workspace.snapshotDigest);
+
+    fs.writeFileSync(path.join(root, "source.js"), "console.log('two')");
+    const sourceChanged = await build(root);
+    assert.notEqual(first.requests[0].workspace.snapshotDigest, sourceChanged.requests[0].workspace.snapshotDigest);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("refuses to build an approval request when workspace snapshot contains an unsafe symlink", async () => {
+  const root = setup();
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "uci-snapshot-outside-"));
+  try {
+    fs.writeFileSync(path.join(outside, "secret.txt"), "outside");
+    fs.symlinkSync(path.join(outside, "secret.txt"), path.join(root, "linked.txt"));
+    const result = await build(root);
+    assert.equal(result.valid, false);
+    assert.equal(result.requests.length, 0);
+    assert.ok(result.issues.some(issue => issue.code === "REQUEST_WORKSPACE_SNAPSHOT"));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(outside, { recursive: true, force: true });
+  }
 });
