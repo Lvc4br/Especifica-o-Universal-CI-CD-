@@ -78,11 +78,13 @@ test("HTTP webhook host verifies signatures and atomically enqueues PostgreSQL d
       "SELECT delivery_id FROM uci_cd_deliveries WHERE delivery_id = $1", [deliveryId]
     );
     const jobs = await pool.query(
-      "SELECT id FROM uci_cd_jobs WHERE repository = $1 AND pull_request_number = 17 AND head_sha = $2",
+      "SELECT id, installation_id, repository_id FROM uci_cd_jobs WHERE repository = $1 AND pull_request_number = 17 AND head_sha = $2",
       [repository, headSha]
     );
     assert.equal(deliveries.rowCount, 1);
     assert.equal(jobs.rowCount, 1);
+    assert.equal(Number(jobs.rows[0].installation_id), 123);
+    assert.equal(Number(jobs.rows[0].repository_id), 456);
   });
 
   await t.test("same delivery replay is acknowledged as duplicate", async () => {
