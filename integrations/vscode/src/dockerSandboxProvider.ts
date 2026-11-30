@@ -76,6 +76,9 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
   private readonly maxProcesses: number;
   private readonly now: () => Date;
   private readonly runner: DockerSandboxCommandRunner;
+  private readonly adapters: Readonly<Record<string, DockerAdapterRuntime>>;
+  private readonly appVersion: string;
+  private readonly createReceiptId: () => string;
 
   constructor(private readonly options: DockerSandboxProviderOptions) {
     this.dockerExecutable = options.dockerExecutable ?? "docker";
@@ -86,6 +89,22 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
     this.maxProcesses = options.maxProcesses ?? 32;
     this.now = options.now ?? (() => new Date());
     this.runner = options.runner ?? new NodeDockerSandboxCommandRunner();
+    this.appVersion = options.appVersion;
+    this.createReceiptId = options.createReceiptId;
+    if (!options.adapters || typeof options.adapters !== "object" || Array.isArray(options.adapters)) {
+      throw new TypeError("A trusted adapter runtime registry is required");
+    }
+    const adapterSnapshot: Record<string, DockerAdapterRuntime> = Object.create(null);
+    for (const [adapterId, runtime] of Object.entries(options.adapters)) {
+      if (!/^[a-z][a-z0-9-]{1,63}$/.test(adapterId) ||
+          !runtime || typeof runtime.version !== "string" ||
+          !runtime.version.trim() || runtime.version.length > 64 ||
+          !isSafeContainerEntrypoint(runtime.entrypoint)) {
+        throw new TypeError("Trusted adapter runtime registry contains an invalid entry");
+      }
+      adapterSnapshot[adapterId] = Object.freeze({ ...runtime });
+    }
+    this.adapters = Object.freeze(adapterSnapshot);
 
     if (!this.dockerExecutable.trim() || /[\r\n\0]/.test(this.dockerExecutable)) {
       throw new TypeError("dockerExecutable is invalid");
@@ -108,7 +127,7 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
       throw new TypeError("maxProcesses must be between 1 and 32");
     }
     if (typeof options.createReceiptId !== "function" ||
-        typeof options.appVersion !== "string" || !options.appVersion.trim()) {
+        typeof options.appVersion !== "string" || !options.appVersion.trim() || options.appVersion.length > 64) {
       throw new TypeError("appVersion and receipt ID factory are required");
     }
 
@@ -141,9 +160,7 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
       throw new Error("Request process limit exceeds Docker provider capability");
     }
 
-    const adapter = Object.prototype.hasOwnProperty.call(this.options.adapters, request.adapter.id)
-      ? this.options.adapters[request.adapter.id]
-      : undefined;
+    const adapter = this.adapters[request.adapter.id];
     if (!adapter || adapter.version !== request.adapter.version) {
       throw new Error("Adapter is not registered in the trusted Docker runtime catalog");
     }
@@ -178,6 +195,7 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
     const startedAt = this.readClock().toISOString();
     let result: DockerSandboxCommandResult | undefined;
     let executionError: unknown;
+    let completedAt: string | undefined;
     try {
       result = await this.runner.run(this.dockerExecutable, dockerArgs, {
         timeoutMs: request.limits.timeoutMs,
@@ -187,7 +205,11 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
     } catch (error) {
       executionError = error;
     }
-    const completedAt = this.readClock().toISOString();
+    try {
+      completedAt = this.readClock().toISOString();
+    } catch (clockError) {
+      executionError ??= clockError;
+    }
 
     try {
       await this.cleanupContainer(containerName);
@@ -201,7 +223,8 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
       throw cleanupError;
     }
     if (executionError) throw executionError;
-    if (!result) throw new Error("Docker runner returned no result");
+    if (!result || !completedAt) throw new Error("Docker runner returned no valid result"); 
+    assertDockerCommandResult(result);
 
     const stdoutExceeded = result.stdoutLimitExceeded;
     const stderrExceeded = result.stderrLimitExceeded;
@@ -220,7 +243,7 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
 
     return {
       receiptVersion: "1",
-      receiptId: this.options.createReceiptId(),
+      receiptId: this.createReceiptId(),
       requestDigest,
       workspaceIdentityDigest: request.workspace.identityDigest,
       adapterId: request.adapter.id,
@@ -242,7 +265,7 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
       warnings,
       host: {
         platform: process.platform,
-        appVersion: this.options.appVersion
+        appVersion: this.appVersion
       }
     };
   }
@@ -368,6 +391,19 @@ export class NodeDockerSandboxCommandRunner implements DockerSandboxCommandRunne
         terminate();
       }, options.timeoutMs);
     });
+  }
+}
+
+function assertDockerCommandResult(result: DockerSandboxCommandResult): void {
+  if ((result.exitCode !== null && (!Number.isSafeInteger(result.exitCode) ||
+      result.exitCode < -2_147_483_648 || result.exitCode > 2_147_483_647)) ||
+      !Number.isSafeInteger(result.stdoutBytes) || result.stdoutBytes < 0 ||
+      !Number.isSafeInteger(result.stderrBytes) || result.stderrBytes < 0 ||
+      typeof result.stdoutPreview !== "string" || typeof result.stderrPreview !== "string" ||
+      typeof result.timedOut !== "boolean" ||
+      typeof result.stdoutLimitExceeded !== "boolean" ||
+      typeof result.stderrLimitExceeded !== "boolean") {
+    throw new TypeError("Docker command runner returned a malformed result");
   }
 }
 
