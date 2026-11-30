@@ -80,7 +80,7 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
   private readonly appVersion: string;
   private readonly createReceiptId: () => string;
 
-  constructor(private readonly options: DockerSandboxProviderOptions) {
+  constructor(options: DockerSandboxProviderOptions) {
     this.dockerExecutable = options.dockerExecutable ?? "docker";
     this.runtimeImage = options.runtimeImage;
     this.memoryBytes = options.memoryBytes ?? 512 * 1024 * 1024;
@@ -95,10 +95,12 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
       throw new TypeError("A trusted adapter runtime registry is required");
     }
     const adapterSnapshot: Record<string, DockerAdapterRuntime> = Object.create(null);
-    for (const [adapterId, runtime] of Object.entries(options.adapters)) {
+    const adapterEntries = Object.entries(options.adapters);
+    if (adapterEntries.length === 0) throw new TypeError("Trusted adapter runtime registry cannot be empty");
+    for (const [adapterId, runtime] of adapterEntries) {
       if (!/^[a-z][a-z0-9-]{1,63}$/.test(adapterId) ||
           !runtime || typeof runtime.version !== "string" ||
-          !runtime.version.trim() || runtime.version.length > 64 ||
+          !runtime.version.trim() || runtime.version.trim() !== runtime.version || runtime.version.length > 64 ||
           !isSafeContainerEntrypoint(runtime.entrypoint)) {
         throw new TypeError("Trusted adapter runtime registry contains an invalid entry");
       }
@@ -127,7 +129,7 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
       throw new TypeError("maxProcesses must be between 1 and 32");
     }
     if (typeof options.createReceiptId !== "function" ||
-        typeof options.appVersion !== "string" || !options.appVersion.trim() || options.appVersion.length > 64) {
+        typeof options.appVersion !== "string" || !options.appVersion.trim() || options.appVersion.trim() !== options.appVersion || options.appVersion.length > 64 || /[\\u0000-\\u001f\\u007f]/.test(options.appVersion)) {
       throw new TypeError("appVersion and receipt ID factory are required");
     }
 
