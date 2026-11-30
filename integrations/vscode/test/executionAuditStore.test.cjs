@@ -162,9 +162,9 @@ test("serializes separate extension-host stores and preserves one monotonic sequ
     const second = new ExecutionAuditStore(directory);
     first.initialize();
     second.initialize();
-    assert.equal(first.append(event({ outcome: "first" })).sequence, 1);
-    assert.equal(second.append(event({ outcome: "second" })).sequence, 2);
-    assert.equal(first.append(event({ outcome: "third" })).sequence, 3);
+    assert.equal(first.append(event({ outcome: "approved" })).sequence, 1);
+    assert.equal(second.append(event({ outcome: "denied" })).sequence, 2);
+    assert.equal(first.append(event({ outcome: "started" })).sequence, 3);
     const reopened = new ExecutionAuditStore(directory);
     reopened.initialize();
     assert.equal(reopened.getLastSequence(), 3);
