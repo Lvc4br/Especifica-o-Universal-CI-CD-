@@ -145,7 +145,7 @@ Before code can issue authorization:
 - audit retention, export and tamper-evidence design reviewed;
 - isolated runner and credential boundary independently reviewed.
 
-Until all gates are met, the feature remains design-only and all execution paths remain disabled.
+Until all gates are met, the protocol's isolated executor and final authorization path remain disabled. The existing legacy PowerShell `run` commands are a separate path, are not covered by this protocol, and are not a sandbox; they require a separate risk review and must not be described as isolated execution.
 
 ## 11. Implementation status — protocol v1
 
