@@ -128,3 +128,26 @@ test("returns idle when there is no queued job", async () => {
   const worker = new GitHubAppJobWorker(deps.options);
   assert.deepEqual(await worker.processNext(), { status: "idle" });
 });
+
+test("rejects a malformed lease before resolving repository context or executing", async () => {
+  const { GitHubAppJobWorker } = await workerModule;
+  const deps = makeDependencies({
+    store: { async claimNextQueuedJob() { return { ...job, leaseOwner: "other-worker" }; } }
+  });
+  const worker = new GitHubAppJobWorker(deps.options);
+  await assert.rejects(worker.processNext(), /lease is invalid/);
+  assert.equal(deps.events.includes("resolve"), false);
+  assert.equal(deps.events.includes("execute"), false);
+});
+
+test("does not publish terminal state when the fencing-token completion fails", async () => {
+  const { GitHubAppJobWorker } = await workerModule;
+  const deps = makeDependencies({
+    store: { async completeJob() { deps.events.push("complete:rejected"); return false; } }
+  });
+  const worker = new GitHubAppJobWorker(deps.options);
+  const result = await worker.processNext();
+  assert.deepEqual(result, { status: "lease-lost", jobId: job.id });
+  assert.ok(deps.events.includes("execute"));
+  assert.equal(deps.events.includes("publish:success"), false);
+});
