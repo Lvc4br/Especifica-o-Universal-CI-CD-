@@ -72,7 +72,7 @@ export class PostgresOrchestrationStore implements OrchestrationStore {
         `INSERT INTO uci_cd_jobs
            (id, installation_id, repository_id, repository, pull_request_number, head_sha, state, check_run_id, created_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-         ON CONFLICT (repository, pull_request_number, head_sha) DO NOTHING
+         ON CONFLICT (installation_id, repository_id, pull_request_number, head_sha) DO NOTHING
          RETURNING id`,
         [
           job.id,
