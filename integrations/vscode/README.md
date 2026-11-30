@@ -194,3 +194,32 @@ A policy local é default-deny: sem rede, sem secrets, sem escrita no workspace,
 Cada etapa `tool-execution` exige **Aprovar uma vez**. Recusar ou fechar o modal interrompe as etapas seguintes. Uma falha também interrompe as dependentes; receipts de etapas anteriores permanecem disponíveis e não há rollback automático. O comando não é acionado por webhooks, PRs, CI remoto ou abertura do workspace.
 
 **Limite atual:** a extensão oferece o comando e a fronteira Docker, mas o usuário/administrador ainda precisa construir, revisar, disponibilizar localmente e piná-la por digest. A validação automatizada usa um Docker runner simulado; antes de habilitar em ambiente real, valide a imagem, o Docker daemon, o isolamento do host e o comportamento no sistema operacional alvo.
+
+
+### Imagem de referência Node.js (build local, sem push)
+
+O repositório inclui uma imagem mínima de referência para os adapters JavaScript. Ela não é publicada automaticamente e não contém dependências do projeto. O Dockerfile exige uma base Node Alpine já baixada e pinada por digest; o script valida a referência e usa `docker build --pull=never`.
+
+1. Obtenha o digest imutável da versão Node Alpine que você revisou e baixe exatamente essa referência:
+   ```powershell
+   docker pull "node:22-alpine@sha256:<DIGEST_DE_64_HEX>"
+   ```
+2. Construa a imagem local:
+   ```powershell
+   pwsh ./scripts/build-node-sandbox-image.ps1 -BaseImage "node:22-alpine@sha256:<DIGEST_DE_64_HEX>"
+   ```
+3. O script imprime um ID local `sha256:<64 hex>`. Use esse ID em `universalCicd.execution.runtimeImage`. Nenhuma imagem é enviada a registry.
+
+Exemplo de allowlist para essa imagem mínima:
+```json
+{
+  "universalCicd.execution.runtimeImage": "sha256:<ID_LOCAL_DE_64_HEX>",
+  "universalCicd.execution.adapters": {
+    "js-lint": { "version": "1.0.0", "entrypoint": "/usr/local/bin/npm" },
+    "js-tests": { "version": "1.0.0", "entrypoint": "/usr/local/bin/npm" },
+    "js-build": { "version": "1.0.0", "entrypoint": "/usr/local/bin/npm" }
+  }
+}
+```
+
+Essa imagem contém somente Node.js/npm do base image. Ela não instala dependências do repositório, não tem Python/Go/.NET/PowerShell e não acessa a rede. Dependências já presentes no workspace podem ser lidas em modo somente leitura; se não estiverem instaladas, o adapter falhará sem tentar `npm install`. Adicione runtimes adicionais em imagens separadas e revisadas antes de allowlistar seus adapters.
