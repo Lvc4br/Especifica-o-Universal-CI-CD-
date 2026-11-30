@@ -93,3 +93,23 @@ test("rejects duplicate IDs, invalid bindings, and registry capacity overflow", 
     ...binding, catalogDigest: "invalid"
   }), /binding is invalid/);
 });
+
+test("retains failed cleanup entries so a later host sweep can retry", async () => {
+  const registry = new WorkspaceSnapshotRegistry();
+  const snapshot = fakeSnapshot();
+  let attempts = 0;
+  const originalCleanup = snapshot.cleanup;
+  snapshot.cleanup = async () => {
+    attempts += 1;
+    if (attempts === 1) throw new Error("simulated filesystem cleanup failure");
+    await originalCleanup();
+  };
+  await registry.register(snapshot, binding);
+  const first = await registry.cleanupAll();
+  assert.deepEqual(first, { cleaned: 0, failed: 1 });
+  assert.equal(registry.size, 1);
+  const second = await registry.cleanupAll();
+  assert.deepEqual(second, { cleaned: 1, failed: 0 });
+  assert.equal(registry.size, 0);
+  assert.equal(attempts, 2);
+});
