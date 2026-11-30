@@ -125,7 +125,7 @@ Each event should include a stable event ID, sequence or ordering metadata, serv
 ## 9. Non-goals of this design
 
 This proposal does not:
-- authenticate users or implement SSO/OIDC;
+- establish an authenticated enterprise principal beyond the explicit local VS Code user action;
 - store credentials, secrets or signing keys;
 - implement enterprise/remote approval APIs, SSO/OIDC or federated principal identity;
 - issue execution tokens;
@@ -137,7 +137,7 @@ This proposal does not:
 
 Before any grant can authorize actual execution:
 - threat model and abuse cases reviewed;
-- canonical serialization and digest test vectors specified;
+- cross-language canonical serialization test vectors and compatibility review;
 - identity provider and tenant boundary selected;
 - role, quorum and separation-of-duties semantics approved;
 - transactional state machine and concurrency behavior tested;
