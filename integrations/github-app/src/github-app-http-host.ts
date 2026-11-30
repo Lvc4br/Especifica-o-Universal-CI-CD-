@@ -83,8 +83,8 @@ export async function createGitHubAppHttpHost(
 
   return {
     getHealth,
-    listen(listenOptions): Promise<AddressInfo> {
-      if (state !== "created") return Promise.reject(new Error("HTTP host can only listen once"));
+    async listen(listenOptions): Promise<AddressInfo> {
+      if (state !== "created") throw new Error("HTTP host can only listen once");
       validateListenOptions(listenOptions);
       // Reserve the transition synchronously so concurrent listen() calls cannot
       // race into server.listen() or shut down a server started by the first call.
