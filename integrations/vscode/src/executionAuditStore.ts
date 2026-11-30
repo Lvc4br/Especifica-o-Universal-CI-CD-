@@ -10,6 +10,7 @@ import {
   readFileSync,
   realpathSync,
   statSync,
+  unlinkSync,
   writeSync
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -141,7 +142,54 @@ export class ExecutionAuditStore {
     if (join(canonicalDirectory, "execution-audit.jsonl") !== this.filePath) {
       throw new Error("Audit storage path is not canonical");
     }
+    this.withExclusiveLock(() => this.loadAndVerify());
+    this.initialized = true;
+  }
 
+  append(input: ExecutionAuditEventInput): ExecutionAuditRecord {
+    if (!this.initialized) throw new Error("Audit store must be initialized before append");
+    validateInput(input);
+    return this.withExclusiveLock(() => {
+      try {
+        this.loadAndVerify();
+      } catch (error) {
+        this.initialized = false;
+        throw error;
+      }
+      const unsigned = {
+        schemaVersion: 1 as const,
+        sequence: this.sequence + 1,
+        ...input,
+        previousHash: this.previousHash
+      };
+      const eventHash = hash(unsigned);
+      const record: ExecutionAuditRecord = { ...unsigned, eventHash };
+      const line = Buffer.from(JSON.stringify(record) + "\\n", "utf8");
+      if (statSync(this.filePath).size + line.byteLength > this.maxBytes) {
+        throw new Error("Audit log capacity reached; refusing to drop or rotate security events");
+      }
+      const fd = openSync(this.filePath, "a", 0o600);
+      try {
+        let offset = 0;
+        while (offset < line.byteLength) {
+          const written = writeSync(fd, line, offset, line.byteLength - offset);
+          if (written <= 0) throw new Error("Audit append made no forward progress");
+          offset += written;
+        }
+        fsyncSync(fd);
+      } catch (error) {
+        this.initialized = false;
+        throw error;
+      } finally {
+        closeSync(fd);
+      }
+      this.sequence = record.sequence;
+      this.previousHash = eventHash;
+      return record;
+    });
+  }
+
+  private loadAndVerify(): void {
     if (!existsSync(this.filePath)) {
       const fd = openSync(this.filePath, "wx", 0o600);
       closeSync(fd);
@@ -154,7 +202,7 @@ export class ExecutionAuditStore {
     const raw = readFileSync(this.filePath, "utf8");
     let expectedSequence = 1;
     let expectedPreviousHash = ZERO_HASH;
-    for (const [index, line] of raw.split("\n").entries()) {
+    for (const [index, line] of raw.split("\\n").entries()) {
       if (!line) continue;
       let record: ExecutionAuditRecord;
       try {
@@ -188,42 +236,47 @@ export class ExecutionAuditStore {
     }
     this.sequence = expectedSequence - 1;
     this.previousHash = expectedPreviousHash;
-    this.initialized = true;
   }
 
-  append(input: ExecutionAuditEventInput): ExecutionAuditRecord {
-    if (!this.initialized) throw new Error("Audit store must be initialized before append");
-    validateInput(input);
-    const unsigned = {
-      schemaVersion: 1 as const,
-      sequence: this.sequence + 1,
-      ...input,
-      previousHash: this.previousHash
-    };
-    const eventHash = hash(unsigned);
-    const record: ExecutionAuditRecord = { ...unsigned, eventHash };
-    const line = Buffer.from(JSON.stringify(record) + "\n", "utf8");
-    if (statSync(this.filePath).size + line.byteLength > this.maxBytes) {
-      throw new Error("Audit log capacity reached; refusing to drop or rotate security events");
-    }
-    const fd = openSync(this.filePath, "a", 0o600);
+  private withExclusiveLock<T>(work: () => T): T {
+    const lockPath = this.filePath + ".lock";
+    let lockFd: number;
     try {
-      let offset = 0;
-      while (offset < line.byteLength) {
-        const written = writeSync(fd, line, offset, line.byteLength - offset);
-        if (written <= 0) throw new Error("Audit append made no forward progress");
-        offset += written;
-      }
-      fsyncSync(fd);
+      lockFd = openSync(lockPath, "wx", 0o600);
     } catch (error) {
-      this.initialized = false;
-      throw error;
-    } finally {
-      closeSync(fd);
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== "EEXIST") throw error;
+      const lockInfo = lstatSync(lockPath);
+      if (lockInfo.isSymbolicLink() || !lockInfo.isFile()) {
+        throw new Error("Audit lock is not a regular file");
+      }
+      const lockAgeMs = Date.now() - lockInfo.mtimeMs;
+      if (lockAgeMs < 30_000) throw new Error("Audit log is busy in another extension host");
+      let lockData: { pid?: number } = {};
+      try { lockData = JSON.parse(readFileSync(lockPath, "utf8")) as { pid?: number }; } catch { /* stale malformed lock */ }
+      if (Number.isSafeInteger(lockData.pid) && lockData.pid! > 0) {
+        try {
+          process.kill(lockData.pid!, 0);
+          throw new Error("Audit log lock owner is still running");
+        } catch (probeError) {
+          if ((probeError as NodeJS.ErrnoException).code === "EPERM") {
+            throw new Error("Audit log lock owner is still running");
+          }
+          if ((probeError as NodeJS.ErrnoException).code !== "ESRCH") throw probeError;
+        }
+      }
+      unlinkSync(lockPath);
+      lockFd = openSync(lockPath, "wx", 0o600);
     }
-    this.sequence = record.sequence;
-    this.previousHash = eventHash;
-    return record;
+    try {
+      const lockData = Buffer.from(JSON.stringify({ pid: process.pid, createdAt: new Date().toISOString() }));
+      writeSync(lockFd, lockData);
+      fsyncSync(lockFd);
+      return work();
+    } finally {
+      closeSync(lockFd);
+      unlinkSync(lockPath);
+    }
   }
 
   getLastSequence(): number {
