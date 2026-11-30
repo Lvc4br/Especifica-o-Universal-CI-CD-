@@ -135,3 +135,16 @@ test("fails closed when trusted current-state context is missing or malformed", 
     ...authorizationContext, currentSourceDigest: "not-a-digest"
   }).authorized, false);
 });
+
+test("denies requests older than 24 hours and grants approved before request creation", () => {
+  const staleRequest = { ...request, createdAt: "2026-11-28T17:59:00Z" };
+  assert.equal(auth.evaluateExecutionAuthorization(staleRequest, policy, grant, authorizationContext).authorized, false);
+  const earlyGrant = { ...grant, approvedAt: "2026-11-29T17:59:00Z", expiresAt: "2026-11-29T18:01:00Z" };
+  assert.equal(auth.evaluateExecutionAuthorization(request, policy, earlyGrant, authorizationContext).authorized, false);
+});
+
+test("denies adapters not present in the active policy allowlist", () => {
+  const result = auth.evaluateExecutionAuthorization(request, { ...policy, allowedAdapterIds: [] }, grant, authorizationContext);
+  assert.equal(result.authorized, false);
+  assert.ok(result.issues.some(issue => issue.code === "AUTH_ADAPTER_DENIED"));
+});
