@@ -199,3 +199,13 @@ test("still rejects a mismatched conclusion on the same current head", async () 
   const publisher = await h.publisher;
   await assert.rejects(() => publisher.publish(input("success")), /already completed Check Run/);
 });
+
+test("rejects Check Run publication when job identity and publisher scope differ", async () => {
+  const h = harness();
+  const publisher = await h.publisher;
+  await assert.rejects(() => publisher.publish({
+    ...input("success"),
+    installationId: 999
+  }), /scope does not match/);
+  assert.equal(h.calls.some(call => call[0] === "authorize"), false);
+});
