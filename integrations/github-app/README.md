@@ -162,3 +162,8 @@ This is persistence and coordination only. It does not start workers, execute pu
 ### Installation-authenticated Checks API facade (not wired)
 
 `src/installation-checks-api.ts` creates an Octokit-compatible Checks API facade that obtains an installation-scoped short-lived token from the injected `InstallationTokenProvider` for each API call, then asks the host factory to create a client bound to that installation. A 401 invalidates the cached token for the next call and is surfaced; this layer does not replay the failed operation, so a Check Run create POST is never repeated here. The host factory must enforce installation ownership, least-privilege permissions, bounded timeouts, and must not log tokens. No private key, token, permission change, network client, or live GitHub API call is included.
+
+
+### Verified pull-request webhook ingestion (service only, not wired)
+
+`src/github-webhook-ingestion.ts` verifies the exact raw request bytes with `X-Hub-Signature-256` before JSON parsing, enforces a 1 MB body cap, accepts only supported `pull_request` actions, validates installation/repository/PR identifiers and the full head SHA, rejects draft/closed/merged PRs, and requires an injected installation-to-repository authorization check. Eligible events are passed to `enqueueJob`, which atomically claims the delivery and creates the job through the injected orchestration store. Duplicate delivery IDs map to `duplicate`; an existing repository/PR/head job maps to `stale`. Authorization failures fail closed. This service does not register a Probot handler, expose an HTTP listener, publish Check Runs, start workers, or execute PR code.
