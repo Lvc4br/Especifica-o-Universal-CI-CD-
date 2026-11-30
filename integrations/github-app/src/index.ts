@@ -89,3 +89,6 @@ export { createInstallationScopedCheckRunPublisher } from "./installation-scoped
 export type { InstallationScopedCheckRunPublisher, InstallationScopedCheckRunPublisherOptions } from "./installation-scoped-check-run-publisher.js";
 
 export { PostgresCheckRunPublicationAuthorizer } from "./postgres-check-run-publication-authorizer.js";
+
+export { GitHubAppJobWorker } from "./github-app-job-worker.js";
+export type { GitHubAppJobWorkerOptions, WorkerProcessResult, WorkerExecutionOutcome, WorkerRepositoryContext, IsolatedExecutionProvider, IsolatedExecutionProviderCapabilities, WorkerRepositoryContextResolver, WorkerCheckRunPublisherFactory } from "./github-app-job-worker.js";
