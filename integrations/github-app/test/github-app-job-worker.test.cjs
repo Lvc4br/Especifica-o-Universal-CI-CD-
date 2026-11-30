@@ -4,7 +4,9 @@ const workerModule = import("../dist/github-app-job-worker.js");
 
 const sha = "a".repeat(40);
 const job = {
-  id: "owner/repo:7:" + sha,
+  id: "123:456:owner/repo:7:" + sha,
+  installationId: 123,
+  repositoryId: 456,
   repository: "owner/repo",
   pullRequestNumber: 7,
   headSha: sha,
