@@ -98,6 +98,11 @@ function actionArray(v: unknown): v is ExecutionAction[] {
     v.every(x => typeof x === "string" && ACTIONS.has(x as ExecutionAction)) &&
     new Set(v).size === v.length;
 }
+function approvalActionArray(v: unknown): v is ExecutionAction[] {
+  return Array.isArray(v) && v.length <= ACTIONS.size &&
+    v.every(x => typeof x === "string" && ACTIONS.has(x as ExecutionAction)) &&
+    new Set(v).size === v.length;
+}
 function environmentKeyArray(v: unknown): v is string[] {
   return stringArray(v,64,128) && v.every(x => /^[A-Za-z_][A-Za-z0-9_]*$/.test(x)) && new Set(v).size === v.length;
 }
@@ -163,7 +168,7 @@ export function validateExecutionPolicy(v: unknown): ExecutionAuthorizationValid
   if (v.allowSecrets !== false) add(issues,"AUTH_SECRET_DEFAULT","allowSecrets","Secret access must remain disabled in protocol v1.");
   if (v.allowWorkspaceWrites !== false) add(issues,"AUTH_WRITE_DEFAULT","allowWorkspaceWrites","Workspace writes must remain disabled in protocol v1.");
   if (!environmentKeyArray(v.allowedEnvironmentKeys)) add(issues,"AUTH_ENV_ALLOWLIST","allowedEnvironmentKeys","Environment key allowlist must contain unique bounded key names.");
-  if (!actionArray(v.requireApprovalFor)) add(issues,"AUTH_APPROVAL_ACTIONS","requireApprovalFor","Approval action list must contain unique known actions.");
+  if (!approvalActionArray(v.requireApprovalFor)) add(issues,"AUTH_APPROVAL_ACTIONS","requireApprovalFor","Approval action list must contain unique known actions; an empty list is allowed.");
   return {valid:issues.length===0,issues};
 }
 

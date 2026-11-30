@@ -67,3 +67,7 @@ test("rejects malformed roots for all protocol documents",()=>{
   assert.equal(auth.validateApprovalGrant("grant").valid,false);
   assert.equal(auth.validateExecutionReceipt(undefined).valid,false);
 });
+
+test("accepts an empty approval-required action list",()=>{
+  assert.equal(auth.validateExecutionPolicy({...policy,requireApprovalFor:[]}).valid,true);
+});
