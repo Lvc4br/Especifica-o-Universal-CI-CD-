@@ -86,7 +86,8 @@ export {
   validateExecutionPolicy,
   validateApprovalGrant,
   validateExecutionReceipt,
-  evaluateExecutionAuthorization
+  evaluateExecutionAuthorization,
+  canonicalizeExecutionRequest
 } from "./execution-authorization";
 export type {
   ExecutionAction,
