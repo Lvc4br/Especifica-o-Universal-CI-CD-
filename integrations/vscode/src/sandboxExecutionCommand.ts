@@ -211,9 +211,9 @@ export async function executeWorkflowInSandbox(
     }
 
     appendReceipts(host.output, result.steps);
-    host.output.appendLine(`Concluído: ${result.receipts.length} etapa(s).`);
-    await host.showInformationMessage(`Universal CI/CD: ${result.receipts.length} etapa(s) concluída(s) no sandbox Docker.`);
-    return { status: "completed", completedSteps: result.receipts.length };
+    host.output.appendLine(`Concluído: ${result.steps.length} etapa(s).`);
+    await host.showInformationMessage(`Universal CI/CD: ${result.steps.length} etapa(s) concluída(s) no sandbox Docker.`);
+    return { status: "completed", completedSteps: result.steps.length };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Erro desconhecido";
     host.output.appendLine("");
