@@ -179,9 +179,9 @@ Antes de habilitar, prepare uma imagem Docker de runtime revisada, disponível l
   "universalCicd.execution.tmpfsMb": 64,
   "universalCicd.execution.maxProcesses": 4,
   "universalCicd.execution.adapters": {
-    "node-lint": {
+    "python-lint": {
       "version": "1.0.0",
-      "entrypoint": "/usr/bin/node"
+      "entrypoint": "/usr/bin/ruff"
     }
   }
 }
