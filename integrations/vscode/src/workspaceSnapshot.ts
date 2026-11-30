@@ -63,11 +63,15 @@ export function buildWorkspaceSnapshotManifest(
   if (!statSync(root).isDirectory()) throw new TypeError("Workspace root must be a directory");
   const entries: Array<{ path: string; size: number; sha256: string }> = [];
   let totalBytes = 0;
+  let visitedEntries = 0;
 
-  const visit = (directory: string): void => {
+  const visit = (directory: string, depth = 0): void => {
+    if (depth > 64) throw new RangeError("Workspace snapshot exceeds the configured directory depth");
     const children = readdirSync(directory, { withFileTypes: true })
       .sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
     for (const child of children) {
+      visitedEntries += 1;
+      if (visitedEntries > 100_000) throw new RangeError("Workspace snapshot exceeds the configured entry limit");
       if (child.isDirectory() && EXCLUDED_DIRECTORIES.has(child.name.toLowerCase())) continue;
       if (child.isFile() && isExcludedFile(child.name)) continue;
       const absolute = resolve(directory, child.name);
@@ -77,7 +81,7 @@ export function buildWorkspaceSnapshotManifest(
           relative(root, absolute).split(sep).join("/"));
       }
       if (info.isDirectory()) {
-        visit(absolute);
+        visit(absolute, depth + 1);
         continue;
       }
       if (!info.isFile()) {
@@ -89,6 +93,7 @@ export function buildWorkspaceSnapshotManifest(
       if (!relativePath || relativePath === ".." || relativePath.startsWith("../")) {
         throw new Error("Workspace snapshot path escaped the canonical root");
       }
+      if (entries.length >= maxFiles) throw new RangeError("Workspace snapshot exceeds the configured file limit");
       const fileSize = statSync(canonical).size;
       if (fileSize > maxBytes - totalBytes) {
         throw new RangeError("Workspace snapshot exceeds the configured byte limit");
@@ -104,7 +109,6 @@ export function buildWorkspaceSnapshotManifest(
         size: bytes.byteLength,
         sha256: createHash("sha256").update(bytes).digest("hex")
       });
-      if (entries.length > maxFiles) throw new RangeError("Workspace snapshot exceeds the configured file limit");
     }
   };
 
