@@ -144,8 +144,13 @@ export class WorkspaceSnapshotRegistry {
       await entry.snapshot.verify();
     } catch (error) {
       entry.state = "failed";
-      await entry.snapshot.cleanup().catch(() => undefined);
-      entry.state = "cleaned";
+      try {
+        await entry.snapshot.cleanup();
+        entry.state = "cleaned";
+        this.entries.delete(snapshotId);
+      } catch {
+        entry.state = "failed";
+      }
       throw error;
     }
     let closed = false;
@@ -156,11 +161,10 @@ export class WorkspaceSnapshotRegistry {
       try {
         await entry.snapshot.cleanup();
         entry.state = "cleaned";
+        this.entries.delete(snapshotId);
       } catch (error) {
         entry.state = "failed";
         throw error;
-      } finally {
-        this.entries.delete(snapshotId);
       }
     };
     return Object.freeze({
@@ -184,11 +188,10 @@ export class WorkspaceSnapshotRegistry {
       try {
         await entry.snapshot.cleanup();
         entry.state = "cleaned";
+        this.entries.delete(snapshotId);
         cleaned += 1;
       } catch {
         entry.state = "failed";
-      } finally {
-        this.entries.delete(snapshotId);
       }
     }
     return cleaned;
@@ -206,12 +209,11 @@ export class WorkspaceSnapshotRegistry {
       try {
         await entry.snapshot.cleanup();
         entry.state = "cleaned";
+        this.entries.delete(snapshotId);
         cleaned += 1;
       } catch {
         entry.state = "failed";
         failed += 1;
-      } finally {
-        this.entries.delete(snapshotId);
       }
     }
     return { cleaned, failed };
