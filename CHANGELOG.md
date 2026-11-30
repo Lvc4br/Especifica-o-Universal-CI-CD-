@@ -4,6 +4,7 @@
 
 ### Security
 - Sandbox Docker: nomes de containers passam a ser únicos por tentativa, evitando colisões entre execuções concorrentes do mesmo request e impedindo que a rotina de limpeza de uma tentativa alcance o container de outra.
+- A confirmação de execução agora informa explicitamente que arquivos sensíveis existentes no workspace continuam legíveis, mesmo com o bind mount somente leitura; o host não injeta valores de segredos, mas não filtra arquivos do projeto.
 
 ### Added
 - CI: verificação de integridade do VSIX 0.9.0, identidade/versionamento do manifesto e presença do entrypoint e runtime compartilhado.
