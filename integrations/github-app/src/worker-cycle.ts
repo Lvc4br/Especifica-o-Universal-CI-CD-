@@ -162,6 +162,17 @@ export async function runOneWorkerCycle(input: WorkerCycleInput): Promise<Worker
 
   if (leaseLost) return { status: "lease-lost", jobId: leased.id };
   validateExecutionResult(result);
+  try {
+    validateExecutionResult(result);
+  } catch {
+    result = { state: "failure", errorCode: "executor_invalid_result" };
+  }
+
+  const finalContext = await input.resolveRepositoryContext(leased);
+  validateRepositoryContext(finalContext);
+  const finalState = finalContext.currentHeadSha.toLowerCase() === leased.headSha.toLowerCase()
+    ? result.state
+    : "cancelled";
   const completedAt = (input.now ?? (() => new Date()))();
   if (!(completedAt instanceof Date) || !Number.isFinite(completedAt.getTime())) {
     throw new TypeError("worker clock returned an invalid date");
@@ -173,22 +184,22 @@ export async function runOneWorkerCycle(input: WorkerCycleInput): Promise<Worker
     workerId: input.workerId,
     leaseGeneration: leased.leaseGeneration,
     now: completedTimestamp,
-    state: result.state,
-    ...(result.errorCode ? { errorCode: result.errorCode } : {})
+    state: finalState,
+    ...(finalState === "failure" && result.errorCode ? { errorCode: result.errorCode } : {})
   });
   if (!saved) return { status: "lease-lost", jobId: leased.id };
 
   await input.publisher.publish({
-    job: { ...leased, state: result.state, updatedAt: completedTimestamp },
-    installationId: context.installationId,
-    repositoryId: context.repositoryId,
-    currentHeadSha: context.currentHeadSha,
+    job: { ...leased, state: finalState, updatedAt: completedTimestamp },
+    installationId: finalContext.installationId,
+    repositoryId: finalContext.repositoryId,
+    currentHeadSha: finalContext.currentHeadSha,
     now: completedTimestamp,
     workerId: input.workerId,
     leaseGeneration: leased.leaseGeneration
   });
 
-  return { status: "completed", jobId: leased.id, state: result.state };
+  return { status: "completed", jobId: leased.id, state: finalState };
 }
 
 function validateRepositoryContext(context: WorkerRepositoryContext): void {
