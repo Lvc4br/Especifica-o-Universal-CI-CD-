@@ -161,6 +161,27 @@ test("rejects malformed snapshot manifests", async () => {
       () => verifyWorkspaceSnapshot(snapshot.directory, { ...snapshot.manifest, files: [{ path: "package.json", size: -1, sha256: "bad" }] }),
       /manifest entry is invalid/
     );
+    await assert.rejects(
+      () => verifyWorkspaceSnapshot(snapshot.directory, {
+        ...snapshot.manifest,
+        files: [snapshot.manifest.files[0], snapshot.manifest.files[0]]
+      }),
+      /unique and bytewise sorted/
+    );
+    await assert.rejects(
+      () => verifyWorkspaceSnapshot(snapshot.directory, {
+        ...snapshot.manifest,
+        files: [{ ...snapshot.manifest.files[0], path: ".env" }]
+      }),
+      /sensitive path/
+    );
+    await assert.rejects(
+      () => verifyWorkspaceSnapshot(snapshot.directory, {
+        ...snapshot.manifest,
+        files: [{ ...snapshot.manifest.files[0], size: 10 * 1024 * 1024 + 1 }]
+      }),
+      /manifest entry is invalid/
+    );
   } finally {
     if (snapshot) await snapshot.cleanup();
     fs.rmSync(root, { recursive: true, force: true });
