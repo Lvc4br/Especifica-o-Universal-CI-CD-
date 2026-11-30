@@ -1,9 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
   canonicalizeExecutionRequest,
+  evaluateExecutionAuthorization,
   validateApprovalGrant,
   validateExecutionRequest,
   type ApprovalGrant,
+  type ExecutionAuthorizationContext,
+  type ExecutionPolicy,
   type ExecutionRequest
 } from "@universal-cicd/contracts";
 
@@ -129,28 +132,21 @@ export class InMemoryApprovalGrantVault {
     this.grants.set(grant.grantId, grant);
   }
 
-  consume(grantId: string, request: ExecutionRequest, now = new Date()): ApprovalGrant | undefined {
+  consume(
+    grantId: string,
+    request: ExecutionRequest,
+    policy: ExecutionPolicy,
+    current: Omit<ExecutionAuthorizationContext, "requestDigest">
+  ): ApprovalGrant | undefined {
     const grant = this.grants.get(grantId);
     if (!grant) return undefined;
     this.grants.delete(grantId);
 
-    if (!(now instanceof Date) || !Number.isFinite(now.getTime()) ||
-        !validateExecutionRequest(request).valid ||
-        !validateApprovalGrant(grant).valid ||
-        Date.parse(grant.expiresAt) <= now.getTime() ||
-        Date.parse(grant.approvedAt) > now.getTime()) {
-      return undefined;
-    }
-
-    const matches =
-      grant.requestDigest === digestExecutionRequest(request) &&
-      grant.workspaceIdentityDigest === request.workspace.identityDigest &&
-      grant.adapterId === request.adapter.id &&
-      grant.adapterVersion === request.adapter.version &&
-      grant.policyRevision === request.policyRevision &&
-      grant.action.length === request.action.length &&
-      grant.action.every((action, index) => action === request.action[index]);
-    return matches ? grant : undefined;
+    const evaluation = evaluateExecutionAuthorization(request, policy, grant, {
+      ...current,
+      requestDigest: digestExecutionRequest(request)
+    });
+    return evaluation.authorized ? grant : undefined;
   }
 
   clear(): void {
