@@ -32,7 +32,7 @@ if (-not (Test-Path -LiteralPath $dockerfile -PathType Leaf)) {
 }
 $context = Split-Path -Parent $dockerfile
 
-& docker build --pull=never --build-arg "BASE_IMAGE=$BaseImage" --tag $Tag --file $dockerfile $context
+& docker build --pull=false --build-arg "BASE_IMAGE=$BaseImage" --tag $Tag --file $dockerfile $context
 if ($LASTEXITCODE -ne 0) {
     throw "Docker sandbox image build failed with exit code $LASTEXITCODE."
 }
