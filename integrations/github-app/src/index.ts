@@ -89,3 +89,12 @@ export { createInstallationScopedCheckRunPublisher } from "./installation-scoped
 export type { InstallationScopedCheckRunPublisher, InstallationScopedCheckRunPublisherOptions } from "./installation-scoped-check-run-publisher.js";
 
 export { PostgresCheckRunPublicationAuthorizer } from "./postgres-check-run-publication-authorizer.js";
+
+export { runOneWorkerCycle } from "./worker-cycle.js";
+export type {
+  WorkerRepositoryContext,
+  WorkerExecutionResult,
+  TrustedExecutionAdapter,
+  WorkerCycleInput,
+  WorkerCycleResult
+} from "./worker-cycle.js";
