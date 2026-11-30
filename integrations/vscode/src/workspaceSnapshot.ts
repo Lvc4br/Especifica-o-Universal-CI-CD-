@@ -300,9 +300,11 @@ function assertNoDetectedSecrets(relativePath: string, bytes: Buffer): void {
   }
   const patterns = [
     /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/,
-    /\b(?:api[_-]?key|access[_-]?token|client[_-]?secret|password)\s*[:=]\s*["']?[^\s"'#]{8,}/i,
+    /\b(?:api[_-]?key|access[_-]?(?:token|key)|secret[_-]?access[_-]?key|aws_secret_access_key|private[_-]?key|client[_-]?secret|password)\s*[:=]\s*["']?[^\s"'#]{8,}/i,
     /\bAKIA[0-9A-Z]{16}\b/,
     /\bgh[pousr]_[A-Za-z0-9]{20,}\b/,
+    /\bAIza[0-9A-Za-z_-]{30,}\b/,
+    /\bsk-[A-Za-z0-9_-]{20,}\b/,
     /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/
   ];
   if (patterns.some(pattern => pattern.test(text))) {
