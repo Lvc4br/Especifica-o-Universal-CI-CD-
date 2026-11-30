@@ -78,7 +78,10 @@ export async function ingestGitHubWebhook(
   const repository = payload.repository?.full_name;
   const pullRequestNumber = payload.pull_request?.number;
   const headSha = payload.pull_request?.head?.sha;
-  const repositoryParts = typeof repository === "string" ? repository.split("/") : [];
+  if (typeof repository !== "string") {
+    throw new TypeError("Webhook repository full_name is invalid");
+  }
+  const repositoryParts = repository.split("/");
   if (repositoryParts.length !== 2 ||
       repositoryParts.some(part => !/^[A-Za-z0-9_.-]+$/.test(part) || part === "." || part === "..")) {
     throw new TypeError("Webhook repository full_name is invalid");
