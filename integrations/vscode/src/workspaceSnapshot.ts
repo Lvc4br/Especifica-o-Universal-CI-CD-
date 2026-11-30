@@ -234,8 +234,11 @@ function normalizeRelativePath(value: string): string {
     throw new TypeError("Workspace snapshot paths must be safe relative POSIX paths");
   }
   const segments = value.split("/");
-  if (segments.some(segment => !segment || segment === "." || segment === ".." ||
-      /[. ]$/.test(segment) || /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\..*)?$/i.test(segment))) {
+  if (segments.some(segment => {
+    const deviceName = segment.split(".")[0];
+    return !segment || segment === "." || segment === ".." ||
+      /[. ]$/.test(segment) || /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i.test(deviceName);
+  })) {
     throw new TypeError("Workspace snapshot path contains an unsafe or platform-reserved segment");
   }
   return segments.join("/");
