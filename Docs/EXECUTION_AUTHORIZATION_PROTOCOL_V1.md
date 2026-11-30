@@ -357,3 +357,8 @@ This is an authorization primitive, not a complete execution path. It does not y
 
 
 Execution requests are emitted in the deterministic topological order produced by the validated Workflow Graph conversion. Job dependencies and intra-job step order are preserved; consumers must not reorder the returned request array when running a workflow sequentially.
+
+
+## VS Code local Docker command
+
+The VS Code command `universalCicd.executeWorkflowInSandbox` is contributed but disabled by default. Its enable flag, runtime image digest, and adapter ID/version/entrypoint registry are application-scoped user settings, not workspace settings. It accepts only a local `file://` workspace and a regular Workflow Graph file inside that workspace; symlinked workflow/catalog files are rejected. The command loads the extension-packaged canonical adapter catalog, hashes the graph/catalog/workspace identity, builds a default-deny policy, and includes the runtime image and adapter registry in the policy revision. It asks for a separate one-time modal approval before every `tool-execution` step, runs sequentially in topological order, and stops on denial or non-success. No image is downloaded, no Docker command is started before approval, and no webhook/PR event activates this command. The Docker image remains administrator/user supplied and must be independently reviewed and pinned by digest.

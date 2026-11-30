@@ -160,3 +160,37 @@ Consulte [Pipeline Format Conversion v1](../../Docs/PIPELINE_FORMAT_CONVERSION_V
 ### Topological workflow execution orchestrator
 
 `src/workflowExecutionOrchestrator.ts` consumes the trusted request builder's deterministic topological order and runs one step at a time. Each step gets its own one-time approval immediately before execution. A denied prompt, provider error, blocked result or non-success receipt stops all downstream steps; completed receipts are returned so partial work is visible. The orchestrator does not roll back prior successful steps and does not parallelize independent jobs in v1. Invalid graphs/policies are blocked before prompting or invoking Docker. It is not registered as a VS Code command yet; the user-facing workflow and runtime configuration still require a reviewed integration step.
+
+
+## Execução local isolada via Docker (opt-in, desabilitada por padrão)
+
+A Command Palette inclui **Universal CI/CD: Executar Workflow Graph no sandbox Docker (aprovação por etapa)**. O comando é desabilitado por padrão e só aceita workspaces locais `file://`. Ele usa o catálogo canônico empacotado, valida cada comando contra um adapter exato, pede aprovação modal por etapa e executa sequencialmente em ordem topológica.
+
+Antes de habilitar, prepare uma imagem Docker de runtime revisada, disponível localmente e pinada por digest SHA-256. A extensão não baixa nem publica imagens. Configure as opções no **User Settings JSON** (escopo application; configurações do workspace não podem alterar o runtime confiável):
+
+```json
+{
+  "universalCicd.execution.enabled": true,
+  "universalCicd.execution.runtimeImage": "ghcr.io/sua-organizacao/runner@sha256:COLOQUE_O_DIGEST_DE_64_HEX",
+  "universalCicd.execution.dockerExecutable": "docker",
+  "universalCicd.execution.maxTimeoutSeconds": 300,
+  "universalCicd.execution.memoryMb": 512,
+  "universalCicd.execution.cpuCount": 1,
+  "universalCicd.execution.tmpfsMb": 64,
+  "universalCicd.execution.maxProcesses": 4,
+  "universalCicd.execution.adapters": {
+    "python-lint": {
+      "version": "1.0.0",
+      "entrypoint": "/usr/bin/ruff"
+    }
+  }
+}
+```
+
+O ID e a versão do adapter precisam existir no catálogo canônico. O `entrypoint` deve ser um executável absoluto dentro da imagem pinada. Configure somente adapters que você revisou e que realmente existem na imagem. O exemplo acima é ilustrativo: nenhuma imagem de runtime é distribuída ou presumida nesta versão.
+
+A policy local é default-deny: sem rede, sem secrets, sem escrita no workspace, sem variáveis de ambiente do usuário e com limites de tempo, memória, CPU, processos e saída. O container usa rootfs e workspace read-only, usuário não-root, capabilities removidas, `no-new-privileges`, namespaces privados, `--pull=never` e tmpfs efêmero. O conteúdo de stdout/stderr não é exibido nem armazenado como preview; somente contagens entram no receipt.
+
+Cada etapa `tool-execution` exige **Aprovar uma vez**. Recusar ou fechar o modal interrompe as etapas seguintes. Uma falha também interrompe as dependentes; receipts de etapas anteriores permanecem disponíveis e não há rollback automático. O comando não é acionado por webhooks, PRs, CI remoto ou abertura do workspace.
+
+**Limite atual:** a extensão oferece o comando e a fronteira Docker, mas o usuário/administrador ainda precisa construir, revisar, disponibilizar localmente e piná-la por digest. A validação automatizada usa um Docker runner simulado; antes de habilitar em ambiente real, valide a imagem, o Docker daemon, o isolamento do host e o comportamento no sistema operacional alvo.

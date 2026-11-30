@@ -41,7 +41,8 @@
     "onCommand:universalCicd.createNativePlan",
     "onView:universalCicd.overview",
     "onCommand:universalCicd.showTutorial",
-    "onCommand:universalCicd.convertPipelineFormat"
+    "onCommand:universalCicd.convertPipelineFormat",
+    "onCommand:universalCicd.executeWorkflowInSandbox"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -164,6 +165,10 @@
       {
         "command": "universalCicd.convertPipelineFormat",
         "title": "Universal CI/CD: Converter formato de pipeline (sem execução)"
+      },
+      {
+        "command": "universalCicd.executeWorkflowInSandbox",
+        "title": "Universal CI/CD: Executar Workflow Graph no sandbox Docker (aprovação por etapa)"
       }
     ],
     "configuration": {
@@ -185,6 +190,70 @@
           "minimum": 1,
           "maximum": 86400,
           "description": "Tempo limite para comandos do motor, em segundos."
+        },
+        "universalCicd.execution.enabled": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "description": "Habilita explicitamente a execução local isolada via Docker. Desabilitado por padrão."
+        },
+        "universalCicd.execution.runtimeImage": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "description": "Imagem de runtime Docker local pinada por @sha256: digest. Nunca use tags mutáveis."
+        },
+        "universalCicd.execution.adapters": {
+          "type": "object",
+          "default": {},
+          "scope": "application",
+          "description": "Allowlist global de adapters executáveis: { adapterId: { version, entrypoint } }. A versão deve corresponder ao catálogo; entrypoint é um caminho absoluto dentro da imagem pinada."
+        },
+        "universalCicd.execution.dockerExecutable": {
+          "type": "string",
+          "default": "docker",
+          "scope": "application",
+          "description": "Executável Docker CLI local."
+        },
+        "universalCicd.execution.maxTimeoutSeconds": {
+          "type": "integer",
+          "default": 300,
+          "minimum": 1,
+          "maximum": 3600,
+          "scope": "application",
+          "description": "Tempo máximo por etapa no sandbox, em segundos."
+        },
+        "universalCicd.execution.memoryMb": {
+          "type": "integer",
+          "default": 512,
+          "minimum": 64,
+          "maximum": 8192,
+          "scope": "application",
+          "description": "Limite de memória por container, em MiB."
+        },
+        "universalCicd.execution.cpuCount": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.1,
+          "maximum": 8,
+          "scope": "application",
+          "description": "Limite de CPU por container."
+        },
+        "universalCicd.execution.tmpfsMb": {
+          "type": "integer",
+          "default": 64,
+          "minimum": 1,
+          "maximum": 1024,
+          "scope": "application",
+          "description": "Tamanho do tmpfs efêmero gravável em /tmp, em MiB."
+        },
+        "universalCicd.execution.maxProcesses": {
+          "type": "integer",
+          "default": 4,
+          "minimum": 1,
+          "maximum": 32,
+          "scope": "application",
+          "description": "Limite de processos dentro do container."
         }
       }
     },

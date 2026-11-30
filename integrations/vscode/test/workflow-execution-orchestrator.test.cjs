@@ -91,7 +91,7 @@ test("executes workflow steps sequentially in topological order with separate ap
   const { services, input, calls, prompts } = setup();
   const result = await services.workflowOrchestrator.executeWorkflow(input);
   assert.equal(result.status, "completed");
-  assert.equal(result.receipts.length, 2);
+  assert.equal(result.steps.length, 2);
   assert.equal(prompts.length, 2);
   const runCalls = calls.filter(call => call.args[0] === "run");
   assert.equal(runCalls.length, 2);
@@ -106,7 +106,7 @@ test("a denied later step stops downstream execution but preserves completed rec
   const result = await services.workflowOrchestrator.executeWorkflow(input);
   assert.equal(result.status, "denied");
   assert.equal(result.requestId, "request-test-run-tests");
-  assert.equal(result.completedReceipts.length, 1);
+  assert.equal(result.completedSteps.length, 1);
   assert.equal(prompts.length, 2);
   assert.equal(calls.filter(call => call.args[0] === "run").length, 1);
 });
@@ -118,7 +118,7 @@ test("a failed step stops all downstream steps", async () => {
   const result = await services.workflowOrchestrator.executeWorkflow(input);
   assert.equal(result.status, "failed");
   assert.equal(result.reason, "step-failed");
-  assert.equal(result.completedReceipts.length, 1);
+  assert.equal(result.completedSteps.length, 1);
   assert.equal(calls.filter(call => call.args[0] === "run").length, 1);
 });
 
@@ -168,7 +168,7 @@ test("provider exceptions stop downstream steps and preserve completed receipts"
   const result = await orchestrator.executeWorkflow(input);
   assert.equal(result.status, "failed");
   assert.equal(result.reason, "execution-provider-error");
-  assert.equal(result.completedReceipts.length, 0);
+  assert.equal(result.completedSteps.length, 0);
   assert.equal(count, 1);
 });
 

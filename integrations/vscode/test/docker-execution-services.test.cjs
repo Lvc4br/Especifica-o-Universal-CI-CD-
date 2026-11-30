@@ -51,6 +51,9 @@ function createServices({ choice = "Aprovar uma vez", calls = [] } = {}) {
         assert.equal(options.modal, true);
         assert.ok(message.toLowerCase().includes("a execução ainda não começou"));
         assert.deepEqual(items, ["Aprovar uma vez"]);
+        assert.ok(options.detail.includes("Imagem runtime: ghcr.io/universal-cicd/runner@sha256:"));
+        assert.ok(options.detail.includes("Rede: desabilitada"));
+        assert.ok(options.detail.includes("Workspace: somente leitura"));
         return choice;
       }
     }

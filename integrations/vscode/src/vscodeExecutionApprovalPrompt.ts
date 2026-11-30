@@ -43,6 +43,12 @@ export function buildApprovalDetail(summary: ExecutionApprovalSummary): string {
     `Ações solicitadas: ${summary.actions.join(", ")}`,
     `Tempo limite: ${summary.timeoutMs} ms`,
     `Política: ${summary.policyRevision}`,
+    `Imagem runtime: ${truncate(summary.runtimeImage ?? "não informada", 300)}`,
+    `Isolamento: ${summary.isolation ?? "não informado"}`,
+    `Workspace: ${summary.workspaceAccess ?? "não informado"}`,
+    `Rede: ${summary.networkAccess ?? "não informado"}`,
+    `Secrets: ${summary.secretAccess ?? "não informado"}`,
+    `Limites: memória=${summary.memoryLimitBytes ?? "n/a"} B, CPU=${summary.cpuLimit ?? "n/a"}, processos=${summary.processLimit ?? "n/a"}, tmpfs=${summary.tmpfsLimitBytes ?? "n/a"} B`,
     "",
     "Esta aprovação é única, vinculada a esta solicitação e expira automaticamente. Não concede autorização permanente."
   ].join("\n");

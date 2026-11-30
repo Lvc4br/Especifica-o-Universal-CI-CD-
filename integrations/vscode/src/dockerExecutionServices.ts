@@ -42,7 +42,18 @@ export function createDockerExecutionServices(
     store: options.approvalGrantStore ?? new InMemoryApprovalGrantStore(),
     now: options.now,
     createGrantId: options.createGrantId,
-    grantTtlMs: options.grantTtlMs
+    grantTtlMs: options.grantTtlMs,
+    approvalContext: {
+      runtimeImage: options.runtimeImage,
+      isolation: "Docker efêmero",
+      workspaceAccess: "somente leitura",
+      networkAccess: "desabilitada",
+      secretAccess: "desabilitado",
+      memoryLimitBytes: options.memoryBytes ?? 512 * 1024 * 1024,
+      cpuLimit: options.cpuCount ?? 1,
+      tmpfsLimitBytes: options.tmpfsBytes ?? 64 * 1024 * 1024,
+      processLimit: options.maxProcesses ?? 32
+    }
   });
   const provider = new DockerSandboxProvider(options);
   const coordinator = new ExecutionCoordinator(approvalBroker, provider);

@@ -66,3 +66,30 @@ test("prompt host failures propagate instead of granting approval", async () => 
   });
   await assert.rejects(() => prompt(summary), /UI unavailable/);
 });
+
+test("approval detail includes pinned runtime and isolation boundaries", () => {
+  const detail = buildApprovalDetail({
+    workspaceUri: "file:///workspace",
+    adapterId: "node-build",
+    adapterVersion: "1.0.0",
+    executableId: "node-build",
+    args: ["--version"],
+    workingDirectory: "/workspace",
+    actions: ["tool-execution"],
+    timeoutMs: 30_000,
+    policyRevision: "policy-v1",
+    runtimeImage: "ghcr.io/example/runner@sha256:" + "a".repeat(64),
+    isolation: "Docker efêmero",
+    workspaceAccess: "somente leitura",
+    networkAccess: "desabilitada",
+    secretAccess: "desabilitado",
+    memoryLimitBytes: 512 * 1024 * 1024,
+    cpuLimit: 1,
+    tmpfsLimitBytes: 64 * 1024 * 1024,
+    processLimit: 4
+  });
+  assert.ok(detail.includes("Imagem runtime: ghcr.io/example/runner@sha256:"));
+  assert.ok(detail.includes("Rede: desabilitada"));
+  assert.ok(detail.includes("Workspace: somente leitura"));
+  assert.ok(detail.includes("processos=4"));
+});

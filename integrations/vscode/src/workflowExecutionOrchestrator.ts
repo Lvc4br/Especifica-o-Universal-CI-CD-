@@ -2,6 +2,7 @@ import {
   buildTrustedExecutionRequests,
   type ExecutionPolicy,
   type ExecutionReceipt,
+  type ExecutionRequest,
   type TrustedExecutionRequestBuildInput,
   type TrustedExecutionRequestBuildIssue
 } from "@universal-cicd/contracts";
@@ -12,11 +13,16 @@ export interface WorkflowExecutionInput extends Omit<TrustedExecutionRequestBuil
   policy: ExecutionPolicy;
 }
 
+export interface CompletedWorkflowStep {
+  request: ExecutionRequest;
+  receipt: ExecutionReceipt;
+}
+
 export type WorkflowExecutionResult =
   | { status: "blocked"; issues: TrustedExecutionRequestBuildIssue[] }
-  | { status: "denied"; requestId: string; completedReceipts: ExecutionReceipt[] }
-  | { status: "failed"; requestId: string; reason: string; completedReceipts: ExecutionReceipt[] }
-  | { status: "completed"; receipts: ExecutionReceipt[] };
+  | { status: "denied"; requestId: string; completedSteps: CompletedWorkflowStep[] }
+  | { status: "failed"; requestId: string; reason: string; completedSteps: CompletedWorkflowStep[] }
+  | { status: "completed"; steps: CompletedWorkflowStep[] };
 
 /**
  * Execute a validated workflow sequentially in its deterministic topological
@@ -46,7 +52,7 @@ export class WorkflowExecutionOrchestrator {
       };
     }
 
-    const completedReceipts: ExecutionReceipt[] = [];
+    const completedSteps: CompletedWorkflowStep[] = [];
     for (const request of build.requests) {
       let approval;
       try {
@@ -56,14 +62,14 @@ export class WorkflowExecutionOrchestrator {
           status: "failed",
           requestId: request.requestId,
           reason: "approval-prompt-error",
-          completedReceipts
+          completedSteps
         };
       }
       if (approval.status === "denied") {
         return {
           status: "denied",
           requestId: request.requestId,
-          completedReceipts
+          completedSteps
         };
       }
 
@@ -79,7 +85,7 @@ export class WorkflowExecutionOrchestrator {
           status: "failed",
           requestId: request.requestId,
           reason: "execution-provider-error",
-          completedReceipts
+          completedSteps
         };
       }
       if (execution.status === "blocked") {
@@ -87,21 +93,21 @@ export class WorkflowExecutionOrchestrator {
           status: "failed",
           requestId: request.requestId,
           reason: execution.reason,
-          completedReceipts
+          completedSteps
         };
       }
 
-      completedReceipts.push(execution.receipt);
+      completedSteps.push({ request, receipt: execution.receipt });
       if (execution.receipt.outcome !== "succeeded") {
         return {
           status: "failed",
           requestId: request.requestId,
           reason: "step-" + execution.receipt.outcome,
-          completedReceipts
+          completedSteps
         };
       }
     }
 
-    return { status: "completed", receipts: completedReceipts };
+    return { status: "completed", steps: completedSteps };
   }
 }
