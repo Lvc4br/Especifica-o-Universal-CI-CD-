@@ -21,9 +21,9 @@ export interface AdapterInputContractValidationResult {
 
 const MAX_PATTERNS = 32;
 const MAX_EXCLUDES = 64;
-const MAX_FILES = 10_000;
-const MAX_FILE_BYTES = 100 * 1024 * 1024;
-const MAX_TOTAL_BYTES = 1024 * 1024 * 1024;
+const MAX_FILES = 2_000;
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 100 * 1024 * 1024;
 
 /**
  * Validate the declarative portion of Adapter Catalog 1.1.
