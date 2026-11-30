@@ -148,3 +148,21 @@ test("denies adapters not present in the active policy allowlist", () => {
   assert.equal(result.authorized, false);
   assert.ok(result.issues.some(issue => issue.code === "AUTH_ADAPTER_DENIED"));
 });
+
+test("canonicalizes validated execution requests independent of object key insertion order", () => {
+  const { canonicalizeExecutionRequest } = require("../dist/execution-authorization.js");
+  const reordered = {
+    policyRevision: request.policyRevision,
+    limits: request.limits,
+    action: request.action,
+    invocation: request.invocation,
+    adapter: request.adapter,
+    source: request.source,
+    workspace: request.workspace,
+    createdAt: request.createdAt,
+    requestId: request.requestId,
+    protocolVersion: request.protocolVersion
+  };
+  assert.equal(canonicalizeExecutionRequest(request), canonicalizeExecutionRequest(reordered));
+  assert.throws(() => canonicalizeExecutionRequest({ ...request, requestId: "bad id" }), /invalid execution request/);
+});
