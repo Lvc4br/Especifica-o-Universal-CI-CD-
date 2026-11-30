@@ -210,3 +210,8 @@ Apply `migrations/003_check_run_reconciliation.sql` after migrations 001 and 002
 
 
 The combined `GitHubAppService` can optionally receive a `TerminalCheckRunReconciliationRuntime`. The host must call `startReconciliation()` explicitly after applying migration 003 and checking readiness; `startWorker()` and webhook handler creation do not start it. Shutdown order is worker drain, reconciliation batch drain, then webhook/pool shutdown so a finishing job can be reconciled before shared database resources close.
+
+
+### Explicit Node HTTP host
+
+`src/github-app-http-host.ts` binds the composed GitHub App service to Node's HTTP server only when the deployment host calls `listen({ port, host })`. Constructing the host opens no listener. The bind address is explicit; the host does not default to a public interface. Worker and reconciliation activation are separate methods and are rejected until the listener is ready. `close()` stops accepting new HTTP requests, waits for active requests to drain, then shuts down worker/reconciliation services and closes shared resources. The host factory does not read environment variables, create credentials, apply migrations, or start background services automatically.
