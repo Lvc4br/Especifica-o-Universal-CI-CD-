@@ -7,7 +7,7 @@ const request = {
   workspace:{canonicalUri:"file:///workspace",identityDigest:digest},
   source:{format:"universal-workflow-graph",version:"1",documentDigest:digest,jobId:"build",stepId:"compile"},
   adapter:{id:"node-build",version:"1.0.0",catalogDigest:digest},
-  invocation:{executableId:"node",args:["--version"],workingDirectory:"/workspace",environmentKeys:[]},
+  invocation:{executableId:"node",args:["--version"],workingDirectory:".",environmentKeys:[]},
   action:["tool-execution"],limits:{timeoutMs:60000,maxStdoutBytes:65536,maxStderrBytes:65536,maxProcesses:1},
   policyRevision:"local-v1",
   snapshot:{protocolVersion:"1",snapshotId:"123e4567-e89b-42d3-a456-426614174000",manifestDigest:"b".repeat(64),fileCount:2,totalBytes:4096}
