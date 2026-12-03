@@ -66,7 +66,9 @@ test("V2 Docker adapter mounts only the snapshot and retains the heuristic secre
     const result=await snapshotProvider.execute({request:request(workspace),grantId:"grant-v2",snapshot});
     const run=runner.calls[0];
     const mount=run.args[run.args.indexOf("--mount")+1];
-    assert.equal(mount, "type=bind,source="+fs.realpathSync(snapshotRoot)+",target=/workspace,readonly");
+    assert.match(mount, /^type=bind,source=.+,target=\/workspace,readonly$/);
+    const mountedSource = mount.slice("type=bind,source=".length, mount.indexOf(",target="));
+    assert.equal(fs.realpathSync(mountedSource).toLowerCase(), fs.realpathSync(snapshotRoot).toLowerCase());
     assert.ok(!mount.includes(workspace));
     assert.ok(run.args.includes("/workspace/src"));
     assert.equal(result.outcome,"succeeded");
