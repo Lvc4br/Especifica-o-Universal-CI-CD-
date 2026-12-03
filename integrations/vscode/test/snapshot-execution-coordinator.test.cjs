@@ -2,6 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { SnapshotExecutionApprovalBroker } = require("../out/snapshotExecutionApproval.js");
 const { SnapshotExecutionCoordinator } = require("../out/snapshotExecutionCoordinator.js");
+const { createExecutionRequestV2Digest } = require("../out/executionAuthorization.js");
 const { WorkspaceSnapshotRegistry } = require("../out/workspaceSnapshotRegistry.js");
 const digest = "a".repeat(64);
 const snapshotId = "123e4567-e89b-42d3-a456-426614174000";
@@ -66,7 +67,9 @@ async function prepared() {
     now:()=>new Date("2026-11-29T18:00:00Z")
   });
   const approval=await broker.requestApproval(value,rules);
-  return {value,rules,snap,registry,broker,grantId:approval.grant.grantId};
+  const grantId=approval.grant.grantId;
+  registry.approve(snapshotId,createExecutionRequestV2Digest(value),grantId);
+  return {value,rules,snap,registry,broker,grantId};
 }
 
 test("acquires, verifies, and cleans the exact approved snapshot lease", async () => {
