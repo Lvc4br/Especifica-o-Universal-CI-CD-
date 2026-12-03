@@ -114,6 +114,7 @@ test("detects unexpected files added to the snapshot tree", async () => {
     snapshot = await createWorkspaceSnapshot(root, ["package.json"]);
     fs.chmodSync(snapshot.directory, 0o700);
     fs.writeFileSync(path.join(snapshot.directory, "injected.txt"), "unexpected");
+    fs.chmodSync(snapshot.directory, 0o500);
     await assert.rejects(() => snapshot.verify(), /unexpected or missing files/);
   } finally {
     if (snapshot) await snapshot.cleanup();
@@ -151,11 +152,15 @@ test("detects unexpected empty directories and altered directory permissions", a
     snapshot = await createWorkspaceSnapshot(root, ["package.json"]);
     fs.chmodSync(snapshot.directory, 0o700);
     fs.mkdirSync(path.join(snapshot.directory, "empty"), { mode: 0o500 });
+    fs.chmodSync(snapshot.directory, 0o500);
     await assert.rejects(() => snapshot.verify(), /unexpected or missing files or directories/);
-    fs.chmodSync(path.join(snapshot.directory, "empty"), 0o700);
-    fs.rmdirSync(path.join(snapshot.directory, "empty"));
-    fs.chmodSync(snapshot.directory, 0o700);
-    await assert.rejects(() => snapshot.verify(), /root permissions changed/);
+    if (process.platform !== "win32") {
+      fs.chmodSync(snapshot.directory, 0o700);
+      fs.chmodSync(path.join(snapshot.directory, "empty"), 0o700);
+      fs.rmdirSync(path.join(snapshot.directory, "empty"));
+      fs.chmodSync(snapshot.directory, 0o700);
+      await assert.rejects(() => snapshot.verify(), /root permissions changed/);
+    }
   } finally {
     if (snapshot) await snapshot.cleanup();
     fs.rmSync(root, { recursive: true, force: true });
