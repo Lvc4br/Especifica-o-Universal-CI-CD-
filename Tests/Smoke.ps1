@@ -173,6 +173,7 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True (@($adapterPlan.steps | Where-Object { $_.id -eq "js-build" -and $_.status -eq "NOT_APPLICABLE" }).Count -eq 1) "missing npm build script must be NOT_APPLICABLE"
 
     . (Join-Path $tempRoot "Core/Result.ps1")
+    . (Join-Path $tempRoot "Core/Logger.ps1")
     $result = New-CicdResult -Id "unit" -Name "Unit result" -Status "FAILED" -Summary "expected failure"
     Assert-True ($result.status -eq "FAILED") "result contract must preserve status"
     Assert-True ((Get-CicdExitCode -Results @($result)) -eq 1) "failed result maps to exit code 1"
