@@ -110,3 +110,5 @@ export type { AdapterInputDeclaration, AdapterInputContractIssue, AdapterInputCo
 
 export { validateQualityDiagnostic } from "./quality-diagnostic";
 export type { QualityCapability, QualityDiagnostic, QualityDiagnosticValidationResult, QualitySeverity } from "./quality-diagnostic";
+export { evaluateQualityGate } from "./quality-gate";
+export type { QualityGatePolicy, QualityGateResult } from "./quality-gate";
