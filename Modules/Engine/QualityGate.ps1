@@ -6,7 +6,7 @@ function Test-CicdQualityDiagnostic {
 
     $allowed = @("schemaVersion","capability","ruleId","severity","message","file","line","column","tool","toolVersion","helpUri","suggestion","suppression")
     if (@($Diagnostic.PSObject.Properties.Name | Where-Object { $_ -notin $allowed }).Count -gt 0) { return $false }
-    if ($Diagnostic.schemaVersion -ne "1.0" -or $Diagnostic.capability -notin @("lint","code-analysis","structure","test","security","delivery")) { return $false }
+    if ($Diagnostic.schemaVersion -ne "1.0" -or $Diagnostic.capability -notin @("lint","code-analysis","structure","build","test","security","delivery")) { return $false }
     if ([string]$Diagnostic.ruleId -notmatch '^[A-Z][A-Z0-9_]{0,127}$') { return $false }
     $message = [string]$Diagnostic.message
     if ([string]::IsNullOrWhiteSpace($message) -or $message.Length -gt 2000 -or $message -match '[\x00-\x1F\x7F]') { return $false }
