@@ -9,6 +9,19 @@ function Assert-True {
     if (-not $Condition) { throw "ASSERTION FAILED: $Message" }
 }
 try {
+    # Parse every PowerShell source file before invoking the CLI. This makes parser
+    # failures actionable instead of surfacing only as a generic -File invocation error.
+    $parseErrors = @()
+    foreach ($sourceFile in Get-ChildItem -LiteralPath $repoRoot -Filter "*.ps1" -File -Recurse) {
+        $tokens = $null
+        $errors = $null
+        [void][System.Management.Automation.Language.Parser]::ParseFile($sourceFile.FullName, [ref]$tokens, [ref]$errors)
+        foreach ($parseError in @($errors)) {
+            $parseErrors += "{0}:{1}:{2}: {3}" -f $sourceFile.FullName, $parseError.Extent.StartLineNumber, $parseError.Extent.StartColumnNumber, $parseError.Message
+        }
+    }
+    Assert-True ($parseErrors.Count -eq 0) ("PowerShell source must parse without errors: " + ($parseErrors -join " | "))
+
     New-Item -ItemType Directory -Path $tempRoot | Out-Null
     Copy-Item -LiteralPath (Join-Path $repoRoot "cicd.ps1") -Destination $tempRoot
     foreach ($folder in @("Core", "Modules", "Schemas")) {
