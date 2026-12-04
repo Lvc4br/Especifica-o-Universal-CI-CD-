@@ -345,10 +345,14 @@ function Invoke-CicdPipeline {
             continue
         }
 
-        $processResult = Invoke-CicdProcess -Executable $command.Source -Arguments $adapter.arguments -WorkingDirectory $ProjectRoot -TimeoutSeconds $TimeoutSeconds
+        $processArguments = @($adapter.arguments)
+        if ($adapter.diagnosticsFormat -eq "ruff-json" -and $processArguments.Count -gt 0) {
+            $processArguments = @($processArguments[0], "--output-format", "json") + @($processArguments | Select-Object -Skip 1)
+        }
+        $processResult = Invoke-CicdProcess -Executable $command.Source -Arguments $processArguments -WorkingDirectory $ProjectRoot -TimeoutSeconds $TimeoutSeconds
         $nativeDiagnostics = @()
         $diagnosticOutputInvalid = $false
-        if ($adapter.tool -eq "ruff" -and $adapter.capability -eq "lint") {
+        if ($adapter.diagnosticsFormat -eq "ruff-json" -and $adapter.capability -eq "lint") {
             $parsedRuff = ConvertFrom-CicdRuffDiagnostics -Json $processResult.stdout -ProjectRoot $ProjectRoot
             $nativeDiagnostics = @($parsedRuff.diagnostics)
             $diagnosticOutputInvalid = (-not $parsedRuff.valid) -or (@($nativeDiagnostics | Where-Object { $_.severity -eq "error" }).Count -gt 0)
@@ -364,7 +368,7 @@ function Invoke-CicdPipeline {
             "Processo terminou com código $($processResult.exitCode)."
         }
 
-        $result = New-CicdResult -Id $step.id -Name $step.name -Status $status -Summary $summary -Tool $adapter.tool -ExitCode $processResult.exitCode -Command ($adapter.tool + " " + ($adapter.arguments -join " "))
+        $result = New-CicdResult -Id $step.id -Name $step.name -Status $status -Summary $summary -Tool $adapter.tool -ExitCode $processResult.exitCode -Command ($adapter.tool + " " + ($processArguments -join " "))
         $result.startedAt = $processResult.startedAt
         $result.finishedAt = $processResult.finishedAt
         $result.durationMs = $processResult.durationMs
