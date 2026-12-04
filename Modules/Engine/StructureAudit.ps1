@@ -72,12 +72,20 @@ function Get-CicdStructureAudit {
     $scanned = 0
     $excludedDirectories = [System.Collections.Generic.HashSet[string]]::new($pathComparer)
     foreach ($excludedName in @(".git", "node_modules", ".venv", "venv", "bin", "obj", "dist", "build", "target", "vendor", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".gradle", ".dart_tool", "coverage")) { [void]$excludedDirectories.Add($excludedName) }
+
+    # Exclude tool-managed state so reports, plans, archives and prior run diagnostics
+    # cannot recursively affect later structure audits.
+    $excludedStateDirectories = [System.Collections.Generic.HashSet[string]]::new($pathComparer)
+    foreach ($statePath in @(".cicd/runs", ".cicd/reports", ".cicd/artifacts", ".cicd/plans", ".cicd/quality")) {
+        [void]$excludedStateDirectories.Add($statePath)
+    }
     while ($pending.Count -gt 0) {
         $current = $pending.Pop()
         foreach ($entry in @(Get-ChildItem -LiteralPath $current -Force -ErrorAction Stop)) {
             $scanned++
             if ($scanned -gt $MaxEntries) { throw "Auditoria estrutural excedeu o limite de $MaxEntries entradas." }
             $relative = [System.IO.Path]::GetRelativePath($root, $entry.FullName).Replace('\', '/')
+            if ($excludedStateDirectories.Contains($relative)) { continue }
             if ($entry.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
                 $findings.Add([pscustomobject]@{ capability="structure"; ruleId="STRUCTURE_SYMLINK_SKIPPED"; severity="warning"; path=$relative; message="Link simbólico/junction ignorado; o auditor não segue reparse points." })
                 continue
