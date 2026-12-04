@@ -217,18 +217,21 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $syntheticPlanSteps = @(
         @{ id="quality-check"; category="check" },
         @{ id="quality-tests"; category="test" },
-        @{ id="quality-security"; category="security" }
+        @{ id="quality-security"; category="security" },
+        @{ id="quality-build"; category="build" }
     )
     $syntheticPipelineResults = @(
         @{ id="quality-check"; status="FAILED"; summary="Lint command failed"; tool="ruff" },
         @{ id="quality-tests"; status="BLOCKED"; summary="Test runner missing"; tool="pytest" },
-        @{ id="quality-security"; status="NOT_IMPLEMENTED"; summary="Security adapter unavailable"; tool="semgrep" }
+        @{ id="quality-security"; status="NOT_IMPLEMENTED"; summary="Security adapter unavailable"; tool="semgrep" },
+        @{ id="quality-build"; status="FAILED"; summary="Build command failed"; tool="npm" }
     )
     $pipelineDiagnostics = @(Get-CicdPipelineQualityDiagnostics -Results $syntheticPipelineResults -PlanSteps $syntheticPlanSteps)
-    Assert-True ($pipelineDiagnostics.Count -eq 3) "failed, blocked and unimplemented pipeline stages must become quality diagnostics"
+    Assert-True ($pipelineDiagnostics.Count -eq 4) "failed, blocked and unimplemented pipeline stages must become quality diagnostics"
     Assert-True (@($pipelineDiagnostics | Where-Object { $_.capability -eq "code-analysis" -and $_.severity -eq "error" }).Count -eq 1) "check failures must map to blocking code-analysis diagnostics"
     Assert-True (@($pipelineDiagnostics | Where-Object { $_.capability -eq "test" -and $_.severity -eq "error" }).Count -eq 1) "test failures must map to blocking test diagnostics"
     Assert-True (@($pipelineDiagnostics | Where-Object { $_.capability -eq "security" -and $_.severity -eq "error" }).Count -eq 1) "security failures must map to blocking security diagnostics"
+    Assert-True (@($pipelineDiagnostics | Where-Object { $_.capability -eq "build" -and $_.severity -eq "error" }).Count -eq 1) "build failures must map to blocking build diagnostics"
     $pwsh = Join-Path $PSHOME $(if ($IsWindows) { "pwsh.exe" } else { "pwsh" })
     $successScript = Join-Path $tempRoot "process-success.ps1"
     Set-Content -LiteralPath $successScript -Value 'Write-Output "runner-ok"; exit 0' -Encoding utf8
