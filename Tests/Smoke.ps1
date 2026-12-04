@@ -325,6 +325,49 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $qualityResult = Get-Content -LiteralPath $qualityReportPath -Raw | ConvertFrom-Json
     Assert-True ($qualityResult.invalidDiagnosticIndexes.Count -eq 2) "invalid optional metadata must be reported for each diagnostic"
 
+    # Pipeline integration: run-scoped diagnostics must gate delivery and ignore stale shared files.
+    $qualityRunProject = Join-Path $tempRoot "quality-run-project"
+    New-Item -ItemType Directory -Path $qualityRunProject | Out-Null
+    & pwsh -NoProfile -File $scriptPath init -ProjectPath $qualityRunProject
+    $qualityRunConfigPath = Join-Path $qualityRunProject ".cicd/config.json"
+    $qualityRunConfig = Get-Content -LiteralPath $qualityRunConfigPath -Raw | ConvertFrom-Json
+    $qualityRunConfig.pipeline.delivery = $true
+    $qualityRunConfig | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $qualityRunConfigPath -Encoding utf8
+    Set-Content -LiteralPath (Join-Path $qualityRunProject "app.txt") -Value "pipeline fixture" -Encoding utf8
+    $qualityRunRulesPath = Join-Path $qualityRunProject ".cicd/structure.rules.json"
+    @{ schemaVersion="1.0"; requiredFiles=@("README.md"); requiredDirectories=@(); forbiddenPaths=@() } |
+        ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $qualityRunRulesPath -Encoding utf8
+
+    $blockedRunOutput = & pwsh -NoProfile -File $scriptPath run -Approve -ProjectPath $qualityRunProject 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 3) "pipeline must return blocked when the Quality Gate rejects structure findings; output: $blockedRunOutput"
+    $qualityRunReports = @(Get-ChildItem -LiteralPath (Join-Path $qualityRunProject ".cicd/reports") -Filter "*-run.json" -File)
+    Assert-True ($qualityRunReports.Count -eq 1) "blocked pipeline must persist a run report"
+    $blockedRunReport = Get-Content -LiteralPath $qualityRunReports[0].FullName -Raw | ConvertFrom-Json
+    Assert-True ($blockedRunReport.qualityGate.evaluated -and $blockedRunReport.qualityGate.blocked) "run report must record the blocking gate decision"
+    Assert-True (@($blockedRunReport.results | Where-Object { $_.id -eq "delivery-source-archive" -and $_.status -eq "BLOCKED" }).Count -eq 1) "Quality Gate must block source archive delivery"
+    $firstRunId = [string]$blockedRunReport.runId
+    $firstRunDiagnostics = Join-Path $qualityRunProject (".cicd/runs/" + $firstRunId + "/quality/diagnostics.json")
+    Assert-True (Test-Path -LiteralPath $firstRunDiagnostics) "pipeline diagnostics must be stored in a run-specific directory"
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $qualityRunProject ".cicd/artifacts"))) "blocked gate must prevent artifact directory creation"
+
+    Set-Content -LiteralPath (Join-Path $qualityRunProject "README.md") -Value "valid project" -Encoding utf8
+    $legacyQualityDirectory = Join-Path $qualityRunProject ".cicd/quality"
+    New-Item -ItemType Directory -Path $legacyQualityDirectory -Force | Out-Null
+    @{ schemaVersion="1.0"; capability="lint"; ruleId="STALE_BLOCKING_ERROR"; severity="error"; message="Stale finding"; file="app.txt" } |
+        ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $legacyQualityDirectory "diagnostics.json") -Encoding utf8
+
+    $passingRunOutput = & pwsh -NoProfile -File $scriptPath run -Approve -ProjectPath $qualityRunProject 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 0) "pipeline must pass using fresh diagnostics and ignore stale shared diagnostics; output: $passingRunOutput"
+    $qualityRunReports = @(Get-ChildItem -LiteralPath (Join-Path $qualityRunProject ".cicd/reports") -Filter "*-run.json" -File | Sort-Object LastWriteTimeUtc)
+    Assert-True ($qualityRunReports.Count -eq 2) "each pipeline execution must persist its own report"
+    $passingRunReport = Get-Content -LiteralPath $qualityRunReports[-1].FullName -Raw | ConvertFrom-Json
+    Assert-True ($passingRunReport.runId -ne $firstRunId) "each execution must use a unique RunId"
+    Assert-True ($passingRunReport.qualityGate.evaluated -and -not $passingRunReport.qualityGate.blocked) "valid current-run diagnostics must pass the gate"
+    $secondRunDiagnostics = Join-Path $qualityRunProject (".cicd/runs/" + $passingRunReport.runId + "/quality/diagnostics.json")
+    $secondDiagnostics = @(Get-Content -LiteralPath $secondRunDiagnostics -Raw | ConvertFrom-Json)
+    Assert-True ($secondDiagnostics.Count -eq 0) "fresh diagnostics must not inherit findings from prior or shared files"
+    Assert-True ((Get-ChildItem -LiteralPath (Join-Path $qualityRunProject ".cicd/artifacts") -Filter "*.zip" -File).Count -eq 1) "passing gate must allow source artifact delivery"
+
     Write-Host "Smoke tests: PASSED"
 } finally {
     if (Test-Path -LiteralPath $tempRoot) { Remove-Item -LiteralPath $tempRoot -Recurse -Force }
