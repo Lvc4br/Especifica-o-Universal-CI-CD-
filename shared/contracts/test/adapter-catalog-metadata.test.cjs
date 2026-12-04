@@ -16,6 +16,8 @@ test("canonical adapter catalog declares a version and action class for every ad
     assert.deepEqual(adapter.actions, ["tool-execution"]);
     assert.ok(["lint", "code-analysis", "build", "test", "security", "delivery"].includes(adapter.capability));
   }
+  const ruff = catalog.adapters.find(adapter => adapter.id === "python-lint");
+  assert.equal(ruff.diagnosticsFormat, "ruff-json");
 });
 
 test("adapter catalog schema documents version and action metadata", () => {
@@ -23,6 +25,7 @@ test("adapter catalog schema documents version and action metadata", () => {
   assert.ok(schema.$defs.adapter.properties.version);
   assert.ok(schema.$defs.adapter.properties.actions);
   assert.deepEqual(schema.$defs.adapter.properties.capability.enum, ["lint", "code-analysis", "build", "test", "security", "delivery"]);
+  assert.deepEqual(schema.$defs.adapter.properties.diagnosticsFormat.enum, ["ruff-json"]);
   assert.deepEqual(schema.$defs.adapter.properties.actions.items.enum, [
     "read-only", "tool-execution", "workspace-write", "network-access",
     "secret-access", "publish", "deploy"
