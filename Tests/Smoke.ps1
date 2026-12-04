@@ -68,6 +68,15 @@ try {
     Assert-True ($structureOutput -match "STRUCTURE_REQUIRED_DIRECTORY") "structure audit must report missing required directories"
     Assert-True ($structureOutput -match "STRUCTURE_FORBIDDEN_PATH") "structure audit must report forbidden paths"
     Assert-True ($structureOutput -match "somente leitura") "structure audit must declare read-only behavior"
+    . (Join-Path $tempRoot "Modules/Engine/StructureAudit.ps1")
+    $structureAudit = Get-CicdStructureAudit -ProjectRoot $tempRoot -RulesPath ".cicd/structure.rules.json"
+    Assert-True ($structureAudit.diagnostics.Count -ge 3) "structure audit must expose normalized diagnostic findings"
+    foreach ($diagnostic in $structureAudit.diagnostics) {
+        Assert-True ($diagnostic.schemaVersion -eq "1.0") "structure diagnostic must use the shared schema version"
+        Assert-True ($diagnostic.capability -eq "structure") "structure diagnostic must identify its capability"
+        Assert-True (-not [string]::IsNullOrWhiteSpace($diagnostic.ruleId)) "structure diagnostic must include a stable rule ID"
+        Assert-True (-not [string]::IsNullOrWhiteSpace($diagnostic.file)) "structure diagnostic must include a project-relative file path"
+    }
     $structureRules.requiredFiles = @("../outside.txt")
     $structureRules.requiredDirectories = @()
     $structureRules.forbiddenPaths = @()
