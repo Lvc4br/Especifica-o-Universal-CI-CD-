@@ -10,15 +10,14 @@
       "tool": "ruff",
       "arguments": [
         "check",
-        "--output-format",
-        "json",
         "."
       ],
       "version": "1.0.0",
       "actions": [
         "tool-execution"
       ],
-      "capability": "lint"
+      "capability": "lint",
+      "diagnosticsFormat": "ruff-json"
     },
     {
       "id": "python-tests",
