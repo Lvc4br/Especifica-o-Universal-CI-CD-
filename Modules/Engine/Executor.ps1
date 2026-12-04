@@ -71,7 +71,7 @@ function Invoke-CicdPipelineQualityGate {
         [Parameter(Mandatory)][string]$ProjectRoot,
         [Parameter(Mandatory)][object]$Config,
         [switch]$Approve,
-        [switch]$EnableQualityGate,
+        [bool]$EnableQualityGate = $true,
         [ValidateRange(1,86400)][int]$TimeoutSeconds = 600
     )
 
