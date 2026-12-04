@@ -201,8 +201,10 @@ function Invoke-CicdPipeline {
     $plan = Get-CicdExecutionPlan -ProjectRoot $ProjectRoot -Config $Config
     $results = [System.Collections.Generic.List[object]]::new()
     $runId = [guid]::NewGuid().ToString("N")
+    $qualityGateHandled = $false
     $qualityGateEvaluated = $false
     $qualityGateBlocked = $false
+    $qualityGateStatus = "SKIPPED"
     $qualityGateSummary = $null
     $planned = @($plan.steps | Where-Object {
         $_.status -eq "PLANNED" -and $_.category -in @("check","test","build","security","delivery")
@@ -223,8 +225,8 @@ function Invoke-CicdPipeline {
     }
 
     foreach ($step in $plan.steps) {
-        if ($step.category -eq "delivery" -and -not $qualityGateEvaluated) {
-            $qualityGateEvaluated = $true
+        if ($step.category -eq "delivery" -and -not $qualityGateHandled) {
+            $qualityGateHandled = $true
             if (-not $EnableQualityGate) {
                 $qualityGateSummary = "Quality Gate não faz parte deste fluxo focado."
                 $results.Add((New-CicdResult -Id "quality-gate" -Name "Quality Gate" -Status "SKIPPED" -Summary $qualityGateSummary -Tool "internal"))
@@ -235,15 +237,21 @@ function Invoke-CicdPipeline {
                         $qualityGateSummary = "Nenhum produtor de diagnósticos configurado; gate não aplicável (não considerado aprovado)."
                         $results.Add((New-CicdResult -Id "quality-gate" -Name "Quality Gate" -Status "SKIPPED" -Summary $qualityGateSummary -Tool "internal"))
                     } elseif ($gateExecution.passed) {
+                        $qualityGateEvaluated = $true
+                        $qualityGateStatus = "PASSED"
                         $qualityGateSummary = "Política aprovada; $($gateExecution.diagnosticsCount) diagnóstico(s). Relatório: $($gateExecution.reportPath)"
                         $results.Add((New-CicdResult -Id "quality-gate" -Name "Quality Gate" -Status "PASSED" -Summary $qualityGateSummary -Tool "internal"))
                     } else {
+                        $qualityGateEvaluated = $true
                         $qualityGateBlocked = $true
+                        $qualityGateStatus = "BLOCKED"
                         $qualityGateSummary = "Política bloqueou a execução. Bloqueios: $($gateExecution.blockingCount); diagnósticos inválidos: $($gateExecution.invalidCount). Relatório: $($gateExecution.reportPath)"
                         $results.Add((New-CicdResult -Id "quality-gate" -Name "Quality Gate" -Status "BLOCKED" -Summary $qualityGateSummary -Tool "internal"))
                     }
                 } catch {
+                    $qualityGateEvaluated = $true
                     $qualityGateBlocked = $true
+                    $qualityGateStatus = "BLOCKED"
                     $qualityGateSummary = "Quality Gate falhou de forma segura: $($_.Exception.Message)"
                     $results.Add((New-CicdResult -Id "quality-gate" -Name "Quality Gate" -Status "BLOCKED" -Summary $qualityGateSummary -Tool "internal"))
                 }
@@ -323,7 +331,7 @@ function Invoke-CicdPipeline {
         projectRoot = $plan.projectRoot
         generatedAt = (Get-Date).ToString("o")
         runId = $runId
-        qualityGate = [pscustomobject]@{ evaluated=$qualityGateEvaluated; blocked=$qualityGateBlocked; summary=$qualityGateSummary }
+        qualityGate = [pscustomobject]@{ evaluated=$qualityGateEvaluated; status=$qualityGateStatus; blocked=$qualityGateBlocked; summary=$qualityGateSummary }
         approved = $true
         performed = $true
         exitCode = $exitCode
