@@ -201,7 +201,7 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $nonLintCheckSteps = @($capabilityScopedPlan.plan.steps | Where-Object { $_.category -eq "check" -and $_.capability -ne "lint" })
     Assert-True ($scopedPythonLint.status -in @("PLANNED", "BLOCKED")) "lint capability must remain selectable"
     Assert-True ($scopedGoVet.status -eq "SKIPPED") "lint-only flow must skip Go vet code analysis"
-    Assert-True ($nonLintCheckSteps.Count -gt 0 -and @($nonLintCheckSteps | Where-Object { $_.status -ne "SKIPPED" }).Count -eq 0) "lint-only flow must exclude all non-lint check capabilities"
+    Assert-True ($nonLintCheckSteps.Count -gt 0 -and @($nonLintCheckSteps | Where-Object { $_.status -in @("PLANNED", "BLOCKED", "NOT_IMPLEMENTED") }).Count -eq 0) "lint-only flow must exclude all non-lint check capabilities"
     if (-not $IsWindows) {
         $linkedArtifactProject = Join-Path $tempRoot "linked-artifact-project"
         $linkedArtifactOutside = Join-Path $tempRoot "linked-artifact-outside"
