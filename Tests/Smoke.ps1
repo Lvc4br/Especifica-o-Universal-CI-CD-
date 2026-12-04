@@ -358,10 +358,14 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
 
     $passingRunOutput = & pwsh -NoProfile -File $scriptPath run -Approve -ProjectPath $qualityRunProject 2>&1 | Out-String
     Assert-True ($LASTEXITCODE -eq 0) "pipeline must pass using fresh diagnostics and ignore stale shared diagnostics; output: $passingRunOutput"
-    $qualityRunReports = @(Get-ChildItem -LiteralPath (Join-Path $qualityRunProject ".cicd/reports") -Filter "*-run.json" -File | Sort-Object LastWriteTimeUtc)
+    $qualityRunReports = @(Get-ChildItem -LiteralPath (Join-Path $qualityRunProject ".cicd/reports") -Filter "*-run.json" -File)
     Assert-True ($qualityRunReports.Count -eq 2) "each pipeline execution must persist its own report"
-    $passingRunReport = Get-Content -LiteralPath $qualityRunReports[-1].FullName -Raw | ConvertFrom-Json
-    Assert-True ($passingRunReport.runId -ne $firstRunId) "each execution must use a unique RunId"
+    $passingRunReport = $null
+    foreach ($candidateReportFile in $qualityRunReports) {
+        $candidateReport = Get-Content -LiteralPath $candidateReportFile.FullName -Raw | ConvertFrom-Json
+        if ($candidateReport.runId -ne $firstRunId) { $passingRunReport = $candidateReport }
+    }
+    Assert-True ($null -ne $passingRunReport) "second execution report must have a distinct RunId"
     Assert-True ($passingRunReport.qualityGate.evaluated -and -not $passingRunReport.qualityGate.blocked) "valid current-run diagnostics must pass the gate"
     $secondRunDiagnostics = Join-Path $qualityRunProject (".cicd/runs/" + $passingRunReport.runId + "/quality/diagnostics.json")
     $secondDiagnostics = @(Get-Content -LiteralPath $secondRunDiagnostics -Raw | ConvertFrom-Json)
