@@ -91,17 +91,28 @@ function Get-CicdPipelineQualityDiagnostics {
     foreach ($result in @($Results)) {
         if ($null -eq $result) { continue }
 
-        $nativeDiagnosticsProperty = $result.PSObject.Properties["diagnostics"]
-        if ($null -ne $nativeDiagnosticsProperty) {
-            foreach ($nativeDiagnostic in @($nativeDiagnosticsProperty.Value)) {
-                if ($null -ne $nativeDiagnostic) { $diagnostics.Add($nativeDiagnostic) }
-            }
+        $nativeDiagnosticsValue = $null
+        if ($result -is [System.Collections.IDictionary]) {
+            if ($result.Contains("diagnostics")) { $nativeDiagnosticsValue = $result["diagnostics"] }
+        } else {
+            $nativeDiagnosticsProperty = $result.PSObject.Properties["diagnostics"]
+            if ($null -ne $nativeDiagnosticsProperty) { $nativeDiagnosticsValue = $nativeDiagnosticsProperty.Value }
+        }
+        foreach ($nativeDiagnostic in @($nativeDiagnosticsValue)) {
+            if ($null -ne $nativeDiagnostic) { $diagnostics.Add($nativeDiagnostic) }
         }
         if ($result.status -notin @("FAILED", "BLOCKED", "NOT_IMPLEMENTED")) { continue }
 
         $step = if ($stepsById.ContainsKey([string]$result.id)) { $stepsById[[string]$result.id] } else { $null }
-        $stepCapabilityProperty = if ($null -eq $step) { $null } else { $step.PSObject.Properties["capability"] }
-        $stepCapability = if ($null -eq $stepCapabilityProperty) { "" } else { [string]$stepCapabilityProperty.Value }
+        $stepCapability = ""
+        if ($null -ne $step) {
+            if ($step -is [System.Collections.IDictionary] -and $step.Contains("capability")) {
+                $stepCapability = [string]$step["capability"]
+            } else {
+                $stepCapabilityProperty = $step.PSObject.Properties["capability"]
+                if ($null -ne $stepCapabilityProperty) { $stepCapability = [string]$stepCapabilityProperty.Value }
+            }
+        }
         if (-not [string]::IsNullOrWhiteSpace($stepCapability)) {
             $capability = $stepCapability
         } else {
