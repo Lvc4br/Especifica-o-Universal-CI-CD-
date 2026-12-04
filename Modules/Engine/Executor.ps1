@@ -10,9 +10,25 @@ function New-CicdSourceArtifact {
 
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $root = [System.IO.Path]::GetFullPath($ProjectRoot)
-    $artifactDirectory = Join-Path $root ".cicd/artifacts"
-    if (-not (Test-Path -LiteralPath $artifactDirectory -PathType Container)) {
-        New-Item -ItemType Directory -Path $artifactDirectory -Force | Out-Null
+    $cicdDirectory = Join-Path $root ".cicd"
+    if (Test-Path -LiteralPath $cicdDirectory) {
+        $cicdItem = Get-Item -LiteralPath $cicdDirectory -Force
+        if (($cicdItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "O diretório .cicd não pode ser symlink/junction para criar artefatos."
+        }
+    } else {
+        New-Item -ItemType Directory -Path $cicdDirectory -Force | Out-Null
+    }
+
+    $artifactDirectory = Join-Path $cicdDirectory "artifacts"
+    if (Test-Path -LiteralPath $artifactDirectory) {
+        $artifactItem = Get-Item -LiteralPath $artifactDirectory -Force
+        if (($artifactItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "O diretório .cicd/artifacts não pode ser symlink/junction."
+        }
+        if (-not $artifactItem.PSIsContainer) { throw "O caminho .cicd/artifacts precisa ser um diretório." }
+    } else {
+        New-Item -ItemType Directory -Path $artifactDirectory | Out-Null
     }
 
     $stamp = Get-Date -Format "yyyyMMdd-HHmmss-fff"
@@ -322,9 +338,24 @@ function Invoke-CicdPipeline {
     }
 
     $exitCode = Get-CicdExitCode -Results @($results)
-    $reportDirectory = Join-Path $ProjectRoot ".cicd/reports"
-    if (-not (Test-Path -LiteralPath $reportDirectory -PathType Container)) {
-        New-Item -ItemType Directory -Path $reportDirectory -Force | Out-Null
+    $cicdDirectory = Join-Path $ProjectRoot ".cicd"
+    if (Test-Path -LiteralPath $cicdDirectory) {
+        $cicdItem = Get-Item -LiteralPath $cicdDirectory -Force
+        if (($cicdItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "O diretório .cicd não pode ser symlink/junction para gravar relatórios."
+        }
+    } else {
+        New-Item -ItemType Directory -Path $cicdDirectory -Force | Out-Null
+    }
+    $reportDirectory = Join-Path $cicdDirectory "reports"
+    if (Test-Path -LiteralPath $reportDirectory) {
+        $reportDirectoryItem = Get-Item -LiteralPath $reportDirectory -Force
+        if (($reportDirectoryItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "O diretório .cicd/reports não pode ser symlink/junction."
+        }
+        if (-not $reportDirectoryItem.PSIsContainer) { throw "O caminho .cicd/reports precisa ser um diretório." }
+    } else {
+        New-Item -ItemType Directory -Path $reportDirectory | Out-Null
     }
     $stamp = Get-Date -Format "yyyyMMdd-HHmmss-fff"
     $reportPath = Join-Path $reportDirectory "$stamp-$runId-run.json"
