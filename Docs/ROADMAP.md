@@ -16,7 +16,7 @@
 ## Universal Quality Engine
 - [x] Comando CLI `lint` independente, reutilizando adaptadores estáticos allowlisted.
 - [x] Planejamento de lint sem execução por padrão; execução exige `-Approve`.
-- [ ] Separar semanticamente lint, análise estática/SAST e validação estrutural em capacidades independentes.
+- [x] Separar semanticamente lint, análise de código, build, testes, segurança e auditoria estrutural em capabilities independentes no catálogo e no planejador.
 - [x] Auditor estrutural inicial somente leitura, com regras declarativas de arquivos/diretórios obrigatórios e caminhos proibidos, limite de varredura e rejeição de traversal.
 - [x] Definir contrato tipado e JSON Schema versionado para diagnósticos normalizados, com validador estrito e proteção de caminhos.
 - [x] Fazer o auditor estrutural emitir achados no formato do contrato comum.
