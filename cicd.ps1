@@ -136,7 +136,7 @@ function Invoke-Lint {
     $config.pipeline.build = $false
     $config.pipeline.security = $false
     $config.pipeline.delivery = $false
-    $execution = Invoke-CicdPipeline -ProjectRoot $script:ProjectRoot -Config $config -Approve:$Approve -EnableQualityGate:$false -TimeoutSeconds $TimeoutSeconds
+    $execution = Invoke-CicdPipeline -ProjectRoot $script:ProjectRoot -Config $config -Approve:$Approve -EnableQualityGate:$false -CapabilityFilter @("lint") -TimeoutSeconds $TimeoutSeconds
     Write-Host "Universal CI/CD — Lint & static checks"
     if (-not $execution.approved) {
         Write-CicdLog -Level WARN -Message "Plano somente leitura: nenhuma ferramenta foi executada. Revise e use -Approve para executar."
