@@ -21,6 +21,8 @@ function Get-CicdStructureAudit {
     )
     $root = [System.IO.Path]::GetFullPath($ProjectRoot)
     if (-not (Test-Path -LiteralPath $root -PathType Container)) { throw "Diretório do projeto não encontrado: $root" }
+    $rootItem = Get-Item -LiteralPath $root -Force
+    if ($rootItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { throw "A raiz do projeto não pode ser symlink/junction para auditoria estrutural." }
 
     $rules = [pscustomobject]@{ schemaVersion="1.0"; requiredFiles=@(); requiredDirectories=@(); forbiddenPaths=@() }
     $rulesFullPath = $null
