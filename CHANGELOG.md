@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Adicionado suporte a diagnósticos JSON nativos do RuboCop no adaptador Ruby: severidade, cop, arquivo relativo e localização são normalizados; saída malformada e caminhos inseguros falham de forma fechada.
 ### Quality
 - Integrado o Quality Gate ao CLI PowerShell: `init` cria política padrão fail-closed, `inspect-structure` exporta diagnósticos normalizados e `quality-gate` avalia política, supressões temporárias e diagnósticos inválidos, gerando relatório JSON e código de saída bloqueante.
 - Adicionado comando CLI `lint`, focado nas verificações estáticas allowlisted já suportadas pelo planejador. O comando é somente plano por padrão; executar ferramentas requer `-Approve` e não dispara testes, builds, security scans ou delivery.
