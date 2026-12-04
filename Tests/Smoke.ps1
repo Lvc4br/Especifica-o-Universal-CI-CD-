@@ -314,6 +314,17 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $qualityResult = Get-Content -LiteralPath $qualityReportPath -Raw | ConvertFrom-Json
     Assert-True ($qualityResult.invalidDiagnosticIndexes.Count -eq 1) "invalid diagnostic indexes must be reported"
 
+    # PowerShell validation must match the shared contract for optional metadata.
+    $qualityDiagnostics = @(
+        @{ schemaVersion="1.0"; capability="lint"; ruleId="LINT_BAD_HELP_URI"; severity="warning"; message="Bad URI"; helpUri="http://example.test/help" },
+        @{ schemaVersion="1.0"; capability="lint"; ruleId="LINT_EMPTY_TOOL_VERSION"; severity="warning"; message="Empty tool version"; toolVersion="" }
+    )
+    $qualityDiagnostics | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $qualityDiagnosticsPath -Encoding utf8
+    $metadataOutput = & pwsh -NoProfile -File $scriptPath quality-gate -ProjectPath $tempRoot -QualityDiagnosticsPath $qualityDiagnosticsPath -QualityGatePolicyPath $qualityPolicyPath -QualityGateReportPath $qualityReportPath 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 1) "quality gate must reject invalid optional metadata; output: $metadataOutput"
+    $qualityResult = Get-Content -LiteralPath $qualityReportPath -Raw | ConvertFrom-Json
+    Assert-True ($qualityResult.invalidDiagnosticIndexes.Count -eq 2) "invalid optional metadata must be reported for each diagnostic"
+
     Write-Host "Smoke tests: PASSED"
 } finally {
     if (Test-Path -LiteralPath $tempRoot) { Remove-Item -LiteralPath $tempRoot -Recurse -Force }
