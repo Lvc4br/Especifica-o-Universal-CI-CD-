@@ -28,7 +28,7 @@ function Test-CicdQualityDiagnostic {
             # ConvertFrom-Json may eagerly materialize ISO-8601 strings as DateTime.
             # Preserve compatibility with PowerShell 7.2+ while still requiring an explicit timezone.
             if ($expiryValue -is [datetime]) {
-                if ($expiryValue.Kind -eq [DateTimeKind]::Unspecified) { return $false }
+                if ($expiryValue.Kind -eq [System.DateTimeKind]::Unspecified) { return $false }
                 $expiryText = $expiryValue.ToUniversalTime().ToString("o", [Globalization.CultureInfo]::InvariantCulture)
             } else {
                 $expiryText = [string]$expiryValue
