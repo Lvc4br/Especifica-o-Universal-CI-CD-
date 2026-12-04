@@ -27,7 +27,17 @@ function Get-CicdStructureAudit {
     if (-not [string]::IsNullOrWhiteSpace($RulesPath)) {
         $rulesFullPath = if ([System.IO.Path]::IsPathRooted($RulesPath)) { [System.IO.Path]::GetFullPath($RulesPath) } else { [System.IO.Path]::GetFullPath((Join-Path $root $RulesPath)) }
         $rootPrefix = $root.TrimEnd([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
-        if (-not $rulesFullPath.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) { throw "O arquivo de regras deve estar dentro da raiz do projeto." }
+        $pathComparison = if ($IsWindows) { [System.StringComparison]::OrdinalIgnoreCase } else { [System.StringComparison]::Ordinal }
+        if (-not $rulesFullPath.StartsWith($rootPrefix, $pathComparison)) { throw "O arquivo de regras deve estar dentro da raiz do projeto." }
+        $relativeRulesPath = [System.IO.Path]::GetRelativePath($root, $rulesFullPath)
+        $rulesCursor = $root
+        foreach ($segment in ($relativeRulesPath -split '[/\\\\]')) {
+            $rulesCursor = Join-Path $rulesCursor $segment
+            if (Test-Path -LiteralPath $rulesCursor) {
+                $rulesItem = Get-Item -LiteralPath $rulesCursor -Force
+                if ($rulesItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { throw "O caminho do arquivo de regras não pode atravessar symlink/junction: $rulesCursor" }
+            }
+        }
         if (Test-Path -LiteralPath $rulesFullPath -PathType Leaf) {
             try { $rules = Get-Content -LiteralPath $rulesFullPath -Raw | ConvertFrom-Json -ErrorAction Stop } catch { throw "JSON de regras estruturais inválido: $($_.Exception.Message)" }
             if ($rules.schemaVersion -ne "1.0") { throw "Versão de regras não suportada. Esperado: 1.0." }
