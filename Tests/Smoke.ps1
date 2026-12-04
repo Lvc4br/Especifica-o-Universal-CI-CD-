@@ -462,6 +462,8 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
         if ($candidateReport.runId -ne $firstRunId -and $candidateReport.runId -ne $passingRunReport.runId) { $failedStageReport = $candidateReport }
     }
     Assert-True ($null -ne $failedStageReport -and $failedStageReport.qualityGate.blocked) "failed analysis must be represented as a blocking gate decision"
+    $failedStageDiagnostics = @(Get-Content -LiteralPath $failedStageReport.qualityGate.diagnosticsPath -Raw | ConvertFrom-Json)
+    Assert-True (@($failedStageDiagnostics | Where-Object { $_.capability -eq "lint" -and $_.severity -eq "error" }).Count -ge 1) "pipeline gate diagnostics must preserve the selected adapter capability"
     Assert-True (@($failedStageReport.results | Where-Object { $_.id -eq "delivery-source-archive" -and $_.status -eq "BLOCKED" }).Count -eq 1) "failed analysis must block source archive delivery"
     Assert-True (@(Get-ChildItem -LiteralPath (Join-Path $qualityRunProject ".cicd/artifacts") -Filter "*.zip" -File).Count -eq 1) "blocked analysis must not create another source artifact"
 
