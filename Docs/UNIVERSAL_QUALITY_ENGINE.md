@@ -11,17 +11,18 @@ The Universal Quality Engine is the quality-analysis layer of Universal CI/CD. I
 | Lint | Style, formatting and language conventions | ESLint, Ruff, Stylelint, SQLFluff, format checks | Read-only analysis; no autofix |
 | Code analysis | Defects, type errors and security weaknesses | TypeScript checks, Go vet, Semgrep, CodeQL integrations | Read-only analysis |
 | Structure audit | Project layout and architectural constraints | Required files, forbidden paths, dependency direction, layer boundaries | Read-only filesystem inspection |
+| Build | Compilation, packaging and artifact preparation | Python build, npm build, Cargo build, CMake/Gradle build | Explicit execution approval |
 | Tests | Runtime behavior and regression | Unit, integration and end-to-end suites | Explicit execution approval |
-| CI/CD | Orchestration, build, packaging and delivery | CI workflows, build and deployment | Explicit policy/approval gates |
+| CI/CD | Orchestration, policy and delivery | CI workflows, artifact publication and deployment | Explicit policy/approval gates |
 | Quality Gate | Aggregate policy decision | Block on errors, warn on selected severities | No execution of project code |
 
 A tool may contribute to more than one capability, but the capability and diagnostic category must remain explicit. For example, `go vet` is static code analysis, not formatting lint; `dotnet format --verify-no-changes` is formatting validation.
 
 ## Current implementation boundary
 
-The first CLI surface is `pwsh ./cicd.ps1 lint -ProjectPath <path>`. VS Code now exposes `Universal CI/CD: Verificar qualidade e executar Lint`, which previews the plan and requires a separate modal approval before running allowlisted checks, plus `Universal CI/CD: Auditar estrutura do projeto`, which is read-only. It reuses existing allowlisted steps in the PowerShell engine's `check` category, with tests, builds, security scans and delivery disabled. It plans only by default; `-Approve` is required before tools run.
+The first CLI surface is `pwsh ./cicd.ps1 lint -ProjectPath <path>`. VS Code now exposes `Universal CI/CD: Verificar qualidade e executar Lint`, which previews the plan and requires a separate modal approval before running allowlisted checks, plus `Universal CI/CD: Auditar estrutura do projeto`, which is read-only. Adapter metadata now declares `lint` or `code-analysis` independently from the legacy planner `check` category. The Lint command filters to `capability=lint`; code-analysis, tests, builds, security scans and delivery are excluded. It plans only by default; `-Approve` is required before tools run.
 
-The current `check` category is historically mixed: it contains linters, formatters, language static checks and project validation. The command is a compatibility-first entry point, not yet the final capability taxonomy. Code analysis remains mixed into existing checks and is not yet a separate engine capability.
+The planner retains the historical `check` category for compatibility, but adapter definitions and plan steps now carry an explicit capability. Lint and code analysis are distinct for selection and reporting. Native source-level diagnostics from each tool are still pending.
 
 ## Structure audit (implemented first slice)
 
@@ -42,7 +43,7 @@ Paths are exact project-relative paths. Absolute paths, drive prefixes, colon se
 
 Every adapter should normalize findings to:
 
-- `capability`: lint, code-analysis, structure, test, security or delivery
+- `capability`: lint, code-analysis, structure, build, test, security or delivery
 - `ruleId`: stable tool/rule identifier
 - `severity`: error, warning, info or hint
 - `message`: concise explanation
@@ -91,13 +92,13 @@ Rules must support explicit exclusions, explain why each path matched, avoid fol
 
 ## Integration sequence
 
-1. Validate the independent lint CLI command end-to-end and normalize its adapter metadata.
-2. Split planner metadata into lint, code-analysis and validation capabilities without changing existing adapter behavior.
-3. Expand the structure auditor with architecture/dependency rules and real project fixtures.
-4. Normalize tool output into the common diagnostic contract.
-5. Add the Quality Gate policy evaluator and tests.
-6. Surface capability status/findings in CLI reports, VS Code dashboard and GitHub Checks.
-7. Add real fixtures and platform validation before marking language support as validated.
+1. [x] Validate the independent lint CLI command end-to-end and normalize its adapter metadata.
+2. [x] Split planner metadata into lint, code-analysis, build, test and security capabilities without changing the legacy planner category.
+3. [ ] Expand the structure auditor with architecture/dependency rules and real project fixtures.
+4. [ ] Normalize native tool output into source-level diagnostics under the common contract.
+5. [x] Add the Quality Gate policy evaluator and tests.
+6. [ ] Surface capability status/findings in CLI reports, VS Code dashboard and GitHub Checks.
+7. [ ] Add real fixtures and platform validation before marking language support as validated.
 
 ## Non-goals and safety
 
