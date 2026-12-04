@@ -6,19 +6,27 @@ function Test-CicdQualityDiagnostic {
     if ($Diagnostic.schemaVersion -ne "1.0" -or $Diagnostic.capability -notin @("lint","code-analysis","structure","test","security","delivery")) { return $false }
     if ([string]$Diagnostic.ruleId -notmatch '^[A-Z][A-Z0-9_]{0,127}$' -or [string]::IsNullOrWhiteSpace([string]$Diagnostic.message) -or $Diagnostic.message.Length -gt 2000) { return $false }
     if ($Diagnostic.severity -notin @("error","warning","info","hint")) { return $false }
-    if ($null -ne $Diagnostic.file) {
-        $path = [string]$Diagnostic.file
+
+    $fileProperty = $Diagnostic.PSObject.Properties["file"]
+    if ($null -ne $fileProperty) {
+        $path = [string]$fileProperty.Value
         if ([string]::IsNullOrWhiteSpace($path) -or $path.Length -gt 1024 -or $path.StartsWith("/") -or $path -match '^[A-Za-z]:' -or $path.Contains("\") -or $path.Contains(":") -or @($path -split "/" | Where-Object { $_ -in @("",".","..") }).Count -gt 0) { return $false }
     }
     foreach ($field in @("line","column")) {
-        if ($null -ne $Diagnostic.$field -and ($null -eq $Diagnostic.file -or [long]$Diagnostic.$field -lt 1 -or [long]$Diagnostic.$field -gt 10000000)) { return $false }
+        $locationProperty = $Diagnostic.PSObject.Properties[$field]
+        if ($null -ne $locationProperty -and ($null -eq $fileProperty -or $locationProperty.Value -isnot [long] -and $locationProperty.Value -isnot [int] -or [long]$locationProperty.Value -lt 1 -or [long]$locationProperty.Value -gt 10000000)) { return $false }
     }
-    if ($null -ne $Diagnostic.suppression) {
-        if ([string]::IsNullOrWhiteSpace([string]$Diagnostic.suppression.reason) -or $Diagnostic.suppression.reason.Length -gt 1000) { return $false }
-        if ($null -ne $Diagnostic.suppression.expiresAt) {
+    $suppressionProperty = $Diagnostic.PSObject.Properties["suppression"]
+    if ($null -ne $suppressionProperty) {
+        $suppression = $suppressionProperty.Value
+        if ($null -eq $suppression -or $suppression -isnot [System.Management.Automation.PSCustomObject] -or
+            [string]::IsNullOrWhiteSpace([string]$suppression.reason) -or $suppression.reason.Length -gt 1000 -or
+            @($suppression.PSObject.Properties.Name | Where-Object { $_ -notin @("reason","expiresAt") }).Count -gt 0) { return $false }
+        $expiryProperty = $suppression.PSObject.Properties["expiresAt"]
+        if ($null -ne $expiryProperty) {
             $expiry = [DateTimeOffset]::MinValue
-            if (-not [DateTimeOffset]::TryParse([string]$Diagnostic.suppression.expiresAt, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::RoundtripKind, [ref]$expiry)) { return $false }
-            if ([string]$Diagnostic.suppression.expiresAt -notmatch '(Z|[+-][0-9]{2}:[0-9]{2})$') { return $false }
+            if (-not [DateTimeOffset]::TryParse([string]$expiryProperty.Value, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::None, [ref]$expiry)) { return $false }
+            if ([string]$expiryProperty.Value -notmatch '(Z|[+-][0-9]{2}:[0-9]{2})$') { return $false }
         }
     }
     return $true
@@ -58,7 +66,7 @@ function Invoke-CicdQualityGate {
         $counts[$severity]++
         $isSuppressed = $false
         if ($null -ne $item.suppression -and $null -ne $item.suppression.expiresAt) {
-            $expiry = [DateTimeOffset]::Parse([string]$item.suppression.expiresAt, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::RoundtripKind)
+            $expiry = [DateTimeOffset]::Parse([string]$item.suppression.expiresAt, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::None)
             $isSuppressed = $expiry -gt $now
         }
         if ($isSuppressed) { $suppressed++; continue }
