@@ -54,6 +54,7 @@ function createServices({ choice = "Aprovar uma vez", calls = [] } = {}) {
         assert.ok(options.detail.includes("Imagem runtime: ghcr.io/universal-cicd/runner@sha256:"));
         assert.ok(options.detail.includes("Rede: desabilitada"));
         assert.ok(options.detail.includes("Workspace: somente leitura"));
+        assert.ok(options.detail.includes("arquivos sensíveis presentes no workspace continuam legíveis"));
         return choice;
       }
     }
@@ -61,7 +62,7 @@ function createServices({ choice = "Aprovar uma vez", calls = [] } = {}) {
   return services;
 }
 
-test("composes modal approval, one-time grant, Docker provider and receipt coordinator", async () => {
+test("blocks Docker execution while workspace credential files remain readable", async () => {
   const calls = [];
   const services = createServices({ calls });
   const approval = await services.approvalBroker.requestApproval(request, policy);
@@ -69,11 +70,10 @@ test("composes modal approval, one-time grant, Docker provider and receipt coord
   const execution = await services.coordinator.executeApproved(
     request, policy, approval.grant.grantId
   );
-  assert.equal(execution.status, "completed");
-  assert.equal(execution.receipt.grantId, "grant-compose-1");
-  assert.equal(calls.length, 2);
-  assert.equal(calls[0].args[0], "run");
-  assert.equal(calls[1].args[0], "ps");
+  assert.deepEqual(execution, {
+    status: "blocked", reason: "provider-workspace-files-may-expose-secrets"
+  });
+  assert.equal(calls.length, 0);
 });
 
 test("a denied modal never starts Docker", async () => {

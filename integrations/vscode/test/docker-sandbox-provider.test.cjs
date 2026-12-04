@@ -68,7 +68,7 @@ test("declares strict read-only, networkless and ephemeral container capabilitie
   assert.equal(instance.capabilities.isolation, "ephemeral");
   assert.equal(instance.capabilities.workspaceAccess, "read-only");
   assert.equal(instance.capabilities.networkAccess, "disabled");
-  assert.equal(instance.capabilities.secretAccess, "disabled");
+  assert.equal(instance.capabilities.secretAccess, "workspace-files-readable");
   assert.equal(instance.capabilities.hostFilesystemAccess, "disabled");
 });
 
@@ -83,6 +83,7 @@ test("builds a hardened Docker command with a pinned image and read-only workspa
   assert.ok(run.args.includes("--cap-drop=ALL"));
   assert.ok(run.args.includes("--security-opt=no-new-privileges:true"));
   assert.ok(run.args.includes("--log-driver=none"));
+  assert.ok(run.args.some(arg => arg.includes("uid=65532,gid=65532,mode=1777")));
   assert.ok(run.args.some(arg => arg.includes("target=/workspace,readonly")));
   assert.ok(run.args.includes("/usr/bin/node"));
   assert.ok(run.args.includes("ghcr.io/universal-cicd/runner@sha256:" + "b".repeat(64)));
@@ -121,7 +122,7 @@ test("kills execution on timeout or output overflow and verifies cleanup", async
 });
 
 test("rejects unpinned images, untrusted adapters and unsafe entrypoints", async () => {
-  assert.throws(() => provider(fakeRunner(), { runtimeImage: "runner:latest" }), /pinned by a sha256 digest/);
+  assert.throws(() => provider(fakeRunner(), { runtimeImage: "runner:latest" }), /repository sha256 digest or local sha256 image ID/);
   const untrusted = provider(fakeRunner(), {
     adapters: { "other-adapter": { version: "1.0.0", entrypoint: "/usr/bin/node" } }
   });
@@ -169,6 +170,12 @@ test.after(() => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
+
+test("accepts immutable local Docker image IDs without a registry push", () => {
+  const localImageId = "sha256:" + "c".repeat(64);
+  assert.doesNotThrow(() => provider(fakeRunner(), { runtimeImage: localImageId }));
+});
+
 test("snapshots the trusted adapter registry at provider construction", async () => {
   const runtime = { version: "1.0.0", entrypoint: "/usr/bin/node" };
   const runner = fakeRunner([commandResult(), commandResult()]);
@@ -190,4 +197,17 @@ test("always attempts cleanup even if the completion clock fails", async () => {
   });
   await assert.rejects(() => instance.execute({ request, grantId: "grant-1" }), /clock returned an invalid date/);
   assert.equal(runner.calls.length, 2);
+});
+
+test("uses a unique container name for each attempt of the same request", async () => {
+  const firstRunner = fakeRunner([commandResult(), commandResult()]);
+  const secondRunner = fakeRunner([commandResult(), commandResult()]);
+  await executeResult(firstRunner);
+  await executeResult(secondRunner);
+  const firstName = firstRunner.calls[0].args[firstRunner.calls[0].args.indexOf("--name") + 1];
+  const secondName = secondRunner.calls[0].args[secondRunner.calls[0].args.indexOf("--name") + 1];
+  assert.match(firstName, /^uci-[0-9a-f-]{36}$/);
+  assert.match(secondName, /^uci-[0-9a-f-]{36}$/);
+  assert.notEqual(firstName, secondName);
+  assert.match(firstRunner.calls[1].args[3], new RegExp("^name=\\^/" + firstName + "\\$"));
 });

@@ -85,7 +85,9 @@ export {
   validateExecutionRequest,
   validateExecutionPolicy,
   validateApprovalGrant,
-  validateExecutionReceipt
+  validateExecutionReceipt,
+  validateExecutionRequestV2,
+  validateApprovalGrantV2
 } from "./execution-authorization";
 export type {
   ExecutionAction,
@@ -93,9 +95,15 @@ export type {
   ExecutionPolicy,
   ApprovalGrant,
   ExecutionReceipt,
+  ExecutionRequestV2,
+  ExecutionSnapshotReferenceV1,
+  ApprovalGrantV2,
   ExecutionAuthorizationIssue,
   ExecutionAuthorizationValidationResult
 } from "./execution-authorization";
 
 export { buildTrustedExecutionRequests } from "./trusted-execution-request-builder";
 export type { TrustedExecutionRequestBuildInput, TrustedExecutionRequestBuildIssue, TrustedExecutionRequestBuildResult } from "./trusted-execution-request-builder";
+
+export { validateAdapterInputDeclaration } from "./adapter-input-contract";
+export type { AdapterInputDeclaration, AdapterInputContractIssue, AdapterInputContractValidationResult } from "./adapter-input-contract";

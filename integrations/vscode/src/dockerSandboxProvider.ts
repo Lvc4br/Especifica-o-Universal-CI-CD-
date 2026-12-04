@@ -1,13 +1,19 @@
+import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { promises as fs } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   validateExecutionRequest,
+  validateExecutionRequestV2,
   type ExecutionReceipt,
-  type ExecutionRequest
+  type ExecutionRequest,
+  type ExecutionRequestV2
 } from "@universal-cicd/contracts";
 import { digestExecutionRequest } from "./executionApproval";
+import { createExecutionRequestV2Digest } from "./executionAuthorization";
+import type { SnapshotBoundExecutionProvider } from "./snapshotExecutionCoordinator";
+import type { SnapshotExecutionLease } from "./workspaceSnapshotRegistry";
 import type {
   IsolatedExecutionProvider,
   IsolatedExecutionProviderCapabilities
@@ -63,8 +69,9 @@ export interface DockerSandboxProviderOptions {
 /**
  * Executes a trusted catalog adapter in a disposable, networkless Docker
  * container. The repository workspace is mounted read-only; scratch writes
- * are confined to a small tmpfs. No user environment values or secrets are
- * passed to the container.
+ * are confined to a small tmpfs. No user environment values or secret values
+ * are injected, but every readable file in the mounted workspace (including
+ * any credentials or .env files present there) remains accessible to the job.
  */
 export class DockerSandboxProvider implements IsolatedExecutionProvider {
   readonly capabilities: IsolatedExecutionProviderCapabilities;
@@ -111,8 +118,10 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
     if (!this.dockerExecutable.trim() || /[\r\n\0]/.test(this.dockerExecutable)) {
       throw new TypeError("dockerExecutable is invalid");
     }
-    if (!/^[A-Za-z0-9][A-Za-z0-9._:/-]+@sha256:[a-f0-9]{64}$/i.test(this.runtimeImage)) {
-      throw new TypeError("runtimeImage must be pinned by a sha256 digest");
+    const repositoryDigest = /^[A-Za-z0-9][A-Za-z0-9._:/-]+@sha256:[a-f0-9]{64}$/i.test(this.runtimeImage);
+    const localImageId = /^sha256:[a-f0-9]{64}$/i.test(this.runtimeImage);
+    if (!repositoryDigest && !localImageId) {
+      throw new TypeError("runtimeImage must be a repository sha256 digest or local sha256 image ID");
     }
     if (!Number.isSafeInteger(this.memoryBytes) ||
         this.memoryBytes < 64 * 1024 * 1024 || this.memoryBytes > 8 * 1024 * 1024 * 1024) {
@@ -137,7 +146,7 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
       isolation: "ephemeral",
       workspaceAccess: "read-only",
       networkAccess: "disabled",
-      secretAccess: "disabled",
+      secretAccess: "workspace-files-readable",
       hostFilesystemAccess: "disabled",
       timeoutEnforced: true,
       outputCapsEnforced: true,
@@ -180,7 +189,10 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
     }
 
     const requestDigest = digestExecutionRequest(request);
-    const containerName = "uci-" + requestDigest.slice(0, 24);
+    // A request digest is stable across retries and approvals. Container names
+    // must instead be per-attempt so concurrent retries cannot collide or
+    // clean up one another's running containers.
+    const containerName = "uci-" + randomUUID();
     const dockerArgs = buildDockerRunArgs({
       containerName,
       workspaceRoot,
@@ -269,6 +281,143 @@ export class DockerSandboxProvider implements IsolatedExecutionProvider {
         platform: process.platform,
         appVersion: this.appVersion
       }
+    };
+  }
+
+  /**
+   * Creates a V2-only provider adapter whose sole workspace mount is the
+   * verified snapshot lease. The legacy V1 provider capability remains
+   * workspace-files-readable and therefore remains blocked.
+   */
+  createSnapshotBoundProvider(): SnapshotBoundExecutionProvider {
+    return Object.freeze({
+      // A filtered snapshot reduces exposure but the heuristic scanner cannot
+      // prove selected files are secret-free. Keep the coordinator fail-closed.
+      capabilities: Object.freeze({ ...this.capabilities, secretAccess: "workspace-files-readable" as const }),
+      execute: (input: {
+        request: ExecutionRequestV2;
+        grantId: string;
+        snapshot: SnapshotExecutionLease;
+      }) => this.executeSnapshot(input)
+    });
+  }
+
+  private async executeSnapshot(input: {
+    request: ExecutionRequestV2;
+    grantId: string;
+    snapshot: SnapshotExecutionLease;
+  }): Promise<ExecutionReceipt> {
+    const request = input.request;
+    const validation = validateExecutionRequestV2(request);
+    if (!validation.valid) throw new TypeError("Docker snapshot provider received an invalid V2 request");
+    if (!input.grantId || input.grantId.trim() !== input.grantId) throw new TypeError("grantId is required");
+    if (request.limits.maxProcesses > this.maxProcesses) throw new Error("Request process limit exceeds Docker provider capability");
+
+    const adapter = this.adapters[request.adapter.id];
+    if (!adapter || adapter.version !== request.adapter.version ||
+        request.invocation.executableId !== request.adapter.id ||
+        !isSafeContainerEntrypoint(adapter.entrypoint)) {
+      throw new Error("Adapter is not registered in the trusted Docker runtime catalog");
+    }
+
+    const manifest = input.snapshot.manifest;
+    if (manifest.protocolVersion !== "1" ||
+        manifest.snapshotId !== request.snapshot.snapshotId ||
+        manifest.digest !== request.snapshot.manifestDigest ||
+        manifest.files.length !== request.snapshot.fileCount ||
+        manifest.totalBytes !== request.snapshot.totalBytes) {
+      throw new Error("Snapshot lease metadata does not match the approved V2 request");
+    }
+
+    const snapshotRoot = await fs.realpath(input.snapshot.directory);
+    const rootInfo = await fs.lstat(snapshotRoot);
+    if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) throw new Error("Snapshot mount root is not a regular directory");
+    const relativeWorkingDirectory = request.invocation.workingDirectory;
+    const hostWorkingDirectory = relativeWorkingDirectory === "."
+      ? snapshotRoot
+      : resolve(snapshotRoot, ...relativeWorkingDirectory.split("/"));
+    const resolvedWorkingDirectory = await fs.realpath(hostWorkingDirectory);
+    const pathFromSnapshot = relative(snapshotRoot, resolvedWorkingDirectory);
+    if (pathFromSnapshot === ".." || pathFromSnapshot.startsWith(".." + sep) ||
+        isAbsolute(pathFromSnapshot) || !(await fs.stat(resolvedWorkingDirectory)).isDirectory()) {
+      throw new Error("Snapshot working directory escapes the approved snapshot");
+    }
+    if (snapshotRoot.includes(",") || /[\r\n\0]/.test(snapshotRoot)) {
+      throw new Error("Snapshot path cannot be represented safely in Docker mount syntax");
+    }
+    const containerWorkingDirectory = relativeWorkingDirectory === "."
+      ? "/workspace"
+      : "/workspace/" + relativeWorkingDirectory;
+
+    const requestDigest = createExecutionRequestV2Digest(request);
+    const containerName = "uci-" + randomUUID();
+    const dockerArgs = buildDockerRunArgs({
+      containerName,
+      workspaceRoot: snapshotRoot,
+      containerWorkingDirectory,
+      runtimeImage: this.runtimeImage,
+      entrypoint: adapter.entrypoint,
+      args: request.invocation.args,
+      memoryBytes: this.memoryBytes,
+      cpuCount: this.cpuCount,
+      tmpfsBytes: this.tmpfsBytes,
+      maxProcesses: request.limits.maxProcesses
+    });
+
+    // Re-verify immediately before Docker receives the only bind mount.
+    await input.snapshot.verify();
+    const startedAt = this.readClock().toISOString();
+    let result: DockerSandboxCommandResult | undefined;
+    let executionError: unknown;
+    let completedAt: string | undefined;
+    try {
+      result = await this.runner.run(this.dockerExecutable, dockerArgs, {
+        timeoutMs: request.limits.timeoutMs,
+        maxStdoutBytes: request.limits.maxStdoutBytes,
+        maxStderrBytes: request.limits.maxStderrBytes
+      });
+    } catch (error) {
+      executionError = error;
+    }
+    try {
+      completedAt = this.readClock().toISOString();
+    } catch (clockError) {
+      executionError ??= clockError;
+    }
+    try {
+      await this.cleanupContainer(containerName);
+    } catch (cleanupError) {
+      if (executionError) throw new AggregateError([executionError, cleanupError], "Docker snapshot execution and cleanup both failed");
+      throw cleanupError;
+    }
+    if (executionError) throw executionError;
+    if (!result || !completedAt) throw new Error("Docker runner returned no valid snapshot result");
+    assertDockerCommandResult(result);
+
+    const warnings: string[] = [];
+    if (result.timedOut) warnings.push("execution_timeout_reached");
+    if (result.stdoutLimitExceeded) warnings.push("stdout_limit_exceeded");
+    if (result.stderrLimitExceeded) warnings.push("stderr_limit_exceeded");
+    const outcome = result.timedOut ? "timed-out" :
+      result.stdoutLimitExceeded || result.stderrLimitExceeded ? "failed" :
+      result.exitCode === 0 ? "succeeded" : "failed";
+    return {
+      receiptVersion: "1",
+      receiptId: this.createReceiptId(),
+      requestDigest,
+      workspaceIdentityDigest: request.workspace.identityDigest,
+      adapterId: request.adapter.id,
+      adapterVersion: request.adapter.version,
+      policyRevision: request.policyRevision,
+      grantId: input.grantId,
+      startedAt,
+      completedAt,
+      outcome,
+      ...(result.exitCode === null ? {} : { exitCode: result.exitCode }),
+      stdout: { bytes: Math.min(result.stdoutBytes, request.limits.maxStdoutBytes), truncated: result.stdoutLimitExceeded },
+      stderr: { bytes: Math.min(result.stderrBytes, request.limits.maxStderrBytes), truncated: result.stderrLimitExceeded },
+      warnings,
+      host: { platform: process.platform, appVersion: this.appVersion }
     };
   }
 
@@ -439,7 +588,7 @@ function buildDockerRunArgs(input: {
     "--ipc=private",
     "--pid=private",
     "--uts=private",
-    "--tmpfs", `/tmp:rw,noexec,nosuid,nodev,size=${input.tmpfsBytes}`,
+    "--tmpfs", `/tmp:rw,noexec,nosuid,nodev,uid=65532,gid=65532,mode=1777,size=${input.tmpfsBytes}`,
     "--env", "HOME=/tmp",
     "--env", "TMPDIR=/tmp",
     "--mount", `type=bind,source=${input.workspaceRoot},target=/workspace,readonly`,

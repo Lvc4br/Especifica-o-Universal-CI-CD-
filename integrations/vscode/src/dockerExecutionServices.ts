@@ -48,7 +48,7 @@ export function createDockerExecutionServices(
       isolation: "Docker efêmero",
       workspaceAccess: "somente leitura",
       networkAccess: "desabilitada",
-      secretAccess: "desabilitado",
+      secretAccess: "nenhum segredo é injetado pelo host; arquivos sensíveis presentes no workspace continuam legíveis pelo processo",
       memoryLimitBytes: options.memoryBytes ?? 512 * 1024 * 1024,
       cpuLimit: options.cpuCount ?? 1,
       tmpfsLimitBytes: options.tmpfsBytes ?? 64 * 1024 * 1024,

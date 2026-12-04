@@ -91,6 +91,19 @@ export async function executeWorkflowInSandbox(
     }] };
   }
 
+  // Fail closed before selecting a workflow or asking for approval. The current
+  // Docker provider mounts the entire workspace, so repository code could read
+  // credentials stored in project files even though the mount is read-only.
+  const workspaceSafetyIssue = getWorkspaceSnapshotSafetyIssue();
+  if (workspaceSafetyIssue) {
+    host.output.clear();
+    host.output.appendLine("Universal CI/CD — execução bloqueada por segurança");
+    host.output.appendLine(workspaceSafetyIssue.message);
+    host.output.show(true);
+    await host.showErrorMessage("Universal CI/CD: execução bloqueada até a proteção dos arquivos sensíveis do workspace.");
+    return { status: "blocked", issues: [workspaceSafetyIssue] };
+  }
+
   try {
     const workspaceRoot = realpathSync(host.workspace.fsPath);
     const workspaceInfo = lstatSync(workspaceRoot);
@@ -152,7 +165,7 @@ export async function executeWorkflowInSandbox(
     host.output.appendLine("Universal CI/CD — execução local isolada");
     host.output.appendLine(`Workspace: ${host.workspace.name}`);
     host.output.appendLine(`Runtime: ${host.settings.runtimeImage}`);
-    host.output.appendLine("Isolamento: Docker efêmero, sem rede, workspace somente leitura, sem secrets.");
+    host.output.appendLine("Segurança: arquivos do workspace ainda seriam legíveis; a execução permanece bloqueada até snapshot filtrado.");
     host.output.appendLine("Aprovação: modal única por etapa; execução sequencial na ordem topológica.");
     host.output.show(true);
 
@@ -272,6 +285,14 @@ export function createLocalDefaultDenyPolicy(settings: SandboxExecutionSettings)
   };
   const revision = "local-" + sha256(JSON.stringify(revisionMaterial)).slice(0, 24);
   return { ...policyBase, revision };
+}
+
+function getWorkspaceSnapshotSafetyIssue(): { code: string; path: string; message: string } | undefined {
+  return {
+    code: "SANDBOX_WORKSPACE_SECRET_FILTER_UNAVAILABLE",
+    path: "workspace",
+    message: "A execução Docker está bloqueada: arquivos sensíveis do workspace ainda podem ser lidos. Um snapshot filtrado e verificado é obrigatório antes de habilitar a execução."
+  };
 }
 
 function collectProjectEvidence(workspaceRoot: string, paths: readonly string[]): string[] {

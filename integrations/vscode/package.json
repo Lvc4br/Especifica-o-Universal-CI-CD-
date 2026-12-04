@@ -201,7 +201,7 @@
           "type": "string",
           "default": "",
           "scope": "application",
-          "description": "Imagem de runtime Docker local pinada por @sha256: digest. Nunca use tags mutáveis."
+          "description": "Imagem Docker imutável: referência de repositório pinada por @sha256: digest ou ID local sha256:<64 hex>. A imagem deve estar disponível localmente; não use tags mutáveis."
         },
         "universalCicd.execution.adapters": {
           "type": "object",

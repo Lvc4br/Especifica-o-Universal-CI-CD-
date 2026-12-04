@@ -211,3 +211,79 @@ export function validateExecutionReceipt(v: unknown): ExecutionAuthorizationVali
   }
   return {valid:issues.length===0,issues};
 }
+
+
+/** Snapshot-bound execution contracts. Protocol v1 above remains unchanged. */
+export interface ExecutionSnapshotReferenceV1 {
+  protocolVersion: "1";
+  snapshotId: string;
+  manifestDigest: string;
+  fileCount: number;
+  totalBytes: number;
+}
+
+export interface ExecutionRequestV2 extends Omit<ExecutionRequest, "protocolVersion"> {
+  protocolVersion: "2";
+  snapshot: ExecutionSnapshotReferenceV1;
+}
+
+export interface ApprovalGrantV2 extends Omit<ApprovalGrant, "protocolVersion"> {
+  protocolVersion: "2";
+  snapshotId: string;
+  manifestDigest: string;
+}
+
+const SNAPSHOT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function validateExecutionRequestV2(value: unknown): ExecutionAuthorizationValidationResult {
+  const issues: ExecutionAuthorizationIssue[] = [];
+  if (!keys(value, ["protocolVersion","requestId","createdAt","workspace","source","adapter","invocation","action","limits","policyRevision","snapshot"], "$", issues)) {
+    return { valid: false, issues };
+  }
+  if (value.protocolVersion !== "2") add(issues, "AUTH_VERSION", "protocolVersion", "Expected protocol version 2.");
+  if (keys(value.snapshot, ["protocolVersion","snapshotId","manifestDigest","fileCount","totalBytes"], "snapshot", issues)) {
+    if (record(value.invocation) && typeof value.invocation.workingDirectory === "string" &&
+        !isSafeSnapshotWorkingDirectory(value.invocation.workingDirectory)) {
+      add(issues, "AUTH_SNAPSHOT_CWD", "invocation.workingDirectory", "V2 working directory must be a safe relative POSIX path inside the snapshot.");
+    }
+    if (value.snapshot.protocolVersion !== "1") add(issues, "AUTH_SNAPSHOT_VERSION", "snapshot.protocolVersion", "Expected snapshot manifest protocol version 1.");
+    if (typeof value.snapshot.snapshotId !== "string" || !SNAPSHOT_ID.test(value.snapshot.snapshotId)) {
+      add(issues, "AUTH_SNAPSHOT_ID", "snapshot.snapshotId", "Expected a host-generated UUID v4 snapshot ID.");
+    }
+    if (!digest(value.snapshot.manifestDigest)) add(issues, "AUTH_SNAPSHOT_DIGEST", "snapshot.manifestDigest", "Expected a SHA-256 snapshot manifest digest.");
+    if (!integer(value.snapshot.fileCount, 1, 2_000)) add(issues, "AUTH_SNAPSHOT_FILE_COUNT", "snapshot.fileCount", "Snapshot file count must be between 1 and 2000.");
+    if (!integer(value.snapshot.totalBytes, 0, 104_857_600)) add(issues, "AUTH_SNAPSHOT_TOTAL_BYTES", "snapshot.totalBytes", "Snapshot total size must not exceed 100 MiB.");
+  }
+  const base: RecordValue = { ...value, protocolVersion: "1" };
+  delete base.snapshot;
+  const legacy = validateExecutionRequest(base);
+  for (const issue of legacy.issues) issues.push(issue);
+  return { valid: issues.length === 0, issues };
+}
+
+export function validateApprovalGrantV2(value: unknown): ExecutionAuthorizationValidationResult {
+  const issues: ExecutionAuthorizationIssue[] = [];
+  if (!keys(value, ["grantId","protocolVersion","requestDigest","workspaceIdentityDigest","adapterId","adapterVersion","action","policyRevision","approvedAt","expiresAt","usage","issuer","snapshotId","manifestDigest"], "$", issues)) {
+    return { valid: false, issues };
+  }
+  if (value.protocolVersion !== "2") add(issues, "AUTH_VERSION", "protocolVersion", "Expected approval grant protocol version 2.");
+  if (typeof value.snapshotId !== "string" || !SNAPSHOT_ID.test(value.snapshotId)) {
+    add(issues, "AUTH_SNAPSHOT_ID", "snapshotId", "Grant must bind a host-generated UUID v4 snapshot ID.");
+  }
+  if (!digest(value.manifestDigest)) add(issues, "AUTH_SNAPSHOT_DIGEST", "manifestDigest", "Grant must bind a SHA-256 snapshot manifest digest.");
+  const base: RecordValue = { ...value, protocolVersion: "1" };
+  delete base.snapshotId;
+  delete base.manifestDigest;
+  const legacy = validateApprovalGrant(base);
+  for (const issue of legacy.issues) issues.push(issue);
+  return { valid: issues.length === 0, issues };
+}
+
+function isSafeSnapshotWorkingDirectory(value: string): boolean {
+  if (!value || value.length > 2048 || value.includes("\\") || value.includes(":") ||
+      value.startsWith("/") || /[\u0000-\u001f\u007f]/.test(value)) return false;
+  if (value === ".") return true;
+  const segments = value.split("/");
+  return segments.every(segment => segment.length > 0 && segment !== "." && segment !== ".." &&
+    !/[. ]$/.test(segment) && !/^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i.test(segment.split(".")[0]));
+}

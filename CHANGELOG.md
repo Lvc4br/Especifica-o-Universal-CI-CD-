@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### Security
+- Catálogo de adapters 1.1: declaração explícita de entradas, glob restrito determinístico, exclusões globais, limites de varredura/arquivos/bytes e materialização host-side somente dos arquivos selecionados.
+- Registro host-side de snapshots: ciclo prepared/approved/executing/consumed/cleaned/failed, expiração, vínculo ao request/grant, leases de uso único, proteção contra replay e retenção de falhas de limpeza para nova tentativa.
+- Contratos de autorização V2 separados dos contratos V1: ExecutionRequest e ApprovalGrant passam a ter schemas próprios com snapshot ID e manifest digest; o digest V2 cobre a referência inteira. Os serviços V1 permanecem inalterados.
+- Broker de aprovação V2 isolado: exibe metadados do snapshot, congela request/policy antes do modal, rejeita mutação durante a aprovação e consome grants de uso único vinculados ao snapshot.
+- Coordenador V2 isolado: consome o grant, adquire lease único do registro, verifica snapshot antes/depois do provider, valida receipt contra digest V2 e limpa o lease em falhas; não conectado ao Docker provider atual.
+- O coordenador V2 congela request, policy e capacidades do provider antes da execução, impedindo mutação do objeto aprovado durante o ciclo assíncrono.
+- Provider Docker V2 ganhou caminho de bind mount exclusivo para o snapshot e diretório de trabalho relativo ao snapshot; continua declarando `workspace-files-readable` porque o scanner heurístico não prova ausência de segredos, mantendo o coordenador bloqueado.
+- Todos os itens acima ainda são protótipos host-side e contratos; não estão conectados ao provider Docker nem ao fluxo de aprovação. A execução permanece bloqueada até integração, testes adversariais multiplataforma e validação com Docker real.
+
+- Protótipo de materialização de snapshot com manifesto explícito de arquivos, exclusão de caminhos sensíveis/VCS/cache, detecção heurística de credenciais, rejeição de symlinks/hard links e caminhos ambíguos, limites de tamanho, SHA-256 e verificação da árvore completa.
+- Suíte dedicada com 12 cenários e execução multiplataforma Ubuntu/Windows adicionada ao CI da extensão.
+- O snapshot ainda não está conectado ao provider nem vinculado ao digest de aprovação; o provider continua bloqueado com `workspace-files-readable`. O protótipo não é uma fronteira de segurança e não habilita execução.
+- Sandbox Docker: nomes de containers passam a ser únicos por tentativa, evitando colisões entre execuções concorrentes do mesmo request e impedindo que a rotina de limpeza de uma tentativa alcance o container de outra.
+- A confirmação de execução agora informa explicitamente que arquivos sensíveis existentes no workspace continuam legíveis, mesmo com o bind mount somente leitura; o host não injeta valores de segredos, mas não filtra arquivos do projeto.
+- O provider Docker declara `workspace-files-readable` e o coordenador bloqueia a execução antes de consumir a aprovação ou iniciar o container enquanto o workspace inteiro continuar montado.
+- O comando VS Code também falha de forma preventiva antes de selecionar workflow ou solicitar aprovação, enquanto não houver snapshot filtrado e verificado.
+- Os testes do orquestrador agora validam o bloqueio do provider Docker antes de iniciar containers e antes de solicitar aprovações para etapas posteriores.
+- O construtor local de imagem usa `docker build --pull=false` (opção booleana do build), sem buscar automaticamente uma base que não esteja presente localmente.
+
 ### Added
 - CI: verificação de integridade do VSIX 0.9.0, identidade/versionamento do manifesto e presença do entrypoint e runtime compartilhado.
 

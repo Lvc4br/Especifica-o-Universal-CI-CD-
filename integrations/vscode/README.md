@@ -139,17 +139,17 @@ Consulte [Pipeline Format Conversion v1](../../Docs/PIPELINE_FORMAT_CONVERSION_V
 
 ## Host-side execution approval broker (not wired to an executor)
 
-`src/executionApproval.ts` implements a testable trusted-host approval broker. It validates the request and current default-deny policy before prompting, displays a bounded summary without environment values, and issues a short-lived single-use grant bound to the canonical request digest, workspace identity, adapter/version, action set and policy revision. Grant consumption removes the grant before checking bindings, so mismatched or expired attempts burn it and cannot be replayed. Grants are held in memory only and are lost on extension-host restart. Tool execution always requires a prompt even if a policy accidentally omits it from `requireApprovalFor`; read-only actions may proceed without a grant only when policy says approval is not required. This module does not launch processes, mint remote credentials, or authorize network/write/deploy actions.
+`src/executionApproval.ts` implements a testable trusted-host approval broker. It validates the request and current default-deny policy before prompting, displays a bounded summary without environment values, and issues a short-lived single-use grant bound to the canonical request digest, workspace identity, adapter/version, action set and policy revision. Grant consumption removes the grant before checking bindings, so mismatched or expired attempts burn it and cannot be replayed. Grants are held in memory only and are lost on extension-host restart. Tool execution always requires a prompt even if a policy accidentally omits it from `requireApprovalFor`; read-only actions may skip the modal when policy does not require approval, but the trusted host still issues a short-lived single-use grant for receipt binding. This module does not launch processes, mint remote credentials, or authorize network/write/deploy actions.
 
 
 ### Isolated execution coordinator contract (no runner connected)
 
-`src/executionCoordinator.ts` is the host-side gate between a consumed one-time approval and an injected isolated provider. It rejects providers unless they declare ephemeral isolation, copy-on-write workspace access, disabled network/secrets/host filesystem, enforced timeout/output caps, guaranteed cleanup and sufficient process limits. It consumes the grant once, passes only the request and grant ID to the provider, and validates the returned receipt against request digest, workspace, adapter/version, policy, grant, timeout and output byte caps. It never spawns processes or falls back to the local shell. The capability declaration is an interface contract, not proof of a sandbox implementation; a concrete provider still requires independent security review and real isolation tests before activation.
+`src/executionCoordinator.ts` is the host-side gate between a consumed one-time approval and an injected isolated provider. It rejects providers unless they declare ephemeral isolation, read-only or copy-on-write workspace access, disabled network/secrets/host filesystem, enforced timeout/output caps, guaranteed cleanup and sufficient process limits. It consumes the grant once, passes only the request and grant ID to the provider, and validates the returned receipt against request digest, workspace, adapter/version, policy, grant, timeout and output byte caps. It never spawns processes or falls back to the local shell. The capability declaration is an interface contract, not proof of a sandbox implementation; a concrete provider still requires independent security review and real isolation tests before activation.
 
 
 ### Docker isolated sandbox provider (implementation, not activated)
 
-`src/dockerSandboxProvider.ts` provides a concrete Docker-backed `IsolatedExecutionProvider`. It requires a locally available image pinned by SHA-256 digest and an explicit trusted adapter ID/version-to-container-entrypoint registry. The container runs with `--pull=never`, no network, read-only root filesystem, read-only workspace mount, non-root numeric user, dropped Linux capabilities, no-new-privileges, private PID/IPC/UTS namespaces, process/memory/CPU limits, no Docker log driver, and a small no-exec tmpfs for scratch. No host environment values or secrets are passed. The provider resolves real paths and rejects working-directory symlink/path escapes. It counts output bytes, terminates on timeout/output overflow, returns no output preview, and verifies/removes any remaining container before issuing a receipt. Tests inject a fake Docker command runner; they do not start Docker or execute repository code. Docker daemon isolation and the pinned runtime image still require independent security review and real environment validation before activation.
+`src/dockerSandboxProvider.ts` provides a concrete Docker-backed `IsolatedExecutionProvider`. It requires a locally available immutable image reference pinned by repository SHA-256 digest or local `sha256:<64 hex>` image ID and an explicit trusted adapter ID/version-to-container-entrypoint registry. The container runs with `--pull=never`, no network, read-only root filesystem, read-only workspace mount, non-root numeric user, dropped Linux capabilities, no-new-privileges, private PID/IPC/UTS namespaces, process/memory/CPU limits, no Docker log driver, and a small no-exec tmpfs for scratch. No host environment values or secret values are injected; however, sensitive files already present in the read-only workspace remain readable (see the explicit limitation below). The provider resolves real paths and rejects working-directory symlink/path escapes. It counts output bytes, terminates on timeout/output overflow, returns no output preview, and verifies/removes any remaining container before issuing a receipt. Tests inject a fake Docker command runner; they do not start Docker or execute repository code. Docker daemon isolation and the pinned runtime image still require independent security review and real environment validation before activation.
 
 
 ### Docker execution services composition
@@ -171,7 +171,7 @@ Antes de habilitar, prepare uma imagem Docker de runtime revisada, disponível l
 ```json
 {
   "universalCicd.execution.enabled": true,
-  "universalCicd.execution.runtimeImage": "ghcr.io/sua-organizacao/runner@sha256:COLOQUE_O_DIGEST_DE_64_HEX",
+  "universalCicd.execution.runtimeImage": "sha256:COLOQUE_O_ID_LOCAL_DE_64_HEX",
   "universalCicd.execution.dockerExecutable": "docker",
   "universalCicd.execution.maxTimeoutSeconds": 300,
   "universalCicd.execution.memoryMb": 512,
@@ -179,9 +179,9 @@ Antes de habilitar, prepare uma imagem Docker de runtime revisada, disponível l
   "universalCicd.execution.tmpfsMb": 64,
   "universalCicd.execution.maxProcesses": 4,
   "universalCicd.execution.adapters": {
-    "python-lint": {
+    "js-lint": {
       "version": "1.0.0",
-      "entrypoint": "/usr/bin/ruff"
+      "entrypoint": "/usr/local/bin/npm"
     }
   }
 }
@@ -194,3 +194,35 @@ A policy local é default-deny: sem rede, sem secrets, sem escrita no workspace,
 Cada etapa `tool-execution` exige **Aprovar uma vez**. Recusar ou fechar o modal interrompe as etapas seguintes. Uma falha também interrompe as dependentes; receipts de etapas anteriores permanecem disponíveis e não há rollback automático. O comando não é acionado por webhooks, PRs, CI remoto ou abertura do workspace.
 
 **Limite atual:** a extensão oferece o comando e a fronteira Docker, mas o usuário/administrador ainda precisa construir, revisar, disponibilizar localmente e piná-la por digest. A validação automatizada usa um Docker runner simulado; antes de habilitar em ambiente real, valide a imagem, o Docker daemon, o isolamento do host e o comportamento no sistema operacional alvo.
+
+
+### Imagem de referência Node.js (build local, sem push)
+
+O repositório inclui uma imagem mínima de referência para os adapters JavaScript. Ela não é publicada automaticamente e não contém dependências do projeto. O Dockerfile exige uma base Node Alpine já baixada e pinada por digest; o script valida a referência e usa `docker build --pull=never`.
+
+1. Obtenha o digest imutável da versão Node Alpine que você revisou e baixe exatamente essa referência:
+   ```powershell
+   docker pull "node:22-alpine@sha256:<DIGEST_DE_64_HEX>"
+   ```
+2. Construa a imagem local:
+   ```powershell
+   pwsh ./scripts/build-node-sandbox-image.ps1 -BaseImage "node:22-alpine@sha256:<DIGEST_DE_64_HEX>"
+   ```
+3. O script imprime um ID local `sha256:<64 hex>`. Use esse ID em `universalCicd.execution.runtimeImage`. Nenhuma imagem é enviada a registry.
+
+Exemplo de allowlist para essa imagem mínima:
+```json
+{
+  "universalCicd.execution.runtimeImage": "sha256:<ID_LOCAL_DE_64_HEX>",
+  "universalCicd.execution.adapters": {
+    "js-lint": { "version": "1.0.0", "entrypoint": "/usr/local/bin/npm" },
+    "js-tests": { "version": "1.0.0", "entrypoint": "/usr/local/bin/npm" },
+    "js-build": { "version": "1.0.0", "entrypoint": "/usr/local/bin/npm" }
+  }
+}
+```
+
+Essa imagem contém somente Node.js/npm do base image. Ela não instala dependências do repositório, não tem Python/Go/.NET/PowerShell e não acessa a rede. Dependências já presentes no workspace podem ser lidas em modo somente leitura; se não estiverem instaladas, o adapter falhará sem tentar `npm install`. Adicione runtimes adicionais em imagens separadas e revisadas antes de allowlistar seus adapters.
+\n\n### Limitação importante do sandbox Docker (preview)\n\nO container recebe o workspace inteiro montado como somente leitura. Isso impede gravações no projeto, mas **não impede a leitura dos arquivos existentes**: se houver `.env`, chaves, tokens ou credenciais dentro do workspace, o código executado poderá lê-los. A extensão não injeta valores de variáveis de ambiente ou segredos do host, mas isso não equivale a proteger arquivos sensíveis presentes no projeto. Remova esses arquivos do workspace antes de executar código não confiável. O isolamento também depende do Docker daemon e do host; esta integração permanece experimental e desabilitada por padrão.\n
+
+### Bloqueio preventivo da execução Docker\n\nA implementação Docker atual monta o workspace inteiro como somente leitura. Arquivos `.env`, tokens, chaves e credenciais já presentes nele continuam legíveis pelo processo. Por isso, o provider declara `secretAccess: "workspace-files-readable"` e o coordenador rejeita a execução antes de consumir a aprovação ou iniciar o Docker. O fluxo permanece desabilitado até existir uma materialização filtrada e verificada do workspace, com exclusão de arquivos sensíveis e testes de path/symlink. A aprovação modal, sozinha, não libera esse bloqueio.\n\n\n### Bloqueio no comando VS Code\n\nO comando de execução Docker falha de forma preventiva antes de selecionar o workflow ou solicitar aprovação. Enquanto o provider montar o workspace completo, arquivos de credenciais podem ser lidos pelo código executado. O bloqueio só deverá ser removido quando a extensão materializar um snapshot filtrado, imutável e verificado, e houver testes reais dessa fronteira.\n
