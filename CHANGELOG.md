@@ -4,7 +4,7 @@
 
 ### Quality
 - Adicionado comando CLI `lint`, focado nas verificações estáticas allowlisted já suportadas pelo planejador. O comando é somente plano por padrão; executar ferramentas requer `-Approve` e não dispara testes, builds, security scans ou delivery.
-- Adicionado `inspect-structure`, auditor somente leitura com regras declarativas, rejeição de caminhos absolutos/traversal, ignorando symlinks e limitando a varredura; erros estruturais retornam código não-zero.\n- Criado contrato TypeScript e JSON Schema versionado para diagnósticos de qualidade, com validação de severidade, capability, provenance, localização segura e supressões auditáveis.\n- Adicionado avaliador Quality Gate determinístico e fail-closed, com política explícita por severidade, validação de diagnósticos e supressões temporárias.
+- Adicionado `inspect-structure`, auditor somente leitura com regras declarativas, rejeição de caminhos absolutos/traversal, ignorando symlinks e limitando a varredura; erros estruturais retornam código não-zero.\n- Criado contrato TypeScript e JSON Schema versionado para diagnósticos de qualidade, com validação de severidade, capability, provenance, localização segura e supressões auditáveis.\n- Adicionado avaliador Quality Gate determinístico e fail-closed, com política explícita por severidade, validação de diagnósticos e supressões temporárias.\n- Expostos no VS Code os comandos de Lint com aprovação modal explícita e auditoria estrutural somente leitura.
 
 
 ### Security
