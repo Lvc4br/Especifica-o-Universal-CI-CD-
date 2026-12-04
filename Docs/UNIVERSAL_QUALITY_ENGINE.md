@@ -61,7 +61,7 @@ The TypeScript contract is exported as `QualityDiagnostic` and validated by `val
 
 ## Quality Gate evaluator (implemented first slice)
 
-The shared contract exports `evaluateQualityGate(diagnostics, policy, evaluatedAt)`. Its versioned policy schema is `shared/contracts/quality-gate-policy-v1.schema.json`. Policies explicitly list severities that block; invalid policies and invalid diagnostics fail closed. Suppressions are honored only when they carry a valid reason and a future expiry timestamp. The evaluator is deterministic because the evaluation timestamp is an explicit argument. It does not execute tools and is not yet wired into CI workflows or VS Code/GitHub status checks.
+The shared contract exports `evaluateQualityGate(diagnostics, policy, evaluatedAt)`. Its versioned policy schema is `shared/contracts/quality-gate-policy-v1.schema.json`. Policies explicitly list severities that block; invalid policies and invalid diagnostics fail closed. Suppressions are honored only when they carry a valid reason and a future expiry timestamp. The evaluator is deterministic because the evaluation timestamp is an explicit argument. Timestamp validation checks the calendar date, clock fields and timezone offset rather than relying only on permissive JavaScript date parsing. It does not execute tools and is not yet wired into CI workflows or VS Code/GitHub status checks.
 
 ## Quality Gate policy
 
