@@ -208,6 +208,7 @@ try {
         "validate-config" { Invoke-ConfigValidation }
         "plan" { Invoke-Plan }
         "run" { Invoke-Run }
+        "lint" { Invoke-Lint }
         "discover-projects" { Show-WorkspaceProjects }
         "run-workspaces" { Invoke-WorkspaceRun }
         "history" { Show-RunHistory }
