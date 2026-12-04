@@ -4,6 +4,7 @@
 
 ### Quality
 - Adicionado comando CLI `lint`, focado nas verificações estáticas allowlisted já suportadas pelo planejador. O comando é somente plano por padrão; executar ferramentas requer `-Approve` e não dispara testes, builds, security scans ou delivery.
+- Adicionado `inspect-structure`, auditor somente leitura com regras declarativas, rejeição de caminhos absolutos/traversal, ignorando symlinks e limitando a varredura; erros estruturais retornam código não-zero.
 
 
 ### Security
