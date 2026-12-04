@@ -88,7 +88,8 @@ function Get-CicdPipelineQualityDiagnostics {
         if ($null -eq $result -or $result.status -notin @("FAILED", "BLOCKED", "NOT_IMPLEMENTED")) { continue }
 
         $step = if ($stepsById.ContainsKey([string]$result.id)) { $stepsById[[string]$result.id] } else { $null }
-        $stepCapability = if ($null -eq $step) { "" } else { [string]$step.capability }
+        $stepCapabilityProperty = if ($null -eq $step) { $null } else { $step.PSObject.Properties["capability"] }
+        $stepCapability = if ($null -eq $stepCapabilityProperty) { "" } else { [string]$stepCapabilityProperty.Value }
         if (-not [string]::IsNullOrWhiteSpace($stepCapability)) {
             $capability = $stepCapability
         } else {
