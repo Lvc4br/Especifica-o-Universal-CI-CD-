@@ -167,6 +167,12 @@
             "security",
             "delivery"
           ]
+        },
+        "diagnosticsFormat": {
+          "type": "string",
+          "enum": [
+            "ruff-json"
+          ]
         }
       },
       "oneOf": [
