@@ -68,11 +68,14 @@ try {
     Assert-True ($lintOutput -match "Go vet|Python static checks|Rust format check") "lint must expose detected static-check adapters"
     Assert-True ($lintOutput -notmatch "Python tests|Python package build|JavaScript/TypeScript tests|JavaScript/TypeScript build") "lint must exclude test and build stages"
     $structureRulesPath = Join-Path $tempRoot ".cicd/structure.rules.json"
+    $priorRunDiagnosticsPath = Join-Path $tempRoot ".cicd/runs/previous/quality/diagnostics.json"
+    New-Item -ItemType Directory -Path (Split-Path -Parent $priorRunDiagnosticsPath) -Force | Out-Null
+    Set-Content -LiteralPath $priorRunDiagnosticsPath -Value "[]" -Encoding utf8
     $structureRules = @{
         schemaVersion = "1.0"
         requiredFiles = @("sample.py", "README.md")
         requiredDirectories = @("src")
-        forbiddenPaths = @("Cargo.toml")
+        forbiddenPaths = @("Cargo.toml", ".cicd/runs/previous/quality/diagnostics.json")
     }
     $structureRules | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $structureRulesPath -Encoding utf8
     $structureOutput = & pwsh -NoProfile -File $scriptPath inspect-structure -ProjectPath $tempRoot 2>&1 | Out-String
@@ -90,6 +93,7 @@ try {
 
     . (Join-Path $tempRoot "Modules/Engine/StructureAudit.ps1")
     $structureAudit = Get-CicdStructureAudit -ProjectRoot $tempRoot -RulesPath ".cicd/structure.rules.json"
+    Assert-True (@($structureAudit.findings | Where-Object { $_.path -eq ".cicd/runs/previous/quality/diagnostics.json" }).Count -eq 0) "prior run state must be excluded from structure policy findings"
     Assert-True ($structureAudit.diagnostics.Count -ge 3) "structure audit must expose normalized diagnostic findings"
     foreach ($diagnostic in $structureAudit.diagnostics) {
         Assert-True ($diagnostic.schemaVersion -eq "1.0") "structure diagnostic must use the shared schema version"
