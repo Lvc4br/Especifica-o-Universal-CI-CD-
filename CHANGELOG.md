@@ -16,7 +16,7 @@
 - Relatórios de execução distinguem o estado `SKIPPED` de uma avaliação real do Quality Gate e registram explicitamente `PASSED` ou `BLOCKED`.
 - Relatórios de execução passaram a apontar diretamente para os arquivos de diagnósticos e resultado do Quality Gate da mesma execução.
 - Diretórios `.cicd`, `artifacts` e `reports` agora rejeitam symlinks/junctions antes de gravar artefatos ou relatórios.
-- A auditoria estrutural ignora diretórios gerenciados de execuções anteriores (`runs`, `reports`, `artifacts`, `plans` e `quality`) para evitar que o próprio histórico altere futuras auditorias.
+- A auditoria estrutural ignora diretórios gerenciados de execuções anteriores (`runs`, `reports`, `artifacts`, `plans` e `quality`) para evitar que o próprio histórico altere futuras auditorias. Links simbólicos/junctions nesses caminhos continuam sendo reportados e nunca são seguidos.
 - Corrigida a gravação do caminho do artefato no resultado da entrega, reutilizando o campo `artifacts` já definido pelo contrato de resultado.
 
 
