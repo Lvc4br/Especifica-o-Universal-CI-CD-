@@ -13,6 +13,22 @@
 - [x] CLI pode operar em diretório externo com -ProjectPath, separando ferramenta e projeto-alvo.
 
 ## Próximas etapas prioritárias
+## Universal Quality Engine
+- [x] Comando CLI `lint` independente, reutilizando adaptadores estáticos allowlisted.
+- [x] Planejamento de lint sem execução por padrão; execução exige `-Approve`.
+- [x] Separar semanticamente lint, análise de código, build, testes, segurança e auditoria estrutural em capabilities independentes no catálogo e no planejador.
+- [x] Auditor estrutural inicial somente leitura, com regras declarativas de arquivos/diretórios obrigatórios e caminhos proibidos, limite de varredura e rejeição de traversal.
+- [x] Definir contrato tipado e JSON Schema versionado para diagnósticos normalizados, com validador estrito e proteção de caminhos.
+- [x] Fazer o auditor estrutural emitir achados no formato do contrato comum.
+- [ ] Migrar adaptadores de Lint/análise estática para emitir diagnósticos normalizados de ponta a ponta.
+- [x] Implementar avaliador Quality Gate fail-closed, política tipada/versionada, bloqueio por severidade e supressões com validade.
+- [x] Integrar Quality Gate ao executor local: diagnósticos isolados por RunId, decisão antes de delivery e bloqueio de artefatos quando a política falhar.
+- [ ] Integrar Quality Gate ao dashboard VS Code e GitHub Checks.
+- [x] Testar isolamento contra diagnósticos antigos e bloqueio/liberação de delivery com fixtures de integração.
+- [ ] Integrar resultados e histórico de qualidade ao dashboard VS Code e GitHub Checks.
+- [ ] Fixtures reais de lint por linguagem e matriz Windows/Linux.
+
+
 - [x] Fixtures reais de Go, Rust, .NET e Maven executadas pelo pipeline em CI Ubuntu.
 - [ ] Expandir validação real para Windows, Gradle e os demais ecossistemas.
 - [x] Descoberta e execução individual de projetos em workspaces/monorepos.

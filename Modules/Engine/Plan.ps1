@@ -170,6 +170,25 @@ function Get-CicdExecutionPlan {
     $deliveryStatus = if ([bool]$Config.pipeline.delivery) { "PLANNED" } else { "DISABLED" }
     $deliveryReason = if ([bool]$Config.pipeline.delivery) { "Pacote ZIP do código-fonte será criado localmente após aprovação; publicação remota/deploy não está configurada." } else { "Etapa desabilitada na configuração." }
     $steps.Add((New-CicdPlanStep -Id "delivery-source-archive" -Name "Create source artifact" -Category "delivery" -Technology "All" -Tool "internal" -Command "Create .cicd/artifacts/source-<timestamp>.zip" -Status $deliveryStatus -Reason $deliveryReason))
+
+    $registryPath = Join-Path (Join-Path $PSScriptRoot "..") "Adapters/Registry.ps1"
+    if (-not (Get-Command Get-CicdAdapterDefinition -ErrorAction SilentlyContinue)) { . $registryPath }
+    foreach ($step in $steps) {
+        $adapterDefinition = Get-CicdAdapterDefinition -StepId ([string]$step.id) -ProjectRoot $ProjectRoot
+        if ($null -ne $adapterDefinition -and -not [string]::IsNullOrWhiteSpace([string]$adapterDefinition.capability)) {
+            $capability = [string]$adapterDefinition.capability
+        } else {
+            $capability = switch ([string]$step.category) {
+                "test" { "test" }
+                "build" { "build" }
+                "security" { "security" }
+                "delivery" { "delivery" }
+                default { "code-analysis" }
+            }
+        }
+        $step | Add-Member -NotePropertyName capability -NotePropertyValue $capability -Force
+    }
+
     [pscustomobject]@{
         schemaVersion="1.0"; planVersion="0.5.0-dev"; project=[string]$Config.project.name
         projectRoot=[System.IO.Path]::GetFullPath($ProjectRoot); generatedAt=(Get-Date).ToString("o")

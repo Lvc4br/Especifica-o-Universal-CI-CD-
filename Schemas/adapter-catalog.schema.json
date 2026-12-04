@@ -99,6 +99,24 @@
               "deploy"
             ]
           }
+        },
+        "capability": {
+          "type": "string",
+          "enum": [
+            "lint",
+            "code-analysis",
+            "build",
+            "test",
+            "security",
+            "delivery"
+          ]
+        },
+        "diagnosticsFormat": {
+          "type": "string",
+          "enum": [
+            "ruff-json",
+            "rubocop-json"
+          ]
         }
       },
       "oneOf": [

@@ -9,6 +9,19 @@ function Assert-True {
     if (-not $Condition) { throw "ASSERTION FAILED: $Message" }
 }
 try {
+    # Parse every PowerShell source file before invoking the CLI. This makes parser
+    # failures actionable instead of surfacing only as a generic -File invocation error.
+    $parseErrors = @()
+    foreach ($sourceFile in Get-ChildItem -LiteralPath $repoRoot -Filter "*.ps1" -File -Recurse) {
+        $tokens = $null
+        $errors = $null
+        [void][System.Management.Automation.Language.Parser]::ParseFile($sourceFile.FullName, [ref]$tokens, [ref]$errors)
+        foreach ($parseError in @($errors)) {
+            $parseErrors += "{0}:{1}:{2}: {3}" -f $sourceFile.FullName, $parseError.Extent.StartLineNumber, $parseError.Extent.StartColumnNumber, $parseError.Message
+        }
+    }
+    Assert-True ($parseErrors.Count -eq 0) ("PowerShell source must parse without errors: " + ($parseErrors -join " | "))
+
     New-Item -ItemType Directory -Path $tempRoot | Out-Null
     Copy-Item -LiteralPath (Join-Path $repoRoot "cicd.ps1") -Destination $tempRoot
     foreach ($folder in @("Core", "Modules", "Schemas")) {
@@ -48,11 +61,74 @@ try {
     $planOutput = & pwsh -NoProfile -File $scriptPath plan -ProjectPath $tempRoot 2>&1 | Out-String
     Assert-True ($LASTEXITCODE -eq 0) "plan command must exit successfully; output: $planOutput" 
     Assert-True ($planOutput -match "Execução realizada: não") "plan must state no execution occurred; output: $planOutput"
+    $lintOutput = & pwsh -NoProfile -File $scriptPath lint -ProjectPath $tempRoot 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 0) "lint planning must exit successfully; output: $lintOutput"
+    Assert-True ($lintOutput -match "capability: lint") "lint command must identify its focused quality workflow"
+    Assert-True ($lintOutput -match "Execução realizada: não") "lint must not execute tools without explicit approval"
+    Assert-True ($lintOutput -match "Go vet|Python static checks|Rust format check") "lint must expose detected static-check adapters"
+    Assert-True ($lintOutput -notmatch "Python tests|Python package build|JavaScript/TypeScript tests|JavaScript/TypeScript build") "lint must exclude test and build stages"
+    $structureRulesPath = Join-Path $tempRoot ".cicd/structure.rules.json"
+    $priorRunDiagnosticsPath = Join-Path $tempRoot ".cicd/runs/previous/quality/diagnostics.json"
+    New-Item -ItemType Directory -Path (Split-Path -Parent $priorRunDiagnosticsPath) -Force | Out-Null
+    Set-Content -LiteralPath $priorRunDiagnosticsPath -Value "[]" -Encoding utf8
+    $structureRules = @{
+        schemaVersion = "1.0"
+        requiredFiles = @("sample.py", "README.md")
+        requiredDirectories = @("src")
+        forbiddenPaths = @("Cargo.toml", ".cicd/runs/previous/quality/diagnostics.json")
+    }
+    $structureRules | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $structureRulesPath -Encoding utf8
+    $structureOutput = & pwsh -NoProfile -File $scriptPath inspect-structure -ProjectPath $tempRoot 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 1) "structure audit must fail when required and forbidden paths violate rules; output: $structureOutput"
+    Assert-True ($structureOutput -match "STRUCTURE_REQUIRED_FILE") "structure audit must report missing required files"
+    Assert-True ($structureOutput -match "STRUCTURE_REQUIRED_DIRECTORY") "structure audit must report missing required directories"
+    Assert-True ($structureOutput -match "STRUCTURE_FORBIDDEN_PATH") "structure audit must report forbidden paths"
+    Assert-True ($structureOutput -match "somente leitura") "structure audit must declare read-only behavior"
+    $generatedDiagnosticsPath = Join-Path $tempRoot ".cicd/quality/diagnostics.json"
+    Assert-True (Test-Path -LiteralPath $generatedDiagnosticsPath) "structure audit must persist normalized diagnostics for the quality gate"
+    $generatedPolicyPath = Join-Path $tempRoot ".cicd/quality-gate-policy.json"
+    Assert-True (Test-Path -LiteralPath $generatedPolicyPath) "init must create a safe default quality gate policy"
+    $generatedGateOutput = & pwsh -NoProfile -File $scriptPath quality-gate -ProjectPath $tempRoot 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 1) "quality gate must consume structure audit diagnostics and block structural errors; output: $generatedGateOutput"
+
+    . (Join-Path $tempRoot "Modules/Engine/StructureAudit.ps1")
+    $structureAudit = Get-CicdStructureAudit -ProjectRoot $tempRoot -RulesPath ".cicd/structure.rules.json"
+    Assert-True (@($structureAudit.findings | Where-Object { $_.path -eq ".cicd/runs/previous/quality/diagnostics.json" }).Count -eq 0) "prior run state must be excluded from structure policy findings"
+    if (-not $IsWindows) {
+        $linkedStateTarget = Join-Path $tempRoot "linked-state-target"
+        $managedRunsPath = Join-Path $tempRoot ".cicd/runs"
+        Remove-Item -LiteralPath $managedRunsPath -Recurse -Force
+        New-Item -ItemType Directory -Path $linkedStateTarget | Out-Null
+        New-Item -ItemType SymbolicLink -Path $managedRunsPath -Target $linkedStateTarget | Out-Null
+        $linkedStateAudit = Get-CicdStructureAudit -ProjectRoot $tempRoot -RulesPath ".cicd/structure.rules.json"
+        Assert-True (@($linkedStateAudit.findings | Where-Object { $_.ruleId -eq "STRUCTURE_SYMLINK_SKIPPED" -and $_.path -eq ".cicd/runs" }).Count -eq 1) "a linked managed state root must still be reported and skipped"
+        Remove-Item -LiteralPath $managedRunsPath -Force
+        New-Item -ItemType Directory -Path $managedRunsPath | Out-Null
+    }
+    Assert-True ($structureAudit.diagnostics.Count -ge 3) "structure audit must expose normalized diagnostic findings"
+    foreach ($diagnostic in $structureAudit.diagnostics) {
+        Assert-True ($diagnostic.schemaVersion -eq "1.0") "structure diagnostic must use the shared schema version"
+        Assert-True ($diagnostic.capability -eq "structure") "structure diagnostic must identify its capability"
+        Assert-True (-not [string]::IsNullOrWhiteSpace($diagnostic.ruleId)) "structure diagnostic must include a stable rule ID"
+        Assert-True (-not [string]::IsNullOrWhiteSpace($diagnostic.file)) "structure diagnostic must include a project-relative file path"
+    }
+    $structureRules.requiredFiles = @("../outside.txt")
+    $structureRules.requiredDirectories = @()
+    $structureRules.forbiddenPaths = @()
+    $structureRules | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $structureRulesPath -Encoding utf8
+    $null = & pwsh -NoProfile -File $scriptPath inspect-structure -ProjectPath $tempRoot 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 1) "structure audit must reject rule paths that traverse outside the project root"
     $planPath = Join-Path $tempRoot ".cicd/plans/latest-plan.json"
     Assert-True (Test-Path -LiteralPath $planPath) "plan must persist JSON"
     $plan = Get-Content -LiteralPath $planPath -Raw | ConvertFrom-Json
     Assert-True (-not $plan.execution.performed) "plan execution flag must remain false"
     Assert-True ($plan.steps.Count -ge 15) "plan must include language-specific check/test/build stages"
+    $pythonLintPlanStep = $plan.steps | Where-Object { $_.id -eq "python-lint" } | Select-Object -First 1
+    $goVetPlanStep = $plan.steps | Where-Object { $_.id -eq "go-vet" } | Select-Object -First 1
+    $pythonBuildPlanStep = $plan.steps | Where-Object { $_.id -eq "python-build" } | Select-Object -First 1
+    Assert-True ($pythonLintPlanStep.capability -eq "lint") "Ruff must be classified as lint"
+    Assert-True ($goVetPlanStep.capability -eq "code-analysis") "Go vet must be classified as code analysis"
+    Assert-True ($pythonBuildPlanStep.capability -eq "build") "package build must have its own capability"
     foreach ($stageId in @("go-vet", "go-tests", "go-build", "rust-format", "rust-tests", "rust-build", "dotnet-format", "dotnet-tests", "dotnet-build", "java-check", "java-tests", "java-build")) {
         Assert-True (@($plan.steps | Where-Object { $_.id -eq $stageId }).Count -eq 1) "plan must include adapter stage"
     }
@@ -97,6 +173,7 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True (@($adapterPlan.steps | Where-Object { $_.id -eq "js-build" -and $_.status -eq "NOT_APPLICABLE" }).Count -eq 1) "missing npm build script must be NOT_APPLICABLE"
 
     . (Join-Path $tempRoot "Core/Result.ps1")
+    . (Join-Path $tempRoot "Core/Logger.ps1")
     $result = New-CicdResult -Id "unit" -Name "Unit result" -Status "FAILED" -Summary "expected failure"
     Assert-True ($result.status -eq "FAILED") "result contract must preserve status"
     Assert-True ((Get-CicdExitCode -Results @($result)) -eq 1) "failed result maps to exit code 1"
@@ -105,8 +182,108 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
 
     . (Join-Path $tempRoot "Core/Process.ps1")
     . (Join-Path $tempRoot "Modules/Adapters/Registry.ps1")
+    $lintAdapterDefinition = Get-CicdAdapterDefinition -StepId "python-lint" -ProjectRoot $tempRoot
+    $analysisAdapterDefinition = Get-CicdAdapterDefinition -StepId "go-vet" -ProjectRoot $tempRoot
+    Assert-True ($lintAdapterDefinition.capability -eq "lint") "adapter registry must expose lint capability"
+    Assert-True ($analysisAdapterDefinition.capability -eq "code-analysis") "adapter registry must expose code-analysis capability"
+    Assert-True ($lintAdapterDefinition.diagnosticsFormat -eq "ruff-json" -and ($lintAdapterDefinition.arguments -join " ") -eq "check .") "Ruff adapter must declare structured JSON output without changing its canonical command"
     . (Join-Path $tempRoot "Modules/Engine/Ups.ps1")
+    . (Join-Path $tempRoot "Modules/Engine/Plan.ps1")
     . (Join-Path $tempRoot "Modules/Engine/Executor.ps1")
+    $ruffFixtureJson = ConvertTo-Json -InputObject @(
+        @{ code="F401"; message="Imported but unused"; filename="src/sample.py"; location=@{ row=2; column=8 } }
+    ) -Depth 8
+    $ruffFixture = ConvertFrom-CicdRuffDiagnostics -Json $ruffFixtureJson -ProjectRoot $tempRoot
+    $ruffFixtureDiagnostics = @($ruffFixture.diagnostics)
+    Assert-True $ruffFixture.valid "valid Ruff JSON must parse"
+    Assert-True ($ruffFixtureDiagnostics.Count -eq 1) "Ruff parser must return one normalized diagnostic"
+    Assert-True ($ruffFixtureDiagnostics[0].capability -eq "lint" -and $ruffFixtureDiagnostics[0].ruleId -eq "RUFF_F401") "Ruff diagnostic must preserve lint capability and rule identity"
+    Assert-True ($ruffFixtureDiagnostics[0].file -eq "src/sample.py" -and $ruffFixtureDiagnostics[0].line -eq 2 -and $ruffFixtureDiagnostics[0].column -eq 8) "Ruff diagnostic must preserve safe source location"
+    $rubocopFixtureJson = ConvertTo-Json -Depth 8 -InputObject @{
+        metadata = @{ rubocop_version = "1.70.0" }
+        files = @(@{
+            path = "lib/sample.rb"
+            offenses = @(@{
+                severity = "convention"
+                message = "Prefer single-quoted strings."
+                cop_name = "Style/StringLiterals"
+                location = @{ start_line = 4; start_column = 9 }
+            },@{
+                severity = "error"
+                message = "Unexpected token."
+                cop_name = "Lint/Syntax"
+                location = @{ start_line = 8; start_column = 2 }
+            })
+        })
+        summary = @{ offense_count = 2 }
+    }
+    $rubocopFixture = ConvertFrom-CicdRubocopDiagnostics -Json $rubocopFixtureJson -ProjectRoot $tempRoot
+    $rubocopFindings = @($rubocopFixture.diagnostics)
+    Assert-True $rubocopFixture.valid "valid RuboCop JSON must parse"
+    Assert-True ($rubocopFindings.Count -eq 2) "RuboCop parser must return every offense"
+    Assert-True ($rubocopFindings[0].ruleId -eq "RUBOCOP_Style_StringLiterals" -and $rubocopFindings[0].severity -eq "warning") "RuboCop convention offense must map to a warning with stable rule identity"
+    Assert-True ($rubocopFindings[1].severity -eq "error" -and $rubocopFindings[1].line -eq 8 -and $rubocopFindings[1].column -eq 2) "RuboCop errors and source positions must be preserved"
+    $rubocopInvalid = ConvertFrom-CicdRubocopDiagnostics -Json "{invalid-json" -ProjectRoot $tempRoot
+    Assert-True (-not $rubocopInvalid.valid) "malformed RuboCop output must fail closed"
+    $rubocopUnsafeJson = ConvertTo-Json -Depth 6 -InputObject @{ files = @(@{ path = "../outside.rb"; offenses = @(@{ severity="error"; message="unsafe"; cop_name="Lint/Syntax" }) }) }
+    $rubocopUnsafe = ConvertFrom-CicdRubocopDiagnostics -Json $rubocopUnsafeJson -ProjectRoot $tempRoot
+    Assert-True (-not $rubocopUnsafe.valid -and $rubocopUnsafe.diagnostics[0].ruleId -eq "LINT_DIAGNOSTIC_PATH_INVALID") "RuboCop paths outside the project must be rejected"
+
+    $ruffEmpty = ConvertFrom-CicdRuffDiagnostics -Json "[]" -ProjectRoot $tempRoot
+    Assert-True ($ruffEmpty.valid -and @($ruffEmpty.diagnostics).Count -eq 0) "empty Ruff output must be a valid clean result"
+    $ruffInvalid = ConvertFrom-CicdRuffDiagnostics -Json "{invalid-json" -ProjectRoot $tempRoot
+    Assert-True (-not $ruffInvalid.valid -and $ruffInvalid.diagnostics[0].ruleId -eq "LINT_OUTPUT_INVALID") "malformed Ruff output must fail closed"
+    $ruffUnsafePathJson = ConvertTo-Json -InputObject @(
+        @{ code="F401"; message="Unsafe path"; filename="../outside.py"; location=@{ row=1; column=1 } }
+    ) -Depth 8
+    $ruffUnsafePath = ConvertFrom-CicdRuffDiagnostics -Json $ruffUnsafePathJson -ProjectRoot $tempRoot
+    Assert-True ($ruffUnsafePath.diagnostics[0].ruleId -eq "LINT_DIAGNOSTIC_PATH_INVALID") "Ruff paths outside the project must be rejected"
+    $capabilityConfig = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
+    $capabilityConfig.pipeline.check = $true
+    $capabilityConfig.pipeline.test = $false
+    $capabilityConfig.pipeline.build = $false
+    $capabilityConfig.pipeline.security = $false
+    $capabilityConfig.pipeline.delivery = $false
+    $capabilityScopedPlan = Invoke-CicdPipeline -ProjectRoot $tempRoot -Config $capabilityConfig -CapabilityFilter @("lint") -EnableQualityGate:$false
+    $scopedGoVet = $capabilityScopedPlan.plan.steps | Where-Object { $_.id -eq "go-vet" } | Select-Object -First 1
+    $scopedPythonLint = $capabilityScopedPlan.plan.steps | Where-Object { $_.id -eq "python-lint" } | Select-Object -First 1
+    $nonLintCheckSteps = @($capabilityScopedPlan.plan.steps | Where-Object { $_.category -eq "check" -and $_.capability -ne "lint" })
+    Assert-True ($scopedPythonLint.status -in @("PLANNED", "BLOCKED")) "lint capability must remain selectable"
+    Assert-True ($scopedGoVet.status -eq "SKIPPED") "lint-only flow must skip Go vet code analysis"
+    Assert-True ($nonLintCheckSteps.Count -gt 0 -and @($nonLintCheckSteps | Where-Object { $_.status -in @("PLANNED", "BLOCKED", "NOT_IMPLEMENTED") }).Count -eq 0) "lint-only flow must exclude all non-lint check capabilities"
+    if (-not $IsWindows) {
+        $linkedArtifactProject = Join-Path $tempRoot "linked-artifact-project"
+        $linkedArtifactOutside = Join-Path $tempRoot "linked-artifact-outside"
+        New-Item -ItemType Directory -Path (Join-Path $linkedArtifactProject ".cicd") -Force | Out-Null
+        New-Item -ItemType Directory -Path $linkedArtifactOutside | Out-Null
+        New-Item -ItemType SymbolicLink -Path (Join-Path $linkedArtifactProject ".cicd/artifacts") -Target $linkedArtifactOutside | Out-Null
+        $linkRejected = $false
+        try { New-CicdSourceArtifact -ProjectRoot $linkedArtifactProject | Out-Null } catch {
+            $linkRejected = $_.Exception.Message -match "symlink/junction"
+        }
+        Assert-True $linkRejected "source artifact creation must reject a linked artifacts directory"
+        Assert-True (@(Get-ChildItem -LiteralPath $linkedArtifactOutside -Force).Count -eq 0) "artifact creation must not write through an artifacts symlink"
+    }
+
+    $syntheticPlanSteps = @(
+        @{ id="quality-check"; category="check" },
+        @{ id="quality-tests"; category="test" },
+        @{ id="quality-security"; category="security" },
+        @{ id="quality-build"; category="build" }
+    )
+    $syntheticPipelineResults = @(
+        @{ id="quality-check"; status="FAILED"; summary="Lint command failed"; tool="ruff"; diagnostics=@($ruffFixtureDiagnostics[0]) },
+        @{ id="quality-tests"; status="BLOCKED"; summary="Test runner missing"; tool="pytest" },
+        @{ id="quality-security"; status="NOT_IMPLEMENTED"; summary="Security adapter unavailable"; tool="semgrep" },
+        @{ id="quality-build"; status="FAILED"; summary="Build command failed"; tool="npm" }
+    )
+    $pipelineDiagnostics = @(Get-CicdPipelineQualityDiagnostics -Results $syntheticPipelineResults -PlanSteps $syntheticPlanSteps)
+    Assert-True ($pipelineDiagnostics.Count -eq 5) "native findings and failed, blocked and unimplemented pipeline stages must become quality diagnostics"
+    Assert-True (@($pipelineDiagnostics | Where-Object { $_.capability -eq "code-analysis" -and $_.severity -eq "error" }).Count -eq 1) "check failures must map to blocking code-analysis diagnostics"
+    Assert-True (@($pipelineDiagnostics | Where-Object { $_.capability -eq "test" -and $_.severity -eq "error" }).Count -eq 1) "test failures must map to blocking test diagnostics"
+    Assert-True (@($pipelineDiagnostics | Where-Object { $_.capability -eq "security" -and $_.severity -eq "error" }).Count -eq 1) "security failures must map to blocking security diagnostics"
+    Assert-True (@($pipelineDiagnostics | Where-Object { $_.capability -eq "build" -and $_.severity -eq "error" }).Count -eq 1) "build failures must map to blocking build diagnostics"
+    Assert-True (@($pipelineDiagnostics | Where-Object { $_.capability -eq "lint" -and $_.ruleId -eq "RUFF_F401" }).Count -eq 1) "native Ruff diagnostics must be included in the combined pipeline gate input"
     $pwsh = Join-Path $PSHOME $(if ($IsWindows) { "pwsh.exe" } else { "pwsh" })
     $successScript = Join-Path $tempRoot "process-success.ps1"
     Set-Content -LiteralPath $successScript -Value 'Write-Output "runner-ok"; exit 0' -Encoding utf8
@@ -223,6 +400,137 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $invalidUps | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $upsPath -Encoding utf8
     $null = & pwsh -NoProfile -File $scriptPath inspect-ups -ProjectPath $tempRoot -UpsPath $upsPath 2>&1 | Out-String
     Assert-True ($LASTEXITCODE -ne 0) "inspect-ups must reject cyclic dependencies"
+
+    # Quality Gate CLI: normalized diagnostics are evaluated fail-closed without running project code.
+    $qualityDirectory = Join-Path $tempRoot ".cicd/quality"
+    New-Item -ItemType Directory -Path $qualityDirectory -Force | Out-Null
+    $qualityDiagnosticsPath = Join-Path $qualityDirectory "diagnostics.json"
+    $qualityPolicyPath = Join-Path $tempRoot ".cicd/quality-gate-policy.json"
+    $qualityReportPath = Join-Path $qualityDirectory "quality-gate-result.json"
+    $qualityPolicy = @{ schemaVersion="1.0"; blockOn=@("error"); failOnInvalidDiagnostics=$true }
+    $qualityPolicy | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $qualityPolicyPath -Encoding utf8
+    $qualityDiagnostics = @(
+        @{ schemaVersion="1.0"; capability="structure"; ruleId="STRUCTURE_REQUIRED_FILE"; severity="warning"; message="README optional"; file="README.md"; tool="smoke" },
+        @{ schemaVersion="1.0"; capability="lint"; ruleId="LINT_FIXTURE_ERROR"; severity="error"; message="Fixture error"; file="src/main.ts"; line=3; tool="smoke" }
+    )
+    $qualityDiagnostics | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $qualityDiagnosticsPath -Encoding utf8
+    $qualityOutput = & pwsh -NoProfile -File $scriptPath quality-gate -ProjectPath $tempRoot -QualityDiagnosticsPath $qualityDiagnosticsPath -QualityGatePolicyPath $qualityPolicyPath -QualityGateReportPath $qualityReportPath 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 1) "quality gate must block configured error severity; output: $qualityOutput"
+    Assert-True ($qualityOutput -match "BLOCKED") "quality gate must report blocked state; output: $qualityOutput"
+    Assert-True (Test-Path -LiteralPath $qualityReportPath) "quality gate must persist an auditable result"
+    $qualityResult = Get-Content -LiteralPath $qualityReportPath -Raw | ConvertFrom-Json
+    Assert-True (-not $qualityResult.passed) "quality gate result must not pass with blocking errors"
+    Assert-True ($qualityResult.counts.error -eq 1 -and $qualityResult.counts.warning -eq 1) "quality gate must count severities"
+
+    $qualityDiagnostics = @(@{ schemaVersion="1.0"; capability="lint"; ruleId="LINT_SUPPRESSED"; severity="error"; message="Temporarily accepted"; file="src/main.ts"; suppression=@{ reason="Tracked remediation"; expiresAt=(Get-Date).ToUniversalTime().AddDays(1).ToString("yyyy-MM-ddTHH:mm:ss.fffZ") } })
+    $qualityDiagnostics | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $qualityDiagnosticsPath -Encoding utf8
+    $suppressedOutput = & pwsh -NoProfile -File $scriptPath quality-gate -ProjectPath $tempRoot -QualityDiagnosticsPath $qualityDiagnosticsPath -QualityGatePolicyPath $qualityPolicyPath -QualityGateReportPath $qualityReportPath 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 0) "quality gate must honor an explicit unexpired suppression; output: $suppressedOutput"
+    $qualityResult = Get-Content -LiteralPath $qualityReportPath -Raw | ConvertFrom-Json
+    Assert-True ($qualityResult.passed -and $qualityResult.suppressedCount -eq 1) "unexpired suppression must be visible and non-blocking"
+
+    $qualityDiagnostics = @(@{ schemaVersion="9.9"; capability="lint"; ruleId="bad"; severity="error"; message="Malformed"; file="../outside.ts" })
+    $qualityDiagnostics | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $qualityDiagnosticsPath -Encoding utf8
+    $invalidOutput = & pwsh -NoProfile -File $scriptPath quality-gate -ProjectPath $tempRoot -QualityDiagnosticsPath $qualityDiagnosticsPath -QualityGatePolicyPath $qualityPolicyPath -QualityGateReportPath $qualityReportPath 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 1) "quality gate must fail closed for malformed diagnostics; output: $invalidOutput"
+    $qualityResult = Get-Content -LiteralPath $qualityReportPath -Raw | ConvertFrom-Json
+    Assert-True ($qualityResult.invalidDiagnosticIndexes.Count -eq 1) "invalid diagnostic indexes must be reported"
+
+    # PowerShell validation must match the shared contract for optional metadata.
+    $qualityDiagnostics = @(
+        @{ schemaVersion="1.0"; capability="lint"; ruleId="LINT_BAD_HELP_URI"; severity="warning"; message="Bad URI"; helpUri="http://example.test/help" },
+        @{ schemaVersion="1.0"; capability="lint"; ruleId="LINT_EMPTY_TOOL_VERSION"; severity="warning"; message="Empty tool version"; toolVersion="" }
+        @{ schemaVersion="1.0"; capability="build"; ruleId="BUILD_INFORMATION"; severity="info"; message="Build metadata is valid." }
+    )
+    $qualityDiagnostics | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $qualityDiagnosticsPath -Encoding utf8
+    $metadataOutput = & pwsh -NoProfile -File $scriptPath quality-gate -ProjectPath $tempRoot -QualityDiagnosticsPath $qualityDiagnosticsPath -QualityGatePolicyPath $qualityPolicyPath -QualityGateReportPath $qualityReportPath 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 1) "quality gate must reject invalid optional metadata; output: $metadataOutput"
+    $qualityResult = Get-Content -LiteralPath $qualityReportPath -Raw | ConvertFrom-Json
+    Assert-True ($qualityResult.invalidDiagnosticIndexes.Count -eq 2) "invalid optional metadata must be reported for each diagnostic"
+
+    # Pipeline integration: run-scoped diagnostics must gate delivery and ignore stale shared files.
+    $qualityRunProject = Join-Path $tempRoot "quality-run-project"
+    New-Item -ItemType Directory -Path $qualityRunProject | Out-Null
+    & pwsh -NoProfile -File $scriptPath init -ProjectPath $qualityRunProject
+    $qualityRunConfigPath = Join-Path $qualityRunProject ".cicd/config.json"
+    $qualityRunConfig = Get-Content -LiteralPath $qualityRunConfigPath -Raw | ConvertFrom-Json
+    $qualityRunConfig.pipeline.delivery = $true
+    $qualityRunConfig | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $qualityRunConfigPath -Encoding utf8
+    Set-Content -LiteralPath (Join-Path $qualityRunProject "app.txt") -Value "pipeline fixture" -Encoding utf8
+    $qualityRunRulesPath = Join-Path $qualityRunProject ".cicd/structure.rules.json"
+    @{ schemaVersion="1.0"; requiredFiles=@("README.md"); requiredDirectories=@(); forbiddenPaths=@() } |
+        ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $qualityRunRulesPath -Encoding utf8
+
+    $blockedRunOutput = & pwsh -NoProfile -File $scriptPath run -Approve -ProjectPath $qualityRunProject 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 3) "pipeline must return blocked when the Quality Gate rejects structure findings; output: $blockedRunOutput"
+    $qualityRunReports = @(Get-ChildItem -LiteralPath (Join-Path $qualityRunProject ".cicd/reports") -Filter "*-run.json" -File)
+    Assert-True ($qualityRunReports.Count -eq 1) "blocked pipeline must persist a run report"
+    $blockedRunReport = Get-Content -LiteralPath $qualityRunReports[0].FullName -Raw | ConvertFrom-Json
+    Assert-True ($blockedRunReport.qualityGate.evaluated -and $blockedRunReport.qualityGate.blocked) "run report must record the blocking gate decision"
+    Assert-True (@($blockedRunReport.results | Where-Object { $_.id -eq "delivery-source-archive" -and $_.status -eq "BLOCKED" }).Count -eq 1) "Quality Gate must block source archive delivery"
+    $firstRunId = [string]$blockedRunReport.runId
+    $firstRunDiagnostics = Join-Path $qualityRunProject (".cicd/runs/" + $firstRunId + "/quality/diagnostics.json")
+    Assert-True (Test-Path -LiteralPath $firstRunDiagnostics) "pipeline diagnostics must be stored in a run-specific directory"
+    Assert-True ($blockedRunReport.qualityGate.diagnosticsPath -eq $firstRunDiagnostics) "run report must link to its own diagnostics file"
+    Assert-True (Test-Path -LiteralPath $blockedRunReport.qualityGate.reportPath) "run report must link to the gate result file"
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $qualityRunProject ".cicd/artifacts"))) "blocked gate must prevent artifact directory creation"
+
+    Set-Content -LiteralPath (Join-Path $qualityRunProject "README.md") -Value "valid project" -Encoding utf8
+    $legacyQualityDirectory = Join-Path $qualityRunProject ".cicd/quality"
+    New-Item -ItemType Directory -Path $legacyQualityDirectory -Force | Out-Null
+    @{ schemaVersion="1.0"; capability="lint"; ruleId="STALE_BLOCKING_ERROR"; severity="error"; message="Stale finding"; file="app.txt" } |
+        ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $legacyQualityDirectory "diagnostics.json") -Encoding utf8
+
+    $passingRunOutput = & pwsh -NoProfile -File $scriptPath run -Approve -ProjectPath $qualityRunProject 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 0) "pipeline must pass using fresh diagnostics and ignore stale shared diagnostics; output: $passingRunOutput"
+    $qualityRunReports = @(Get-ChildItem -LiteralPath (Join-Path $qualityRunProject ".cicd/reports") -Filter "*-run.json" -File)
+    Assert-True ($qualityRunReports.Count -eq 2) "each pipeline execution must persist its own report"
+    $passingRunReport = $null
+    foreach ($candidateReportFile in $qualityRunReports) {
+        $candidateReport = Get-Content -LiteralPath $candidateReportFile.FullName -Raw | ConvertFrom-Json
+        if ($candidateReport.runId -ne $firstRunId) { $passingRunReport = $candidateReport }
+    }
+    Assert-True ($null -ne $passingRunReport) "second execution report must have a distinct RunId"
+    Assert-True ($passingRunReport.qualityGate.evaluated -and -not $passingRunReport.qualityGate.blocked) "valid current-run diagnostics must pass the gate"
+    $secondRunDiagnostics = Join-Path $qualityRunProject (".cicd/runs/" + $passingRunReport.runId + "/quality/diagnostics.json")
+    $secondDiagnostics = @(Get-Content -LiteralPath $secondRunDiagnostics -Raw | ConvertFrom-Json)
+    Assert-True ($secondDiagnostics.Count -eq 0) "fresh diagnostics must not inherit findings from prior or shared files"
+    Assert-True (@(Get-ChildItem -LiteralPath (Join-Path $qualityRunProject ".cicd/artifacts") -Filter "*.zip" -File).Count -eq 1) "passing gate must allow source artifact delivery"
+
+    # A failed or unavailable analysis adapter must also block delivery through the same gate, even without structure rules.
+    Remove-Item -LiteralPath $qualityRunRulesPath -Force
+    $qualityRunConfig.pipeline.check = $true
+    $qualityRunConfig | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $qualityRunConfigPath -Encoding utf8
+    Set-Content -LiteralPath (Join-Path $qualityRunProject "sample.py") -Value "import os" -Encoding utf8
+    $failedStageOutput = & pwsh -NoProfile -File $scriptPath run -Approve -ProjectPath $qualityRunProject 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -in @(1,3)) "failed or unavailable analysis stage must fail the pipeline; output: $failedStageOutput"
+    $qualityRunReports = @(Get-ChildItem -LiteralPath (Join-Path $qualityRunProject ".cicd/reports") -Filter "*-run.json" -File)
+    Assert-True ($qualityRunReports.Count -eq 3) "pipeline must persist the failed-stage report"
+    $failedStageReport = $null
+    foreach ($candidateReportFile in $qualityRunReports) {
+        $candidateReport = Get-Content -LiteralPath $candidateReportFile.FullName -Raw | ConvertFrom-Json
+        if ($candidateReport.runId -ne $firstRunId -and $candidateReport.runId -ne $passingRunReport.runId) { $failedStageReport = $candidateReport }
+    }
+    Assert-True ($null -ne $failedStageReport -and $failedStageReport.qualityGate.blocked) "failed analysis must be represented as a blocking gate decision"
+    $failedStageDiagnostics = @(Get-Content -LiteralPath $failedStageReport.qualityGate.diagnosticsPath -Raw | ConvertFrom-Json)
+    Assert-True (@($failedStageDiagnostics | Where-Object { $_.capability -eq "lint" -and $_.severity -eq "error" }).Count -ge 1) "pipeline gate diagnostics must preserve the selected adapter capability"
+    Assert-True (@($failedStageReport.results | Where-Object { $_.id -eq "delivery-source-archive" -and $_.status -eq "BLOCKED" }).Count -eq 1) "failed analysis must block source archive delivery"
+    Assert-True (@(Get-ChildItem -LiteralPath (Join-Path $qualityRunProject ".cicd/artifacts") -Filter "*.zip" -File).Count -eq 1) "blocked analysis must not create another source artifact"
+
+    # With no diagnostic producer and no failed stage, the gate must be explicitly skipped, not passed.
+    $skippedGateProject = Join-Path $tempRoot "skipped-gate-project"
+    New-Item -ItemType Directory -Path $skippedGateProject | Out-Null
+    & pwsh -NoProfile -File $scriptPath init -ProjectPath $skippedGateProject
+    $skippedGateConfigPath = Join-Path $skippedGateProject ".cicd/config.json"
+    $skippedGateConfig = Get-Content -LiteralPath $skippedGateConfigPath -Raw | ConvertFrom-Json
+    $skippedGateConfig.pipeline.delivery = $true
+    $skippedGateConfig | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $skippedGateConfigPath -Encoding utf8
+    Set-Content -LiteralPath (Join-Path $skippedGateProject "app.txt") -Value "no diagnostic producers" -Encoding utf8
+    $skippedGateOutput = & pwsh -NoProfile -File $scriptPath run -Approve -ProjectPath $skippedGateProject 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 0) "pipeline with no quality producers may deliver while recording a skipped gate; output: $skippedGateOutput"
+    $skippedGateReportFile = Get-ChildItem -LiteralPath (Join-Path $skippedGateProject ".cicd/reports") -Filter "*-run.json" -File | Select-Object -First 1
+    $skippedGateReport = Get-Content -LiteralPath $skippedGateReportFile.FullName -Raw | ConvertFrom-Json
+    Assert-True (-not $skippedGateReport.qualityGate.evaluated -and $skippedGateReport.qualityGate.status -eq "SKIPPED") "absence of producers must never be represented as a passed gate"
 
     Write-Host "Smoke tests: PASSED"
 } finally {

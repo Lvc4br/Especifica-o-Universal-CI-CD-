@@ -34,8 +34,23 @@ function Get-CicdAdapterCatalog {
             $adapter.id -notmatch '^[a-z][a-z0-9-]{1,63}$' -or
             -not $seen.Add([string]$adapter.id) -or
             $adapter.ecosystem -isnot [string] -or
-            $adapter.category -notin @("quality", "test", "build", "security", "delivery")) {
+            $adapter.category -notin @("quality", "test", "build", "security", "delivery") -or
+            ($adapter.Contains("capability") -and $adapter.capability -notin @("lint", "code-analysis", "build", "test", "security", "delivery")) -or
+            ($adapter.Contains("diagnosticsFormat") -and $adapter.diagnosticsFormat -notin @("ruff-json", "rubocop-json"))) {
             throw "Catálogo de adaptadores inválido: definição ausente, duplicada ou malformada."
+        }
+        if ($adapter.Contains("diagnosticsFormat") -and ($adapter.category -ne "quality" -or $adapter.capability -ne "lint")) {
+            throw "Catálogo de adaptadores inválido: formato de diagnóstico só pode ser declarado por adaptador de lint."
+        }
+        if ($adapter.Contains("capability")) {
+            $validCapability = switch ([string]$adapter.category) {
+                "quality" { $adapter.capability -in @("lint", "code-analysis") }
+                "test" { $adapter.capability -eq "test" }
+                "build" { $adapter.capability -eq "build" }
+                "security" { $adapter.capability -eq "security" }
+                "delivery" { $adapter.capability -eq "delivery" }
+            }
+            if (-not $validCapability) { throw "Catálogo de adaptadores inválido: capability incompatível com category em '$($adapter.id)'." }
         }
 
         if ($adapter.Contains("variants")) {
@@ -106,8 +121,22 @@ function Get-CicdAdapterDefinition {
     }
 
     if ($null -eq $selected) { return $null }
+    $capability = if ($definition.Contains("capability")) {
+        [string]$definition.capability
+    } else {
+        switch ([string]$definition.category) {
+            "quality" { "code-analysis" }
+            "test" { "test" }
+            "build" { "build" }
+            "security" { "security" }
+            "delivery" { "delivery" }
+        }
+    }
+
     return [pscustomobject]@{
         tool = [string]$selected.tool
         arguments = @($selected.arguments)
+        capability = $capability
+        diagnosticsFormat = if ($definition.Contains("diagnosticsFormat")) { [string]$definition.diagnosticsFormat } else { $null }
     }
 }

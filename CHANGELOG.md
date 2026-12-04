@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- Adicionado suporte a diagnósticos JSON nativos do RuboCop no adaptador Ruby: severidade, cop, arquivo relativo e localização são normalizados; saída malformada e caminhos inseguros falham de forma fechada.
+### Quality
+- Integrado o Quality Gate ao CLI PowerShell: `init` cria política padrão fail-closed, `inspect-structure` exporta diagnósticos normalizados e `quality-gate` avalia política, supressões temporárias e diagnósticos inválidos, gerando relatório JSON e código de saída bloqueante.
+- Adicionado comando CLI `lint`, focado nas verificações estáticas allowlisted já suportadas pelo planejador. O comando é somente plano por padrão; executar ferramentas requer `-Approve` e não dispara testes, builds, security scans ou delivery.
+- Adicionado `inspect-structure`, auditor somente leitura com regras declarativas, rejeição de caminhos absolutos/traversal, ignorando symlinks e limitando a varredura; erros estruturais retornam código não-zero.
+- Criado contrato TypeScript e JSON Schema versionado para diagnósticos de qualidade, com validação de severidade, capability, provenance, localização segura e supressões auditáveis.
+- Adicionado avaliador Quality Gate determinístico e fail-closed, com política explícita por severidade, validação de diagnósticos e supressões temporárias.
+- Expostos no VS Code os comandos de Lint com aprovação modal explícita e auditoria estrutural somente leitura.
+- O auditor estrutural passou a emitir achados no formato do contrato comum de diagnósticos, omitindo caminhos que não atendem ao formato seguro.
+- A validação PowerShell de diagnósticos foi alinhada aos limites e formatos de metadados opcionais do contrato TypeScript (tool, toolVersion, helpUri, suggestion e suppression).
+- O executor `run` passou a avaliar o Quality Gate antes de delivery quando há regras estruturais configuradas, usando diagnósticos isolados por RunId e bloqueando a criação de artefatos em caso de bloqueio ou falha do gate.
+- Falhas, bloqueios e etapas não implementadas de check/test/build/security agora também são convertidos em diagnósticos normalizados da execução atual e avaliados pelo gate antes de delivery.
+- O catálogo e o planejador agora distinguem explicitamente lint, análise de código, build, testes e segurança; o comando `lint` executa somente adaptadores com capability `lint`.
+- O adaptador Ruff solicita JSON estruturado e converte regras, mensagens e localizações em diagnósticos de lint normalizados; o CLI exibe os achados e o gate os consome por execução.
+- Relatórios de execução distinguem o estado `SKIPPED` de uma avaliação real do Quality Gate e registram explicitamente `PASSED` ou `BLOCKED`.
+- Relatórios de execução passaram a apontar diretamente para os arquivos de diagnósticos e resultado do Quality Gate da mesma execução.
+- Diretórios `.cicd`, `artifacts` e `reports` agora rejeitam symlinks/junctions antes de gravar artefatos ou relatórios.
+- A auditoria estrutural ignora diretórios gerenciados de execuções anteriores (`runs`, `reports`, `artifacts`, `plans` e `quality`) para evitar que o próprio histórico altere futuras auditorias. Links simbólicos/junctions nesses caminhos continuam sendo reportados e nunca são seguidos.
+- Corrigida a gravação do caminho do artefato no resultado da entrega, reutilizando o campo `artifacts` já definido pelo contrato de resultado.
+
+
 ### Security
 - Catálogo de adapters 1.1: declaração explícita de entradas, glob restrito determinístico, exclusões globais, limites de varredura/arquivos/bytes e materialização host-side somente dos arquivos selecionados.
 - Registro host-side de snapshots: ciclo prepared/approved/executing/consumed/cleaned/failed, expiração, vínculo ao request/grant, leases de uso único, proteção contra replay e retenção de falhas de limpeza para nova tentativa.

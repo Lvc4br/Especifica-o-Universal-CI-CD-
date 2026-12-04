@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://universal-cicd.dev/schemas/quality-diagnostic-v1.json",
+  "title": "Universal Quality Diagnostic v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "capability",
+    "ruleId",
+    "severity",
+    "message"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "capability": {
+      "enum": [
+        "lint",
+        "code-analysis",
+        "structure",
+        "build",
+        "test",
+        "security",
+        "delivery"
+      ]
+    },
+    "ruleId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Z][A-Z0-9_]*$"
+    },
+    "severity": {
+      "enum": [
+        "error",
+        "warning",
+        "info",
+        "hint"
+      ]
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "file": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "^(?!/)(?![A-Za-z]:)(?!.*\\\\)(?!.*:)(?!.*//)(?!.*(?:^|/)\\.\\.?(/|$))[^\\u0000-\\u001F\\u007F]+$"
+    },
+    "line": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000000
+    },
+    "column": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10000000
+    },
+    "tool": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "toolVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "helpUri": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://"
+    },
+    "suggestion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "suppression": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason"
+      ],
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "anyOf": [
+          {
+            "required": [
+              "line"
+            ]
+          },
+          {
+            "required": [
+              "column"
+            ]
+          }
+        ]
+      },
+      "then": {
+        "required": [
+          "file"
+        ]
+      }
+    }
+  ]
+}

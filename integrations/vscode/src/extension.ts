@@ -918,6 +918,18 @@ async function execute(command: EngineCommand, approved = false): Promise<boolea
   );
 }
 
+async function executeLintWithApproval(): Promise<void> {
+  const planSucceeded = await execute("lint");
+  if (!planSucceeded) return;
+  const choice = await vscode.window.showWarningMessage(
+    "O plano de Lint foi exibido na saída. Ao aprovar, somente as verificações estáticas allowlisted serão executadas; testes, builds, segurança e deploy permanecem desativados.",
+    { modal: true },
+    "Aprovar Lint"
+  );
+  if (choice !== "Aprovar Lint") return;
+  await execute("lint", true);
+}
+
 async function executeWithApproval(command: "run" | "run-workspaces"): Promise<void> {
   const planSucceeded = await execute("plan");
   if (!planSucceeded) return;
@@ -1072,6 +1084,8 @@ export function activate(context: vscode.ExtensionContext): void {
     ["universalCicd.createStaticSiteWorkflow", () => createStaticSiteWorkflowFile()],
     ["universalCicd.createVercelStaticWorkflow", () => createVercelStaticWorkflowFile()],
     ["universalCicd.createNetlifyWorkflow", () => createNetlifyWorkflowFile()],
+    ["universalCicd.lint", () => executeLintWithApproval()],
+    ["universalCicd.inspectStructure", () => execute("inspect-structure")],
     ["universalCicd.inspectUps", () => inspectWorkflowGraphFile(context)],
     ["universalCicd.convertPipelineFormat", () => convertPipelineFormat(context)],
     ["universalCicd.inspectUpsWithEngine", () => inspectAdapterUpsWithEngine()],

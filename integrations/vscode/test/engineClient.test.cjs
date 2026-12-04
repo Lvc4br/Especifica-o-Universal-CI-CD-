@@ -56,3 +56,15 @@ test("buildEngineArgs passes UPS path as a separate argument", () => {
     "C:/workspace/project/.cicd/pipeline.ups.json"
   ]);
 });
+
+test("supports lint as an approval-gated quality command", () => {
+  const preview = buildEngineArgs("/opt/engine/cicd.ps1", "lint", "/workspace", false);
+  const approved = buildEngineArgs("/opt/engine/cicd.ps1", "lint", "/workspace", true);
+  assert.equal(preview.includes("-Approve"), false);
+  assert.equal(approved.at(-1), "-Approve");
+});
+
+test("keeps structure inspection read-only even if caller passes approval", () => {
+  const args = buildEngineArgs("/opt/engine/cicd.ps1", "inspect-structure", "/workspace", true);
+  assert.equal(args.includes("-Approve"), false);
+});
