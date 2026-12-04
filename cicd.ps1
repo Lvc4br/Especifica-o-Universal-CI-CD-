@@ -148,6 +148,18 @@ function Invoke-Lint {
     }
     foreach ($result in $execution.results | Where-Object { $_.id -notin @("security", "delivery-source-archive") }) {
         Write-Host ("  [{0}] {1} — {2}" -f $result.status, $result.name, $result.summary)
+        $diagnosticsProperty = $result.PSObject.Properties["diagnostics"]
+        if ($null -ne $diagnosticsProperty) {
+            foreach ($diagnostic in @($diagnosticsProperty.Value)) {
+                $fileProperty = $diagnostic.PSObject.Properties["file"]
+                $lineProperty = $diagnostic.PSObject.Properties["line"]
+                $columnProperty = $diagnostic.PSObject.Properties["column"]
+                $location = if ($null -ne $fileProperty) { [string]$fileProperty.Value } else { "(sem arquivo)" }
+                if ($null -ne $lineProperty) { $location += ":" + [string]$lineProperty.Value }
+                if ($null -ne $columnProperty) { $location += ":" + [string]$columnProperty.Value }
+                Write-Host ("      [{0}] {1} {2} — {3}" -f $diagnostic.severity, $location, $diagnostic.ruleId, $diagnostic.message)
+            }
+        }
     }
     Write-Host "Relatório: $($execution.reportPath)"
     if ($execution.exitCode -ne 0) { exit $execution.exitCode }
