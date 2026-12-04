@@ -65,12 +65,6 @@ function Invoke-CicdPipelineQualityGate {
         throw "Identificador de execução inválido."
     }
 
-    $rulesRelativePath = ".cicd/structure.rules.json"
-    $rulesPath = Join-Path $ProjectRoot $rulesRelativePath
-    if (-not (Test-Path -LiteralPath $rulesPath -PathType Leaf)) {
-        return [pscustomobject]@{ applicable=$false; passed=$false; diagnosticsPath=$null; reportPath=$null; diagnosticsCount=0 }
-    }
-
     $cicdDirectory = Join-Path $ProjectRoot ".cicd"
     if (Test-Path -LiteralPath $cicdDirectory) {
         $cicdItem = Get-Item -LiteralPath $cicdDirectory -Force
@@ -79,6 +73,12 @@ function Invoke-CicdPipelineQualityGate {
         }
     } else {
         New-Item -ItemType Directory -Path $cicdDirectory -Force | Out-Null
+    }
+
+    $rulesRelativePath = ".cicd/structure.rules.json"
+    $rulesPath = Join-Path $ProjectRoot $rulesRelativePath
+    if (-not (Test-Path -LiteralPath $rulesPath -PathType Leaf)) {
+        return [pscustomobject]@{ applicable=$false; passed=$false; diagnosticsPath=$null; reportPath=$null; diagnosticsCount=0 }
     }
 
     $runsDirectory = Join-Path $cicdDirectory "runs"
@@ -102,6 +102,12 @@ function Invoke-CicdPipelineQualityGate {
     $diagnosticsPath = Join-Path $qualityDirectory "diagnostics.json"
     $reportPath = Join-Path $qualityDirectory "quality-gate-result.json"
     $policyPath = Join-Path $cicdDirectory "quality-gate-policy.json"
+    if (Test-Path -LiteralPath $policyPath -PathType Leaf) {
+        $policyItem = Get-Item -LiteralPath $policyPath -Force
+        if (($policyItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "A política do Quality Gate não pode ser symlink/junction."
+        }
+    }
 
     # Generate a fresh diagnostic set for this run. Never consume the legacy shared file.
     $audit = Get-CicdStructureAudit -ProjectRoot $ProjectRoot -RulesPath $rulesRelativePath
