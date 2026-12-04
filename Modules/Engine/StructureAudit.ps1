@@ -1,0 +1,98 @@
+function ConvertTo-CicdStructureRelativePath {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Value)
+    $candidate = $Value.Replace("\\", "/")
+    if ([string]::IsNullOrWhiteSpace($candidate) -or $candidate.StartsWith("/") -or $candidate -match "^[A-Za-z]:" -or $candidate -match "(^|/)\.\.?(/|$)" -or $candidate.Contains(":")) {
+        throw "Caminho de regra inválido: '$Value'. Use um caminho relativo dentro do projeto."
+    }
+    $segments = @($candidate -split "/")
+    if (@($segments | Where-Object { [string]::IsNullOrWhiteSpace($_) }).Count -gt 0) {
+        throw "Caminho de regra inválido: '$Value'. Segmentos vazios não são permitidos."
+    }
+    return ($segments -join "/")
+}
+
+function Get-CicdStructureAudit {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$ProjectRoot,
+        [string]$RulesPath,
+        [ValidateRange(1,100000)][int]$MaxEntries = 10000
+    )
+    $root = [System.IO.Path]::GetFullPath($ProjectRoot)
+    if (-not (Test-Path -LiteralPath $root -PathType Container)) { throw "Diretório do projeto não encontrado: $root" }
+
+    $rules = [pscustomobject]@{ schemaVersion="1.0"; requiredFiles=@(); requiredDirectories=@(); forbiddenPaths=@() }
+    $rulesFullPath = $null
+    if (-not [string]::IsNullOrWhiteSpace($RulesPath)) {
+        $rulesFullPath = if ([System.IO.Path]::IsPathRooted($RulesPath)) { [System.IO.Path]::GetFullPath($RulesPath) } else { [System.IO.Path]::GetFullPath((Join-Path $root $RulesPath)) }
+        $rootPrefix = $root.TrimEnd([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
+        if (-not $rulesFullPath.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) { throw "O arquivo de regras deve estar dentro da raiz do projeto." }
+        if (Test-Path -LiteralPath $rulesFullPath -PathType Leaf) {
+            try { $rules = Get-Content -LiteralPath $rulesFullPath -Raw | ConvertFrom-Json -ErrorAction Stop } catch { throw "JSON de regras estruturais inválido: $($_.Exception.Message)" }
+            if ($rules.schemaVersion -ne "1.0") { throw "Versão de regras não suportada. Esperado: 1.0." }
+            foreach ($property in @("requiredFiles","requiredDirectories","forbiddenPaths")) {
+                if ($rules.PSObject.Properties.Name -notcontains $property) { throw "Regras inválidas: propriedade obrigatória ausente '$property'." }
+                if ($rules.$property -isnot [System.Array]) { throw "Regras inválidas: '$property' deve ser uma lista." }
+            }
+            $allowed = @("schemaVersion","requiredFiles","requiredDirectories","forbiddenPaths")
+            foreach ($property in $rules.PSObject.Properties.Name) { if ($property -notin $allowed) { throw "Propriedade de regra não permitida: '$property'." } }
+        } else {
+            $rules = [pscustomobject]@{ schemaVersion="1.0"; requiredFiles=@(); requiredDirectories=@(); forbiddenPaths=@() }
+        }
+    }
+
+    $requiredFiles = @($rules.requiredFiles | ForEach-Object { ConvertTo-CicdStructureRelativePath -Value ([string]$_) })
+    $requiredDirectories = @($rules.requiredDirectories | ForEach-Object { ConvertTo-CicdStructureRelativePath -Value ([string]$_) })
+    $forbiddenPaths = @($rules.forbiddenPaths | ForEach-Object { ConvertTo-CicdStructureRelativePath -Value ([string]$_) })
+
+    $files = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $directories = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $findings = [System.Collections.Generic.List[object]]::new()
+    $pending = [System.Collections.Generic.Stack[string]]::new()
+    $pending.Push($root)
+    $scanned = 0
+    while ($pending.Count -gt 0) {
+        $current = $pending.Pop()
+        foreach ($entry in @(Get-ChildItem -LiteralPath $current -Force -ErrorAction Stop)) {
+            $scanned++
+            if ($scanned -gt $MaxEntries) { throw "Auditoria estrutural excedeu o limite de $MaxEntries entradas." }
+            $relative = [System.IO.Path]::GetRelativePath($root, $entry.FullName).Replace("\\", "/")
+            if ($entry.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+                $findings.Add([pscustomobject]@{ capability="structure"; ruleId="STRUCTURE_SYMLINK_SKIPPED"; severity="warning"; path=$relative; message="Link simbólico/junction ignorado; o auditor não segue reparse points." })
+                continue
+            }
+            if ($entry.PSIsContainer) {
+                [void]$directories.Add($relative)
+                $pending.Push($entry.FullName)
+            } else {
+                [void]$files.Add($relative)
+            }
+        }
+    }
+
+    foreach ($path in $requiredFiles) {
+        if (-not $files.Contains($path)) { $findings.Add([pscustomobject]@{ capability="structure"; ruleId="STRUCTURE_REQUIRED_FILE"; severity="error"; path=$path; message="Arquivo obrigatório não encontrado." }) }
+    }
+    foreach ($path in $requiredDirectories) {
+        if (-not $directories.Contains($path)) { $findings.Add([pscustomobject]@{ capability="structure"; ruleId="STRUCTURE_REQUIRED_DIRECTORY"; severity="error"; path=$path; message="Diretório obrigatório não encontrado." }) }
+    }
+    foreach ($path in $forbiddenPaths) {
+        if ($files.Contains($path) -or $directories.Contains($path)) { $findings.Add([pscustomobject]@{ capability="structure"; ruleId="STRUCTURE_FORBIDDEN_PATH"; severity="error"; path=$path; message="Caminho proibido encontrado." }) }
+    }
+    [pscustomobject]@{
+        schemaVersion="1.0"
+        capability="structure"
+        projectRoot=$root
+        rulesPath=$rulesFullPath
+        rulesConfigured=($null -ne $rulesFullPath -and (Test-Path -LiteralPath $rulesFullPath -PathType Leaf))
+        scannedEntries=$scanned
+        fileCount=$files.Count
+        directoryCount=$directories.Count
+        findings=@($findings)
+        errorCount=@($findings | Where-Object severity -eq "error").Count
+        warningCount=@($findings | Where-Object severity -eq "warning").Count
+        performed=$true
+        readOnly=$true
+    }
+}
