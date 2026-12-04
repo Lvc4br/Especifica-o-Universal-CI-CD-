@@ -186,6 +186,7 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True ($lintAdapterDefinition.capability -eq "lint") "adapter registry must expose lint capability"
     Assert-True ($analysisAdapterDefinition.capability -eq "code-analysis") "adapter registry must expose code-analysis capability"
     . (Join-Path $tempRoot "Modules/Engine/Ups.ps1")
+    . (Join-Path $tempRoot "Modules/Engine/Plan.ps1")
     . (Join-Path $tempRoot "Modules/Engine/Executor.ps1")
     $capabilityConfig = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
     $capabilityConfig.pipeline.check = $true
