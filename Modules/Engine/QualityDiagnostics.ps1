@@ -55,7 +55,7 @@ function ConvertFrom-CicdRuffDiagnostics {
     }
 
     try {
-        $document = ConvertFrom-Json -InputObject $Json -AsHashtable -ErrorAction Stop
+        $document = @(ConvertFrom-Json -InputObject $Json -AsHashtable -ErrorAction Stop)
     } catch {
         $diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "A saída JSON do Ruff é inválida."))
         return [pscustomobject]@{ valid = $false; diagnostics = @($diagnostics.ToArray()) }
