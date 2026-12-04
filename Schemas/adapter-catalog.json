@@ -220,7 +220,8 @@
       "actions": [
         "tool-execution"
       ],
-      "capability": "lint"
+      "capability": "lint",
+      "diagnosticsFormat": "rubocop-json"
     },
     {
       "id": "ruby-tests",
