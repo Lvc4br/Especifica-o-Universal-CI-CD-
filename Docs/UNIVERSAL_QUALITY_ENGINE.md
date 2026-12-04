@@ -25,7 +25,7 @@ The current `check` category is historically mixed: it contains linters, formatt
 
 ## Structure audit (implemented first slice)
 
-Run \`pwsh ./cicd.ps1 inspect-structure -ProjectPath <path>\`. It is read-only and never executes project code. By default it looks for \`.cicd/structure.rules.json\`; if no rules file exists, it reports inventory without policy findings. The JSON contract is:
+Run \`pwsh ./cicd.ps1 inspect-structure -ProjectPath <path>\`. It is read-only and never executes project code. By default it looks for \`.cicd/structure.rules.json\`; if no rules file exists, it reports inventory without policy findings. The JSON contract is documented by `Modules/Engine/structure-rules-v1.schema.json` and is:
 
 \`\`\`json
 {
@@ -36,7 +36,7 @@ Run \`pwsh ./cicd.ps1 inspect-structure -ProjectPath <path>\`. It is read-only a
 }
 \`\`\`
 
-Paths are exact project-relative paths. Absolute paths, drive prefixes, colon segments, empty segments and \`.\`/\`..\` traversal are rejected. Reparse points/symlinks are not followed and produce a warning. The scan is bounded (10,000 entries by default). Missing required paths and present forbidden paths are errors; the command exits non-zero when errors exist. This initial version does not infer architecture or dependency direction.
+Paths are exact project-relative paths. Absolute paths, drive prefixes, colon segments, empty segments and \`.\`/\`..\` traversal are rejected. Reparse points/symlinks are not followed and produce a warning. Each rule list is limited to 500 entries and the rules file to 1 MiB. Common generated/dependency directories are excluded; path comparison follows the host filesystem's case rules. The scan is bounded (10,000 entries by default). Missing required paths and present forbidden paths are errors; the command exits non-zero when errors exist. This initial version does not infer architecture or dependency direction.
 
 ## Common diagnostic contract (target)
 
