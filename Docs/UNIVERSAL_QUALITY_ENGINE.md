@@ -19,7 +19,7 @@ A tool may contribute to more than one capability, but the capability and diagno
 
 ## Current implementation boundary
 
-The first CLI surface is `pwsh ./cicd.ps1 lint -ProjectPath <path>`. It reuses existing allowlisted steps in the PowerShell engine's `check` category, with tests, builds, security scans and delivery disabled. It plans only by default; `-Approve` is required before tools run.
+The first CLI surface is `pwsh ./cicd.ps1 lint -ProjectPath <path>`. VS Code now exposes `Universal CI/CD: Verificar qualidade e executar Lint`, which previews the plan and requires a separate modal approval before running allowlisted checks, plus `Universal CI/CD: Auditar estrutura do projeto`, which is read-only. It reuses existing allowlisted steps in the PowerShell engine's `check` category, with tests, builds, security scans and delivery disabled. It plans only by default; `-Approve` is required before tools run.
 
 The current `check` category is historically mixed: it contains linters, formatters, language static checks and project validation. The command is a compatibility-first entry point, not yet the final capability taxonomy. Code analysis remains mixed into existing checks and is not yet a separate engine capability.
 
