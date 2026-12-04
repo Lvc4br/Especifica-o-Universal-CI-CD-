@@ -44,6 +44,7 @@ Uso: pwsh ./cicd.ps1 <comando> [-ProjectPath <diretório>]
   validate-config  Valida a configuração local
   plan             Gera plano de pipeline sem executar comandos
   run              Executa etapas allowlisted (exige -Approve)
+  lint             Planeja/executa verificações estáticas (exige -Approve para executar)
   discover-projects Localiza projetos em um workspace/monorepo
   run-workspaces   Planeja ou executa projetos encontrados
   history          Lista o histórico de execuções
