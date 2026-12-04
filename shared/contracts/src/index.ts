@@ -108,7 +108,7 @@ export type { TrustedExecutionRequestBuildInput, TrustedExecutionRequestBuildIss
 export { validateAdapterInputDeclaration } from "./adapter-input-contract";
 export type { AdapterInputDeclaration, AdapterInputContractIssue, AdapterInputContractValidationResult } from "./adapter-input-contract";
 
-export { validateQualityDiagnostic } from "./quality-diagnostic";
+export { isValidQualityDateTime, validateQualityDiagnostic } from "./quality-diagnostic";
 export type { QualityCapability, QualityDiagnostic, QualityDiagnosticValidationResult, QualitySeverity } from "./quality-diagnostic";
 export { evaluateQualityGate } from "./quality-gate";
 export type { QualityGatePolicy, QualityGateResult } from "./quality-gate";
