@@ -43,9 +43,14 @@ function Get-CicdStructureAudit {
         if (Test-Path -LiteralPath $rulesFullPath -PathType Leaf) {
             try { $rules = Get-Content -LiteralPath $rulesFullPath -Raw | ConvertFrom-Json -ErrorAction Stop } catch { throw "JSON de regras estruturais inválido: $($_.Exception.Message)" }
             if ($rules.schemaVersion -ne "1.0") { throw "Versão de regras não suportada. Esperado: 1.0." }
+            if ((Get-Item -LiteralPath $rulesFullPath).Length -gt 1048576) { throw "Arquivo de regras estruturais excede 1 MiB." }
             foreach ($property in @("requiredFiles","requiredDirectories","forbiddenPaths")) {
                 if ($rules.PSObject.Properties.Name -notcontains $property) { throw "Regras inválidas: propriedade obrigatória ausente '$property'." }
                 if ($rules.$property -isnot [System.Array]) { throw "Regras inválidas: '$property' deve ser uma lista." }
+            }
+            foreach ($property in @("requiredFiles","requiredDirectories","forbiddenPaths")) {
+                if ($rules.$property.Count -gt 500) { throw "Regras inválidas: '$property' excede 500 entradas." }
+                if (@($rules.$property | Where-Object { $_ -isnot [string] }).Count -gt 0) { throw "Regras inválidas: '$property' deve conter somente strings." }
             }
             $allowed = @("schemaVersion","requiredFiles","requiredDirectories","forbiddenPaths")
             foreach ($property in $rules.PSObject.Properties.Name) { if ($property -notin $allowed) { throw "Propriedade de regra não permitida: '$property'." } }
@@ -58,25 +63,27 @@ function Get-CicdStructureAudit {
     $requiredDirectories = @($rules.requiredDirectories | ForEach-Object { ConvertTo-CicdStructureRelativePath -Value ([string]$_) })
     $forbiddenPaths = @($rules.forbiddenPaths | ForEach-Object { ConvertTo-CicdStructureRelativePath -Value ([string]$_) })
 
-    $files = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
-    $directories = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    $pathComparer = if ($IsWindows) { [System.StringComparer]::OrdinalIgnoreCase } else { [System.StringComparer]::Ordinal }
+    $files = [System.Collections.Generic.HashSet[string]]::new($pathComparer)
+    $directories = [System.Collections.Generic.HashSet[string]]::new($pathComparer)
     $findings = [System.Collections.Generic.List[object]]::new()
     $pending = [System.Collections.Generic.Stack[string]]::new()
     $pending.Push($root)
     $scanned = 0
-    $excludedDirectories = @(".git", "node_modules", ".venv", "venv", "bin", "obj", "dist", "build", "target", "vendor", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".gradle", ".dart_tool", "coverage")
+    $excludedDirectories = [System.Collections.Generic.HashSet[string]]::new($pathComparer)
+    foreach ($excludedName in @(".git", "node_modules", ".venv", "venv", "bin", "obj", "dist", "build", "target", "vendor", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".gradle", ".dart_tool", "coverage")) { [void]$excludedDirectories.Add($excludedName) }
     while ($pending.Count -gt 0) {
         $current = $pending.Pop()
         foreach ($entry in @(Get-ChildItem -LiteralPath $current -Force -ErrorAction Stop)) {
             $scanned++
             if ($scanned -gt $MaxEntries) { throw "Auditoria estrutural excedeu o limite de $MaxEntries entradas." }
-            $relative = [System.IO.Path]::GetRelativePath($root, $entry.FullName).Replace("\\", "/")
+            $relative = [System.IO.Path]::GetRelativePath($root, $entry.FullName).Replace('\', '/')
             if ($entry.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
                 $findings.Add([pscustomobject]@{ capability="structure"; ruleId="STRUCTURE_SYMLINK_SKIPPED"; severity="warning"; path=$relative; message="Link simbólico/junction ignorado; o auditor não segue reparse points." })
                 continue
             }
             if ($entry.PSIsContainer) {
-                if ($entry.Name -in $excludedDirectories) { continue }
+                if ($excludedDirectories.Contains($entry.Name)) { continue }
                 [void]$directories.Add($relative)
                 $pending.Push($entry.FullName)
             } else {
