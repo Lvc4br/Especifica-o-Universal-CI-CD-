@@ -59,6 +59,10 @@ Paths must be normalized to project-relative form. Secrets and raw environment v
 
 The TypeScript contract is exported as `QualityDiagnostic` and validated by `validateQualityDiagnostic` from `@universal-cicd/contracts`. The versioned JSON Schema is `shared/contracts/quality-diagnostic-v1.schema.json`. It standardizes capability, stable rule ID, severity, message, safe project-relative file/line/column, tool provenance, HTTPS help links, suggestions and auditable suppression metadata. Unknown fields are rejected; file paths cannot be absolute, traverse parents or use Windows drive/backslash forms. This is a contract foundation; existing PowerShell and VS Code adapters are not yet all emitting it.
 
+## Quality Gate evaluator (implemented first slice)
+
+The shared contract exports `evaluateQualityGate(diagnostics, policy, evaluatedAt)`. Its versioned policy schema is `shared/contracts/quality-gate-policy-v1.schema.json`. Policies explicitly list severities that block; invalid policies and invalid diagnostics fail closed. Suppressions are honored only when they carry a valid reason and a future expiry timestamp. The evaluator is deterministic because the evaluation timestamp is an explicit argument. It does not execute tools and is not yet wired into CI workflows or VS Code/GitHub status checks.
+
 ## Quality Gate policy
 
 The gate consumes normalized findings and capability execution statuses. Its policy must be explicit and versioned:
