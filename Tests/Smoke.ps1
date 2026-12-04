@@ -363,6 +363,8 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $firstRunId = [string]$blockedRunReport.runId
     $firstRunDiagnostics = Join-Path $qualityRunProject (".cicd/runs/" + $firstRunId + "/quality/diagnostics.json")
     Assert-True (Test-Path -LiteralPath $firstRunDiagnostics) "pipeline diagnostics must be stored in a run-specific directory"
+    Assert-True ($blockedRunReport.qualityGate.diagnosticsPath -eq $firstRunDiagnostics) "run report must link to its own diagnostics file"
+    Assert-True (Test-Path -LiteralPath $blockedRunReport.qualityGate.reportPath) "run report must link to the gate result file"
     Assert-True (-not (Test-Path -LiteralPath (Join-Path $qualityRunProject ".cicd/artifacts"))) "blocked gate must prevent artifact directory creation"
 
     Set-Content -LiteralPath (Join-Path $qualityRunProject "README.md") -Value "valid project" -Encoding utf8
