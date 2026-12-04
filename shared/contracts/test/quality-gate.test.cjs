@@ -47,7 +47,19 @@ test("rejects policies that weaken fail-closed behavior or contain duplicate sev
   assert.equal(duplicate.validPolicy, false);
 });
 
-test("rejects malformed time and oversized diagnostic collections", () => {
-  assert.equal(evaluateQualityGate([], policy, "not-a-date").validPolicy, false);
+test("rejects malformed, impossible calendar dates and invalid time offsets", () => {
+  for (const timestamp of [
+    "not-a-date",
+    "2026-02-30T12:00:00Z",
+    "2026-13-01T12:00:00Z",
+    "2026-12-01T25:00:00Z",
+    "2026-12-01T12:00:00+25:00"
+  ]) {
+    assert.equal(evaluateQualityGate([], policy, timestamp).validPolicy, false, timestamp);
+  }
+  assert.equal(evaluateQualityGate([], policy, "2024-02-29T12:00:00Z").validPolicy, true);
+});
+
+test("rejects oversized diagnostic collections", () => {
   assert.equal(evaluateQualityGate(Array(10001).fill(diagnostic("info")), policy, "2026-12-04T00:00:00.000Z").validPolicy, false);
 });
