@@ -25,7 +25,7 @@ test("adapter catalog schema documents version and action metadata", () => {
   assert.ok(schema.$defs.adapter.properties.version);
   assert.ok(schema.$defs.adapter.properties.actions);
   assert.deepEqual(schema.$defs.adapter.properties.capability.enum, ["lint", "code-analysis", "build", "test", "security", "delivery"]);
-  assert.deepEqual(schema.$defs.adapter.properties.diagnosticsFormat.enum, ["ruff-json"]);
+  assert.deepEqual(schema.$defs.adapter.properties.diagnosticsFormat.enum, ["ruff-json", "rubocop-json"]);
   assert.deepEqual(schema.$defs.adapter.properties.actions.items.enum, [
     "read-only", "tool-execution", "workspace-write", "network-access",
     "secret-access", "publish", "deploy"
