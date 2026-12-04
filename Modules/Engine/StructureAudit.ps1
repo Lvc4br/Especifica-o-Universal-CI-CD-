@@ -85,7 +85,7 @@ function Get-CicdStructureAudit {
             $scanned++
             if ($scanned -gt $MaxEntries) { throw "Auditoria estrutural excedeu o limite de $MaxEntries entradas." }
             $relative = [System.IO.Path]::GetRelativePath($root, $entry.FullName).Replace('\', '/')
-            if ($excludedStateDirectories.Contains($relative)) { continue }
+            if ($excludedStateDirectories.Contains($relative) -and (($entry.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0)) { continue }
             if ($entry.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
                 $findings.Add([pscustomobject]@{ capability="structure"; ruleId="STRUCTURE_SYMLINK_SKIPPED"; severity="warning"; path=$relative; message="Link simbólico/junction ignorado; o auditor não segue reparse points." })
                 continue
