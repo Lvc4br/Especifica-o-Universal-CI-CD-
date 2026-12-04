@@ -68,6 +68,13 @@ try {
     Assert-True ($structureOutput -match "STRUCTURE_REQUIRED_DIRECTORY") "structure audit must report missing required directories"
     Assert-True ($structureOutput -match "STRUCTURE_FORBIDDEN_PATH") "structure audit must report forbidden paths"
     Assert-True ($structureOutput -match "somente leitura") "structure audit must declare read-only behavior"
+    $generatedDiagnosticsPath = Join-Path $tempRoot ".cicd/quality/diagnostics.json"
+    Assert-True (Test-Path -LiteralPath $generatedDiagnosticsPath) "structure audit must persist normalized diagnostics for the quality gate"
+    $generatedPolicyPath = Join-Path $tempRoot ".cicd/quality-gate-policy.json"
+    Assert-True (Test-Path -LiteralPath $generatedPolicyPath) "init must create a safe default quality gate policy"
+    $generatedGateOutput = & pwsh -NoProfile -File $scriptPath quality-gate -ProjectPath $tempRoot 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 1) "quality gate must consume structure audit diagnostics and block structural errors; output: $generatedGateOutput"
+
     . (Join-Path $tempRoot "Modules/Engine/StructureAudit.ps1")
     $structureAudit = Get-CicdStructureAudit -ProjectRoot $tempRoot -RulesPath ".cicd/structure.rules.json"
     Assert-True ($structureAudit.diagnostics.Count -ge 3) "structure audit must expose normalized diagnostic findings"
