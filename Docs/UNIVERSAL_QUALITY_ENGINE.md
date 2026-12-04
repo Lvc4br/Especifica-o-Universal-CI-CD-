@@ -21,7 +21,22 @@ A tool may contribute to more than one capability, but the capability and diagno
 
 The first CLI surface is `pwsh ./cicd.ps1 lint -ProjectPath <path>`. It reuses existing allowlisted steps in the PowerShell engine's `check` category, with tests, builds, security scans and delivery disabled. It plans only by default; `-Approve` is required before tools run.
 
-The current `check` category is historically mixed: it contains linters, formatters, language static checks and project validation. This command is a compatibility-first entry point, not yet the final capability taxonomy. Do not report code analysis or structure audit as fully implemented.
+The current `check` category is historically mixed: it contains linters, formatters, language static checks and project validation. The command is a compatibility-first entry point, not yet the final capability taxonomy. Code analysis remains mixed into existing checks and is not yet a separate engine capability.
+
+## Structure audit (implemented first slice)
+
+Run \`pwsh ./cicd.ps1 inspect-structure -ProjectPath <path>\`. It is read-only and never executes project code. By default it looks for \`.cicd/structure.rules.json\`; if no rules file exists, it reports inventory without policy findings. The JSON contract is:
+
+\`\`\`json
+{
+  "schemaVersion": "1.0",
+  "requiredFiles": ["README.md"],
+  "requiredDirectories": ["src", "tests"],
+  "forbiddenPaths": [".env", "private/credentials.json"]
+}
+\`\`\`
+
+Paths are exact project-relative paths. Absolute paths, drive prefixes, colon segments, empty segments and \`.\`/\`..\` traversal are rejected. Reparse points/symlinks are not followed and produce a warning. The scan is bounded (10,000 entries by default). Missing required paths and present forbidden paths are errors; the command exits non-zero when errors exist. This initial version does not infer architecture or dependency direction.
 
 ## Common diagnostic contract (target)
 
@@ -68,9 +83,9 @@ Rules must support explicit exclusions, explain why each path matched, avoid fol
 
 ## Integration sequence
 
-1. Finish and validate the independent lint CLI command.
+1. Validate the independent lint CLI command end-to-end and normalize its adapter metadata.
 2. Split planner metadata into lint, code-analysis and validation capabilities without changing existing adapter behavior.
-3. Add the read-only structure auditor with declarative rules and fixtures.
+3. Expand the structure auditor with architecture/dependency rules and real project fixtures.
 4. Normalize tool output into the common diagnostic contract.
 5. Add the Quality Gate policy evaluator and tests.
 6. Surface capability status/findings in CLI reports, VS Code dashboard and GitHub Checks.
