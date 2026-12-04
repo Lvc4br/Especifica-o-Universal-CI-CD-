@@ -64,6 +64,12 @@ Uso: pwsh ./cicd.ps1 <comando> [-ProjectPath <diretório>]
 function Initialize-Project {
     $created = Initialize-CicdConfig -Path $script:ConfigPath -ProjectRoot $script:ProjectRoot
     if ($created) { Write-CicdLog -Level WARN -Message "Nenhum pipeline foi habilitado automaticamente." }
+    $qualityPolicyPath = Join-Path $script:CicdRoot "quality-gate-policy.json"
+    if (-not (Test-Path -LiteralPath $qualityPolicyPath)) {
+        $defaultPolicy = [ordered]@{ schemaVersion="1.0"; blockOn=@("error"); failOnInvalidDiagnostics=$true }
+        $defaultPolicy | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $qualityPolicyPath -Encoding utf8
+        Write-CicdLog -Level INFO -Message "Política Quality Gate padrão criada: $qualityPolicyPath"
+    }
 }
 function Invoke-Detection {
     $exclude = @(".git", ".cicd", "node_modules", ".venv", "venv", "bin", "obj", "dist", "build", "target")
@@ -201,6 +207,11 @@ function Invoke-StructureInspection {
     } else {
         Write-Host "Regras: $($audit.rulesPath)"
     }
+    $diagnosticsPath = if ([System.IO.Path]::IsPathRooted($QualityDiagnosticsPath)) { $QualityDiagnosticsPath } else { Join-Path $script:ProjectRoot $QualityDiagnosticsPath }
+    $diagnosticsDirectory = Split-Path -Parent $diagnosticsPath
+    if ($diagnosticsDirectory -and -not (Test-Path -LiteralPath $diagnosticsDirectory -PathType Container)) { New-Item -ItemType Directory -Path $diagnosticsDirectory -Force | Out-Null }
+    @($audit.diagnostics) | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $diagnosticsPath -Encoding utf8
+    Write-Host "Diagnósticos normalizados: $diagnosticsPath"
     foreach ($finding in $audit.findings) {
         Write-Host ("  [{0}] {1} — {2}: {3}" -f $finding.severity.ToUpperInvariant(), $finding.ruleId, $finding.path, $finding.message)
     }
