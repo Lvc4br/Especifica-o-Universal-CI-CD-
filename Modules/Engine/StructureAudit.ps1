@@ -1,7 +1,7 @@
 function ConvertTo-CicdStructureRelativePath {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$Value)
-    $candidate = $Value.Replace("\\", "/")
+    $candidate = $Value.Replace('\', '/')
     if ([string]::IsNullOrWhiteSpace($candidate) -or $candidate.StartsWith("/") -or $candidate -match "^[A-Za-z]:" -or $candidate -match "(^|/)\.\.?(/|$)" -or $candidate.Contains(":")) {
         throw "Caminho de regra inválido: '$Value'. Use um caminho relativo dentro do projeto."
     }
