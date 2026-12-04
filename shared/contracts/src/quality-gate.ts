@@ -34,7 +34,7 @@ export function evaluateQualityGate(
   const blockingFindings: QualityGateResult["blockingFindings"] = [];
   let suppressedCount = 0;
 
-  if (!Number.isNaN(Date.parse(evaluatedAt)) === false) {
+  if (Number.isNaN(Date.parse(evaluatedAt))) {
     add("QUALITY_GATE_TIME", "evaluatedAt", "Evaluation time must be a valid date string.");
   }
   if (typeof policy !== "object" || policy === null || Array.isArray(policy)) {
