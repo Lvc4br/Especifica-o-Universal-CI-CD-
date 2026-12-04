@@ -35,8 +35,12 @@ function Get-CicdAdapterCatalog {
             -not $seen.Add([string]$adapter.id) -or
             $adapter.ecosystem -isnot [string] -or
             $adapter.category -notin @("quality", "test", "build", "security", "delivery") -or
-            ($adapter.Contains("capability") -and $adapter.capability -notin @("lint", "code-analysis", "build", "test", "security", "delivery"))) {
+            ($adapter.Contains("capability") -and $adapter.capability -notin @("lint", "code-analysis", "build", "test", "security", "delivery")) -or
+            ($adapter.Contains("diagnosticsFormat") -and $adapter.diagnosticsFormat -notin @("ruff-json"))) {
             throw "Catálogo de adaptadores inválido: definição ausente, duplicada ou malformada."
+        }
+        if ($adapter.Contains("diagnosticsFormat") -and ($adapter.category -ne "quality" -or $adapter.capability -ne "lint")) {
+            throw "Catálogo de adaptadores inválido: formato de diagnóstico só pode ser declarado por adaptador de lint."
         }
         if ($adapter.Contains("capability")) {
             $validCapability = switch ([string]$adapter.category) {
@@ -133,5 +137,6 @@ function Get-CicdAdapterDefinition {
         tool = [string]$selected.tool
         arguments = @($selected.arguments)
         capability = $capability
+        diagnosticsFormat = if ($definition.Contains("diagnosticsFormat")) { [string]$definition.diagnosticsFormat } else { $null }
     }
 }
