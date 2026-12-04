@@ -167,6 +167,10 @@ function Get-CicdExecutionPlan {
     } else {
         $steps.Add((New-CicdPlanStep -Id "security" -Name "Security pipeline" -Category "security" -Technology "All" -Tool "" -Command "" -Status "DISABLED" -Reason "Etapa desabilitada na configuração."))
     }
+    $deliveryStatus = if ([bool]$Config.pipeline.delivery) { "PLANNED" } else { "DISABLED" }
+    $deliveryReason = if ([bool]$Config.pipeline.delivery) { "Pacote ZIP do código-fonte será criado localmente após aprovação; publicação remota/deploy não está configurada." } else { "Etapa desabilitada na configuração." }
+    $steps.Add((New-CicdPlanStep -Id "delivery-source-archive" -Name "Create source artifact" -Category "delivery" -Technology "All" -Tool "internal" -Command "Create .cicd/artifacts/source-<timestamp>.zip" -Status $deliveryStatus -Reason $deliveryReason))
+
     $registryPath = Join-Path (Join-Path $PSScriptRoot "..") "Adapters/Registry.ps1"
     if (-not (Get-Command Get-CicdAdapterDefinition -ErrorAction SilentlyContinue)) { . $registryPath }
     foreach ($step in $steps) {
@@ -185,9 +189,6 @@ function Get-CicdExecutionPlan {
         $step | Add-Member -NotePropertyName capability -NotePropertyValue $capability -Force
     }
 
-    $deliveryStatus = if ([bool]$Config.pipeline.delivery) { "PLANNED" } else { "DISABLED" }
-    $deliveryReason = if ([bool]$Config.pipeline.delivery) { "Pacote ZIP do código-fonte será criado localmente após aprovação; publicação remota/deploy não está configurada." } else { "Etapa desabilitada na configuração." }
-    $steps.Add((New-CicdPlanStep -Id "delivery-source-archive" -Name "Create source artifact" -Category "delivery" -Technology "All" -Tool "internal" -Command "Create .cicd/artifacts/source-<timestamp>.zip" -Status $deliveryStatus -Reason $deliveryReason))
     [pscustomobject]@{
         schemaVersion="1.0"; planVersion="0.5.0-dev"; project=[string]$Config.project.name
         projectRoot=[System.IO.Path]::GetFullPath($ProjectRoot); generatedAt=(Get-Date).ToString("o")
