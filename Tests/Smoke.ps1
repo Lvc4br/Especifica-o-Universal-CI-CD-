@@ -123,6 +123,12 @@ try {
     $plan = Get-Content -LiteralPath $planPath -Raw | ConvertFrom-Json
     Assert-True (-not $plan.execution.performed) "plan execution flag must remain false"
     Assert-True ($plan.steps.Count -ge 15) "plan must include language-specific check/test/build stages"
+    $pythonLintPlanStep = $plan.steps | Where-Object { $_.id -eq "python-lint" } | Select-Object -First 1
+    $goVetPlanStep = $plan.steps | Where-Object { $_.id -eq "go-vet" } | Select-Object -First 1
+    $pythonBuildPlanStep = $plan.steps | Where-Object { $_.id -eq "python-build" } | Select-Object -First 1
+    Assert-True ($pythonLintPlanStep.capability -eq "lint") "Ruff must be classified as lint"
+    Assert-True ($goVetPlanStep.capability -eq "code-analysis") "Go vet must be classified as code analysis"
+    Assert-True ($pythonBuildPlanStep.capability -eq "build") "package build must have its own capability"
     foreach ($stageId in @("go-vet", "go-tests", "go-build", "rust-format", "rust-tests", "rust-build", "dotnet-format", "dotnet-tests", "dotnet-build", "java-check", "java-tests", "java-build")) {
         Assert-True (@($plan.steps | Where-Object { $_.id -eq $stageId }).Count -eq 1) "plan must include adapter stage"
     }
@@ -175,8 +181,25 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
 
     . (Join-Path $tempRoot "Core/Process.ps1")
     . (Join-Path $tempRoot "Modules/Adapters/Registry.ps1")
+    $lintAdapterDefinition = Get-CicdAdapterDefinition -StepId "python-lint" -ProjectRoot $tempRoot
+    $analysisAdapterDefinition = Get-CicdAdapterDefinition -StepId "go-vet" -ProjectRoot $tempRoot
+    Assert-True ($lintAdapterDefinition.capability -eq "lint") "adapter registry must expose lint capability"
+    Assert-True ($analysisAdapterDefinition.capability -eq "code-analysis") "adapter registry must expose code-analysis capability"
     . (Join-Path $tempRoot "Modules/Engine/Ups.ps1")
     . (Join-Path $tempRoot "Modules/Engine/Executor.ps1")
+    $capabilityConfig = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
+    $capabilityConfig.pipeline.check = $true
+    $capabilityConfig.pipeline.test = $false
+    $capabilityConfig.pipeline.build = $false
+    $capabilityConfig.pipeline.security = $false
+    $capabilityConfig.pipeline.delivery = $false
+    $capabilityScopedPlan = Invoke-CicdPipeline -ProjectRoot $tempRoot -Config $capabilityConfig -CapabilityFilter @("lint") -EnableQualityGate:$false
+    $scopedGoVet = $capabilityScopedPlan.plan.steps | Where-Object { $_.id -eq "go-vet" } | Select-Object -First 1
+    $scopedPythonLint = $capabilityScopedPlan.plan.steps | Where-Object { $_.id -eq "python-lint" } | Select-Object -First 1
+    $nonLintCheckSteps = @($capabilityScopedPlan.plan.steps | Where-Object { $_.category -eq "check" -and $_.capability -ne "lint" })
+    Assert-True ($scopedPythonLint.status -in @("PLANNED", "BLOCKED")) "lint capability must remain selectable"
+    Assert-True ($scopedGoVet.status -eq "SKIPPED") "lint-only flow must skip Go vet code analysis"
+    Assert-True ($nonLintCheckSteps.Count -gt 0 -and @($nonLintCheckSteps | Where-Object { $_.status -ne "SKIPPED" }).Count -eq 0) "lint-only flow must exclude all non-lint check capabilities"
     if (-not $IsWindows) {
         $linkedArtifactProject = Join-Path $tempRoot "linked-artifact-project"
         $linkedArtifactOutside = Join-Path $tempRoot "linked-artifact-outside"
