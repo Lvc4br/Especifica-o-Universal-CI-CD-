@@ -359,15 +359,22 @@ function Invoke-CicdPipeline {
         $processArguments = @($adapter.arguments)
         if ($adapter.diagnosticsFormat -eq "ruff-json" -and $processArguments.Count -gt 0) {
             $processArguments = @($processArguments[0], "--output-format", "json") + @($processArguments | Select-Object -Skip 1)
+        } elseif ($adapter.diagnosticsFormat -eq "rubocop-json") {
+            $processArguments += @("--format", "json")
         }
         $processResult = Invoke-CicdProcess -Executable $command.Source -Arguments $processArguments -WorkingDirectory $ProjectRoot -TimeoutSeconds $TimeoutSeconds
         $nativeDiagnostics = @()
         $diagnosticOutputInvalid = $false
         if ($adapter.diagnosticsFormat -eq "ruff-json" -and $adapter.capability -eq "lint") {
-            $parsedRuff = ConvertFrom-CicdRuffDiagnostics -Json $processResult.stdout -ProjectRoot $ProjectRoot
-            $nativeDiagnostics = @($parsedRuff.diagnostics)
-            $diagnosticOutputInvalid = (-not $parsedRuff.valid) -or (@($nativeDiagnostics | Where-Object { $_.severity -eq "error" }).Count -gt 0)
+            $parsedNative = ConvertFrom-CicdRuffDiagnostics -Json $processResult.stdout -ProjectRoot $ProjectRoot
+            $nativeDiagnostics = @($parsedNative.diagnostics)
+            $diagnosticOutputInvalid = -not $parsedNative.valid
+        } elseif ($adapter.diagnosticsFormat -eq "rubocop-json" -and $adapter.capability -eq "lint") {
+            $parsedNative = ConvertFrom-CicdRubocopDiagnostics -Json $processResult.stdout -ProjectRoot $ProjectRoot
+            $nativeDiagnostics = @($parsedNative.diagnostics)
+            $diagnosticOutputInvalid = -not $parsedNative.valid
         }
+        $diagnosticOutputInvalid = $diagnosticOutputInvalid -or (@($nativeDiagnostics | Where-Object { $_.severity -eq "error" }).Count -gt 0)
         $status = if ($processResult.timedOut -or $processResult.exitCode -ne 0 -or $diagnosticOutputInvalid) { "FAILED" } else { "PASSED" }
         $summary = if ($processResult.timedOut) {
             "Tempo limite excedido após $TimeoutSeconds segundo(s)."
