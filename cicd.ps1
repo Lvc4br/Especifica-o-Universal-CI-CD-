@@ -1,13 +1,14 @@
  [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("version", "init", "detect", "status", "validate-config", "plan", "run", "discover-projects", "run-workspaces", "history", "export-report", "inspect-ups", "lint", "help")]
+    [ValidateSet("version", "init", "detect", "status", "validate-config", "plan", "run", "discover-projects", "run-workspaces", "history", "export-report", "inspect-ups", "lint", "inspect-structure", "help")]
     [string]$Command = "help",
     [switch]$Approve,
     [ValidateRange(1, 86400)][int]$TimeoutSeconds = 600,
     [string]$ProjectPath = ".",
     [string]$ReportPath,
     [string]$UpsPath = ".cicd/pipeline.ups.json",
+    [string]$StructureRulesPath = ".cicd/structure.rules.json",
     [ValidateSet("html","markdown")][string]$ReportFormat = "html"
 )
 Set-StrictMode -Version Latest
@@ -32,6 +33,7 @@ $script:Version = "0.5.0-dev"
 . (Join-Path $script:ToolRoot "Modules/Engine/Executor.ps1")
 . (Join-Path $script:ToolRoot "Modules/Engine/Workspace.ps1")
 . (Join-Path $script:ToolRoot "Modules/Engine/Ups.ps1")
+. (Join-Path $script:ToolRoot "Modules/Engine/StructureAudit.ps1")
 function Show-Help {
 @"
 Universal CI/CD $script:Version
@@ -47,6 +49,7 @@ Uso: pwsh ./cicd.ps1 <comando> [-ProjectPath <diretório>]
   history          Lista o histórico de execuções
   export-report    Exporta relatório para HTML ou Markdown
   inspect-ups      Inspeciona UPS v1 sem executar etapas
+  inspect-structure Audita estrutura do projeto em modo somente leitura
   -ProjectPath     Diretório do projeto-alvo (padrão: diretório atual)
   status           Exibe estado da configuração e relatórios
   help             Exibe esta ajuda
@@ -182,6 +185,23 @@ function Inspect-Ups {
     Write-Host "Execução realizada: não"
     Write-Host "Arquivos alterados: não"
 }
+function Invoke-StructureInspection {
+    $rulesPath = $StructureRulesPath
+    $audit = Get-CicdStructureAudit -ProjectRoot $script:ProjectRoot -RulesPath $rulesPath
+    Write-Host "Universal CI/CD — auditoria estrutural"
+    Write-Host "Arquivos: $($audit.fileCount); diretórios: $($audit.directoryCount); entradas verificadas: $($audit.scannedEntries)"
+    if (-not $audit.rulesConfigured) {
+        Write-Host "Regras: não configuradas (crie $rulesPath para aplicar regras do projeto)."
+    } else {
+        Write-Host "Regras: $($audit.rulesPath)"
+    }
+    foreach ($finding in $audit.findings) {
+        Write-Host ("  [{0}] {1} — {2}: {3}" -f $finding.severity.ToUpperInvariant(), $finding.ruleId, $finding.path, $finding.message)
+    }
+    Write-Host "Erros: $($audit.errorCount); avisos: $($audit.warningCount)"
+    Write-Host "Modo: somente leitura; execução de código: não"
+    if ($audit.errorCount -gt 0) { exit 1 }
+}
 function Show-Status {
     Write-Host "Universal CI/CD - status local"
     Write-Host "Raiz: $script:ProjectRoot"
@@ -209,6 +229,7 @@ try {
         "plan" { Invoke-Plan }
         "run" { Invoke-Run }
         "lint" { Invoke-Lint }
+        "inspect-structure" { Invoke-StructureInspection }
         "discover-projects" { Show-WorkspaceProjects }
         "run-workspaces" { Invoke-WorkspaceRun }
         "history" { Show-RunHistory }
