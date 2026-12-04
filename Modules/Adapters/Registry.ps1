@@ -36,7 +36,7 @@ function Get-CicdAdapterCatalog {
             $adapter.ecosystem -isnot [string] -or
             $adapter.category -notin @("quality", "test", "build", "security", "delivery") -or
             ($adapter.Contains("capability") -and $adapter.capability -notin @("lint", "code-analysis", "build", "test", "security", "delivery")) -or
-            ($adapter.Contains("diagnosticsFormat") -and $adapter.diagnosticsFormat -notin @("ruff-json"))) {
+            ($adapter.Contains("diagnosticsFormat") -and $adapter.diagnosticsFormat -notin @("ruff-json", "rubocop-json"))) {
             throw "Catálogo de adaptadores inválido: definição ausente, duplicada ou malformada."
         }
         if ($adapter.Contains("diagnosticsFormat") -and ($adapter.category -ne "quality" -or $adapter.capability -ne "lint")) {
