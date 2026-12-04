@@ -1,4 +1,4 @@
-export type QualityCapability = "lint" | "code-analysis" | "structure" | "test" | "security" | "delivery";
+export type QualityCapability = "lint" | "code-analysis" | "structure" | "build" | "test" | "security" | "delivery";
 export type QualitySeverity = "error" | "warning" | "info" | "hint";
 
 export interface QualityDiagnostic {
