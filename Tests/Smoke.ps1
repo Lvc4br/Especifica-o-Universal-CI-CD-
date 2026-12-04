@@ -281,7 +281,7 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $qualityDiagnostics | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $qualityDiagnosticsPath -Encoding utf8
     $qualityOutput = & pwsh -NoProfile -File $scriptPath quality-gate -ProjectPath $tempRoot -QualityDiagnosticsPath $qualityDiagnosticsPath -QualityGatePolicyPath $qualityPolicyPath -QualityGateReportPath $qualityReportPath 2>&1 | Out-String
     Assert-True ($LASTEXITCODE -eq 1) "quality gate must block configured error severity; output: $qualityOutput"
-    Assert-True ($qualityOutput -match "BLOCKED") "quality gate must report blocked state"
+    Assert-True ($qualityOutput -match "BLOCKED") "quality gate must report blocked state; output: $qualityOutput"
     Assert-True (Test-Path -LiteralPath $qualityReportPath) "quality gate must persist an auditable result"
     $qualityResult = Get-Content -LiteralPath $qualityReportPath -Raw | ConvertFrom-Json
     Assert-True (-not $qualityResult.passed) "quality gate result must not pass with blocking errors"
