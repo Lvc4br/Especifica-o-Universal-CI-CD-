@@ -216,10 +216,19 @@ function Invoke-CicdPipeline {
         [Parameter(Mandatory)][object]$Config,
         [switch]$Approve,
         [bool]$EnableQualityGate = $true,
+        [ValidateSet("lint","code-analysis","build","test","security","delivery")][string[]]$CapabilityFilter = @(),
         [ValidateRange(1,86400)][int]$TimeoutSeconds = 600
     )
 
     $plan = Get-CicdExecutionPlan -ProjectRoot $ProjectRoot -Config $Config
+    if (@($CapabilityFilter).Count -gt 0) {
+        foreach ($step in $plan.steps) {
+            if ($step.capability -notin $CapabilityFilter -and $step.status -in @("PLANNED", "BLOCKED", "NOT_IMPLEMENTED")) {
+                $step.status = "SKIPPED"
+                $step.reason = "Etapa fora das capacidades selecionadas: $($CapabilityFilter -join ', ')."
+            }
+        }
+    }
     $results = [System.Collections.Generic.List[object]]::new()
     $runId = [guid]::NewGuid().ToString("N")
     $qualityGateHandled = $false
