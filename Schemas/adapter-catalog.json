@@ -10,6 +10,8 @@
       "tool": "ruff",
       "arguments": [
         "check",
+        "--output-format",
+        "json",
         "."
       ],
       "version": "1.0.0",
