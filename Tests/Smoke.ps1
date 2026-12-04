@@ -370,7 +370,7 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $secondRunDiagnostics = Join-Path $qualityRunProject (".cicd/runs/" + $passingRunReport.runId + "/quality/diagnostics.json")
     $secondDiagnostics = @(Get-Content -LiteralPath $secondRunDiagnostics -Raw | ConvertFrom-Json)
     Assert-True ($secondDiagnostics.Count -eq 0) "fresh diagnostics must not inherit findings from prior or shared files"
-    Assert-True ((Get-ChildItem -LiteralPath (Join-Path $qualityRunProject ".cicd/artifacts") -Filter "*.zip" -File).Count -eq 1) "passing gate must allow source artifact delivery"
+    Assert-True (@(Get-ChildItem -LiteralPath (Join-Path $qualityRunProject ".cicd/artifacts") -Filter "*.zip" -File).Count -eq 1) "passing gate must allow source artifact delivery"
 
     Write-Host "Smoke tests: PASSED"
 } finally {
