@@ -387,7 +387,8 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True ($secondDiagnostics.Count -eq 0) "fresh diagnostics must not inherit findings from prior or shared files"
     Assert-True (@(Get-ChildItem -LiteralPath (Join-Path $qualityRunProject ".cicd/artifacts") -Filter "*.zip" -File).Count -eq 1) "passing gate must allow source artifact delivery"
 
-    # A failed or unavailable analysis adapter must also block delivery through the same gate.
+    # A failed or unavailable analysis adapter must also block delivery through the same gate, even without structure rules.
+    Remove-Item -LiteralPath $qualityRunRulesPath -Force
     $qualityRunConfig.pipeline.check = $true
     $qualityRunConfig | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $qualityRunConfigPath -Encoding utf8
     Set-Content -LiteralPath (Join-Path $qualityRunProject "sample.py") -Value "import os" -Encoding utf8
