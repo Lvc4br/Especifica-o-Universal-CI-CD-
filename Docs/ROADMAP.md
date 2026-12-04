@@ -18,7 +18,7 @@
 - [x] Planejamento de lint sem execução por padrão; execução exige `-Approve`.
 - [ ] Separar semanticamente lint, análise estática/SAST e validação estrutural em capacidades independentes.
 - [x] Auditor estrutural inicial somente leitura, com regras declarativas de arquivos/diretórios obrigatórios e caminhos proibidos, limite de varredura e rejeição de traversal.
-- [ ] Padronizar diagnósticos (regra, severidade, arquivo, linha, mensagem e sugestão) entre adaptadores.
+- [x] Definir contrato tipado e JSON Schema versionado para diagnósticos normalizados, com validador estrito e proteção de caminhos.\n- [ ] Migrar adaptadores para emitir diagnósticos normalizados de ponta a ponta.
 - [ ] Adicionar Quality Gate configurável para bloquear etapas seguintes por severidade.
 - [ ] Integrar resultados e histórico de qualidade ao dashboard VS Code e GitHub Checks.
 - [ ] Fixtures reais de lint por linguagem e matriz Windows/Linux.
