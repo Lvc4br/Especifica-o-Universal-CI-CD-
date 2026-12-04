@@ -208,7 +208,7 @@ function Invoke-CicdPipeline {
             try {
                 $artifact = New-CicdSourceArtifact -ProjectRoot $ProjectRoot
                 $deliveryResult = New-CicdResult -Id $step.id -Name $step.name -Status "PASSED" -Summary "Pacote de código-fonte criado." -Tool "internal" -Command "Create source archive"
-                $deliveryResult | Add-Member -NotePropertyName artifacts -NotePropertyValue @($artifact)
+                $deliveryResult.artifacts = @($artifact)
                 $results.Add($deliveryResult)
             } catch {
                 $results.Add((New-CicdResult -Id $step.id -Name $step.name -Status "FAILED" -Summary "Falha ao criar artefato: $($_.Exception.Message)" -Tool "internal"))
