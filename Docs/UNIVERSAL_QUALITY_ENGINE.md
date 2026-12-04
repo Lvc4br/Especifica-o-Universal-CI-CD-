@@ -57,7 +57,7 @@ Paths must be normalized to project-relative form. Secrets and raw environment v
 
 ## Normalized diagnostic contract (implemented first slice)
 
-The TypeScript contract is exported as `QualityDiagnostic` and validated by `validateQualityDiagnostic` from `@universal-cicd/contracts`. The versioned JSON Schema is `shared/contracts/quality-diagnostic-v1.schema.json`. It standardizes capability, stable rule ID, severity, message, safe project-relative file/line/column, tool provenance, HTTPS help links, suggestions and auditable suppression metadata. Unknown fields are rejected; file paths cannot be absolute, traverse parents or use Windows drive/backslash forms. This is a contract foundation; existing PowerShell and VS Code adapters are not yet all emitting it.
+The TypeScript contract is exported as `QualityDiagnostic` and validated by `validateQualityDiagnostic` from `@universal-cicd/contracts`. The versioned JSON Schema is `shared/contracts/quality-diagnostic-v1.schema.json`. It standardizes capability, stable rule ID, severity, message, safe project-relative file/line/column, tool provenance, HTTPS help links, suggestions and auditable suppression metadata. Unknown fields are rejected; file paths cannot be absolute, traverse parents or use Windows drive/backslash forms. This is a contract foundation. The pipeline currently normalizes stage-level FAILED/BLOCKED/NOT_IMPLEMENTED outcomes and structure-audit findings; native source-level diagnostics from each lint, static-analysis and security adapter are still pending.
 
 ## Quality Gate evaluator (implemented first slice)
 
