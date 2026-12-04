@@ -48,7 +48,7 @@ Uso: pwsh ./cicd.ps1 <comando> [-ProjectPath <diretório>]
   validate-config  Valida a configuração local
   plan             Gera plano de pipeline sem executar comandos
   run              Executa etapas allowlisted (exige -Approve)
-  lint             Planeja/executa verificações estáticas (exige -Approve para executar)
+  lint             Planeja/executa somente adaptadores com capability lint (exige -Approve para executar)
   discover-projects Localiza projetos em um workspace/monorepo
   run-workspaces   Planeja ou executa projetos encontrados
   history          Lista o histórico de execuções
@@ -137,7 +137,7 @@ function Invoke-Lint {
     $config.pipeline.security = $false
     $config.pipeline.delivery = $false
     $execution = Invoke-CicdPipeline -ProjectRoot $script:ProjectRoot -Config $config -Approve:$Approve -EnableQualityGate:$false -CapabilityFilter @("lint") -TimeoutSeconds $TimeoutSeconds
-    Write-Host "Universal CI/CD — Lint & static checks"
+    Write-Host "Universal CI/CD — Lint (capability: lint)"
     if (-not $execution.approved) {
         Write-CicdLog -Level WARN -Message "Plano somente leitura: nenhuma ferramenta foi executada. Revise e use -Approve para executar."
         foreach ($step in $execution.plan.steps | Where-Object { $_.category -eq "check" }) {
