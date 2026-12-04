@@ -14,6 +14,7 @@
 - O executor `run` passou a avaliar o Quality Gate antes de delivery quando há regras estruturais configuradas, usando diagnósticos isolados por RunId e bloqueando a criação de artefatos em caso de bloqueio ou falha do gate.
 - Falhas, bloqueios e etapas não implementadas de check/test/build/security agora também são convertidos em diagnósticos normalizados da execução atual e avaliados pelo gate antes de delivery.
 - Relatórios de execução distinguem o estado `SKIPPED` de uma avaliação real do Quality Gate e registram explicitamente `PASSED` ou `BLOCKED`.
+- Relatórios de execução passaram a apontar diretamente para os arquivos de diagnósticos e resultado do Quality Gate da mesma execução.
 - Corrigida a gravação do caminho do artefato no resultado da entrega, reutilizando o campo `artifacts` já definido pelo contrato de resultado.
 
 
