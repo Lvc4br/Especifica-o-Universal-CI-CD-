@@ -102,16 +102,20 @@ function Get-CicdStructureAudit {
         if ($files.Contains($path) -or $directories.Contains($path)) { $findings.Add([pscustomobject]@{ capability="structure"; ruleId="STRUCTURE_FORBIDDEN_PATH"; severity="error"; path=$path; message="Caminho proibido encontrado." }) }
     }
     $diagnostics = @($findings | ForEach-Object {
-        [pscustomobject]@{
+        $diagnostic = [ordered]@{
             schemaVersion="1.0"
             capability="structure"
             ruleId=$_.ruleId
             severity=$_.severity
             message=$_.message
-            file=$_.path
             tool="universal-quality-engine"
             toolVersion="0.5.0-dev"
         }
+        $candidatePath = [string]$_.path
+        if ($candidatePath -notmatch '(^/|^[A-Za-z]:|\\|:|//|(^|/)\.\.?(/|$)|[\x00-\x1F\x7F])') {
+            $diagnostic.file = $candidatePath
+        }
+        [pscustomobject]$diagnostic
     })
     [pscustomobject]@{
         schemaVersion="1.0"
