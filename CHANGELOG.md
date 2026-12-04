@@ -3,8 +3,13 @@
 ## Unreleased
 
 ### Quality
-- Integrado o Quality Gate ao CLI PowerShell: `init` cria política padrão fail-closed, `inspect-structure` exporta diagnósticos normalizados e `quality-gate` avalia política, supressões temporárias e diagnósticos inválidos, gerando relatório JSON e código de saída bloqueante.\n- Adicionado comando CLI `lint`, focado nas verificações estáticas allowlisted já suportadas pelo planejador. O comando é somente plano por padrão; executar ferramentas requer `-Approve` e não dispara testes, builds, security scans ou delivery.
-- Adicionado `inspect-structure`, auditor somente leitura com regras declarativas, rejeição de caminhos absolutos/traversal, ignorando symlinks e limitando a varredura; erros estruturais retornam código não-zero.\n- Criado contrato TypeScript e JSON Schema versionado para diagnósticos de qualidade, com validação de severidade, capability, provenance, localização segura e supressões auditáveis.\n- Adicionado avaliador Quality Gate determinístico e fail-closed, com política explícita por severidade, validação de diagnósticos e supressões temporárias.\n- Expostos no VS Code os comandos de Lint com aprovação modal explícita e auditoria estrutural somente leitura.\n- O auditor estrutural passou a emitir achados no formato do contrato comum de diagnósticos, omitindo caminhos que não atendem ao formato seguro.
+- Integrado o Quality Gate ao CLI PowerShell: `init` cria política padrão fail-closed, `inspect-structure` exporta diagnósticos normalizados e `quality-gate` avalia política, supressões temporárias e diagnósticos inválidos, gerando relatório JSON e código de saída bloqueante.
+- Adicionado comando CLI `lint`, focado nas verificações estáticas allowlisted já suportadas pelo planejador. O comando é somente plano por padrão; executar ferramentas requer `-Approve` e não dispara testes, builds, security scans ou delivery.
+- Adicionado `inspect-structure`, auditor somente leitura com regras declarativas, rejeição de caminhos absolutos/traversal, ignorando symlinks e limitando a varredura; erros estruturais retornam código não-zero.
+- Criado contrato TypeScript e JSON Schema versionado para diagnósticos de qualidade, com validação de severidade, capability, provenance, localização segura e supressões auditáveis.
+- Adicionado avaliador Quality Gate determinístico e fail-closed, com política explícita por severidade, validação de diagnósticos e supressões temporárias.
+- Expostos no VS Code os comandos de Lint com aprovação modal explícita e auditoria estrutural somente leitura.
+- O auditor estrutural passou a emitir achados no formato do contrato comum de diagnósticos, omitindo caminhos que não atendem ao formato seguro.
 - A validação PowerShell de diagnósticos foi alinhada aos limites e formatos de metadados opcionais do contrato TypeScript (tool, toolVersion, helpUri, suggestion e suppression).
 
 
