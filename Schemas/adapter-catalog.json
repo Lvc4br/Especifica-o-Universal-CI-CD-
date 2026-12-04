@@ -15,7 +15,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "lint"
     },
     {
       "id": "python-tests",
@@ -26,7 +27,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "test"
     },
     {
       "id": "python-build",
@@ -40,7 +42,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "build"
     },
     {
       "id": "js-lint",
@@ -54,7 +57,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "lint"
     },
     {
       "id": "js-tests",
@@ -67,7 +71,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "test"
     },
     {
       "id": "js-build",
@@ -81,7 +86,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "build"
     },
     {
       "id": "security-secrets",
@@ -98,7 +104,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "security"
     },
     {
       "id": "security-vulnerabilities",
@@ -117,7 +124,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "security"
     },
     {
       "id": "security-sast",
@@ -134,7 +142,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "security"
     },
     {
       "id": "security-supply-chain",
@@ -149,7 +158,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "security"
     },
     {
       "id": "php-lint",
@@ -163,7 +173,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "lint"
     },
     {
       "id": "php-tests",
@@ -177,7 +188,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "test"
     },
     {
       "id": "php-build",
@@ -191,7 +203,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "build"
     },
     {
       "id": "ruby-lint",
@@ -205,7 +218,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "lint"
     },
     {
       "id": "ruby-tests",
@@ -219,7 +233,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "test"
     },
     {
       "id": "ruby-build",
@@ -232,7 +247,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "build"
     },
     {
       "id": "lua-lint",
@@ -245,7 +261,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "lint"
     },
     {
       "id": "lua-tests",
@@ -256,7 +273,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "test"
     },
     {
       "id": "html-lint",
@@ -269,7 +287,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "lint"
     },
     {
       "id": "css-lint",
@@ -282,7 +301,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "lint"
     },
     {
       "id": "sql-lint",
@@ -296,7 +316,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "lint"
     },
     {
       "id": "cpp-configure",
@@ -312,7 +333,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "build"
     },
     {
       "id": "cpp-build",
@@ -327,7 +349,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "build"
     },
     {
       "id": "cpp-tests",
@@ -342,7 +365,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "test"
     },
     {
       "id": "kotlin-check",
@@ -355,7 +379,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "code-analysis"
     },
     {
       "id": "kotlin-tests",
@@ -368,7 +393,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "test"
     },
     {
       "id": "kotlin-build",
@@ -381,7 +407,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "build"
     },
     {
       "id": "swift-check",
@@ -395,7 +422,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "code-analysis"
     },
     {
       "id": "swift-tests",
@@ -408,7 +436,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "test"
     },
     {
       "id": "swift-build",
@@ -421,7 +450,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "build"
     },
     {
       "id": "dart-check",
@@ -434,7 +464,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "code-analysis"
     },
     {
       "id": "dart-tests",
@@ -447,7 +478,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "test"
     },
     {
       "id": "dart-build",
@@ -462,7 +494,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "build"
     },
     {
       "id": "go-vet",
@@ -476,7 +509,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "code-analysis"
     },
     {
       "id": "go-tests",
@@ -490,7 +524,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "test"
     },
     {
       "id": "go-build",
@@ -504,7 +539,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "build"
     },
     {
       "id": "rust-format",
@@ -520,7 +556,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "lint"
     },
     {
       "id": "rust-tests",
@@ -534,7 +571,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "test"
     },
     {
       "id": "rust-build",
@@ -548,7 +586,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "build"
     },
     {
       "id": "dotnet-format",
@@ -562,7 +601,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "lint"
     },
     {
       "id": "dotnet-tests",
@@ -575,7 +615,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "test"
     },
     {
       "id": "dotnet-build",
@@ -588,7 +629,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "build"
     },
     {
       "id": "java-check",
@@ -617,7 +659,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "code-analysis"
     },
     {
       "id": "java-tests",
@@ -646,7 +689,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "test"
     },
     {
       "id": "java-build",
@@ -675,7 +719,8 @@
       "version": "1.0.0",
       "actions": [
         "tool-execution"
-      ]
+      ],
+      "capability": "build"
     }
   ]
 }
