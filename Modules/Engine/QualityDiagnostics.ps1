@@ -40,7 +40,17 @@ function ConvertFrom-CicdRuffDiagnostics {
         return [pscustomobject]@{ valid = $false; diagnostics = @($diagnostics.ToArray()) }
     }
     $trimmedJson = $Json.Trim()
-    if ($trimmedJson -match '^\[\s*\]        $document = ConvertFrom-Json -InputObject $Json -AsHashtable -ErrorAction Stop
+    if ($trimmedJson -match '^\[\s*\]$') {
+        return [pscustomobject]@{ valid = $true; diagnostics = @() }
+    }
+    if (-not $trimmedJson.StartsWith("[", [System.StringComparison]::Ordinal) -or
+        -not $trimmedJson.EndsWith("]", [System.StringComparison]::Ordinal)) {
+        $diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "A saída JSON do Ruff precisa ser uma lista de diagnósticos."))
+        return [pscustomobject]@{ valid = $false; diagnostics = @($diagnostics.ToArray()) }
+    }
+
+    try {
+        $document = ConvertFrom-Json -InputObject $Json -AsHashtable -ErrorAction Stop
     } catch {
         $diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "A saída JSON do Ruff é inválida."))
         return [pscustomobject]@{ valid = $false; diagnostics = @($diagnostics.ToArray()) }
