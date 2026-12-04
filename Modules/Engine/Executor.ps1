@@ -205,6 +205,8 @@ function Invoke-CicdPipeline {
     $qualityGateEvaluated = $false
     $qualityGateBlocked = $false
     $qualityGateStatus = "SKIPPED"
+    $qualityGateDiagnosticsPath = $null
+    $qualityGateReportPath = $null
     $qualityGateSummary = $null
     $planned = @($plan.steps | Where-Object {
         $_.status -eq "PLANNED" -and $_.category -in @("check","test","build","security","delivery")
@@ -233,6 +235,8 @@ function Invoke-CicdPipeline {
             } else {
                 try {
                     $gateExecution = Invoke-CicdPipelineQualityGate -ProjectRoot $ProjectRoot -RunId $runId -PipelineResults @($results) -PlanSteps @($plan.steps)
+                    $qualityGateDiagnosticsPath = $gateExecution.diagnosticsPath
+                    $qualityGateReportPath = $gateExecution.reportPath
                     if (-not $gateExecution.applicable) {
                         $qualityGateSummary = "Nenhum produtor de diagnósticos configurado; gate não aplicável (não considerado aprovado)."
                         $results.Add((New-CicdResult -Id "quality-gate" -Name "Quality Gate" -Status "SKIPPED" -Summary $qualityGateSummary -Tool "internal"))
@@ -331,7 +335,7 @@ function Invoke-CicdPipeline {
         projectRoot = $plan.projectRoot
         generatedAt = (Get-Date).ToString("o")
         runId = $runId
-        qualityGate = [pscustomobject]@{ evaluated=$qualityGateEvaluated; status=$qualityGateStatus; blocked=$qualityGateBlocked; summary=$qualityGateSummary }
+        qualityGate = [pscustomobject]@{ evaluated=$qualityGateEvaluated; status=$qualityGateStatus; blocked=$qualityGateBlocked; diagnosticsPath=$qualityGateDiagnosticsPath; reportPath=$qualityGateReportPath; summary=$qualityGateSummary }
         approved = $true
         performed = $true
         exitCode = $exitCode
