@@ -48,6 +48,11 @@ try {
     $planOutput = & pwsh -NoProfile -File $scriptPath plan -ProjectPath $tempRoot 2>&1 | Out-String
     Assert-True ($LASTEXITCODE -eq 0) "plan command must exit successfully; output: $planOutput" 
     Assert-True ($planOutput -match "Execução realizada: não") "plan must state no execution occurred; output: $planOutput"
+    $lintOutput = & pwsh -NoProfile -File $scriptPath lint -ProjectPath $tempRoot 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 0) "lint planning must exit successfully; output: $lintOutput"
+    Assert-True ($lintOutput -match "Lint & static checks") "lint command must identify its focused quality workflow"
+    Assert-True ($lintOutput -match "Execução realizada: não") "lint must not execute tools without explicit approval"
+    Assert-True ($lintOutput -match "Go vet|Python static checks|Rust format check") "lint must expose detected static-check adapters"
     $planPath = Join-Path $tempRoot ".cicd/plans/latest-plan.json"
     Assert-True (Test-Path -LiteralPath $planPath) "plan must persist JSON"
     $plan = Get-Content -LiteralPath $planPath -Raw | ConvertFrom-Json
