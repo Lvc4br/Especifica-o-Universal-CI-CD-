@@ -13,6 +13,7 @@
 - A validação PowerShell de diagnósticos foi alinhada aos limites e formatos de metadados opcionais do contrato TypeScript (tool, toolVersion, helpUri, suggestion e suppression).
 - O executor `run` passou a avaliar o Quality Gate antes de delivery quando há regras estruturais configuradas, usando diagnósticos isolados por RunId e bloqueando a criação de artefatos em caso de bloqueio ou falha do gate.
 - Falhas, bloqueios e etapas não implementadas de check/test/build/security agora também são convertidos em diagnósticos normalizados da execução atual e avaliados pelo gate antes de delivery.
+- O catálogo e o planejador agora distinguem explicitamente lint, análise de código, build, testes e segurança; o comando `lint` executa somente adaptadores com capability `lint`.
 - Relatórios de execução distinguem o estado `SKIPPED` de uma avaliação real do Quality Gate e registram explicitamente `PASSED` ou `BLOCKED`.
 - Relatórios de execução passaram a apontar diretamente para os arquivos de diagnósticos e resultado do Quality Gate da mesma execução.
 - Diretórios `.cicd`, `artifacts` e `reports` agora rejeitam symlinks/junctions antes de gravar artefatos ou relatórios.
