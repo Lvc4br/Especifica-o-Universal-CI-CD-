@@ -54,6 +54,26 @@ try {
     Assert-True ($lintOutput -match "Execução realizada: não") "lint must not execute tools without explicit approval"
     Assert-True ($lintOutput -match "Go vet|Python static checks|Rust format check") "lint must expose detected static-check adapters"
     Assert-True ($lintOutput -notmatch "Python tests|Python package build|JavaScript/TypeScript tests|JavaScript/TypeScript build") "lint must exclude test and build stages"
+    $structureRulesPath = Join-Path $tempRoot ".cicd/structure.rules.json"
+    $structureRules = @{
+        schemaVersion = "1.0"
+        requiredFiles = @("sample.py", "README.md")
+        requiredDirectories = @("src")
+        forbiddenPaths = @("Cargo.toml")
+    }
+    $structureRules | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $structureRulesPath -Encoding utf8
+    $structureOutput = & pwsh -NoProfile -File $scriptPath inspect-structure -ProjectPath $tempRoot 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 1) "structure audit must fail when required and forbidden paths violate rules; output: $structureOutput"
+    Assert-True ($structureOutput -match "STRUCTURE_REQUIRED_FILE") "structure audit must report missing required files"
+    Assert-True ($structureOutput -match "STRUCTURE_REQUIRED_DIRECTORY") "structure audit must report missing required directories"
+    Assert-True ($structureOutput -match "STRUCTURE_FORBIDDEN_PATH") "structure audit must report forbidden paths"
+    Assert-True ($structureOutput -match "somente leitura") "structure audit must declare read-only behavior"
+    $structureRules.requiredFiles = @("../outside.txt")
+    $structureRules.requiredDirectories = @()
+    $structureRules.forbiddenPaths = @()
+    $structureRules | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $structureRulesPath -Encoding utf8
+    $null = & pwsh -NoProfile -File $scriptPath inspect-structure -ProjectPath $tempRoot 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 1) "structure audit must reject rule paths that traverse outside the project root"
     $planPath = Join-Path $tempRoot ".cicd/plans/latest-plan.json"
     Assert-True (Test-Path -LiteralPath $planPath) "plan must persist JSON"
     $plan = Get-Content -LiteralPath $planPath -Raw | ConvertFrom-Json
