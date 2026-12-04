@@ -114,7 +114,8 @@
         "diagnosticsFormat": {
           "type": "string",
           "enum": [
-            "ruff-json"
+            "ruff-json",
+            "rubocop-json"
           ]
         }
       },
