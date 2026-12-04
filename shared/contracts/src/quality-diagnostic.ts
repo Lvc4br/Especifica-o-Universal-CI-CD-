@@ -70,7 +70,7 @@ export function validateQualityDiagnostic(value: unknown): QualityDiagnosticVali
   const allowed = ["schemaVersion", "capability", "ruleId", "severity", "message", "file", "line", "column", "tool", "toolVersion", "helpUri", "suggestion", "suppression"];
   if (Object.keys(value).some(key => !allowed.includes(key))) add("QUALITY_DIAGNOSTIC_UNKNOWN_FIELD", "$", "Unknown quality diagnostic field.");
   if (value.schemaVersion !== "1.0") add("QUALITY_DIAGNOSTIC_VERSION", "schemaVersion", "Expected schema version 1.0.");
-  if (!["lint", "code-analysis", "structure", "test", "security", "delivery"].includes(String(value.capability))) add("QUALITY_DIAGNOSTIC_CAPABILITY", "capability", "Unsupported quality capability.");
+  if (!["lint", "code-analysis", "structure", "build", "test", "security", "delivery"].includes(String(value.capability))) add("QUALITY_DIAGNOSTIC_CAPABILITY", "capability", "Unsupported quality capability.");
   if (!boundedText(value.ruleId, 128) || !/^[A-Z][A-Z0-9_]*$/.test(String(value.ruleId))) add("QUALITY_DIAGNOSTIC_RULE", "ruleId", "Rule ID must be a stable uppercase identifier.");
   if (!["error", "warning", "info", "hint"].includes(String(value.severity))) add("QUALITY_DIAGNOSTIC_SEVERITY", "severity", "Unsupported severity.");
   if (!boundedText(value.message, 2000)) add("QUALITY_DIAGNOSTIC_MESSAGE", "message", "Message must be a bounded non-empty string.");
