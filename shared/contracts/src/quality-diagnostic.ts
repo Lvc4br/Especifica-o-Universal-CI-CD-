@@ -77,7 +77,7 @@ export function validateQualityDiagnostic(value: unknown): QualityDiagnosticVali
         !boundedText(value.suppression.reason, 1000)) {
       add("QUALITY_DIAGNOSTIC_SUPPRESSION", "suppression", "Suppression requires a bounded reason and only supported fields.");
     } else if (value.suppression.expiresAt !== undefined &&
-        (typeof value.suppression.expiresAt !== "string" || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:\\d{2})$/.test(value.suppression.expiresAt) || Number.isNaN(Date.parse(value.suppression.expiresAt)))) {
+        (typeof value.suppression.expiresAt !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(value.suppression.expiresAt) || Number.isNaN(Date.parse(value.suppression.expiresAt)))) {
       add("QUALITY_DIAGNOSTIC_SUPPRESSION_EXPIRY", "suppression.expiresAt", "Suppression expiry must be a valid date string.");
     }
   }
