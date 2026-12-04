@@ -162,6 +162,21 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     . (Join-Path $tempRoot "Modules/Adapters/Registry.ps1")
     . (Join-Path $tempRoot "Modules/Engine/Ups.ps1")
     . (Join-Path $tempRoot "Modules/Engine/Executor.ps1")
+    $syntheticPlanSteps = @(
+        @{ id="quality-check"; category="check" },
+        @{ id="quality-tests"; category="test" },
+        @{ id="quality-security"; category="security" }
+    )
+    $syntheticPipelineResults = @(
+        @{ id="quality-check"; status="FAILED"; summary="Lint command failed"; tool="ruff" },
+        @{ id="quality-tests"; status="BLOCKED"; summary="Test runner missing"; tool="pytest" },
+        @{ id="quality-security"; status="NOT_IMPLEMENTED"; summary="Security adapter unavailable"; tool="semgrep" }
+    )
+    $pipelineDiagnostics = @(Get-CicdPipelineQualityDiagnostics -Results $syntheticPipelineResults -PlanSteps $syntheticPlanSteps)
+    Assert-True ($pipelineDiagnostics.Count -eq 3) "failed, blocked and unimplemented pipeline stages must become quality diagnostics"
+    Assert-True (($pipelineDiagnostics | Where-Object { $_.capability -eq "code-analysis" -and $_.severity -eq "error" }).Count -eq 1) "check failures must map to blocking code-analysis diagnostics"
+    Assert-True (($pipelineDiagnostics | Where-Object { $_.capability -eq "test" -and $_.severity -eq "error" }).Count -eq 1) "test failures must map to blocking test diagnostics"
+    Assert-True (($pipelineDiagnostics | Where-Object { $_.capability -eq "security" -and $_.severity -eq "error" }).Count -eq 1) "security failures must map to blocking security diagnostics"
     $pwsh = Join-Path $PSHOME $(if ($IsWindows) { "pwsh.exe" } else { "pwsh" })
     $successScript = Join-Path $tempRoot "process-success.ps1"
     Set-Content -LiteralPath $successScript -Value 'Write-Output "runner-ok"; exit 0' -Encoding utf8
@@ -371,6 +386,23 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $secondDiagnostics = @(Get-Content -LiteralPath $secondRunDiagnostics -Raw | ConvertFrom-Json)
     Assert-True ($secondDiagnostics.Count -eq 0) "fresh diagnostics must not inherit findings from prior or shared files"
     Assert-True (@(Get-ChildItem -LiteralPath (Join-Path $qualityRunProject ".cicd/artifacts") -Filter "*.zip" -File).Count -eq 1) "passing gate must allow source artifact delivery"
+
+    # A failed or unavailable analysis adapter must also block delivery through the same gate.
+    $qualityRunConfig.pipeline.check = $true
+    $qualityRunConfig | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $qualityRunConfigPath -Encoding utf8
+    Set-Content -LiteralPath (Join-Path $qualityRunProject "sample.py") -Value "import os" -Encoding utf8
+    $failedStageOutput = & pwsh -NoProfile -File $scriptPath run -Approve -ProjectPath $qualityRunProject 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -in @(1,3)) "failed or unavailable analysis stage must fail the pipeline; output: $failedStageOutput"
+    $qualityRunReports = @(Get-ChildItem -LiteralPath (Join-Path $qualityRunProject ".cicd/reports") -Filter "*-run.json" -File)
+    Assert-True ($qualityRunReports.Count -eq 3) "pipeline must persist the failed-stage report"
+    $failedStageReport = $null
+    foreach ($candidateReportFile in $qualityRunReports) {
+        $candidateReport = Get-Content -LiteralPath $candidateReportFile.FullName -Raw | ConvertFrom-Json
+        if ($candidateReport.runId -ne $firstRunId -and $candidateReport.runId -ne $passingRunReport.runId) { $failedStageReport = $candidateReport }
+    }
+    Assert-True ($null -ne $failedStageReport -and $failedStageReport.qualityGate.blocked) "failed analysis must be represented as a blocking gate decision"
+    Assert-True (@($failedStageReport.results | Where-Object { $_.id -eq "delivery-source-archive" -and $_.status -eq "BLOCKED" }).Count -eq 1) "failed analysis must block source archive delivery"
+    Assert-True (@(Get-ChildItem -LiteralPath (Join-Path $qualityRunProject ".cicd/artifacts") -Filter "*.zip" -File).Count -eq 1) "blocked analysis must not create another source artifact"
 
     Write-Host "Smoke tests: PASSED"
 } finally {
