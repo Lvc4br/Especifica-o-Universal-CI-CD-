@@ -26,6 +26,8 @@ A adoção e manutenção de CI/CD exige conhecer ferramentas específicas, mani
 - Motor CLI PowerShell, detector, planejador e executor allowlist.
 - Timeout, saída limitada, relatórios JSON e histórico.
 - Discovery/workspaces e execução local aprovada.
+
+- Primeira superfície do Universal Quality Engine: comando `lint` para planejar e executar somente verificações estáticas allowlisted, com aprovação explícita.
 - Adaptadores iniciais para diversos ecossistemas (ver LANGUAGE_SUPPORT.md).
 - Extensão VS Code em TypeScript.
 - GitHub App foundation em TypeScript/Probot, Check Run payload builder e contratos de orquestração.
