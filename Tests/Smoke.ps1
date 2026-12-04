@@ -199,6 +199,36 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True ($ruffFixtureDiagnostics.Count -eq 1) "Ruff parser must return one normalized diagnostic"
     Assert-True ($ruffFixtureDiagnostics[0].capability -eq "lint" -and $ruffFixtureDiagnostics[0].ruleId -eq "RUFF_F401") "Ruff diagnostic must preserve lint capability and rule identity"
     Assert-True ($ruffFixtureDiagnostics[0].file -eq "src/sample.py" -and $ruffFixtureDiagnostics[0].line -eq 2 -and $ruffFixtureDiagnostics[0].column -eq 8) "Ruff diagnostic must preserve safe source location"
+    $rubocopFixtureJson = ConvertTo-Json -Depth 8 -InputObject @{
+        metadata = @{ rubocop_version = "1.70.0" }
+        files = @(@{
+            path = "lib/sample.rb"
+            offenses = @(@{
+                severity = "convention"
+                message = "Prefer single-quoted strings."
+                cop_name = "Style/StringLiterals"
+                location = @{ start_line = 4; start_column = 9 }
+            },@{
+                severity = "error"
+                message = "Unexpected token."
+                cop_name = "Lint/Syntax"
+                location = @{ start_line = 8; start_column = 2 }
+            })
+        })
+        summary = @{ offense_count = 2 }
+    }
+    $rubocopFixture = ConvertFrom-CicdRubocopDiagnostics -Json $rubocopFixtureJson -ProjectRoot $tempRoot
+    $rubocopFindings = @($rubocopFixture.diagnostics)
+    Assert-True $rubocopFixture.valid "valid RuboCop JSON must parse"
+    Assert-True ($rubocopFindings.Count -eq 2) "RuboCop parser must return every offense"
+    Assert-True ($rubocopFindings[0].ruleId -eq "RUBOCOP_Style_StringLiterals" -and $rubocopFindings[0].severity -eq "warning") "RuboCop convention offense must map to a warning with stable rule identity"
+    Assert-True ($rubocopFindings[1].severity -eq "error" -and $rubocopFindings[1].line -eq 8 -and $rubocopFindings[1].column -eq 2) "RuboCop errors and source positions must be preserved"
+    $rubocopInvalid = ConvertFrom-CicdRubocopDiagnostics -Json "{invalid-json" -ProjectRoot $tempRoot
+    Assert-True (-not $rubocopInvalid.valid) "malformed RuboCop output must fail closed"
+    $rubocopUnsafeJson = ConvertTo-Json -Depth 6 -InputObject @{ files = @(@{ path = "../outside.rb"; offenses = @(@{ severity="error"; message="unsafe"; cop_name="Lint/Syntax" }) }) }
+    $rubocopUnsafe = ConvertFrom-CicdRubocopDiagnostics -Json $rubocopUnsafeJson -ProjectRoot $tempRoot
+    Assert-True (-not $rubocopUnsafe.valid -and $rubocopUnsafe.diagnostics[0].ruleId -eq "LINT_DIAGNOSTIC_PATH_INVALID") "RuboCop paths outside the project must be rejected"
+
     $ruffEmpty = ConvertFrom-CicdRuffDiagnostics -Json "[]" -ProjectRoot $tempRoot
     Assert-True ($ruffEmpty.valid -and @($ruffEmpty.diagnostics).Count -eq 0) "empty Ruff output must be a valid clean result"
     $ruffInvalid = ConvertFrom-CicdRuffDiagnostics -Json "{invalid-json" -ProjectRoot $tempRoot
