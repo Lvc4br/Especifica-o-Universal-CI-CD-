@@ -20,6 +20,7 @@
         "lint",
         "code-analysis",
         "structure",
+        "build",
         "test",
         "security",
         "delivery"
