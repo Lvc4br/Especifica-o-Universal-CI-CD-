@@ -52,6 +52,7 @@ function Get-CicdStructureAudit {
     $pending = [System.Collections.Generic.Stack[string]]::new()
     $pending.Push($root)
     $scanned = 0
+    $excludedDirectories = @(".git", "node_modules", ".venv", "venv", "bin", "obj", "dist", "build", "target", "vendor", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".gradle", ".dart_tool", "coverage")
     while ($pending.Count -gt 0) {
         $current = $pending.Pop()
         foreach ($entry in @(Get-ChildItem -LiteralPath $current -Force -ErrorAction Stop)) {
@@ -63,6 +64,7 @@ function Get-CicdStructureAudit {
                 continue
             }
             if ($entry.PSIsContainer) {
+                if ($entry.Name -in $excludedDirectories) { continue }
                 [void]$directories.Add($relative)
                 $pending.Push($entry.FullName)
             } else {
