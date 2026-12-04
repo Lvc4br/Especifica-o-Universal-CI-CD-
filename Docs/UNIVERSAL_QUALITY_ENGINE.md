@@ -55,6 +55,10 @@ Every adapter should normalize findings to:
 
 Paths must be normalized to project-relative form. Secrets and raw environment values must never be included in diagnostics or reports.
 
+## Normalized diagnostic contract (implemented first slice)
+
+The TypeScript contract is exported as `QualityDiagnostic` and validated by `validateQualityDiagnostic` from `@universal-cicd/contracts`. The versioned JSON Schema is `shared/contracts/quality-diagnostic-v1.schema.json`. It standardizes capability, stable rule ID, severity, message, safe project-relative file/line/column, tool provenance, HTTPS help links, suggestions and auditable suppression metadata. Unknown fields are rejected; file paths cannot be absolute, traverse parents or use Windows drive/backslash forms. This is a contract foundation; existing PowerShell and VS Code adapters are not yet all emitting it.
+
 ## Quality Gate policy
 
 The gate consumes normalized findings and capability execution statuses. Its policy must be explicit and versioned:
