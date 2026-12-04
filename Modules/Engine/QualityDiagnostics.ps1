@@ -164,3 +164,101 @@ function ConvertFrom-CicdRuffDiagnostics {
         diagnostics = @($diagnostics.ToArray())
     }
 }
+
+
+function ConvertFrom-CicdRubocopDiagnostics {
+    [CmdletBinding()]
+    param(
+        [AllowEmptyString()][string]$Json,
+        [Parameter(Mandatory)][string]$ProjectRoot
+    )
+
+    $diagnostics = [System.Collections.Generic.List[object]]::new()
+    if ([string]::IsNullOrWhiteSpace($Json)) {
+        return [pscustomobject]@{ valid = $false; diagnostics = @((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "O RuboCop não retornou JSON estruturado." -Tool "rubocop")) }
+    }
+    if ($Json.Length -gt 5MB) {
+        return [pscustomobject]@{ valid = $false; diagnostics = @((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_TOO_LARGE" -Message "A saída JSON do RuboCop excedeu 5 MiB." -Tool "rubocop")) }
+    }
+
+    try {
+        $document = ConvertFrom-Json -InputObject $Json -AsHashtable -ErrorAction Stop
+    } catch {
+        return [pscustomobject]@{ valid = $false; diagnostics = @((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "A saída JSON do RuboCop é inválida." -Tool "rubocop")) }
+    }
+    if ($document -isnot [System.Collections.IDictionary] -or $document.files -isnot [System.Collections.IList]) {
+        return [pscustomobject]@{ valid = $false; diagnostics = @((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "A saída JSON do RuboCop não contém a coleção files esperada." -Tool "rubocop")) }
+    }
+
+    $root = [System.IO.Path]::GetFullPath($ProjectRoot)
+    $valid = $true
+    $count = 0
+    foreach ($fileEntry in @($document.files)) {
+        if ($fileEntry -isnot [System.Collections.IDictionary]) { $valid = $false; continue }
+        $filename = [string]$fileEntry.path
+        $relativePath = $null
+        try {
+            if ([string]::IsNullOrWhiteSpace($filename)) { throw "missing path" }
+            if ([System.IO.Path]::IsPathRooted($filename)) {
+                $relativePath = [System.IO.Path]::GetRelativePath($root, [System.IO.Path]::GetFullPath($filename))
+            } else {
+                $relativePath = $filename
+            }
+            $relativePath = $relativePath.Replace('\', '/')
+            $segments = $relativePath -split "/"
+            if ($relativePath.StartsWith("/") -or $relativePath -match '^[A-Za-z]:' -or $relativePath.Contains(":") -or
+                @($segments | Where-Object { $_ -in @("", ".", "..") }).Count -gt 0) { throw "unsafe path" }
+        } catch {
+            $valid = $false
+            $diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_DIAGNOSTIC_PATH_INVALID" -Message "RuboCop retornou um caminho fora do projeto; o caminho foi omitido." -Tool "rubocop"))
+            continue
+        }
+
+        foreach ($offense in @($fileEntry.offenses)) {
+            $count++
+            if ($count -gt 10000) {
+                $valid = $false
+                $diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_TOO_MANY" -Message "A saída do RuboCop excedeu o limite de 10000 diagnósticos." -Tool "rubocop"))
+                break
+            }
+            if ($offense -isnot [System.Collections.IDictionary]) { $valid = $false; continue }
+            $cop = [string]$offense.cop_name
+            if ($cop -notmatch '^[A-Za-z][A-Za-z0-9_/:.-]{0,127}$') { $cop = "Unknown" }
+            $severity = switch ([string]$offense.severity) {
+                "fatal" { "error" }
+                "error" { "error" }
+                "warning" { "warning" }
+                "convention" { "warning" }
+                "refactor" { "info" }
+                default { "warning" }
+            }
+            $message = [string]$offense.message
+            if ([string]::IsNullOrWhiteSpace($message)) { $message = "RuboCop reportou $cop." }
+            $diagnostic = [ordered]@{
+                schemaVersion = "1.0"
+                capability = "lint"
+                ruleId = "RUBOCOP_$($cop.Replace('/', '_').Replace(':', '_'))"
+                severity = $severity
+                message = $message
+                tool = "rubocop"
+                file = $relativePath
+            }
+            $location = $offense.location
+            if ($location -is [System.Collections.IDictionary]) {
+                foreach ($field in @("start_line", "start_column")) {
+                    $value = $location[$field]
+                    if (($value -is [int] -or $value -is [long]) -and [long]$value -ge 1 -and [long]$value -le 10000000) {
+                        if ($field -eq "start_line") { $diagnostic.line = [long]$value } else { $diagnostic.column = [long]$value }
+                    }
+                }
+            }
+            $safeMessage = [string]$diagnostic.message
+            if (Get-Command Protect-CicdOutput -ErrorAction SilentlyContinue) { $safeMessage = Protect-CicdOutput -Text $safeMessage }
+            $diagnostic.message = if ($safeMessage.Length -gt 2000) { $safeMessage.Substring(0, 2000) } else { $safeMessage }
+            $diagnostics.Add([pscustomobject]$diagnostic)
+        }
+        if ($count -gt 10000) { break }
+    }
+
+    [pscustomobject]@{ valid = $valid; diagnostics = @($diagnostics.ToArray()) }
+}
