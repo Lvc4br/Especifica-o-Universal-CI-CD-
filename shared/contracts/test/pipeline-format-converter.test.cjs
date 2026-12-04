@@ -46,6 +46,14 @@ test("converts supported Workflow Graph commands into allowlisted UPS adapter de
   assert.equal(result.document.steps[1].timeoutSeconds, 600);
 });
 
+test("rejects unsupported diagnostic output formats in adapter metadata", () => {
+  const invalidCatalog = structuredClone(catalog);
+  invalidCatalog.adapters.find(adapter => adapter.id === "python-lint").diagnosticsFormat = "xml";
+  const result = convertWorkflowGraphToUps({ version: "1", name: "Invalid format", jobs: {} }, invalidCatalog, []);
+  assert.equal(result.success, false);
+  assert.ok(result.issues.some(issue => issue.code === "CONVERSION_CATALOG_DIAGNOSTICS_FORMAT"));
+});
+
 test("rejects arbitrary executables and commands that do not exactly match the catalog", () => {
   const value = structuredClone(graph);
   value.jobs.quality.steps[0].run = { executable: "powershell", args: ["-Command", "Remove-Item"] };
