@@ -198,7 +198,7 @@ test("rejects malformed snapshot manifests", async () => {
   const root = fixture();
   let snapshot;
   try {
-    snapshot = await createWorkspaceSnapshot(root, ["package.json"]);
+    snapshot = await createWorkspaceSnapshot(root, ["package.json", "src/index.js"]);
     await assert.rejects(
       () => verifyWorkspaceSnapshot(snapshot.directory, { ...snapshot.manifest, snapshotId: "not-a-uuid" }),
       /manifest is invalid/
