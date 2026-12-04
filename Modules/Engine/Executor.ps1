@@ -72,7 +72,8 @@ function Get-CicdPipelineQualityDiagnostics {
         if ($null -eq $result -or $result.status -notin @("FAILED", "BLOCKED", "NOT_IMPLEMENTED")) { continue }
 
         $step = if ($stepsById.ContainsKey([string]$result.id)) { $stepsById[[string]$result.id] } else { $null }
-        $capability = switch ([string]$step.category) {
+        $stepCategory = if ($null -eq $step) { "" } else { [string]$step.category }
+        $capability = switch ($stepCategory) {
             "test" { "test" }
             "security" { "security" }
             "build" { "delivery" }
