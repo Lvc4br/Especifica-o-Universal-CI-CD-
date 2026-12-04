@@ -287,7 +287,7 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True (-not $qualityResult.passed) "quality gate result must not pass with blocking errors"
     Assert-True ($qualityResult.counts.error -eq 1 -and $qualityResult.counts.warning -eq 1) "quality gate must count severities"
 
-    $qualityDiagnostics = @(@{ schemaVersion="1.0"; capability="lint"; ruleId="LINT_SUPPRESSED"; severity="error"; message="Temporarily accepted"; file="src/main.ts"; suppression=@{ reason="Tracked remediation"; expiresAt=(Get-Date).ToUniversalTime().AddDays(1).ToString("o") } })
+    $qualityDiagnostics = @(@{ schemaVersion="1.0"; capability="lint"; ruleId="LINT_SUPPRESSED"; severity="error"; message="Temporarily accepted"; file="src/main.ts"; suppression=@{ reason="Tracked remediation"; expiresAt=(Get-Date).ToUniversalTime().AddDays(1).ToString("yyyy-MM-ddTHH:mm:ss.fffZ") } })
     $qualityDiagnostics | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $qualityDiagnosticsPath -Encoding utf8
     $suppressedOutput = & pwsh -NoProfile -File $scriptPath quality-gate -ProjectPath $tempRoot -QualityDiagnosticsPath $qualityDiagnosticsPath -QualityGatePolicyPath $qualityPolicyPath -QualityGateReportPath $qualityReportPath 2>&1 | Out-String
     Assert-True ($LASTEXITCODE -eq 0) "quality gate must honor an explicit unexpired suppression; output: $suppressedOutput"
