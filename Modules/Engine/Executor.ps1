@@ -60,13 +60,68 @@ function Invoke-CicdPipelineQualityGate {
         [Parameter(Mandatory)][string]$RunId
     )
 
+    $parsedRunId = [guid]::Empty
+    if (-not [guid]::TryParse($RunId, [ref]$parsedRunId)) {
+        throw "Identificador de execução inválido."
+    }
+
     $rulesRelativePath = ".cicd/structure.rules.json"
     $rulesPath = Join-Path $ProjectRoot $rulesRelativePath
     if (-not (Test-Path -LiteralPath $rulesPath -PathType Leaf)) {
         return [pscustomobject]@{ applicable=$false; passed=$false; diagnosticsPath=$null; reportPath=$null; diagnosticsCount=0 }
     }
 
-    if ($RunId -notmatch '^[a-f0-9]{32}    [CmdletBinding()]
+    $cicdDirectory = Join-Path $ProjectRoot ".cicd"
+    if (Test-Path -LiteralPath $cicdDirectory) {
+        $cicdItem = Get-Item -LiteralPath $cicdDirectory -Force
+        if (($cicdItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "O diretório .cicd não pode ser symlink/junction para armazenar resultados de qualidade."
+        }
+    } else {
+        New-Item -ItemType Directory -Path $cicdDirectory -Force | Out-Null
+    }
+
+    $runsDirectory = Join-Path $cicdDirectory "runs"
+    if (Test-Path -LiteralPath $runsDirectory) {
+        $runsItem = Get-Item -LiteralPath $runsDirectory -Force
+        if (($runsItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "O diretório .cicd/runs não pode ser symlink/junction."
+        }
+    } else {
+        New-Item -ItemType Directory -Path $runsDirectory -Force | Out-Null
+    }
+
+    $runDirectory = Join-Path $runsDirectory $RunId
+    if (Test-Path -LiteralPath $runDirectory) {
+        throw "O diretório desta execução já existe; reutilização de RunId não permitida."
+    }
+    New-Item -ItemType Directory -Path $runDirectory | Out-Null
+
+    $qualityDirectory = Join-Path $runDirectory "quality"
+    New-Item -ItemType Directory -Path $qualityDirectory | Out-Null
+    $diagnosticsPath = Join-Path $qualityDirectory "diagnostics.json"
+    $reportPath = Join-Path $qualityDirectory "quality-gate-result.json"
+    $policyPath = Join-Path $cicdDirectory "quality-gate-policy.json"
+
+    # Generate a fresh diagnostic set for this run. Never consume the legacy shared file.
+    $audit = Get-CicdStructureAudit -ProjectRoot $ProjectRoot -RulesPath $rulesRelativePath
+    ConvertTo-Json -InputObject @($audit.diagnostics) -Depth 12 |
+        Set-Content -LiteralPath $diagnosticsPath -Encoding utf8
+    $gate = Invoke-CicdQualityGate -DiagnosticsPath $diagnosticsPath -PolicyPath $policyPath -OutputPath $reportPath
+
+    [pscustomobject]@{
+        applicable=$true
+        passed=[bool]$gate.passed
+        diagnosticsPath=$diagnosticsPath
+        reportPath=$reportPath
+        diagnosticsCount=$gate.diagnosticsCount
+        blockingCount=$gate.blockingFindings.Count
+        invalidCount=$gate.invalidDiagnosticIndexes.Count
+    }
+}
+
+function Invoke-CicdPipeline {
+    [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$ProjectRoot,
         [Parameter(Mandatory)][object]$Config,
@@ -201,172 +256,6 @@ function Invoke-CicdPipelineQualityGate {
         generatedAt = (Get-Date).ToString("o")
         runId = $runId
         qualityGate = [pscustomobject]@{ evaluated=$qualityGateEvaluated; blocked=$qualityGateBlocked; summary=$qualityGateSummary }
-        approved = $true
-        performed = $true
-        exitCode = $exitCode
-        technologies = $plan.technologies
-        results = @($results)
-    }
-    $report | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $reportPath -Encoding utf8
-
-    return [pscustomobject]@{
-        approved = $true
-        performed = $true
-        plan = $plan
-        results = @($results)
-        exitCode = $exitCode
-        reportPath = $reportPath
-    }
-}
-) { throw "Identificador de execução inválido." }
-    $cicdDirectory = Join-Path $ProjectRoot ".cicd"
-    if (Test-Path -LiteralPath $cicdDirectory) {
-        $cicdItem = Get-Item -LiteralPath $cicdDirectory -Force
-        if (($cicdItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
-            throw "O diretório .cicd não pode ser symlink/junction para armazenar resultados de qualidade."
-        }
-    } else {
-        New-Item -ItemType Directory -Path $cicdDirectory -Force | Out-Null
-    }
-
-    $runsDirectory = Join-Path $cicdDirectory "runs"
-    if (Test-Path -LiteralPath $runsDirectory) {
-        $runsItem = Get-Item -LiteralPath $runsDirectory -Force
-        if (($runsItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
-            throw "O diretório .cicd/runs não pode ser symlink/junction."
-        }
-    } else {
-        New-Item -ItemType Directory -Path $runsDirectory -Force | Out-Null
-    }
-
-    $runDirectory = Join-Path $runsDirectory $RunId
-    if (Test-Path -LiteralPath $runDirectory) {
-        throw "O diretório desta execução já existe; reutilização de RunId não permitida."
-    }
-    New-Item -ItemType Directory -Path $runDirectory -Force | Out-Null
-
-    $qualityDirectory = Join-Path $runDirectory "quality"
-    New-Item -ItemType Directory -Path $qualityDirectory | Out-Null
-    $diagnosticsPath = Join-Path $qualityDirectory "diagnostics.json"
-    $reportPath = Join-Path $qualityDirectory "quality-gate-result.json"
-    $policyPath = Join-Path $cicdDirectory "quality-gate-policy.json"
-
-    # Diagnostics are generated afresh for this run; the legacy shared diagnostics
-    # file is deliberately never read by the pipeline gate.
-    $audit = Get-CicdStructureAudit -ProjectRoot $ProjectRoot -RulesPath $rulesRelativePath
-    ConvertTo-Json -InputObject @($audit.diagnostics) -Depth 12 |
-        Set-Content -LiteralPath $diagnosticsPath -Encoding utf8
-    $gate = Invoke-CicdQualityGate -DiagnosticsPath $diagnosticsPath -PolicyPath $policyPath -OutputPath $reportPath
-
-    [pscustomobject]@{
-        applicable=$true
-        passed=[bool]$gate.passed
-        diagnosticsPath=$diagnosticsPath
-        reportPath=$reportPath
-        diagnosticsCount=$gate.diagnosticsCount
-        blockingCount=$gate.blockingFindings.Count
-        invalidCount=$gate.invalidDiagnosticIndexes.Count
-    }
-}
-
-function Invoke-CicdPipeline {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][string]$ProjectRoot,
-        [Parameter(Mandatory)][object]$Config,
-        [switch]$Approve,
-        [ValidateRange(1,86400)][int]$TimeoutSeconds = 600
-    )
-
-    $plan = Get-CicdExecutionPlan -ProjectRoot $ProjectRoot -Config $Config
-    $results = [System.Collections.Generic.List[object]]::new()
-    $planned = @($plan.steps | Where-Object {
-        $_.status -eq "PLANNED" -and $_.category -in @("check","test","build","security","delivery")
-    })
-
-    if (-not $Approve) {
-        foreach ($step in $planned) {
-            $results.Add((New-CicdResult -Id $step.id -Name $step.name -Status "SKIPPED" -Summary "Aguardando aprovação explícita."))
-        }
-        return [pscustomobject]@{
-            approved = $false
-            performed = $false
-            plan = $plan
-            results = @($results)
-            exitCode = 0
-            reportPath = $null
-        }
-    }
-
-    foreach ($step in $plan.steps) {
-        if ($step.status -ne "PLANNED" -or $step.category -notin @("check","test","build","security","delivery")) {
-            $status = switch ($step.status) {
-                "BLOCKED" { "BLOCKED" }
-                "DISABLED" { "SKIPPED" }
-                "NOT_APPLICABLE" { "SKIPPED" }
-                "NOT_IMPLEMENTED" { "NOT_IMPLEMENTED" }
-                default { "SKIPPED" }
-            }
-            $results.Add((New-CicdResult -Id $step.id -Name $step.name -Status $status -Summary $step.reason))
-            continue
-        }
-
-        if ($step.id -eq "delivery-source-archive") {
-            try {
-                $artifact = New-CicdSourceArtifact -ProjectRoot $ProjectRoot
-                $deliveryResult = New-CicdResult -Id $step.id -Name $step.name -Status "PASSED" -Summary "Pacote de código-fonte criado." -Tool "internal" -Command "Create source archive"
-                $deliveryResult | Add-Member -NotePropertyName artifacts -NotePropertyValue @($artifact)
-                $results.Add($deliveryResult)
-            } catch {
-                $results.Add((New-CicdResult -Id $step.id -Name $step.name -Status "FAILED" -Summary "Falha ao criar artefato: $($_.Exception.Message)" -Tool "internal"))
-            }
-            continue
-        }
-
-        $adapter = Get-CicdAdapter -StepId $step.id -ProjectRoot $ProjectRoot
-        if ($null -eq $adapter) {
-            $results.Add((New-CicdResult -Id $step.id -Name $step.name -Status "NOT_IMPLEMENTED" -Summary "Adaptador não registrado na allowlist."))
-            continue
-        }
-
-        $command = Get-Command -Name $adapter.tool -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($null -eq $command) {
-            $results.Add((New-CicdResult -Id $step.id -Name $step.name -Status "BLOCKED" -Summary "Executável '$($adapter.tool)' não encontrado."))
-            continue
-        }
-
-        $processResult = Invoke-CicdProcess -Executable $command.Source -Arguments $adapter.arguments -WorkingDirectory $ProjectRoot -TimeoutSeconds $TimeoutSeconds
-        $status = if ($processResult.timedOut -or $processResult.exitCode -ne 0) { "FAILED" } else { "PASSED" }
-        $summary = if ($processResult.timedOut) {
-            "Tempo limite excedido após $TimeoutSeconds segundo(s)."
-        } elseif ($status -eq "PASSED") {
-            "Processo concluído com código 0."
-        } else {
-            "Processo terminou com código $($processResult.exitCode)."
-        }
-
-        $result = New-CicdResult -Id $step.id -Name $step.name -Status $status -Summary $summary -Tool $adapter.tool -ExitCode $processResult.exitCode -Command ($adapter.tool + " " + ($adapter.arguments -join " "))
-        $result.startedAt = $processResult.startedAt
-        $result.finishedAt = $processResult.finishedAt
-        $result.durationMs = $processResult.durationMs
-        $result | Add-Member -NotePropertyName stdout -NotePropertyValue (Protect-CicdOutput -Text $processResult.stdout)
-        $result | Add-Member -NotePropertyName stderr -NotePropertyValue (Protect-CicdOutput -Text $processResult.stderr)
-        $results.Add($result)
-    }
-
-    $exitCode = Get-CicdExitCode -Results @($results)
-    $reportDirectory = Join-Path $ProjectRoot ".cicd/reports"
-    if (-not (Test-Path -LiteralPath $reportDirectory -PathType Container)) {
-        New-Item -ItemType Directory -Path $reportDirectory -Force | Out-Null
-    }
-    $stamp = Get-Date -Format "yyyyMMdd-HHmmss-fff"
-    $reportPath = Join-Path $reportDirectory "$stamp-run.json"
-    $report = [pscustomobject]@{
-        schemaVersion = "1.0"
-        toolVersion = "0.5.0-dev"
-        project = $plan.project
-        projectRoot = $plan.projectRoot
-        generatedAt = (Get-Date).ToString("o")
         approved = $true
         performed = $true
         exitCode = $exitCode
