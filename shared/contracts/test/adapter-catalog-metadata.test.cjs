@@ -14,6 +14,7 @@ test("canonical adapter catalog declares a version and action class for every ad
   for (const adapter of catalog.adapters) {
     assert.match(adapter.version, /^[0-9]+\.[0-9]+\.[0-9]+$/);
     assert.deepEqual(adapter.actions, ["tool-execution"]);
+    assert.ok(["lint", "code-analysis", "build", "test", "security", "delivery"].includes(adapter.capability));
   }
 });
 
@@ -21,6 +22,7 @@ test("adapter catalog schema documents version and action metadata", () => {
   const schema = JSON.parse(fs.readFileSync(schemaPath, "utf8"));
   assert.ok(schema.$defs.adapter.properties.version);
   assert.ok(schema.$defs.adapter.properties.actions);
+  assert.deepEqual(schema.$defs.adapter.properties.capability.enum, ["lint", "code-analysis", "build", "test", "security", "delivery"]);
   assert.deepEqual(schema.$defs.adapter.properties.actions.items.enum, [
     "read-only", "tool-execution", "workspace-write", "network-access",
     "secret-access", "publish", "deploy"
