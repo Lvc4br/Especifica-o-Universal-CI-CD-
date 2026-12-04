@@ -43,6 +43,26 @@ test("requires HTTPS help links and auditable suppressions", () => {
   assert.ok(validateQualityDiagnostic({ ...valid, suppression: { reason: "temporary", expiresAt: "not-a-date" } }).issues.some(issue => issue.code === "QUALITY_DIAGNOSTIC_SUPPRESSION_EXPIRY"));
 });
 
+test("rejects impossible calendar dates and invalid timezone offsets in suppressions", () => {
+  for (const expiresAt of [
+    "2026-02-30T12:00:00Z",
+    "2026-13-01T12:00:00Z",
+    "2026-12-01T25:00:00Z",
+    "2026-12-01T12:00:00+25:00",
+    "0000-01-01T00:00:00Z"
+  ]) {
+    assert.ok(
+      validateQualityDiagnostic({ ...valid, suppression: { reason: "test", expiresAt } })
+        .issues.some(issue => issue.code === "QUALITY_DIAGNOSTIC_SUPPRESSION_EXPIRY"),
+      expiresAt
+    );
+  }
+  assert.deepEqual(
+    validateQualityDiagnostic({ ...valid, suppression: { reason: "test", expiresAt: "2024-02-29T12:00:00Z" } }),
+    { valid: true, issues: [] }
+  );
+});
+
 test("does not mutate the supplied diagnostic", () => {
   const input = structuredClone(valid);
   const before = JSON.stringify(input);
