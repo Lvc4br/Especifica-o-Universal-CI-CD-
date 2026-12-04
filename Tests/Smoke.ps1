@@ -259,6 +259,41 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $null = & pwsh -NoProfile -File $scriptPath inspect-ups -ProjectPath $tempRoot -UpsPath $upsPath 2>&1 | Out-String
     Assert-True ($LASTEXITCODE -ne 0) "inspect-ups must reject cyclic dependencies"
 
+    # Quality Gate CLI: normalized diagnostics are evaluated fail-closed without running project code.
+    $qualityDirectory = Join-Path $tempRoot ".cicd/quality"
+    New-Item -ItemType Directory -Path $qualityDirectory -Force | Out-Null
+    $qualityDiagnosticsPath = Join-Path $qualityDirectory "diagnostics.json"
+    $qualityPolicyPath = Join-Path $tempRoot ".cicd/quality-gate-policy.json"
+    $qualityReportPath = Join-Path $qualityDirectory "quality-gate-result.json"
+    $qualityPolicy = @{ schemaVersion="1.0"; blockOn=@("error"); failOnInvalidDiagnostics=$true }
+    $qualityPolicy | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $qualityPolicyPath -Encoding utf8
+    $qualityDiagnostics = @(
+        @{ schemaVersion="1.0"; capability="structure"; ruleId="STRUCTURE_REQUIRED_FILE"; severity="warning"; message="README optional"; file="README.md"; tool="smoke" },
+        @{ schemaVersion="1.0"; capability="lint"; ruleId="LINT_FIXTURE_ERROR"; severity="error"; message="Fixture error"; file="src/main.ts"; line=3; tool="smoke" }
+    )
+    $qualityDiagnostics | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $qualityDiagnosticsPath -Encoding utf8
+    $qualityOutput = & pwsh -NoProfile -File $scriptPath quality-gate -ProjectPath $tempRoot -QualityDiagnosticsPath $qualityDiagnosticsPath -QualityGatePolicyPath $qualityPolicyPath -QualityGateReportPath $qualityReportPath 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 1) "quality gate must block configured error severity; output: $qualityOutput"
+    Assert-True ($qualityOutput -match "BLOCKED") "quality gate must report blocked state"
+    Assert-True (Test-Path -LiteralPath $qualityReportPath) "quality gate must persist an auditable result"
+    $qualityResult = Get-Content -LiteralPath $qualityReportPath -Raw | ConvertFrom-Json
+    Assert-True (-not $qualityResult.passed) "quality gate result must not pass with blocking errors"
+    Assert-True ($qualityResult.counts.error -eq 1 -and $qualityResult.counts.warning -eq 1) "quality gate must count severities"
+
+    $qualityDiagnostics = @(@{ schemaVersion="1.0"; capability="lint"; ruleId="LINT_SUPPRESSED"; severity="error"; message="Temporarily accepted"; file="src/main.ts"; suppression=@{ reason="Tracked remediation"; expiresAt=(Get-Date).ToUniversalTime().AddDays(1).ToString("o") } })
+    $qualityDiagnostics | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $qualityDiagnosticsPath -Encoding utf8
+    $suppressedOutput = & pwsh -NoProfile -File $scriptPath quality-gate -ProjectPath $tempRoot -QualityDiagnosticsPath $qualityDiagnosticsPath -QualityGatePolicyPath $qualityPolicyPath -QualityGateReportPath $qualityReportPath 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 0) "quality gate must honor an explicit unexpired suppression; output: $suppressedOutput"
+    $qualityResult = Get-Content -LiteralPath $qualityReportPath -Raw | ConvertFrom-Json
+    Assert-True ($qualityResult.passed -and $qualityResult.suppressedCount -eq 1) "unexpired suppression must be visible and non-blocking"
+
+    $qualityDiagnostics = @(@{ schemaVersion="9.9"; capability="lint"; ruleId="bad"; severity="error"; message="Malformed"; file="../outside.ts" })
+    $qualityDiagnostics | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $qualityDiagnosticsPath -Encoding utf8
+    $invalidOutput = & pwsh -NoProfile -File $scriptPath quality-gate -ProjectPath $tempRoot -QualityDiagnosticsPath $qualityDiagnosticsPath -QualityGatePolicyPath $qualityPolicyPath -QualityGateReportPath $qualityReportPath 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 1) "quality gate must fail closed for malformed diagnostics; output: $invalidOutput"
+    $qualityResult = Get-Content -LiteralPath $qualityReportPath -Raw | ConvertFrom-Json
+    Assert-True ($qualityResult.invalidDiagnosticIndexes.Count -eq 1) "invalid diagnostic indexes must be reported"
+
     Write-Host "Smoke tests: PASSED"
 } finally {
     if (Test-Path -LiteralPath $tempRoot) { Remove-Item -LiteralPath $tempRoot -Recurse -Force }
