@@ -94,6 +94,13 @@ try {
     . (Join-Path $tempRoot "Modules/Engine/StructureAudit.ps1")
     $structureAudit = Get-CicdStructureAudit -ProjectRoot $tempRoot -RulesPath ".cicd/structure.rules.json"
     Assert-True (@($structureAudit.findings | Where-Object { $_.path -eq ".cicd/runs/previous/quality/diagnostics.json" }).Count -eq 0) "prior run state must be excluded from structure policy findings"
+    if (-not $IsWindows) {
+        $linkedStateTarget = Join-Path $tempRoot "linked-state-target"
+        New-Item -ItemType Directory -Path $linkedStateTarget | Out-Null
+        New-Item -ItemType SymbolicLink -Path (Join-Path $tempRoot ".cicd/runs/linked") -Target $linkedStateTarget | Out-Null
+        $linkedStateAudit = Get-CicdStructureAudit -ProjectRoot $tempRoot -RulesPath ".cicd/structure.rules.json"
+        Assert-True (@($linkedStateAudit.findings | Where-Object { $_.ruleId -eq "STRUCTURE_SYMLINK_SKIPPED" -and $_.path -eq ".cicd/runs/linked" }).Count -eq 1) "linked generated state directories must still be reported and skipped"
+    }
     Assert-True ($structureAudit.diagnostics.Count -ge 3) "structure audit must expose normalized diagnostic findings"
     foreach ($diagnostic in $structureAudit.diagnostics) {
         Assert-True ($diagnostic.schemaVersion -eq "1.0") "structure diagnostic must use the shared schema version"
