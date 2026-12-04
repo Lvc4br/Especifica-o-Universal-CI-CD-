@@ -12,6 +12,7 @@
 - O auditor estrutural passou a emitir achados no formato do contrato comum de diagnósticos, omitindo caminhos que não atendem ao formato seguro.
 - A validação PowerShell de diagnósticos foi alinhada aos limites e formatos de metadados opcionais do contrato TypeScript (tool, toolVersion, helpUri, suggestion e suppression).
 - O executor `run` passou a avaliar o Quality Gate antes de delivery quando há regras estruturais configuradas, usando diagnósticos isolados por RunId e bloqueando a criação de artefatos em caso de bloqueio ou falha do gate.
+- Corrigida a gravação do caminho do artefato no resultado da entrega, reutilizando o campo `artifacts` já definido pelo contrato de resultado.
 
 
 ### Security
