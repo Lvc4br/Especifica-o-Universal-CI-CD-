@@ -1,0 +1,85 @@
+# Universal Quality Engine
+
+## Purpose
+
+The Universal Quality Engine is the quality-analysis layer of Universal CI/CD. It provides independently invokable capabilities and a common result model. CI/CD orchestrates these capabilities but does not own their individual analysis logic.
+
+## Capability boundaries
+
+| Capability | Responsibility | Examples | Default behavior |
+|---|---|---|---|
+| Lint | Style, formatting and language conventions | ESLint, Ruff, Stylelint, SQLFluff, format checks | Read-only analysis; no autofix |
+| Code analysis | Defects, type errors and security weaknesses | TypeScript checks, Go vet, Semgrep, CodeQL integrations | Read-only analysis |
+| Structure audit | Project layout and architectural constraints | Required files, forbidden paths, dependency direction, layer boundaries | Read-only filesystem inspection |
+| Tests | Runtime behavior and regression | Unit, integration and end-to-end suites | Explicit execution approval |
+| CI/CD | Orchestration, build, packaging and delivery | CI workflows, build and deployment | Explicit policy/approval gates |
+| Quality Gate | Aggregate policy decision | Block on errors, warn on selected severities | No execution of project code |
+
+A tool may contribute to more than one capability, but the capability and diagnostic category must remain explicit. For example, `go vet` is static code analysis, not formatting lint; `dotnet format --verify-no-changes` is formatting validation.
+
+## Current implementation boundary
+
+The first CLI surface is `pwsh ./cicd.ps1 lint -ProjectPath <path>`. It reuses existing allowlisted steps in the PowerShell engine's `check` category, with tests, builds, security scans and delivery disabled. It plans only by default; `-Approve` is required before tools run.
+
+The current `check` category is historically mixed: it contains linters, formatters, language static checks and project validation. This command is a compatibility-first entry point, not yet the final capability taxonomy. Do not report code analysis or structure audit as fully implemented.
+
+## Common diagnostic contract (target)
+
+Every adapter should normalize findings to:
+
+- `capability`: lint, code-analysis, structure, test, security or delivery
+- `ruleId`: stable tool/rule identifier
+- `severity`: error, warning, info or hint
+- `message`: concise explanation
+- `file`: project-relative path, when available
+- `line` / `column`: one-based source location, when available
+- `tool` and `toolVersion`: provenance
+- `helpUri`: optional documentation reference
+- `suggestion`: optional safe remediation guidance
+- `suppression`: optional, explicit and auditable exception metadata
+
+Paths must be normalized to project-relative form. Secrets and raw environment values must never be included in diagnostics or reports.
+
+## Quality Gate policy
+
+The gate consumes normalized findings and capability execution statuses. Its policy must be explicit and versioned:
+
+- Errors may block a merge or later pipeline stage.
+- Warnings may be non-blocking or block only when configured.
+- Info and hints are informational by default.
+- Missing tools, unsupported project types and skipped checks must never be silently represented as passed.
+- Suppressions require a reason, scope and (when configured) expiry.
+- A gate result must preserve the underlying findings and explain every blocking decision.
+
+The gate does not make a project secure or correct; it reports the configured checks and their known coverage.
+
+## Structure audit design
+
+Structure rules should be declarative and project-scoped. Initial rule families:
+
+1. Required/forbidden files and directories.
+2. Naming and directory conventions.
+3. Dependency direction and forbidden imports.
+4. Layer boundaries and module ownership.
+5. Duplicate or conflicting project manifests.
+6. Documentation and test coverage expectations.
+
+Rules must support explicit exclusions, explain why each path matched, avoid following symlinks outside the project root, and enforce scan limits. The first implementation should be read-only.
+
+## Integration sequence
+
+1. Finish and validate the independent lint CLI command.
+2. Split planner metadata into lint, code-analysis and validation capabilities without changing existing adapter behavior.
+3. Add the read-only structure auditor with declarative rules and fixtures.
+4. Normalize tool output into the common diagnostic contract.
+5. Add the Quality Gate policy evaluator and tests.
+6. Surface capability status/findings in CLI reports, VS Code dashboard and GitHub Checks.
+7. Add real fixtures and platform validation before marking language support as validated.
+
+## Non-goals and safety
+
+- No automatic code rewriting in the initial release.
+- No executing arbitrary commands supplied by project configuration.
+- No automatic approval or silent CI/CD deployment.
+- Static scanners are not proof that a workspace contains no secrets.
+- Docker is not treated as a virtual machine; host and daemon remain trusted.
