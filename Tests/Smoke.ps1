@@ -186,9 +186,28 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $analysisAdapterDefinition = Get-CicdAdapterDefinition -StepId "go-vet" -ProjectRoot $tempRoot
     Assert-True ($lintAdapterDefinition.capability -eq "lint") "adapter registry must expose lint capability"
     Assert-True ($analysisAdapterDefinition.capability -eq "code-analysis") "adapter registry must expose code-analysis capability"
+    Assert-True ($lintAdapterDefinition.arguments -contains "--output-format" -and $lintAdapterDefinition.arguments -contains "json") "Ruff adapter must request structured JSON diagnostics"
     . (Join-Path $tempRoot "Modules/Engine/Ups.ps1")
     . (Join-Path $tempRoot "Modules/Engine/Plan.ps1")
     . (Join-Path $tempRoot "Modules/Engine/Executor.ps1")
+    $ruffFixtureJson = ConvertTo-Json -InputObject @(
+        @{ code="F401"; message="Imported but unused"; filename="src/sample.py"; location=@{ row=2; column=8 } }
+    ) -Depth 8
+    $ruffFixture = ConvertFrom-CicdRuffDiagnostics -Json $ruffFixtureJson -ProjectRoot $tempRoot
+    $ruffFixtureDiagnostics = @($ruffFixture.diagnostics)
+    Assert-True $ruffFixture.valid "valid Ruff JSON must parse"
+    Assert-True ($ruffFixtureDiagnostics.Count -eq 1) "Ruff parser must return one normalized diagnostic"
+    Assert-True ($ruffFixtureDiagnostics[0].capability -eq "lint" -and $ruffFixtureDiagnostics[0].ruleId -eq "RUFF_F401") "Ruff diagnostic must preserve lint capability and rule identity"
+    Assert-True ($ruffFixtureDiagnostics[0].file -eq "src/sample.py" -and $ruffFixtureDiagnostics[0].line -eq 2 -and $ruffFixtureDiagnostics[0].column -eq 8) "Ruff diagnostic must preserve safe source location"
+    $ruffEmpty = ConvertFrom-CicdRuffDiagnostics -Json "[]" -ProjectRoot $tempRoot
+    Assert-True ($ruffEmpty.valid -and @($ruffEmpty.diagnostics).Count -eq 0) "empty Ruff output must be a valid clean result"
+    $ruffInvalid = ConvertFrom-CicdRuffDiagnostics -Json "{invalid-json" -ProjectRoot $tempRoot
+    Assert-True (-not $ruffInvalid.valid -and $ruffInvalid.diagnostics[0].ruleId -eq "LINT_OUTPUT_INVALID") "malformed Ruff output must fail closed"
+    $ruffUnsafePathJson = ConvertTo-Json -InputObject @(
+        @{ code="F401"; message="Unsafe path"; filename="../outside.py"; location=@{ row=1; column=1 } }
+    ) -Depth 8
+    $ruffUnsafePath = ConvertFrom-CicdRuffDiagnostics -Json $ruffUnsafePathJson -ProjectRoot $tempRoot
+    Assert-True ($ruffUnsafePath.diagnostics[0].ruleId -eq "LINT_DIAGNOSTIC_PATH_INVALID") "Ruff paths outside the project must be rejected"
     $capabilityConfig = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
     $capabilityConfig.pipeline.check = $true
     $capabilityConfig.pipeline.test = $false
