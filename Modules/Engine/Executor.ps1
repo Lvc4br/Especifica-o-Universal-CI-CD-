@@ -247,7 +247,7 @@ function Invoke-CicdPipeline {
         New-Item -ItemType Directory -Path $reportDirectory -Force | Out-Null
     }
     $stamp = Get-Date -Format "yyyyMMdd-HHmmss-fff"
-    $reportPath = Join-Path $reportDirectory "$stamp-run.json"
+    $reportPath = Join-Path $reportDirectory "$stamp-$runId-run.json"
     $report = [pscustomobject]@{
         schemaVersion = "1.0"
         toolVersion = "0.5.0-dev"
