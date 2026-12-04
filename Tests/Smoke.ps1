@@ -405,6 +405,21 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True (@($failedStageReport.results | Where-Object { $_.id -eq "delivery-source-archive" -and $_.status -eq "BLOCKED" }).Count -eq 1) "failed analysis must block source archive delivery"
     Assert-True (@(Get-ChildItem -LiteralPath (Join-Path $qualityRunProject ".cicd/artifacts") -Filter "*.zip" -File).Count -eq 1) "blocked analysis must not create another source artifact"
 
+    # With no diagnostic producer and no failed stage, the gate must be explicitly skipped, not passed.
+    $skippedGateProject = Join-Path $tempRoot "skipped-gate-project"
+    New-Item -ItemType Directory -Path $skippedGateProject | Out-Null
+    & pwsh -NoProfile -File $scriptPath init -ProjectPath $skippedGateProject
+    $skippedGateConfigPath = Join-Path $skippedGateProject ".cicd/config.json"
+    $skippedGateConfig = Get-Content -LiteralPath $skippedGateConfigPath -Raw | ConvertFrom-Json
+    $skippedGateConfig.pipeline.delivery = $true
+    $skippedGateConfig | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $skippedGateConfigPath -Encoding utf8
+    Set-Content -LiteralPath (Join-Path $skippedGateProject "app.txt") -Value "no diagnostic producers" -Encoding utf8
+    $skippedGateOutput = & pwsh -NoProfile -File $scriptPath run -Approve -ProjectPath $skippedGateProject 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 0) "pipeline with no quality producers may deliver while recording a skipped gate; output: $skippedGateOutput"
+    $skippedGateReportFile = Get-ChildItem -LiteralPath (Join-Path $skippedGateProject ".cicd/reports") -Filter "*-run.json" -File | Select-Object -First 1
+    $skippedGateReport = Get-Content -LiteralPath $skippedGateReportFile.FullName -Raw | ConvertFrom-Json
+    Assert-True (-not $skippedGateReport.qualityGate.evaluated -and $skippedGateReport.qualityGate.status -eq "SKIPPED") "absence of producers must never be represented as a passed gate"
+
     Write-Host "Smoke tests: PASSED"
 } finally {
     if (Test-Path -LiteralPath $tempRoot) { Remove-Item -LiteralPath $tempRoot -Recurse -Force }
