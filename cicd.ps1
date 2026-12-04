@@ -1,7 +1,7 @@
  [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("version", "init", "detect", "status", "validate-config", "plan", "run", "discover-projects", "run-workspaces", "history", "export-report", "inspect-ups", "lint", "inspect-structure", "help")]
+    [ValidateSet("version", "init", "detect", "status", "validate-config", "plan", "run", "discover-projects", "run-workspaces", "history", "export-report", "inspect-ups", "lint", "inspect-structure", "quality-gate", "help")]
     [string]$Command = "help",
     [switch]$Approve,
     [ValidateRange(1, 86400)][int]$TimeoutSeconds = 600,
@@ -9,6 +9,9 @@ param(
     [string]$ReportPath,
     [string]$UpsPath = ".cicd/pipeline.ups.json",
     [string]$StructureRulesPath = ".cicd/structure.rules.json",
+    [string]$QualityDiagnosticsPath = ".cicd/quality/diagnostics.json",
+    [string]$QualityGatePolicyPath = ".cicd/quality-gate-policy.json",
+    [string]$QualityGateReportPath = ".cicd/quality/quality-gate-result.json",
     [ValidateSet("html","markdown")][string]$ReportFormat = "html"
 )
 Set-StrictMode -Version Latest
@@ -34,6 +37,7 @@ $script:Version = "0.5.0-dev"
 . (Join-Path $script:ToolRoot "Modules/Engine/Workspace.ps1")
 . (Join-Path $script:ToolRoot "Modules/Engine/Ups.ps1")
 . (Join-Path $script:ToolRoot "Modules/Engine/StructureAudit.ps1")
+. (Join-Path $script:ToolRoot "Modules/Engine/QualityGate.ps1")
 function Show-Help {
 @"
 Universal CI/CD $script:Version
@@ -51,6 +55,7 @@ Uso: pwsh ./cicd.ps1 <comando> [-ProjectPath <diretório>]
   export-report    Exporta relatório para HTML ou Markdown
   inspect-ups      Inspeciona UPS v1 sem executar etapas
   inspect-structure Audita estrutura do projeto em modo somente leitura
+  quality-gate     Avalia diagnósticos normalizados contra política fail-closed
   -ProjectPath     Diretório do projeto-alvo (padrão: diretório atual)
   status           Exibe estado da configuração e relatórios
   help             Exibe esta ajuda
@@ -203,6 +208,22 @@ function Invoke-StructureInspection {
     Write-Host "Modo: somente leitura; execução de código: não"
     if ($audit.errorCount -gt 0) { exit 1 }
 }
+function Invoke-QualityGate {
+    $diagnosticsPath = if ([System.IO.Path]::IsPathRooted($QualityDiagnosticsPath)) { $QualityDiagnosticsPath } else { Join-Path $script:ProjectRoot $QualityDiagnosticsPath }
+    $policyPath = if ([System.IO.Path]::IsPathRooted($QualityGatePolicyPath)) { $QualityGatePolicyPath } else { Join-Path $script:ProjectRoot $QualityGatePolicyPath }
+    $outputPath = if ([System.IO.Path]::IsPathRooted($QualityGateReportPath)) { $QualityGateReportPath } else { Join-Path $script:ProjectRoot $QualityGateReportPath }
+    $gate = Invoke-CicdQualityGate -DiagnosticsPath $diagnosticsPath -PolicyPath $policyPath -OutputPath $outputPath
+    $state = if ($gate.passed) { "PASSED" } else { "BLOCKED" }
+    Write-Host "Universal CI/CD — Quality Gate"
+    Write-Host ("Resultado: {0}" -f $state)
+    Write-Host ("Diagnósticos: {0}; erros: {1}; avisos: {2}; info: {3}; hints: {4}" -f $gate.diagnosticsCount,$gate.counts.error,$gate.counts.warning,$gate.counts.info,$gate.counts.hint)
+    Write-Host ("Supressões válidas: {0}; diagnósticos inválidos: {1}" -f $gate.suppressedCount,$gate.invalidDiagnosticIndexes.Count)
+    foreach ($finding in $gate.blockingFindings) { Write-Host ("  [BLOCK] {0} ({1}) — {2}" -f $finding.ruleId,$finding.severity,$finding.message) }
+    if ($gate.invalidDiagnosticIndexes.Count -gt 0) { Write-Host ("  [INVALID] Índices: {0}" -f ($gate.invalidDiagnosticIndexes -join ", ")) }
+    Write-Host "Relatório: $outputPath"
+    Write-Host "Modo: avaliação somente; nenhuma ferramenta ou código do projeto foi executado."
+    if (-not $gate.passed) { exit 1 }
+}
 function Show-Status {
     Write-Host "Universal CI/CD - status local"
     Write-Host "Raiz: $script:ProjectRoot"
@@ -231,6 +252,7 @@ try {
         "run" { Invoke-Run }
         "lint" { Invoke-Lint }
         "inspect-structure" { Invoke-StructureInspection }
+        "quality-gate" { Invoke-QualityGate }
         "discover-projects" { Show-WorkspaceProjects }
         "run-workspaces" { Invoke-WorkspaceRun }
         "history" { Show-RunHistory }
