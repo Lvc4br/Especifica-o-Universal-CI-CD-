@@ -1,7 +1,7 @@
  [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("version", "init", "detect", "status", "validate-config", "plan", "run", "discover-projects", "run-workspaces", "history", "export-report", "inspect-ups", "help")]
+    [ValidateSet("version", "init", "detect", "status", "validate-config", "plan", "run", "discover-projects", "run-workspaces", "history", "export-report", "inspect-ups", "lint", "help")]
     [string]$Command = "help",
     [switch]$Approve,
     [ValidateRange(1, 86400)][int]$TimeoutSeconds = 600,
@@ -107,6 +107,31 @@ function Invoke-Run {
         return
     }
     foreach ($result in $execution.results) {
+        Write-Host ("  [{0}] {1} — {2}" -f $result.status, $result.name, $result.summary)
+    }
+    Write-Host "Relatório: $($execution.reportPath)"
+    if ($execution.exitCode -ne 0) { exit $execution.exitCode }
+}
+function Invoke-Lint {
+    $config = Get-CicdConfig -Path $script:ConfigPath
+    # The lint command is a focused view over the existing allowlisted check adapters.
+    # It deliberately disables tests, builds, security scans and delivery.
+    $config.pipeline.check = $true
+    $config.pipeline.test = $false
+    $config.pipeline.build = $false
+    $config.pipeline.security = $false
+    $config.pipeline.delivery = $false
+    $execution = Invoke-CicdPipeline -ProjectRoot $script:ProjectRoot -Config $config -Approve:$Approve -TimeoutSeconds $TimeoutSeconds
+    Write-Host "Universal CI/CD — Lint & static checks"
+    if (-not $execution.approved) {
+        Write-CicdLog -Level WARN -Message "Plano somente leitura: nenhuma ferramenta foi executada. Revise e use -Approve para executar."
+        foreach ($step in $execution.plan.steps | Where-Object { $_.category -eq "check" }) {
+            Write-Host ("  [{0}] {1} — {2}" -f $step.status, $step.name, $step.reason)
+        }
+        Write-Host "Execução realizada: não"
+        return
+    }
+    foreach ($result in $execution.results | Where-Object { $_.id -notin @("security", "delivery-source-archive") }) {
         Write-Host ("  [{0}] {1} — {2}" -f $result.status, $result.name, $result.summary)
     }
     Write-Host "Relatório: $($execution.reportPath)"
