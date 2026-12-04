@@ -26,7 +26,7 @@ test("adapter catalog 1.1 is a separate schema and requires explicit bounded inp
   assert.equal(inputs.properties.fileTypes.const, "utf8-text");
 });
 
-test("catalog 1.0 remains unchanged and is not silently upgraded to snapshot execution", () => {
+test("catalog 1.0 remains compatible and is not silently upgraded to snapshot execution", () => {
   const catalog = JSON.parse(fs.readFileSync(catalogPath, "utf8"));
   assert.equal(catalog.schemaVersion, "1.0");
   assert.equal(catalog.adapters.length, 45);
