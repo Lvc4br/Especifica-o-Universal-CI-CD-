@@ -29,6 +29,16 @@ test("adapter catalog schema documents version and action metadata", () => {
   ]);
 });
 
+test("rejects adapter capabilities that conflict with the catalog category", () => {
+  const catalog = JSON.parse(fs.readFileSync(catalogPath, "utf8"));
+  const invalidCatalog = structuredClone(catalog);
+  invalidCatalog.adapters[0].capability = "test";
+  const graph = { version: "1", name: "Invalid capability", jobs: {} };
+  const result = convertWorkflowGraphToUps(graph, invalidCatalog, []);
+  assert.equal(result.success, false);
+  assert.ok(result.issues.some(issue => issue.code === "CONVERSION_CATALOG_CAPABILITY"));
+});
+
 test("canonical catalog remains valid for strict Workflow Graph conversion", () => {
   const catalog = JSON.parse(fs.readFileSync(catalogPath, "utf8"));
   const graph = {
