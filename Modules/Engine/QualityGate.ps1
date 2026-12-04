@@ -8,7 +8,8 @@ function Test-CicdQualityDiagnostic {
     if (@($Diagnostic.PSObject.Properties.Name | Where-Object { $_ -notin $allowed }).Count -gt 0) { return $false }
     if ($Diagnostic.schemaVersion -ne "1.0" -or $Diagnostic.capability -notin @("lint","code-analysis","structure","test","security","delivery")) { return $false }
     if ([string]$Diagnostic.ruleId -notmatch '^[A-Z][A-Z0-9_]{0,127}$') { return $false }
-    if ([string]::IsNullOrWhiteSpace([string]$Diagnostic.message) -or ([string]$Diagnostic.message).Length -gt 2000) { return $false }
+    $message = [string]$Diagnostic.message
+    if ([string]::IsNullOrWhiteSpace($message) -or $message.Length -gt 2000 -or $message -match '[\x00-\x1F\x7F]') { return $false }
     if ($Diagnostic.severity -notin @("error","warning","info","hint")) { return $false }
 
     $fileProperty = $Diagnostic.PSObject.Properties["file"]
@@ -18,6 +19,27 @@ function Test-CicdQualityDiagnostic {
             $path.StartsWith("/") -or $path -match '^[A-Za-z]:' -or
             $path.Contains("\") -or $path.Contains(":") -or
             @($path -split "/" | Where-Object { $_ -in @("", ".", "..") }).Count -gt 0) { return $false }
+    }
+
+    foreach ($field in @("tool", "toolVersion")) {
+        $property = $Diagnostic.PSObject.Properties[$field]
+        if ($null -ne $property) {
+            $value = [string]$property.Value
+            if ([string]::IsNullOrWhiteSpace($value) -or $value.Length -gt 160 -or $value -match '[\x00-\x1F\x7F]') { return $false }
+        }
+    }
+
+    $helpUriProperty = $Diagnostic.PSObject.Properties["helpUri"]
+    if ($null -ne $helpUriProperty) {
+        $helpUri = [string]$helpUriProperty.Value
+        if ([string]::IsNullOrWhiteSpace($helpUri) -or $helpUri.Length -gt 2048 -or
+            $helpUri -match '[\x00-\x1F\x7F]' -or $helpUri -notmatch '(?i)^https://') { return $false }
+    }
+
+    $suggestionProperty = $Diagnostic.PSObject.Properties["suggestion"]
+    if ($null -ne $suggestionProperty) {
+        $suggestion = [string]$suggestionProperty.Value
+        if ([string]::IsNullOrWhiteSpace($suggestion) -or $suggestion.Length -gt 2000 -or $suggestion -match '[\x00-\x1F\x7F]') { return $false }
     }
 
     foreach ($field in @("line", "column")) {
@@ -36,7 +58,8 @@ function Test-CicdQualityDiagnostic {
         if ($null -eq $suppression -or $suppression -isnot [System.Management.Automation.PSCustomObject]) { return $false }
         if (@($suppression.PSObject.Properties.Name | Where-Object { $_ -notin @("reason", "expiresAt") }).Count -gt 0) { return $false }
         $reasonProperty = $suppression.PSObject.Properties["reason"]
-        if ($null -eq $reasonProperty -or [string]::IsNullOrWhiteSpace([string]$reasonProperty.Value) -or ([string]$reasonProperty.Value).Length -gt 1000) { return $false }
+        $reason = if ($null -eq $reasonProperty) { "" } else { [string]$reasonProperty.Value }
+        if ([string]::IsNullOrWhiteSpace($reason) -or $reason.Length -gt 1000 -or $reason -match '[\x00-\x1F\x7F]') { return $false }
 
         $expiryProperty = $suppression.PSObject.Properties["expiresAt"]
         if ($null -ne $expiryProperty -and $null -ne $expiryProperty.Value) {
