@@ -11,7 +11,7 @@
     "ruleId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Z][A-Z0-9_]*$" },
     "severity": { "enum": ["error", "warning", "info", "hint"] },
     "message": { "type": "string", "minLength": 1, "maxLength": 2000 },
-    "file": { "type": "string", "minLength": 1, "maxLength": 1024, "pattern": "^(?!/)(?![A-Za-z]:)(?!.*\\\\)(?!.*:)(?!.*(^|/)\\.\\.?(/|$)).+$" },
+    "file": { "type": "string", "minLength": 1, "maxLength": 1024, "pattern": "^(?!/)(?![A-Za-z]:)(?!.*\\\\)(?!.*:)(?!.*//)(?!.*(?:^|/)\\.\\.?(/|$))[^\\u0000-\\u001F\\u007F]+$" },
     "line": { "type": "integer", "minimum": 1, "maximum": 10000000 },
     "column": { "type": "integer", "minimum": 1, "maximum": 10000000 },
     "tool": { "type": "string", "minLength": 1, "maxLength": 160 },
