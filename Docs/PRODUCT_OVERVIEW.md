@@ -27,7 +27,7 @@ A adoção e manutenção de CI/CD exige conhecer ferramentas específicas, mani
 - Timeout, saída limitada, relatórios JSON e histórico.
 - Discovery/workspaces e execução local aprovada.
 
-- Primeira superfície do Universal Quality Engine: comando `lint` para planejar e executar somente verificações estáticas allowlisted, com aprovação explícita.
+- Primeira superfície do Universal Quality Engine: comando `lint` para planejar e executar somente verificações estáticas allowlisted, com aprovação explícita. A arquitetura de capacidades, diagnóstico comum, auditoria estrutural e Quality Gate está especificada em `UNIVERSAL_QUALITY_ENGINE.md`.
 - Adaptadores iniciais para diversos ecossistemas (ver LANGUAGE_SUPPORT.md).
 - Extensão VS Code em TypeScript.
 - GitHub App foundation em TypeScript/Probot, Check Run payload builder e contratos de orquestração.
