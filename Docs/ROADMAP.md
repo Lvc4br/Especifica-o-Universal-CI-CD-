@@ -17,6 +17,7 @@
 - [x] Comando CLI `lint` independente, reutilizando adaptadores estáticos allowlisted.
 - [x] Planejamento de lint sem execução por padrão; execução exige `-Approve`.
 - [ ] Separar semanticamente lint, análise estática/SAST e validação estrutural em capacidades independentes.
+- [x] Auditor estrutural inicial somente leitura, com regras declarativas de arquivos/diretórios obrigatórios e caminhos proibidos, limite de varredura e rejeição de traversal.
 - [ ] Padronizar diagnósticos (regra, severidade, arquivo, linha, mensagem e sugestão) entre adaptadores.
 - [ ] Adicionar Quality Gate configurável para bloquear etapas seguintes por severidade.
 - [ ] Integrar resultados e histórico de qualidade ao dashboard VS Code e GitHub Checks.
