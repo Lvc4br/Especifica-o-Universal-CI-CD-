@@ -65,9 +65,16 @@ function Invoke-CicdQualityGate {
         $severity = [string]$item.severity
         $counts[$severity]++
         $isSuppressed = $false
-        if ($null -ne $item.suppression -and $null -ne $item.suppression.expiresAt) {
-            $expiry = [DateTimeOffset]::Parse([string]$item.suppression.expiresAt, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::None)
-            $isSuppressed = $expiry -gt $now
+        # StrictMode rejects direct access to absent optional JSON properties.
+        # Resolve both optional levels through PSObject.Properties instead.
+        $diagnosticSuppressionProperty = $item.PSObject.Properties["suppression"]
+        if ($null -ne $diagnosticSuppressionProperty -and $null -ne $diagnosticSuppressionProperty.Value) {
+            $diagnosticSuppression = $diagnosticSuppressionProperty.Value
+            $suppressionExpiryProperty = $diagnosticSuppression.PSObject.Properties["expiresAt"]
+            if ($null -ne $suppressionExpiryProperty -and -not [string]::IsNullOrWhiteSpace([string]$suppressionExpiryProperty.Value)) {
+                $expiry = [DateTimeOffset]::Parse([string]$suppressionExpiryProperty.Value, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::None)
+                $isSuppressed = $expiry -gt $now
+            }
         }
         if ($isSuppressed) { $suppressed++; continue }
         if ($policy.blockOn -contains $severity) {
