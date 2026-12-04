@@ -162,6 +162,20 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     . (Join-Path $tempRoot "Modules/Adapters/Registry.ps1")
     . (Join-Path $tempRoot "Modules/Engine/Ups.ps1")
     . (Join-Path $tempRoot "Modules/Engine/Executor.ps1")
+    if (-not $IsWindows) {
+        $linkedArtifactProject = Join-Path $tempRoot "linked-artifact-project"
+        $linkedArtifactOutside = Join-Path $tempRoot "linked-artifact-outside"
+        New-Item -ItemType Directory -Path (Join-Path $linkedArtifactProject ".cicd") -Force | Out-Null
+        New-Item -ItemType Directory -Path $linkedArtifactOutside | Out-Null
+        New-Item -ItemType SymbolicLink -Path (Join-Path $linkedArtifactProject ".cicd/artifacts") -Target $linkedArtifactOutside | Out-Null
+        $linkRejected = $false
+        try { New-CicdSourceArtifact -ProjectRoot $linkedArtifactProject | Out-Null } catch {
+            $linkRejected = $_.Exception.Message -match "symlink/junction"
+        }
+        Assert-True $linkRejected "source artifact creation must reject a linked artifacts directory"
+        Assert-True (@(Get-ChildItem -LiteralPath $linkedArtifactOutside -Force).Count -eq 0) "artifact creation must not write through an artifacts symlink"
+    }
+
     $syntheticPlanSteps = @(
         @{ id="quality-check"; category="check" },
         @{ id="quality-tests"; category="test" },
