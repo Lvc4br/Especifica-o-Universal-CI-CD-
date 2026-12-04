@@ -88,13 +88,18 @@ function Get-CicdPipelineQualityDiagnostics {
         if ($null -eq $result -or $result.status -notin @("FAILED", "BLOCKED", "NOT_IMPLEMENTED")) { continue }
 
         $step = if ($stepsById.ContainsKey([string]$result.id)) { $stepsById[[string]$result.id] } else { $null }
-        $stepCategory = if ($null -eq $step) { "" } else { [string]$step.category }
-        $capability = switch ($stepCategory) {
-            "test" { "test" }
-            "security" { "security" }
-            "build" { "delivery" }
-            "delivery" { "delivery" }
-            default { "code-analysis" }
+        $stepCapability = if ($null -eq $step) { "" } else { [string]$step.capability }
+        if (-not [string]::IsNullOrWhiteSpace($stepCapability)) {
+            $capability = $stepCapability
+        } else {
+            $stepCategory = if ($null -eq $step) { "" } else { [string]$step.category }
+            $capability = switch ($stepCategory) {
+                "test" { "test" }
+                "build" { "build" }
+                "security" { "security" }
+                "delivery" { "delivery" }
+                default { "code-analysis" }
+            }
         }
         $ruleId = switch ([string]$result.status) {
             "FAILED" { "PIPELINE_STEP_FAILED" }
