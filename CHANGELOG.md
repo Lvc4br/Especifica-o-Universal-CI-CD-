@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Quality
+- Adicionado comando CLI `lint`, focado nas verificações estáticas allowlisted já suportadas pelo planejador. O comando é somente plano por padrão; executar ferramentas requer `-Approve` e não dispara testes, builds, security scans ou delivery.
+
+
 ### Security
 - Catálogo de adapters 1.1: declaração explícita de entradas, glob restrito determinístico, exclusões globais, limites de varredura/arquivos/bytes e materialização host-side somente dos arquivos selecionados.
 - Registro host-side de snapshots: ciclo prepared/approved/executing/consumed/cleaned/failed, expiração, vínculo ao request/grant, leases de uso único, proteção contra replay e retenção de falhas de limpeza para nova tentativa.
