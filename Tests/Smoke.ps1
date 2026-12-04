@@ -186,7 +186,7 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $analysisAdapterDefinition = Get-CicdAdapterDefinition -StepId "go-vet" -ProjectRoot $tempRoot
     Assert-True ($lintAdapterDefinition.capability -eq "lint") "adapter registry must expose lint capability"
     Assert-True ($analysisAdapterDefinition.capability -eq "code-analysis") "adapter registry must expose code-analysis capability"
-    Assert-True ($lintAdapterDefinition.diagnosticsFormat -eq "ruff-json" -and $lintAdapterDefinition.arguments -join " " -eq "check .") "Ruff adapter must declare structured JSON output without changing its canonical command"
+    Assert-True ($lintAdapterDefinition.diagnosticsFormat -eq "ruff-json" -and ($lintAdapterDefinition.arguments -join " ") -eq "check .") "Ruff adapter must declare structured JSON output without changing its canonical command"
     . (Join-Path $tempRoot "Modules/Engine/Ups.ps1")
     . (Join-Path $tempRoot "Modules/Engine/Plan.ps1")
     . (Join-Path $tempRoot "Modules/Engine/Executor.ps1")
