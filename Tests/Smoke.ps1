@@ -53,6 +53,7 @@ try {
     Assert-True ($lintOutput -match "Lint & static checks") "lint command must identify its focused quality workflow"
     Assert-True ($lintOutput -match "Execução realizada: não") "lint must not execute tools without explicit approval"
     Assert-True ($lintOutput -match "Go vet|Python static checks|Rust format check") "lint must expose detected static-check adapters"
+    Assert-True ($lintOutput -notmatch "Python tests|Python package build|JavaScript/TypeScript tests|JavaScript/TypeScript build") "lint must exclude test and build stages"
     $planPath = Join-Path $tempRoot ".cicd/plans/latest-plan.json"
     Assert-True (Test-Path -LiteralPath $planPath) "plan must persist JSON"
     $plan = Get-Content -LiteralPath $planPath -Raw | ConvertFrom-Json
