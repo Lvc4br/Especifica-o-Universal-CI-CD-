@@ -1,3 +1,7 @@
+if (-not (Get-Command ConvertFrom-CicdRuffDiagnostics -ErrorAction SilentlyContinue)) {
+    . (Join-Path $PSScriptRoot "QualityDiagnostics.ps1")
+}
+
 function Get-CicdAdapter {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$StepId,[Parameter(Mandatory)][string]$ProjectRoot)
@@ -85,7 +89,15 @@ function Get-CicdPipelineQualityDiagnostics {
 
     $diagnostics = [System.Collections.Generic.List[object]]::new()
     foreach ($result in @($Results)) {
-        if ($null -eq $result -or $result.status -notin @("FAILED", "BLOCKED", "NOT_IMPLEMENTED")) { continue }
+        if ($null -eq $result) { continue }
+
+        $nativeDiagnosticsProperty = $result.PSObject.Properties["diagnostics"]
+        if ($null -ne $nativeDiagnosticsProperty) {
+            foreach ($nativeDiagnostic in @($nativeDiagnosticsProperty.Value)) {
+                if ($null -ne $nativeDiagnostic) { $diagnostics.Add($nativeDiagnostic) }
+            }
+        }
+        if ($result.status -notin @("FAILED", "BLOCKED", "NOT_IMPLEMENTED")) { continue }
 
         $step = if ($stepsById.ContainsKey([string]$result.id)) { $stepsById[[string]$result.id] } else { $null }
         $stepCapabilityProperty = if ($null -eq $step) { $null } else { $step.PSObject.Properties["capability"] }
@@ -334,9 +346,18 @@ function Invoke-CicdPipeline {
         }
 
         $processResult = Invoke-CicdProcess -Executable $command.Source -Arguments $adapter.arguments -WorkingDirectory $ProjectRoot -TimeoutSeconds $TimeoutSeconds
-        $status = if ($processResult.timedOut -or $processResult.exitCode -ne 0) { "FAILED" } else { "PASSED" }
+        $nativeDiagnostics = @()
+        $diagnosticOutputInvalid = $false
+        if ($adapter.tool -eq "ruff" -and $adapter.capability -eq "lint") {
+            $parsedRuff = ConvertFrom-CicdRuffDiagnostics -Json $processResult.stdout -ProjectRoot $ProjectRoot
+            $nativeDiagnostics = @($parsedRuff.diagnostics)
+            $diagnosticOutputInvalid = (-not $parsedRuff.valid) -or (@($nativeDiagnostics | Where-Object { $_.severity -eq "error" }).Count -gt 0)
+        }
+        $status = if ($processResult.timedOut -or $processResult.exitCode -ne 0 -or $diagnosticOutputInvalid) { "FAILED" } else { "PASSED" }
         $summary = if ($processResult.timedOut) {
             "Tempo limite excedido após $TimeoutSeconds segundo(s)."
+        } elseif ($diagnosticOutputInvalid) {
+            "A saída estruturada do adaptador de lint é inválida ou contém caminhos inseguros."
         } elseif ($status -eq "PASSED") {
             "Processo concluído com código 0."
         } else {
@@ -347,6 +368,7 @@ function Invoke-CicdPipeline {
         $result.startedAt = $processResult.startedAt
         $result.finishedAt = $processResult.finishedAt
         $result.durationMs = $processResult.durationMs
+        if ($nativeDiagnostics.Count -gt 0) { $result | Add-Member -NotePropertyName diagnostics -NotePropertyValue $nativeDiagnostics }
         $result | Add-Member -NotePropertyName stdout -NotePropertyValue (Protect-CicdOutput -Text $processResult.stdout)
         $result | Add-Member -NotePropertyName stderr -NotePropertyValue (Protect-CicdOutput -Text $processResult.stderr)
         $results.Add($result)
