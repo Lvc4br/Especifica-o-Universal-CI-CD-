@@ -19,6 +19,10 @@ test("accepts a normalized quality diagnostic", () => {
   assert.deepEqual(validateQualityDiagnostic(valid), { valid: true, issues: [] });
 });
 
+test("accepts build as an explicit diagnostic capability", () => {
+  assert.deepEqual(validateQualityDiagnostic({ ...valid, capability: "build" }), { valid: true, issues: [] });
+});
+
 test("rejects unknown fields and invalid capability, rule ID and severity", () => {
   const result = validateQualityDiagnostic({ ...valid, unexpected: true, capability: "deploy", ruleId: "bad-id", severity: "critical" });
   for (const code of ["QUALITY_DIAGNOSTIC_UNKNOWN_FIELD", "QUALITY_DIAGNOSTIC_CAPABILITY", "QUALITY_DIAGNOSTIC_RULE", "QUALITY_DIAGNOSTIC_SEVERITY"]) {
