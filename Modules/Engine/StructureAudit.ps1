@@ -101,6 +101,18 @@ function Get-CicdStructureAudit {
     foreach ($path in $forbiddenPaths) {
         if ($files.Contains($path) -or $directories.Contains($path)) { $findings.Add([pscustomobject]@{ capability="structure"; ruleId="STRUCTURE_FORBIDDEN_PATH"; severity="error"; path=$path; message="Caminho proibido encontrado." }) }
     }
+    $diagnostics = @($findings | ForEach-Object {
+        [pscustomobject]@{
+            schemaVersion="1.0"
+            capability="structure"
+            ruleId=$_.ruleId
+            severity=$_.severity
+            message=$_.message
+            file=$_.path
+            tool="universal-quality-engine"
+            toolVersion="0.5.0-dev"
+        }
+    })
     [pscustomobject]@{
         schemaVersion="1.0"
         capability="structure"
@@ -111,6 +123,7 @@ function Get-CicdStructureAudit {
         fileCount=$files.Count
         directoryCount=$directories.Count
         findings=@($findings)
+        diagnostics=$diagnostics
         errorCount=@($findings | Where-Object severity -eq "error").Count
         warningCount=@($findings | Where-Object severity -eq "warning").Count
         performed=$true
