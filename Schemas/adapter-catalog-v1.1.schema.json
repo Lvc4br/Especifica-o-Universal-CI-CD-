@@ -156,6 +156,17 @@
               "const": "utf8-text"
             }
           }
+        },
+        "capability": {
+          "type": "string",
+          "enum": [
+            "lint",
+            "code-analysis",
+            "build",
+            "test",
+            "security",
+            "delivery"
+          ]
         }
       },
       "oneOf": [
