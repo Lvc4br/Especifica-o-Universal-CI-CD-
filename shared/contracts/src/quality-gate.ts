@@ -21,7 +21,7 @@ export interface QualityGateResult {
 type UnknownRecord = Record<string, unknown>;
 
 function isValidDateTime(value: string): boolean {
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,3}))?(Z|([+-])(\\d{2}):(\\d{2}))$/.exec(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?(Z|([+-])(\d{2}):(\d{2}))$/.exec(value);
   if (!match) return false;
   const [, yearText, monthText, dayText, hourText, minuteText, secondText, , zone, , offsetHourText, offsetMinuteText] = match;
   const year = Number(yearText), month = Number(monthText), day = Number(dayText);
@@ -51,7 +51,7 @@ export function evaluateQualityGate(
   const blockingFindings: QualityGateResult["blockingFindings"] = [];
   let suppressedCount = 0;
 
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(evaluatedAt) || Number.isNaN(Date.parse(evaluatedAt))) {
+  if (!isValidDateTime(evaluatedAt)) {
     add("QUALITY_GATE_TIME", "evaluatedAt", "Evaluation time must be a valid date string.");
   }
   if (typeof policy !== "object" || policy === null || Array.isArray(policy)) {
