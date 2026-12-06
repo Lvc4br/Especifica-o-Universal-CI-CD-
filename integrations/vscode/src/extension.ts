@@ -3,6 +3,7 @@ import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, writeFi
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { EngineCommand, runEngineCommand } from "./engineClient";
 import { extractLintReportPath, parseLintReport } from "./qualityDiagnostics";
+import { readLatestQualityGateSummary } from "./qualityGateSummary";
 import { DashboardProvider } from "./dashboard";
 import { DashboardWebviewViewProvider, openDashboardPanel } from "./webviewDashboard";
 import { normalizePlanSnapshot } from "./planSnapshot";
@@ -1157,6 +1158,7 @@ export function activate(context: vscode.ExtensionContext): void {
           enginePath: engine?.scriptPath ?? configuredPath,
           plan: readLatestPlan(workspace?.uri.fsPath),
           nativePlan: latestNativePlan,
+          qualityGate: workspace ? readLatestQualityGateSummary(workspace.uri.fsPath) : undefined,
           onboardingCompleted: context.globalState.get<boolean>("universalCicd.onboardingCompleted", false)
         };
       });
