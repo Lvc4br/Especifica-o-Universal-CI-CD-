@@ -839,11 +839,16 @@ function publishLintDiagnostics(workspaceRoot: string, stdout: string): number {
     if (relativePath === ".." || relativePath.startsWith(".." + sep) || isAbsolute(relativePath)) {
       throw new Error("O relatório está fora do workspace.");
     }
+    const reportRealPath = realpathSync(candidate);
+    const realRelativePath = relative(root, reportRealPath);
+    if (realRelativePath === ".." || realRelativePath.startsWith(".." + sep) || isAbsolute(realRelativePath)) {
+      throw new Error("O caminho real do relatório está fora do workspace.");
+    }
     const info = lstatSync(candidate);
     if (!info.isFile() || info.isSymbolicLink() || info.size > 5 * 1024 * 1024) {
       throw new Error("O relatório não é um arquivo regular de até 5 MiB.");
     }
-    const parsed = parseLintReport(readFileSync(candidate, "utf8"), root);
+    const parsed = parseLintReport(readFileSync(reportRealPath, "utf8"), root);
     const grouped = new Map<string, vscode.Diagnostic[]>();
     for (const item of parsed) {
       const uri = vscode.Uri.file(join(root, ...item.file.split("/")));
