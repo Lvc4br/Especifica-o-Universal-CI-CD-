@@ -172,7 +172,8 @@
           "type": "string",
           "enum": [
             "ruff-json",
-            "rubocop-json"
+            "rubocop-json",
+            "stylelint-json"
           ]
         }
       },
