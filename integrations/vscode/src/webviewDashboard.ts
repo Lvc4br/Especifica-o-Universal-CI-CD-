@@ -68,7 +68,16 @@ export class DashboardWebviewViewProvider implements vscode.WebviewViewProvider 
       await vscode.commands.executeCommand(message.command);
       this.refresh();
     }, undefined, this.context.subscriptions);
+    const historyWatcher = vscode.workspace.createFileSystemWatcher("**/.cicd/reports/*-run.json");
+    const refreshHistory = (): void => { if (this.view === view) void view.webview.postMessage({ type: "state", ...this.getState() }); };
+    const historyCreate = historyWatcher.onDidCreate(refreshHistory);
+    const historyChange = historyWatcher.onDidChange(refreshHistory);
+    const historyDelete = historyWatcher.onDidDelete(refreshHistory);
     view.onDidDispose(() => {
+      historyCreate.dispose();
+      historyChange.dispose();
+      historyDelete.dispose();
+      historyWatcher.dispose();
       if (this.view === view) this.view = undefined;
     });
   }
