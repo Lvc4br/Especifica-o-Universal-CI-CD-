@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { parseLintReport } = require("../out/qualityDiagnostics");
+const { extractLintReportPath, parseLintReport } = require("../out/qualityDiagnostics");
 
 const root = process.platform === "win32" ? "C:\\workspace\\project" : "/workspace/project";
 
@@ -34,4 +34,13 @@ test("fails closed on malformed report and excessive size", () => {
 test("bounds diagnostic count", () => {
   const diagnostics = Array.from({ length: 10001 }, () => ({ file: "src/a.ts", message: "x" }));
   assert.throws(() => parseLintReport(JSON.stringify({ results: [{ diagnostics }] }), root), /10000/);
+});
+
+test("extracts the report marker despite preceding and following output", () => {
+  const stdout = "Universal CI/CD — Lint\\nRelatório: .cicd/reports/run.json\\n  [PASSED] Ruff\\n";
+  assert.equal(extractLintReportPath(stdout), ".cicd/reports/run.json");
+});
+
+test("does not mistake unrelated output for a report marker", () => {
+  assert.equal(extractLintReportPath("Relatorio: missing accent\\nReport: file.json\\n"), undefined);
 });
