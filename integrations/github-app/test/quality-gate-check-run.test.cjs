@@ -83,6 +83,7 @@ test("omits unsafe paths and invalid source locations from annotations", async (
   });
   assert.equal(output.annotations.length, 1);
   assert.equal(output.annotations[0].path, "src/valid.py");
+  assert.match(output.summary, /4 achados bloqueantes não puderam ser vinculados com segurança/);
 });
 
 test("caps GitHub annotations at 50 and reports truncation in summary", async () => {
@@ -123,4 +124,14 @@ test("rejects malformed gate input", async () => {
     gate: gate({ passed: "yes" }),
     diagnostics: []
   }), /malformed/);
+});
+
+test("does not annotate a diagnostic that disagrees with the gate finding", async () => {
+  const { buildQualityGateCheckRunOutput } = await modulePromise;
+  const output = buildQualityGateCheckRunOutput({
+    gate: gate(),
+    diagnostics: [diagnostic({ severity: "warning" })]
+  });
+  assert.equal(output.annotations, undefined);
+  assert.match(output.summary, /1 achados bloqueantes não puderam ser vinculados com segurança/);
 });
