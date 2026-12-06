@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- O GitHub App agora possui um formatador puro do resultado do Quality Gate para Check Runs: resumo com totais e estado fail-closed, anotações por arquivo/linha com níveis de severidade, validação de caminhos e limite de 50 anotações. A publicação continua desativada até integração com produtor confiável, autorização durável e revisão de `Checks: write`.
+
+
 - O histórico por capacidade agora apresenta o estado do Quality Gate em português e o código de saída de cada execução, facilitando a leitura do resultado geral junto dos estados individuais.
 
 - O leitor do histórico agora aceita somente relatórios com `approved: true` e `performed: true`, além do schema e das validações de integridade; testes cobrem registros não aprovados e não executados.
