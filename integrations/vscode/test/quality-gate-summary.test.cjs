@@ -65,6 +65,7 @@ test("does not follow a symlinked report", t => {
   const outside = path.join(root, "outside.json");
   fs.writeFileSync(outside, JSON.stringify(report()));
   try {
+    fs.writeFileSync(reportPath, JSON.stringify(report()));
     fs.unlinkSync(reportPath);
     try { fs.symlinkSync(outside, reportPath); } catch { t.skip("Symlinks unavailable"); return; }
     assert.equal(readLatestQualityGateSummary(root), undefined);
