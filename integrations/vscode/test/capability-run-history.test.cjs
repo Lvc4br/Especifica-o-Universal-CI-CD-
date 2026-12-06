@@ -43,6 +43,17 @@ test("reads capability status from approved run reports", () => {
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test("rejects reports that were not approved or not performed", () => {
+  const { root, reports } = fixture();
+  try {
+    fs.writeFileSync(path.join(reports, "unapproved-run.json"), JSON.stringify(run({ approved: false })));
+    fs.writeFileSync(path.join(reports, "not-performed-run.json"), JSON.stringify(run({ performed: false })));
+    const history = readCapabilityRunHistory(root);
+    assert.equal(history.total, 0);
+    assert.equal(history.runs.length, 0);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test("prioritizes failed states when multiple steps share a capability", () => {
   const { root, reports } = fixture();
   try {
