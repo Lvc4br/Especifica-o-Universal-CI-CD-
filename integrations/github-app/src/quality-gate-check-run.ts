@@ -55,8 +55,8 @@ export function buildQualityGateCheckRunOutput(
   }
 
   const annotations: CheckRunAnnotation[] = [];
+  let eligibleAnnotationCount = 0;
   for (const finding of gate.blockingFindings) {
-    if (annotations.length >= MAX_ANNOTATIONS) break;
     if (!finding || !Number.isSafeInteger(finding.index) || finding.index < 0 ||
         finding.index >= diagnostics.length) continue;
     const diagnostic = diagnostics[finding.index];
@@ -65,6 +65,8 @@ export function buildQualityGateCheckRunOutput(
     if (typeof item.file !== "string" || !isSafeRelativePath(item.file) ||
         !Number.isSafeInteger(item.line) || (item.line as number) < 1 ||
         !["error", "warning", "info", "hint"].includes(String(item.severity))) continue;
+    eligibleAnnotationCount += 1;
+    if (annotations.length >= MAX_ANNOTATIONS) continue;
     const severity = item.severity as "error" | "warning" | "info" | "hint";
     const column = Number.isSafeInteger(item.column) && (item.column as number) > 0
       ? item.column as number : undefined;
@@ -95,8 +97,12 @@ export function buildQualityGateCheckRunOutput(
   if (gate.issues.length > 0) {
     lines.push(`Problemas de validação da política/entrada: ${gate.issues.length}.`);
   }
-  if (gate.blockingFindings.length > annotations.length) {
-    lines.push(`Anotações exibidas limitadas a ${MAX_ANNOTATIONS} de ${gate.blockingFindings.length} achados bloqueantes.`);
+  if (eligibleAnnotationCount > annotations.length) {
+    lines.push(`Anotações exibidas limitadas a ${MAX_ANNOTATIONS} de ${eligibleAnnotationCount} achados com localização válida.`);
+  }
+  const omittedLocations = gate.blockingFindings.length - eligibleAnnotationCount;
+  if (omittedLocations > 0) {
+    lines.push(`${omittedLocations} achados bloqueantes não geraram anotação porque não tinham caminho/linha de origem seguros.`);
   }
   const summary = lines.join("\n").slice(0, MAX_SUMMARY_LENGTH);
   return {
