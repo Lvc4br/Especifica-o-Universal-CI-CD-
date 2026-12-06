@@ -138,3 +138,25 @@ test("rejects impossible calendar dates in artifact timestamps", async () => {
   assert.equal(result.valid, false);
   assert.match(result.issues.join(" "), /producedAt/);
 });
+
+test("rejects severity counts assigned to the wrong diagnostic severity", async () => {
+  const { validateTrustedQualityGateArtifact } = await modulePromise;
+  const value = artifact();
+  value.gate.counts = { error: 0, warning: 1, info: 0, hint: 0 };
+  const result = validateTrustedQualityGateArtifact(value, { job: leasedJob, terminalState: "failure" });
+  assert.equal(result.valid, false);
+  assert.match(result.issues.join(" "), /severity counts do not match source diagnostics/);
+});
+
+test("rejects invalid diagnostic indexes that do not match source validation", async () => {
+  const { validateTrustedQualityGateArtifact } = await modulePromise;
+  const value = artifact();
+  value.diagnostics = [{ ...diagnostic, ruleId: "invalid rule" }];
+  value.gate.counts = { error: 0, warning: 0, info: 0, hint: 0 };
+  value.gate.invalidDiagnosticIndexes = [];
+  value.gate.blockingFindings = [];
+  value.gate.passed = false;
+  const result = validateTrustedQualityGateArtifact(value, { job: leasedJob, terminalState: "failure" });
+  assert.equal(result.valid, false);
+  assert.match(result.issues.join(" "), /invalid diagnostic indexes do not match source diagnostics/);
+});
