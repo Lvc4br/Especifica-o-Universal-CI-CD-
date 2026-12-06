@@ -62,3 +62,4 @@ export type { GitHubAppHandlerDependencies } from "./probot-runtime.js";
 
 export { createInstallationChecksApi } from "./installation-checks-api.js";
 export type { InstallationChecksApiOptions, InstallationChecksClientFactory, InstallationTokenAccess } from "./installation-checks-api.js";
+\nexport { buildQualityGateCheckRunOutput } from "./quality-gate-check-run.js";\nexport type { QualityGateCheckRunInput, CheckRunAnnotation } from "./quality-gate-check-run.js";\n
