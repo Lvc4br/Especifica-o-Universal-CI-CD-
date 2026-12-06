@@ -262,3 +262,42 @@ function ConvertFrom-CicdRubocopDiagnostics {
 
     [pscustomobject]@{ valid = $valid; diagnostics = @($diagnostics.ToArray()) }
 }
+
+
+function ConvertFrom-CicdStylelintDiagnostics {
+    [CmdletBinding()]
+    param([AllowEmptyString()][string]$Json,[Parameter(Mandatory)][string]$ProjectRoot)
+    $diagnostics = [System.Collections.Generic.List[object]]::new()
+    if ([string]::IsNullOrWhiteSpace($Json)) { return [pscustomobject]@{ valid=$false; diagnostics=@((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "O Stylelint não retornou JSON estruturado." -Tool "stylelint")) } }
+    if ($Json.Length -gt 5MB) { return [pscustomobject]@{ valid=$false; diagnostics=@((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_TOO_LARGE" -Message "A saída JSON do Stylelint excedeu 5 MiB." -Tool "stylelint")) } }
+    try { $document = @(ConvertFrom-Json -InputObject $Json -AsHashtable -ErrorAction Stop) }
+    catch { return [pscustomobject]@{ valid=$false; diagnostics=@((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "A saída JSON do Stylelint é inválida." -Tool "stylelint")) } }
+    if ($document.Count -gt 10000) { return [pscustomobject]@{ valid=$false; diagnostics=@((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_TOO_MANY" -Message "A saída do Stylelint excedeu 10000 arquivos." -Tool "stylelint")) } }
+    $root=[System.IO.Path]::GetFullPath($ProjectRoot); $valid=$true; $count=0
+    foreach($fileEntry in $document) {
+        if($fileEntry -isnot [System.Collections.IDictionary] -or $fileEntry.warnings -isnot [System.Collections.IList]) { $valid=$false; $diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "A saída do Stylelint contém um arquivo sem warnings válidos." -Tool "stylelint")); continue }
+        $filename=[string]$fileEntry.source; $relativePath=$null
+        try {
+            if([string]::IsNullOrWhiteSpace($filename)){throw "missing path"}
+            if([System.IO.Path]::IsPathRooted($filename)){$relativePath=[System.IO.Path]::GetRelativePath($root,[System.IO.Path]::GetFullPath($filename))}else{$relativePath=$filename}
+            $relativePath=$relativePath.Replace('\','/')
+            while($relativePath.StartsWith("./",[System.StringComparison]::Ordinal)){$relativePath=$relativePath.Substring(2)}
+            $segments=$relativePath -split "/"
+            if([string]::IsNullOrWhiteSpace($relativePath) -or $relativePath.StartsWith("/") -or $relativePath -match '^[A-Za-z]:' -or $relativePath.Contains(":") -or @($segments|Where-Object{$_ -in @("",".","..")}).Count -gt 0){throw "unsafe path"}
+        } catch { $valid=$false; $diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_DIAGNOSTIC_PATH_INVALID" -Message "Stylelint retornou um caminho fora do projeto; o caminho foi omitido." -Tool "stylelint")); continue }
+        foreach($warning in @($fileEntry.warnings)) {
+            $count++; if($count -gt 10000){$valid=$false;$diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_TOO_MANY" -Message "A saída do Stylelint excedeu 10000 diagnósticos." -Tool "stylelint"));break}
+            if($warning -isnot [System.Collections.IDictionary]){$valid=$false;$diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "A saída do Stylelint contém um aviso malformado." -Tool "stylelint"));continue}
+            $rule=[string]$warning.rule; if($rule -notmatch '^[a-z][a-z0-9-]{0,127}$'){$rule="unknown"}
+            $severity=if([string]$warning.severity -eq "error"){"error"}else{"warning"}
+            $message=[string]$warning.text; if([string]::IsNullOrWhiteSpace($message)){$message="Stylelint reportou a regra $rule."}
+            $diagnostic=[ordered]@{schemaVersion="1.0";capability="lint";ruleId="STYLELINT_$($rule.Replace('-','_').ToUpperInvariant())";severity=$severity;message=$message;tool="stylelint";file=$relativePath}
+            foreach($field in @("line","column")){$value=$warning[$field];if(($value -is [int] -or $value -is [long]) -and [long]$value -ge 1 -and [long]$value -le 10000000){$diagnostic[$field]=[long]$value}}
+            $safeMessage=[string]$diagnostic.message; if(Get-Command Protect-CicdOutput -ErrorAction SilentlyContinue){$safeMessage=Protect-CicdOutput -Text $safeMessage}
+            $diagnostic.message=if($safeMessage.Length -gt 2000){$safeMessage.Substring(0,2000)}else{$safeMessage}
+            $diagnostics.Add([pscustomobject]$diagnostic)
+        }
+        if($count -gt 10000){break}
+    }
+    [pscustomobject]@{valid=$valid;diagnostics=@($diagnostics.ToArray())}
+}
