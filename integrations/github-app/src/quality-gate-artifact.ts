@@ -236,7 +236,7 @@ function boundedText(value: unknown, maxLength: number): value is string {
 
 function safeRelativePath(value: unknown): value is string {
   if (typeof value !== "string" || value.length < 1 || value.length > 1024 ||
-      value.startsWith("/") || /^[A-Za-z]:/.test(value) || value.includes("\\\\") || value.includes(":")) return false;
+      value.startsWith("/") || /^[A-Za-z]:/.test(value) || value.includes("\\") || value.includes(":")) return false;
   return value.split("/").every(segment => segment.length > 0 && segment !== "." && segment !== "..");
 }
 
