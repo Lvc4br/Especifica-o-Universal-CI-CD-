@@ -131,14 +131,26 @@ function validateGate(
   if (typeof gate.passed !== "boolean") fail("Quality Gate passed must be boolean");
   if (!isTimestamp(gate.evaluatedAt)) fail("Quality Gate evaluatedAt must be a valid RFC3339 timestamp");
   const counts = gate.counts;
+  const actualCounts = { error: 0, warning: 0, info: 0, hint: 0 };
+  const actualInvalidIndexes: number[] = [];
+  diagnostics.forEach((diagnostic, index) => {
+    if (!isValidArtifactDiagnostic(diagnostic)) {
+      actualInvalidIndexes.push(index);
+      return;
+    }
+    actualCounts[diagnostic.severity] += 1;
+  });
   if (!isRecord(counts) ||
       Object.keys(counts).length !== 4 ||
       !severities.every(key => Number.isSafeInteger(counts[key]) && Number(counts[key]) >= 0)) {
     fail("Quality Gate severity counts are malformed");
-  } else if (Array.isArray(gate.invalidDiagnosticIndexes) &&
-      severities.reduce((total, key) => total + Number(counts[key]), 0) !==
-        diagnostics.length - gate.invalidDiagnosticIndexes.length) {
-    fail("Quality Gate severity counts do not match valid diagnostics");
+  } else if (severities.some(key => counts[key] !== actualCounts[key])) {
+    fail("Quality Gate severity counts do not match source diagnostics");
+  }
+  if (Array.isArray(gate.invalidDiagnosticIndexes) &&
+      (gate.invalidDiagnosticIndexes.length !== actualInvalidIndexes.length ||
+       actualInvalidIndexes.some(index => !gate.invalidDiagnosticIndexes.includes(index)))) {
+    fail("Quality Gate invalid diagnostic indexes do not match source diagnostics");
   }
   if (!Number.isSafeInteger(gate.suppressedCount) || Number(gate.suppressedCount) < 0) {
     fail("Quality Gate suppressedCount is malformed");
@@ -183,6 +195,49 @@ function validateGate(
       gate.passed !== (gate.invalidDiagnosticIndexes.length === 0 && gate.blockingFindings.length === 0)) {
     fail("Quality Gate passed flag contradicts its findings");
   }
+}
+
+
+function isValidArtifactDiagnostic(value: unknown): value is Record<string, unknown> & {
+  severity: typeof severities[number];
+} {
+  if (!isRecord(value)) return false;
+  const allowed = ["schemaVersion", "capability", "ruleId", "severity", "message", "file", "line", "column", "tool", "toolVersion", "helpUri", "suggestion", "suppression"];
+  if (Object.keys(value).some(key => !allowed.includes(key)) || value.schemaVersion !== "1.0") return false;
+  if (!["lint", "code-analysis", "structure", "build", "test", "security", "delivery"].includes(String(value.capability))) return false;
+  if (typeof value.ruleId !== "string" || value.ruleId.length < 1 || value.ruleId.length > 128 || !/^[A-Z][A-Z0-9_]*$/.test(value.ruleId)) return false;
+  if (!severities.includes(value.severity as typeof severities[number])) return false;
+  if (!boundedText(value.message, 2000)) return false;
+  if (value.file !== undefined && !safeRelativePath(value.file)) return false;
+  for (const field of ["line", "column"] as const) {
+    const item = value[field];
+    if (item !== undefined && (!Number.isSafeInteger(item) || Number(item) < 1 || Number(item) > 10_000_000)) return false;
+    if (item !== undefined && value.file === undefined) return false;
+  }
+  for (const field of ["tool", "toolVersion"] as const) {
+    if (value[field] !== undefined && !boundedText(value[field], 160)) return false;
+  }
+  if (value.helpUri !== undefined && (!boundedText(value.helpUri, 2048) || !/^https:\/\//i.test(String(value.helpUri)))) return false;
+  if (value.suggestion !== undefined && !boundedText(value.suggestion, 2000)) return false;
+  if (value.suppression !== undefined) {
+    if (!isRecord(value.suppression) ||
+        Object.keys(value.suppression).some(key => !["reason", "expiresAt"].includes(key)) ||
+        !boundedText(value.suppression.reason, 1000)) return false;
+    if (value.suppression.expiresAt !== undefined &&
+        (typeof value.suppression.expiresAt !== "string" || !isTimestamp(value.suppression.expiresAt))) return false;
+  }
+  return true;
+}
+
+function boundedText(value: unknown, maxLength: number): value is string {
+  return typeof value === "string" && value.length > 0 &&
+    value.length <= maxLength && !/[\\u0000-\\u001f\\u007f]/.test(value);
+}
+
+function safeRelativePath(value: unknown): value is string {
+  if (typeof value !== "string" || value.length < 1 || value.length > 1024 ||
+      value.startsWith("/") || /^[A-Za-z]:/.test(value) || value.includes("\\\\") || value.includes(":")) return false;
+  return value.split("/").every(segment => segment.length > 0 && segment !== "." && segment !== "..");
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
