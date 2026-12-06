@@ -107,3 +107,6 @@ Rules must support explicit exclusions, explain why each path matched, avoid fol
 - No automatic approval or silent CI/CD deployment.
 - Static scanners are not proof that a workspace contains no secrets.
 - Docker is not treated as a virtual machine; host and daemon remain trusted.
+
+
+The dashboard also renders a bounded diagnostic detail list (first 100 findings) with capability, severity, rule, message, safe relative source location, tool, blocking and suppression state. Text is inserted as text content rather than HTML. The diagnostics artifact has its own filesystem watcher so the view refreshes when the CLI writes it.
