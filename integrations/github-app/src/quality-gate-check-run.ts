@@ -103,7 +103,7 @@ export function buildQualityGateCheckRunOutput(
   }
   const omittedLocations = gate.blockingFindings.length - eligibleAnnotationCount;
   if (omittedLocations > 0) {
-    lines.push(`${omittedLocations} achados bloqueantes não geraram anotação porque não tinham caminho/linha de origem seguros.`);
+    lines.push(`${omittedLocations} achados bloqueantes não geraram anotação porque não puderam ser vinculados com segurança ao diagnóstico original.`);
   }
   const summary = lines.join("\n").slice(0, MAX_SUMMARY_LENGTH);
   return {
