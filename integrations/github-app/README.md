@@ -171,3 +171,10 @@ This is persistence and coordination only. It does not start workers, execute pu
 This is a pure formatter and is not called by Probot or the Check Run publisher. It does not grant execution authority, add App permissions, or publish results. Wiring it requires a trusted producer of the final Quality Gate artifact, durable job/lease authorization, deployment configuration, and a reviewed `Checks: write` permission increase.
 
 The `CheckRunPublisher` also accepts an optional final `qualityGate` payload for a terminal job. It rejects output that contradicts the durable job's success/failure state, validates GitHub output/annotation bounds, and passes the formatted annotations through the existing idempotent publisher. The Probot webhook and worker still do not supply this payload; this is a tested publisher handoff, not end-to-end publication.
+
+
+### Bound Quality Gate artifact contract (validation only)
+
+`src/quality-gate-artifact.ts` defines the versioned envelope for a final Quality Gate result. Its provenance binds the artifact to the exact durable job ID, repository, PR number, full head SHA, worker lease owner and fencing generation, plus a per-execution RunId and production timestamp. Validation rejects stale lease generations, cross-repository/PR/SHA artifacts, contradictory terminal decisions, malformed finding-to-diagnostic references, invalid indexes, oversized JSON (5 MiB) and more than 10,000 diagnostics.
+
+This is a validation contract, **not an authenticity mechanism or worker implementation**. The caller must obtain the envelope through an authenticated control-plane channel from a trusted worker and must never accept an artifact uploaded or modified by the pull request as proof of execution. The artifact is not yet produced by the PowerShell engine, persisted by the worker, or passed to the Check Run publisher. No Check Runs are published by this change.
