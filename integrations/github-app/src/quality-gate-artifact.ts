@@ -130,10 +130,15 @@ function validateGate(
   if (gate.validPolicy !== true) fail("Quality Gate policy must be valid");
   if (typeof gate.passed !== "boolean") fail("Quality Gate passed must be boolean");
   if (!isTimestamp(gate.evaluatedAt)) fail("Quality Gate evaluatedAt must be a valid RFC3339 timestamp");
-  if (!isRecord(gate.counts) ||
-      Object.keys(gate.counts).length !== 4 ||
-      !severities.every(key => Number.isSafeInteger(gate.counts[key]) && Number(gate.counts[key]) >= 0)) {
+  const counts = gate.counts;
+  if (!isRecord(counts) ||
+      Object.keys(counts).length !== 4 ||
+      !severities.every(key => Number.isSafeInteger(counts[key]) && Number(counts[key]) >= 0)) {
     fail("Quality Gate severity counts are malformed");
+  } else if (Array.isArray(gate.invalidDiagnosticIndexes) &&
+      severities.reduce((total, key) => total + Number(counts[key]), 0) !==
+        diagnostics.length - gate.invalidDiagnosticIndexes.length) {
+    fail("Quality Gate severity counts do not match valid diagnostics");
   }
   if (!Number.isSafeInteger(gate.suppressedCount) || Number(gate.suppressedCount) < 0) {
     fail("Quality Gate suppressedCount is malformed");
