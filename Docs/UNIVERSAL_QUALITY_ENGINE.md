@@ -101,7 +101,7 @@ Rules must support explicit exclusions, explain why each path matched, avoid fol
 3. [ ] Expand the structure auditor with architecture/dependency rules and real project fixtures.
 4. [ ] Normalize native tool output into source-level diagnostics under the common contract.
 5. [x] Add the Quality Gate policy evaluator and tests.
-6. [x] Surface the latest Quality Gate decision and severity counts in the VS Code dashboard.\n7. [ ] Surface per-capability status/findings in CLI reports and GitHub Checks.
+6. [x] Surface the latest Quality Gate decision and severity counts in the VS Code dashboard.\n7. [ ] Surface per-capability status/findings in CLI reports and publish run outcomes to GitHub Checks. The VS Code dashboard history and findings views are implemented.
 8. [ ] Add real fixtures and platform validation before marking language support as validated.
 
 ## Non-goals and safety
