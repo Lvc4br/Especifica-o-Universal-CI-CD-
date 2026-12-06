@@ -160,3 +160,15 @@ test("rejects invalid diagnostic indexes that do not match source validation", a
   assert.equal(result.valid, false);
   assert.match(result.issues.join(" "), /invalid diagnostic indexes do not match source diagnostics/);
 });
+
+test("rejects a single Windows path separator in normalized diagnostics", async () => {
+  const { validateTrustedQualityGateArtifact } = await modulePromise;
+  const value = artifact();
+  value.diagnostics = [{ ...diagnostic, file: "src\\\\app.py" }];
+  value.gate.counts = { error: 0, warning: 0, info: 0, hint: 0 };
+  value.gate.invalidDiagnosticIndexes = [0];
+  value.gate.blockingFindings = [];
+  value.gate.passed = false;
+  const result = validateTrustedQualityGateArtifact(value, { job: leasedJob, terminalState: "failure" });
+  assert.equal(result.valid, true, result.issues.join("; "));
+});
