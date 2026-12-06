@@ -20,7 +20,8 @@
 - [x] Auditor estrutural inicial somente leitura, com regras declarativas de arquivos/diretórios obrigatórios e caminhos proibidos, limite de varredura e rejeição de traversal.
 - [x] Definir contrato tipado e JSON Schema versionado para diagnósticos normalizados, com validador estrito e proteção de caminhos.
 - [x] Fazer o auditor estrutural emitir achados no formato do contrato comum.
-- [ ] Migrar adaptadores de Lint/análise estática para emitir diagnósticos normalizados de ponta a ponta.
+- [x] Integrar os primeiros produtores nativos de diagnósticos normalizados de ponta a ponta: Ruff, RuboCop e Stylelint (Lint).
+- [ ] Expandir a normalização nativa para os demais adaptadores de Lint e análise estática.
 - [x] Implementar avaliador Quality Gate fail-closed, política tipada/versionada, bloqueio por severidade e supressões com validade.
 - [x] Integrar Quality Gate ao executor local: diagnósticos isolados por RunId, decisão antes de delivery e bloqueio de artefatos quando a política falhar.
 - [ ] Integrar Quality Gate ao dashboard VS Code e GitHub Checks.
