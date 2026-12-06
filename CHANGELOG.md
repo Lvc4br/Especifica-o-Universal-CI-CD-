@@ -159,3 +159,6 @@
 
 
 - VS Code dashboard: add a findings-based breakdown by quality capability, including severity counts, active suppressions and blocking findings. The view reads the run-scoped diagnostics artifact with size/path guards and does not imply that a capability ran when no findings are present.
+
+
+- VS Code dashboard: add a bounded diagnostic detail view with rule, message, severity, capability, source location, tool, Quality Gate blocking state and active suppression state. Unsafe source paths are omitted, output is capped at 100 findings, and the diagnostics artifact is watched for live refresh.
