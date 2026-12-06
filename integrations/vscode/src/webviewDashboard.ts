@@ -447,6 +447,7 @@ window.addEventListener("message", event => {
  renderPlan(state.plan);
  renderNativePlan(state.nativePlan);
  renderQualityGate(state.qualityGate);
+ renderCapabilityHistory(state.capabilityHistory);
  const tutorial=document.getElementById("first-run-tutorial");
  const tutorialVisible=!Boolean(state.onboardingCompleted);
  if(tutorialVisible&&!tutorialWasVisible){tutorialStep=0;}
