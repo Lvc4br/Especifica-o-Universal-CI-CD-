@@ -4,6 +4,7 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } 
 import { EngineCommand, runEngineCommand } from "./engineClient";
 import { extractLintReportPath, parseLintReport } from "./qualityDiagnostics";
 import { readLatestQualityGateSummary } from "./qualityGateSummary";
+import { readCapabilityRunHistory } from "./capabilityRunHistory";
 import { DashboardProvider } from "./dashboard";
 import { DashboardWebviewViewProvider, openDashboardPanel } from "./webviewDashboard";
 import { normalizePlanSnapshot } from "./planSnapshot";
@@ -1082,6 +1083,7 @@ export function activate(context: vscode.ExtensionContext): void {
       plan: readLatestPlan(workspace?.uri.fsPath),
       nativePlan: latestNativePlan,
       qualityGate: workspace ? readLatestQualityGateSummary(workspace.uri.fsPath) : undefined,
+      capabilityHistory: workspace ? readCapabilityRunHistory(workspace.uri.fsPath) : undefined,
       onboardingCompleted: context.globalState.get<boolean>("universalCicd.onboardingCompleted", false)
     };
   });
@@ -1165,6 +1167,7 @@ export function activate(context: vscode.ExtensionContext): void {
           plan: readLatestPlan(workspace?.uri.fsPath),
           nativePlan: latestNativePlan,
           qualityGate: workspace ? readLatestQualityGateSummary(workspace.uri.fsPath) : undefined,
+      capabilityHistory: workspace ? readCapabilityRunHistory(workspace.uri.fsPath) : undefined,
           onboardingCompleted: context.globalState.get<boolean>("universalCicd.onboardingCompleted", false)
         };
       });
