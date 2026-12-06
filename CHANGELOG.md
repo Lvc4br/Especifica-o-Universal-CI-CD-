@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Cada resultado de uma execução aprovada agora persiste a `capability` de sua etapa no relatório JSON (incluindo estados passed/failed/blocked/skipped/not-implemented); o Quality Gate interno recebe a capability `quality-gate`. Isso prepara consumidores para histórico confiável por capacidade sem inferir execução pela ausência de diagnósticos.
+
 - O dashboard agora determina o resultado mais recente pela data real de avaliação (`evaluatedAt`) do relatório, usando a modificação do diretório apenas como desempate. Isso evita que cópias/restaurações ou alterações de timestamp do sistema de arquivos façam um Quality Gate antigo parecer o mais recente; teste cobre timestamps de diretório em ordem oposta.
 
 - Corrigida a seleção do último resultado do Quality Gate: o dashboard considera os diretórios de execução até um limite explícito de 10.000 e falha de forma fechada acima dele, evitando apresentar silenciosamente um resultado antigo. Teste de regressão cobre mais de 100 execuções.
