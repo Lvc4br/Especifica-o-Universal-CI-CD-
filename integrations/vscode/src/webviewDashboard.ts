@@ -137,6 +137,10 @@ export function openDashboardPanel(
   const qualityGateCreateListener = qualityGateWatcher.onDidCreate(refresh);
   const qualityGateChangeListener = qualityGateWatcher.onDidChange(refresh);
   const qualityGateDeleteListener = qualityGateWatcher.onDidDelete(refresh);
+  const capabilityHistoryWatcher = vscode.workspace.createFileSystemWatcher("**/.cicd/reports/*-run.json");
+  const capabilityHistoryCreateListener = capabilityHistoryWatcher.onDidCreate(refresh);
+  const capabilityHistoryChangeListener = capabilityHistoryWatcher.onDidChange(refresh);
+  const capabilityHistoryDeleteListener = capabilityHistoryWatcher.onDidDelete(refresh);
   const diagnosticsWatcher = vscode.workspace.createFileSystemWatcher("**/.cicd/runs/**/quality/diagnostics.json");
   const diagnosticsCreateListener = diagnosticsWatcher.onDidCreate(refresh);
   const diagnosticsChangeListener = diagnosticsWatcher.onDidChange(refresh);
@@ -155,6 +159,10 @@ export function openDashboardPanel(
     diagnosticsCreateListener.dispose();
     diagnosticsChangeListener.dispose();
     diagnosticsDeleteListener.dispose();
+    capabilityHistoryCreateListener.dispose();
+    capabilityHistoryChangeListener.dispose();
+    capabilityHistoryDeleteListener.dispose();
+    capabilityHistoryWatcher.dispose();
     diagnosticsWatcher.dispose();
   });
 
