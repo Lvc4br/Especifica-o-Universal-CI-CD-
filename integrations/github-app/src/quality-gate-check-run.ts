@@ -64,7 +64,8 @@ export function buildQualityGateCheckRunOutput(
     const item = diagnostic as Record<string, unknown>;
     if (typeof item.file !== "string" || !isSafeRelativePath(item.file) ||
         !Number.isSafeInteger(item.line) || (item.line as number) < 1 ||
-        !["error", "warning", "info", "hint"].includes(String(item.severity))) continue;
+        !["error", "warning", "info", "hint"].includes(String(item.severity)) ||
+        item.severity !== finding.severity || item.ruleId !== finding.ruleId) continue;
     eligibleAnnotationCount += 1;
     if (annotations.length >= MAX_ANNOTATIONS) continue;
     const severity = item.severity as "error" | "warning" | "info" | "hint";
