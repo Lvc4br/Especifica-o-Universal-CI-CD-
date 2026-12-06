@@ -19,7 +19,7 @@ test("rejects unsafe and absolute source paths", () => {
   const report = JSON.stringify({ results: [{ diagnostics: [
     { file: "../outside.ts", message: "outside" },
     { file: "/etc/passwd", message: "absolute" },
-    { file: "src\\\\secret.ts", message: "backslash" },
+    { file: "src\\secret.ts", message: "backslash" },
     { file: "src/safe.ts", message: "safe" }
   ] }] });
   assert.deepEqual(parseLintReport(report, root).map(item => item.file), ["src/safe.ts"]);
