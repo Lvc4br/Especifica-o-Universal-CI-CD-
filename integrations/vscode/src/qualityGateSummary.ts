@@ -42,6 +42,10 @@ export function readLatestQualityGateSummary(projectRoot: string): QualityGateSu
       .filter(entry => entry.isDirectory)
       .sort((a, b) => b.modifiedAt - a.modifiedAt);
 
+    let latestSummary: QualityGateSummary | undefined;
+    let latestEvaluatedAt = Number.NEGATIVE_INFINITY;
+    let latestDirectoryModifiedAt = Number.NEGATIVE_INFINITY;
+
     for (const candidate of candidates) {
       const qualityDirectory = join(candidate.directory, "quality");
       const reportPath = join(qualityDirectory, "quality-gate-result.json");
@@ -62,18 +66,25 @@ export function readLatestQualityGateSummary(projectRoot: string): QualityGateSu
             !counts || !isCount(counts.error) || !isCount(counts.warning) ||
             !isCount(counts.info) || !isCount(counts.hint)) continue;
 
-        return {
-          status: report.passed ? "passed" : "blocked",
-          evaluatedAt: report.evaluatedAt,
-          diagnosticsCount: report.diagnosticsCount,
-          blockingCount: report.blockingFindings.length,
-          suppressedCount: report.suppressedCount,
-          counts: { error: counts.error, warning: counts.warning, info: counts.info, hint: counts.hint }
-        };
+        const evaluatedAt = Date.parse(report.evaluatedAt);
+        if (evaluatedAt > latestEvaluatedAt ||
+            (evaluatedAt === latestEvaluatedAt && candidate.modifiedAt > latestDirectoryModifiedAt)) {
+          latestEvaluatedAt = evaluatedAt;
+          latestDirectoryModifiedAt = candidate.modifiedAt;
+          latestSummary = {
+            status: report.passed ? "passed" : "blocked",
+            evaluatedAt: report.evaluatedAt,
+            diagnosticsCount: report.diagnosticsCount,
+            blockingCount: report.blockingFindings.length,
+            suppressedCount: report.suppressedCount,
+            counts: { error: counts.error, warning: counts.warning, info: counts.info, hint: counts.hint }
+          };
+        }
       } catch {
         continue;
       }
     }
+    return latestSummary;
   } catch {
     return undefined;
   }
