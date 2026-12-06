@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Corrigida a seleção do último resultado do Quality Gate: o dashboard considera os diretórios de execução até um limite explícito de 10.000 e falha de forma fechada acima dele, evitando apresentar silenciosamente um resultado antigo. Teste de regressão cobre mais de 100 execuções.
+
 - A extensão VS Code agora lê o relatório estruturado da execução de Lint e publica diagnósticos por arquivo/linha no painel Problems, com limites de tamanho/quantidade e rejeição de caminhos inseguros; o caminho do relatório é emitido antes dos achados para suportar saídas extensas.
 
 - O dashboard VS Code agora apresenta o resultado real mais recente do Quality Gate (aprovado/bloqueado, data, contagem por severidade e bloqueios), lendo somente relatórios de execução válidos e rejeitando arquivos grandes, malformados ou caminhos com symlink. O painel lateral e a janela dedicada também atualizam automaticamente quando um relatório de Quality Gate é criado, alterado ou removido.
