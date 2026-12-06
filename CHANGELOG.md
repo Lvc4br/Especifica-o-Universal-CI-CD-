@@ -156,3 +156,6 @@
 - Mantém o inspetor visual legado separado e compatível.
 - Adiciona smoke tests do motor para documento UPS v1 válido e dependências cíclicas.
 - A inspeção continua estritamente somente leitura; nenhuma etapa é executada.
+
+
+- VS Code dashboard: add a findings-based breakdown by quality capability, including severity counts, active suppressions and blocking findings. The view reads the run-scoped diagnostics artifact with size/path guards and does not imply that a capability ran when no findings are present.
