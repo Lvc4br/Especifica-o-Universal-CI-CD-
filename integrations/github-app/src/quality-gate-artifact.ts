@@ -147,9 +147,10 @@ function validateGate(
   } else if (severities.some(key => counts[key] !== actualCounts[key])) {
     fail("Quality Gate severity counts do not match source diagnostics");
   }
-  if (Array.isArray(gate.invalidDiagnosticIndexes) &&
-      (gate.invalidDiagnosticIndexes.length !== actualInvalidIndexes.length ||
-       actualInvalidIndexes.some(index => !gate.invalidDiagnosticIndexes.includes(index)))) {
+  const declaredInvalidIndexes = gate.invalidDiagnosticIndexes;
+  if (Array.isArray(declaredInvalidIndexes) &&
+      (declaredInvalidIndexes.length !== actualInvalidIndexes.length ||
+       actualInvalidIndexes.some(index => !declaredInvalidIndexes.includes(index)))) {
     fail("Quality Gate invalid diagnostic indexes do not match source diagnostics");
   }
   if (!Number.isSafeInteger(gate.suppressedCount) || Number(gate.suppressedCount) < 0) {
@@ -231,7 +232,7 @@ function isValidArtifactDiagnostic(value: unknown): value is Record<string, unkn
 
 function boundedText(value: unknown, maxLength: number): value is string {
   return typeof value === "string" && value.length > 0 &&
-    value.length <= maxLength && !/[\\u0000-\\u001f\\u007f]/.test(value);
+    value.length <= maxLength && !/[\u0000-\u001f\u007f]/.test(value);
 }
 
 function safeRelativePath(value: unknown): value is string {
