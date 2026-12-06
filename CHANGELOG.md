@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- O dashboard agora determina o resultado mais recente pela data real de avaliação (`evaluatedAt`) do relatório, usando a modificação do diretório apenas como desempate. Isso evita que cópias/restaurações ou alterações de timestamp do sistema de arquivos façam um Quality Gate antigo parecer o mais recente; teste cobre timestamps de diretório em ordem oposta.
+
 - Corrigida a seleção do último resultado do Quality Gate: o dashboard considera os diretórios de execução até um limite explícito de 10.000 e falha de forma fechada acima dele, evitando apresentar silenciosamente um resultado antigo. Teste de regressão cobre mais de 100 execuções.
 
 - A extensão VS Code agora lê o relatório estruturado da execução de Lint e publica diagnósticos por arquivo/linha no painel Problems, com limites de tamanho/quantidade e rejeição de caminhos inseguros; o caminho do relatório é emitido antes dos achados para suportar saídas extensas.
