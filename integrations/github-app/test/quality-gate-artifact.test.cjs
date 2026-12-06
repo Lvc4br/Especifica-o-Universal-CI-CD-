@@ -58,7 +58,7 @@ function artifact(overrides = {}) {
 test("accepts a Quality Gate artifact bound to the current job and lease", async () => {
   const { validateTrustedQualityGateArtifact } = await modulePromise;
   const result = validateTrustedQualityGateArtifact(artifact(), { job: leasedJob, terminalState: "failure" });
-  assert.equal(result.valid, true);
+  assert.equal(result.valid, true, result.issues.join("; "));
   assert.deepEqual(result.issues, []);
 });
 
@@ -127,7 +127,7 @@ test("rejects severity counts that do not cover all valid diagnostics", async ()
   value.gate.counts.error = 0;
   const result = validateTrustedQualityGateArtifact(value, { job: leasedJob, terminalState: "failure" });
   assert.equal(result.valid, false);
-  assert.match(result.issues.join(" "), /severity counts do not match valid diagnostics/);
+  assert.match(result.issues.join(" "), /severity counts do not match source diagnostics/);
 });
 
 test("rejects impossible calendar dates in artifact timestamps", async () => {
