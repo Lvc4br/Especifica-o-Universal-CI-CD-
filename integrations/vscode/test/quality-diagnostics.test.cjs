@@ -37,10 +37,10 @@ test("bounds diagnostic count", () => {
 });
 
 test("extracts the report marker despite preceding and following output", () => {
-  const stdout = "Universal CI/CD — Lint\\nRelatório: .cicd/reports/run.json\\n  [PASSED] Ruff\\n";
+  const stdout = "Universal CI/CD — Lint\nRelatório: .cicd/reports/run.json\n  [PASSED] Ruff\n";
   assert.equal(extractLintReportPath(stdout), ".cicd/reports/run.json");
 });
 
 test("does not mistake unrelated output for a report marker", () => {
-  assert.equal(extractLintReportPath("Relatorio: missing accent\\nReport: file.json\\n"), undefined);
+  assert.equal(extractLintReportPath("Relatorio: missing accent\nReport: file.json\n"), undefined);
 });
