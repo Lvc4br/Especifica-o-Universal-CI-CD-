@@ -66,7 +66,7 @@ The shared contract exports `evaluateQualityGate(diagnostics, policy, evaluatedA
 
 ## Per-capability execution metadata (implemented first slice)
 
-Every approved pipeline run result now carries the capability declared by its planned step (for example `lint`, `code-analysis`, `build`, `test`, `security` or `delivery`). The synthetic Quality Gate result is labeled `quality-gate`. This metadata is persisted in the run JSON under `.cicd/reports/`, including results marked `PASSED`, `FAILED`, `BLOCKED`, `SKIPPED` or `NOT_IMPLEMENTED`, so consumers can distinguish a capability's observed execution state from an empty diagnostics list. The VS Code per-run history view and GitHub Checks publication are still future work; this change establishes the source data without claiming that the dashboard already displays the history.
+Every approved pipeline run result now carries the capability declared by its planned step (for example `lint`, `code-analysis`, `build`, `test`, `security` or `delivery`). The synthetic Quality Gate result is labeled `quality-gate`. This metadata is persisted in the run JSON under `.cicd/reports/`, including results marked `PASSED`, `FAILED`, `BLOCKED`, `SKIPPED` or `NOT_IMPLEMENTED`, so consumers can distinguish a capability's observed execution state from an empty diagnostics list. The VS Code dashboard consumes this metadata in its per-capability execution history, showing the latest 30 valid approved runs. GitHub Checks publication and equivalent per-capability status in CLI reports remain future work.
 
 ## Quality Gate policy
 
