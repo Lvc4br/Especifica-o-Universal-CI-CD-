@@ -96,7 +96,9 @@ export class CheckRunPublisher {
       now: input.now
     });
     if (input.qualityGate) {
+      const expectedConclusion = input.qualityGate.passed ? "success" : "failure";
       if (lifecycle.status !== "completed" ||
+          lifecycle.conclusion !== expectedConclusion ||
           (job.state !== "success" && job.state !== "failure") ||
           input.qualityGate.passed !== (job.state === "success")) {
         throw new Error("Quality Gate output must match the current terminal job result");
@@ -204,14 +206,26 @@ function validateQualityGateOutput(output: CheckRunLifecyclePayload["output"]): 
     throw new TypeError("Quality Gate Check Run output is malformed or exceeds GitHub limits");
   }
   for (const annotation of output.annotations ?? []) {
+    const hasStartColumn = annotation?.start_column !== undefined;
+    const hasEndColumn = annotation?.end_column !== undefined;
     if (!annotation || typeof annotation.path !== "string" ||
-        annotation.path.length < 1 || annotation.path.length > 1024 ||
+        !isSafeAnnotationPath(annotation.path) ||
         !Number.isSafeInteger(annotation.start_line) || annotation.start_line < 1 ||
         !Number.isSafeInteger(annotation.end_line) || annotation.end_line < annotation.start_line ||
+        (hasStartColumn !== hasEndColumn) ||
+        (hasStartColumn && (!Number.isSafeInteger(annotation.start_column) || annotation.start_column! < 1 ||
+          !Number.isSafeInteger(annotation.end_column) || annotation.end_column! < annotation.start_column!)) ||
         !["notice", "warning", "failure"].includes(annotation.annotation_level) ||
         typeof annotation.title !== "string" || annotation.title.length > 255 ||
         typeof annotation.message !== "string" || annotation.message.length > 65_535) {
       throw new TypeError("Quality Gate Check Run annotation is malformed");
     }
   }
+}
+
+function isSafeAnnotationPath(value: string): boolean {
+  return value.length <= 1024 && !value.startsWith("/") && !value.includes("\\") &&
+    !/^[A-Za-z]:/.test(value) &&
+    value.split("/").every(segment => segment.length > 0 && segment !== "." && segment !== ".." &&
+      !/[\u0000-\u001f\u007f:]/.test(segment));
 }
