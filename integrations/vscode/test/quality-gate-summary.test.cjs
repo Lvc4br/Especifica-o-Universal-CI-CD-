@@ -121,6 +121,39 @@ test("uses evaluation time instead of directory modification order", () => {
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test("groups diagnostics by capability and maps blocking and active suppressions", () => {
+  const { root, report: reportPath } = fixture();
+  try {
+    const qualityDirectory = path.dirname(reportPath);
+    fs.writeFileSync(reportPath, JSON.stringify(report({
+      blockingFindings: [{ index: 0, ruleId: "RUFF_E501" }],
+      diagnosticsCount: 3,
+      suppressedCount: 1
+    })));
+    fs.writeFileSync(path.join(qualityDirectory, "diagnostics.json"), JSON.stringify([
+      { schemaVersion: "1.0", capability: "lint", severity: "error", ruleId: "RUFF_E501", message: "Line too long" },
+      { schemaVersion: "1.0", capability: "lint", severity: "warning", ruleId: "RUFF_F401", message: "Unused import", suppression: { reason: "Accepted temporarily", expiresAt: "2026-12-07T00:00:00.000Z" } },
+      { schemaVersion: "1.0", capability: "build", severity: "warning", ruleId: "BUILD_WARNING", message: "Build warning" }
+    ]));
+    const summary = readLatestQualityGateSummary(root);
+    assert.deepEqual(summary.capabilities, [
+      { capability: "build", diagnosticsCount: 1, blockingCount: 0, suppressedCount: 0, counts: { error: 0, warning: 1, info: 0, hint: 0 } },
+      { capability: "lint", diagnosticsCount: 2, blockingCount: 1, suppressedCount: 1, counts: { error: 1, warning: 1, info: 0, hint: 0 } }
+    ]);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("ignores an unsafe or malformed diagnostics artifact without losing the aggregate gate result", () => {
+  const { root, report: reportPath } = fixture();
+  try {
+    fs.writeFileSync(reportPath, JSON.stringify(report()));
+    fs.writeFileSync(path.join(path.dirname(reportPath), "diagnostics.json"), "{");
+    const summary = readLatestQualityGateSummary(root);
+    assert.equal(summary.status, "passed");
+    assert.deepEqual(summary.capabilities, []);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test("does not follow a symlinked report", t => {
   const { root, report: reportPath } = fixture();
   const outside = path.join(root, "outside.json");
