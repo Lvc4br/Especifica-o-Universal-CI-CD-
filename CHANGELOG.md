@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- O leitor do histórico agora aceita somente relatórios com `approved: true` e `performed: true`, além do schema e das validações de integridade; testes cobrem registros não aprovados e não executados.
+
 - O dashboard VS Code agora exibe histórico das últimas 30 execuções por capacidade, lendo os resultados persistidos nos relatórios de pipeline. Estados são derivados de cada etapa (aprovado, falhou, bloqueado, ignorado ou não implementado), com prioridade para falhas/bloqueios quando há várias etapas da mesma capacidade; leitura limitada e protegida contra relatórios malformados, grandes ou symlinkados, com atualização automática ao mudar o relatório.
 
 - Cada resultado de uma execução aprovada agora persiste a `capability` de sua etapa no relatório JSON (incluindo estados passed/failed/blocked/skipped/not-implemented); o Quality Gate interno recebe a capability `quality-gate`. Isso prepara consumidores para histórico confiável por capacidade sem inferir execução pela ausência de diagnósticos.
