@@ -1081,6 +1081,7 @@ export function activate(context: vscode.ExtensionContext): void {
       enginePath: engine?.scriptPath ?? configuredPath,
       plan: readLatestPlan(workspace?.uri.fsPath),
       nativePlan: latestNativePlan,
+      qualityGate: workspace ? readLatestQualityGateSummary(workspace.uri.fsPath) : undefined,
       onboardingCompleted: context.globalState.get<boolean>("universalCicd.onboardingCompleted", false)
     };
   });
@@ -1098,11 +1099,16 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   const planWatcher = vscode.workspace.createFileSystemWatcher("**/.cicd/plans/latest-plan.json");
+  const qualityGateWatcher = vscode.workspace.createFileSystemWatcher("**/.cicd/runs/**/quality/quality-gate-result.json");
   context.subscriptions.push(
     planWatcher,
     planWatcher.onDidCreate(() => dashboardView?.refresh()),
     planWatcher.onDidChange(() => dashboardView?.refresh()),
-    planWatcher.onDidDelete(() => dashboardView?.refresh())
+    planWatcher.onDidDelete(() => dashboardView?.refresh()),
+    qualityGateWatcher,
+    qualityGateWatcher.onDidCreate(() => dashboardView?.refresh()),
+    qualityGateWatcher.onDidChange(() => dashboardView?.refresh()),
+    qualityGateWatcher.onDidDelete(() => dashboardView?.refresh())
   );
 
   context.subscriptions.push(
