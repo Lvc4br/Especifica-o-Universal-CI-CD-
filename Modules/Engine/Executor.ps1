@@ -402,6 +402,26 @@ function Invoke-CicdPipeline {
         $results.Add($result)
     }
 
+    # Preserve the planned capability on every result so historical run reports can
+    # distinguish an executed check from a skipped, blocked or unavailable one.
+    $capabilitiesByStepId = @{}
+    foreach ($plannedStep in @($plan.steps)) {
+        if ($null -ne $plannedStep -and -not [string]::IsNullOrWhiteSpace([string]$plannedStep.id)) {
+            $capabilitiesByStepId[[string]$plannedStep.id] = [string]$plannedStep.capability
+        }
+    }
+    foreach ($pipelineResult in @($results)) {
+        $resultId = [string]$pipelineResult.id
+        $resultCapability = if ($resultId -eq "quality-gate") {
+            "quality-gate"
+        } elseif ($capabilitiesByStepId.ContainsKey($resultId) -and -not [string]::IsNullOrWhiteSpace($capabilitiesByStepId[$resultId])) {
+            $capabilitiesByStepId[$resultId]
+        } else {
+            "unknown"
+        }
+        $pipelineResult | Add-Member -NotePropertyName capability -NotePropertyValue $resultCapability -Force
+    }
+
     $exitCode = Get-CicdExitCode -Results @($results)
     $cicdDirectory = Join-Path $ProjectRoot ".cicd"
     if (Test-Path -LiteralPath $cicdDirectory) {
