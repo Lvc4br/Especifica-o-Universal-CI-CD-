@@ -171,7 +171,7 @@ test("limits visible diagnostic details and rejects unsafe source paths", () => 
   try {
     const diagnostics = Array.from({ length: 125 }, (_, index) => ({
       schemaVersion: "1.0", capability: "lint", severity: "warning", ruleId: "RULE_" + index,
-      message: "Finding " + index, file: index === 0 ? "../outside.txt" : "src/file-" + index + ".ts",
+      message: "Finding " + index, file: index === 0 ? "../outside.txt" : index === 1 ? "src\\..\\outside.ts" : index === 2 ? "src/bad\\u0000.ts" : "src/file-" + index + ".ts",
       line: index + 1, column: 2, tool: "test-tool"
     }));
     fs.writeFileSync(reportPath, JSON.stringify(report({ diagnosticsCount: diagnostics.length })));
@@ -181,8 +181,10 @@ test("limits visible diagnostic details and rejects unsafe source paths", () => 
     assert.equal(summary.diagnosticDetails.items.length, 100);
     assert.equal(summary.diagnosticDetails.truncated, true);
     assert.equal(Object.hasOwn(summary.diagnosticDetails.items[0], "file"), false);
-    assert.equal(summary.diagnosticDetails.items[1].file, "src/file-1.ts");
-    assert.equal(summary.diagnosticDetails.items[1].line, 2);
+    assert.equal(Object.hasOwn(summary.diagnosticDetails.items[1], "file"), false);
+    assert.equal(Object.hasOwn(summary.diagnosticDetails.items[2], "file"), false);
+    assert.equal(summary.diagnosticDetails.items[3].file, "src/file-3.ts");
+    assert.equal(summary.diagnosticDetails.items[3].line, 4);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
