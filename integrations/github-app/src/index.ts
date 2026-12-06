@@ -65,3 +65,9 @@ export type { InstallationChecksApiOptions, InstallationChecksClientFactory, Ins
 
 export { buildQualityGateCheckRunOutput } from "./quality-gate-check-run.js";
 export type { QualityGateCheckRunInput, CheckRunAnnotation } from "./quality-gate-check-run.js";
+
+export { validateTrustedQualityGateArtifact } from "./quality-gate-artifact.js";
+export type {
+  TrustedQualityGateArtifact,
+  QualityGateArtifactValidation
+} from "./quality-gate-artifact.js";
