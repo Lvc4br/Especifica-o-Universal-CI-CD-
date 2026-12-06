@@ -488,6 +488,9 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True ($qualityRunReports.Count -eq 1) "blocked pipeline must persist a run report"
     $blockedRunReport = Get-Content -LiteralPath $qualityRunReports[0].FullName -Raw | ConvertFrom-Json
     Assert-True ($blockedRunReport.qualityGate.evaluated -and $blockedRunReport.qualityGate.blocked) "run report must record the blocking gate decision"
+    Assert-True (@($blockedRunReport.results | Where-Object { $_.id -eq "quality-gate" -and $_.capability -eq "quality-gate" }).Count -eq 1) "run report must classify the Quality Gate result explicitly"
+    Assert-True (@($blockedRunReport.results | Where-Object { $_.id -eq "delivery-source-archive" -and $_.capability -eq "delivery" }).Count -eq 1) "run report must preserve delivery capability for its result"
+    Assert-True (@($blockedRunReport.results | Where-Object { $_.id -ne "quality-gate" -and [string]::IsNullOrWhiteSpace([string]$_.capability) }).Count -eq 0) "every pipeline result must carry its planned capability"
     Assert-True (@($blockedRunReport.results | Where-Object { $_.id -eq "delivery-source-archive" -and $_.status -eq "BLOCKED" }).Count -eq 1) "Quality Gate must block source archive delivery"
     $firstRunId = [string]$blockedRunReport.runId
     $firstRunDiagnostics = Join-Path $qualityRunProject (".cicd/runs/" + $firstRunId + "/quality/diagnostics.json")
