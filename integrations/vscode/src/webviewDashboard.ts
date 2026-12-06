@@ -341,6 +341,12 @@ function renderQualityGate(summary) {
   date.textContent="Sem avaliação registrada";
   note.textContent="Execute um fluxo com Quality Gate para registrar o primeiro resultado.";
   for(const id of ["quality-errors","quality-warnings","quality-infos","quality-blocking"])document.getElementById(id).textContent="—";
+  const capabilityList=document.getElementById("quality-capabilities");
+  capabilityList.replaceChildren();
+  const capabilityEmpty=document.createElement("div");capabilityEmpty.className="plan-empty";capabilityEmpty.textContent="Aguardando diagnósticos por capacidade.";capabilityList.appendChild(capabilityEmpty);
+  const diagnosticList=document.getElementById("quality-diagnostics");
+  diagnosticList.replaceChildren();
+  const diagnosticEmpty=document.createElement("div");diagnosticEmpty.className="plan-empty";diagnosticEmpty.textContent="Aguardando relatório de diagnósticos.";diagnosticList.appendChild(diagnosticEmpty);
   return;
  }
  const passed=summary.status==="passed";
