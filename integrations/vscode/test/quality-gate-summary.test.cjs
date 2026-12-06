@@ -141,6 +141,15 @@ test("groups diagnostics by capability and maps blocking and active suppressions
       { capability: "build", diagnosticsCount: 1, blockingCount: 0, suppressedCount: 0, counts: { error: 0, warning: 1, info: 0, hint: 0 } },
       { capability: "lint", diagnosticsCount: 2, blockingCount: 1, suppressedCount: 1, counts: { error: 1, warning: 1, info: 0, hint: 0 } }
     ]);
+    assert.deepEqual(summary.diagnosticDetails, {
+      total: 3,
+      truncated: false,
+      items: [
+        { capability: "lint", severity: "error", ruleId: "RUFF_E501", message: "Line too long", blocking: true, suppressed: false },
+        { capability: "lint", severity: "warning", ruleId: "RUFF_F401", message: "Unused import", blocking: false, suppressed: true },
+        { capability: "build", severity: "warning", ruleId: "BUILD_WARNING", message: "Build warning", blocking: false, suppressed: false }
+      ]
+    });
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -152,6 +161,28 @@ test("ignores an unsafe or malformed diagnostics artifact without losing the agg
     const summary = readLatestQualityGateSummary(root);
     assert.equal(summary.status, "passed");
     assert.deepEqual(summary.capabilities, []);
+    assert.deepEqual(summary.diagnosticDetails, { total: 0, truncated: false, items: [] });
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+
+test("limits visible diagnostic details and rejects unsafe source paths", () => {
+  const { root, report: reportPath } = fixture();
+  try {
+    const diagnostics = Array.from({ length: 125 }, (_, index) => ({
+      schemaVersion: "1.0", capability: "lint", severity: "warning", ruleId: "RULE_" + index,
+      message: "Finding " + index, file: index === 0 ? "../outside.txt" : "src/file-" + index + ".ts",
+      line: index + 1, column: 2, tool: "test-tool"
+    }));
+    fs.writeFileSync(reportPath, JSON.stringify(report({ diagnosticsCount: diagnostics.length })));
+    fs.writeFileSync(path.join(path.dirname(reportPath), "diagnostics.json"), JSON.stringify(diagnostics));
+    const summary = readLatestQualityGateSummary(root);
+    assert.equal(summary.diagnosticDetails.total, 125);
+    assert.equal(summary.diagnosticDetails.items.length, 100);
+    assert.equal(summary.diagnosticDetails.truncated, true);
+    assert.equal(Object.hasOwn(summary.diagnosticDetails.items[0], "file"), false);
+    assert.equal(summary.diagnosticDetails.items[1].file, "src/file-1.ts");
+    assert.equal(summary.diagnosticDetails.items[1].line, 2);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
