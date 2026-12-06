@@ -116,3 +116,8 @@ Rules must support explicit exclusions, explain why each path matched, avoid fol
 The dashboard also renders a bounded diagnostic detail list (first 100 findings) with capability, severity, rule, message, safe relative source location, tool, blocking and suppression state. Text is inserted as text content rather than HTML. The diagnostics artifact has its own filesystem watcher so the view refreshes when the CLI writes it.
 
 The dashboard clears previously rendered capability and diagnostic details when no valid latest Quality Gate report is available, avoiding stale findings after report removal or workspace changes.
+
+
+## Capability execution history
+
+The VS Code dashboard reads approved pipeline run reports from `.cicd/reports/*-run.json` and displays the latest 30 valid executions. Each report is validated for schema version, run identifier, timestamp, exit code, bounded result count and file size; symlinked report files and paths outside the reports directory are rejected. Capability status is derived only from persisted result records (`PASSED`, `FAILED`, `BLOCKED`, `SKIPPED`, `NOT_IMPLEMENTED`), never from the absence of diagnostics. When several steps share a capability, the displayed state uses the most consequential outcome while retaining the number of steps. The history refreshes when run reports are created, changed or removed. Malformed individual reports are ignored without hiding other valid runs.
