@@ -51,8 +51,8 @@ export function readCapabilityRunHistory(projectRoot: string): CapabilityRunHist
         if (!stat.isFile() || stat.isSymbolicLink() || stat.size > MAX_REPORT_BYTES ||
             !realpathSync(file).startsWith(reportsReal)) continue;
         const report = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
-        if (report.schemaVersion !== "1.0" || typeof report.runId !== "string" ||
-            report.runId.length > 128 || typeof report.generatedAt !== "string" ||
+        if (report.schemaVersion !== "1.0" || report.approved !== true || report.performed !== true ||
+            typeof report.runId !== "string" || report.runId.length > 128 || typeof report.generatedAt !== "string" ||
             !Number.isFinite(Date.parse(report.generatedAt)) ||
             !Number.isSafeInteger(report.exitCode) || !Array.isArray(report.results) ||
             report.results.length > 10_000) continue;
