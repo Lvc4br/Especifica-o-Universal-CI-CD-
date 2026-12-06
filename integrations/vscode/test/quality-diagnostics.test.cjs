@@ -20,6 +20,7 @@ test("rejects unsafe and absolute source paths", () => {
     { file: "../outside.ts", message: "outside" },
     { file: "/etc/passwd", message: "absolute" },
     { file: "src\\secret.ts", message: "backslash" },
+    { file: "src/" + String.fromCharCode(1) + "bad.ts", message: "control" },
     { file: "src/safe.ts", message: "safe" }
   ] }] });
   assert.deepEqual(parseLintReport(report, root).map(item => item.file), ["src/safe.ts"]);
