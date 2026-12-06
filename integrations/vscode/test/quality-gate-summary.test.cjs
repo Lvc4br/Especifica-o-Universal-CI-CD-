@@ -91,6 +91,36 @@ test("finds the newest report even when more than the former 100-run window exis
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test("uses evaluation time instead of directory modification order", () => {
+  const { root } = fixture();
+  try {
+    const runs = path.join(root, ".cicd", "runs");
+    const olderRun = path.join(runs, "run-older", "quality");
+    const newerRun = path.join(runs, "run-newer", "quality");
+    fs.mkdirSync(olderRun, { recursive: true });
+    fs.mkdirSync(newerRun, { recursive: true });
+    fs.writeFileSync(path.join(olderRun, "quality-gate-result.json"), JSON.stringify(report({
+      evaluatedAt: "2026-12-05T10:00:00.000Z",
+      passed: true
+    })));
+    fs.writeFileSync(path.join(newerRun, "quality-gate-result.json"), JSON.stringify(report({
+      evaluatedAt: "2026-12-06T17:00:00.000Z",
+      passed: false,
+      blockingFindings: [{ ruleId: "LATEST_BY_TIME" }]
+    })));
+
+    const future = new Date("2026-12-07T00:00:00.000Z");
+    const past = new Date("2026-12-04T00:00:00.000Z");
+    fs.utimesSync(path.dirname(olderRun), future, future);
+    fs.utimesSync(path.dirname(newerRun), past, past);
+
+    const summary = readLatestQualityGateSummary(root);
+    assert.equal(summary.status, "blocked");
+    assert.equal(summary.evaluatedAt, "2026-12-06T17:00:00.000Z");
+    assert.equal(summary.blockingCount, 1);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test("does not follow a symlinked report", t => {
   const { root, report: reportPath } = fixture();
   const outside = path.join(root, "outside.json");
