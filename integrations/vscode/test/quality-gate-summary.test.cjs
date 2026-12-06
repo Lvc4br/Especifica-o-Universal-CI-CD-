@@ -60,6 +60,37 @@ test("ignores malformed and oversized reports", () => {
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test("finds the newest report even when more than the former 100-run window exists", () => {
+  const { root } = fixture();
+  try {
+    const runs = path.join(root, ".cicd", "runs");
+    const oldDirectory = path.join(runs, "run-001", "quality");
+    fs.mkdirSync(oldDirectory, { recursive: true });
+    fs.writeFileSync(path.join(oldDirectory, "quality-gate-result.json"), JSON.stringify(report({ evaluatedAt: "2026-12-01T00:00:00.000Z" })));
+    const oldTime = new Date("2026-12-01T00:00:00.000Z");
+    fs.utimesSync(path.dirname(oldDirectory), oldTime, oldTime);
+
+    for (let index = 2; index <= 101; index++) {
+      const directory = path.join(runs, `run-${String(index).padStart(3, "0")}`);
+      fs.mkdirSync(directory, { recursive: true });
+      const time = new Date(Date.UTC(2026, 11, 1, 0, index));
+      fs.utimesSync(directory, time, time);
+      if (index === 101) {
+        const quality = path.join(directory, "quality");
+        fs.mkdirSync(quality);
+        fs.writeFileSync(path.join(quality, "quality-gate-result.json"), JSON.stringify(report({
+          evaluatedAt: "2026-12-06T17:00:00.000Z",
+          passed: false,
+          blockingFindings: [{ ruleId: "LATEST" }]
+        })));
+      }
+    }
+
+    assert.equal(readLatestQualityGateSummary(root).status, "blocked");
+    assert.equal(readLatestQualityGateSummary(root).blockingCount, 1);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test("does not follow a symlinked report", t => {
   const { root, report: reportPath } = fixture();
   const outside = path.join(root, "outside.json");
