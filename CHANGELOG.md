@@ -4,7 +4,7 @@
 
 - A extensão VS Code agora lê o relatório estruturado da execução de Lint e publica diagnósticos por arquivo/linha no painel Problems, com limites de tamanho/quantidade e rejeição de caminhos inseguros; o caminho do relatório é emitido antes dos achados para suportar saídas extensas.
 
-- O dashboard VS Code agora apresenta o resultado real mais recente do Quality Gate (aprovado/bloqueado, data, contagem por severidade e bloqueios), lendo somente relatórios de execução válidos e rejeitando arquivos grandes, malformados ou caminhos com symlink.
+- O dashboard VS Code agora apresenta o resultado real mais recente do Quality Gate (aprovado/bloqueado, data, contagem por severidade e bloqueios), lendo somente relatórios de execução válidos e rejeitando arquivos grandes, malformados ou caminhos com symlink. O painel lateral e a janela dedicada também atualizam automaticamente quando um relatório de Quality Gate é criado, alterado ou removido.
 
 - Adicionado suporte a diagnósticos JSON nativos do Stylelint no adaptador CSS: regras, severidade, mensagem e localização são normalizadas; JSON inválido e caminhos inseguros falham de forma fechada.
 
