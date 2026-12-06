@@ -22,7 +22,7 @@ A tool may contribute to more than one capability, but the capability and diagno
 
 The first CLI surface is `pwsh ./cicd.ps1 lint -ProjectPath <path>`. VS Code now exposes `Universal CI/CD: Verificar qualidade e executar Lint`, which previews the plan and requires a separate modal approval before running allowlisted checks, plus `Universal CI/CD: Auditar estrutura do projeto`, which is read-only. Adapter metadata now declares `lint` or `code-analysis` independently from the legacy planner `check` category. The Lint command filters to `capability=lint`; code-analysis, tests, builds, security scans and delivery are excluded. It plans only by default; `-Approve` is required before tools run.
 
-The planner retains the historical `check` category for compatibility, but adapter definitions and plan steps now carry an explicit capability. Lint and code analysis are distinct for selection and reporting. Native source-level diagnostics from each tool are still pending.
+The planner retains the historical `check` category for compatibility, but adapter definitions and plan steps now carry an explicit capability. Lint and code analysis are distinct for selection and reporting. Ruff, RuboCop and Stylelint already produce normalized source-level diagnostics; additional native parsers remain future work.
 
 ## Structure audit (implemented first slice)
 
