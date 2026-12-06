@@ -26,7 +26,8 @@
 - [x] Integrar Quality Gate ao executor local: diagnósticos isolados por RunId, decisão antes de delivery e bloqueio de artefatos quando a política falhar.
 - [x] Exibir no dashboard VS Code o resultado mais recente do Quality Gate, com estado, horário, severidades e bloqueios.
 - [x] Testar isolamento contra diagnósticos antigos e bloqueio/liberação de delivery com fixtures de integração.
-- [ ] Adicionar histórico de execuções de qualidade e integração com GitHub Checks.
+- [x] Adicionar histórico de execuções de qualidade por capability no dashboard VS Code (últimas 30 execuções válidas, com status agregado por etapa).
+- [ ] Publicar resultados por capability em GitHub Checks e incluir histórico/status equivalente nos relatórios CLI.
 - [ ] Fixtures reais de lint por linguagem e matriz Windows/Linux.
 
 
