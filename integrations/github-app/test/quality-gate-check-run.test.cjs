@@ -54,8 +54,8 @@ test("maps warning and informational severities to GitHub annotation levels", as
     gate: gate({
       counts: { error: 0, warning: 1, info: 1, hint: 0 },
       blockingFindings: [
-        { index: 0, ruleId: "STYLE_WARNING", severity: "warning", message: "warning" },
-        { index: 1, ruleId: "STYLE_INFO", severity: "info", message: "info" }
+        { index: 0, ruleId: "RUFF_F401", severity: "warning", message: "warning" },
+        { index: 1, ruleId: "RUFF_F401", severity: "info", message: "info" }
       ]
     }),
     diagnostics
@@ -75,15 +75,15 @@ test("omits unsafe paths and invalid source locations from annotations", async (
   const output = buildQualityGateCheckRunOutput({
     gate: gate({
       counts: { error: 5, warning: 0, info: 0, hint: 0 },
-      blockingFindings: diagnostics.map((_, index) => ({
-        index, ruleId: "UNSAFE_PATH", severity: "error", message: "finding"
+      blockingFindings: diagnostics.map((item, index) => ({
+        index, ruleId: item.ruleId, severity: item.severity, message: "finding"
       }))
     }),
     diagnostics
   });
   assert.equal(output.annotations.length, 1);
   assert.equal(output.annotations[0].path, "src/valid.py");
-  assert.match(output.summary, /4 achados bloqueantes não puderam ser vinculados com segurança/);
+  assert.match(output.summary, /4 achados bloqueantes não geraram anotação/);
 });
 
 test("caps GitHub annotations at 50 and reports truncation in summary", async () => {
@@ -133,5 +133,5 @@ test("does not annotate a diagnostic that disagrees with the gate finding", asyn
     diagnostics: [diagnostic({ severity: "warning" })]
   });
   assert.equal(output.annotations, undefined);
-  assert.match(output.summary, /1 achados bloqueantes não puderam ser vinculados com segurança/);
+  assert.match(output.summary, /1 achados bloqueantes não geraram anotação/);
 });
