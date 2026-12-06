@@ -220,3 +220,40 @@ test("rejects Quality Gate output exceeding the GitHub annotation limit", async 
     }
   }), /exceeds GitHub limits/);
 });
+
+test("does not attach a Quality Gate result to a superseded pull request head", async () => {
+  const h = harness();
+  const publisher = await h.publisher;
+  await assert.rejects(() => publisher.publish({
+    ...input("success"),
+    currentHeadSha: "b".repeat(40),
+    qualityGate: {
+      passed: true,
+      output: { title: "Quality Gate aprovado", summary: "Passed." }
+    }
+  }), /must match the current terminal job result/);
+  assert.equal(h.calls.some((call) => call[0] === "create"), false);
+});
+
+test("rejects unsafe paths in publisher-supplied annotations", async () => {
+  const h = harness();
+  const publisher = await h.publisher;
+  await assert.rejects(() => publisher.publish({
+    ...input("success"),
+    qualityGate: {
+      passed: true,
+      output: {
+        title: "Quality Gate aprovado",
+        summary: "Summary",
+        annotations: [{
+          path: "../outside.py",
+          start_line: 1,
+          end_line: 1,
+          annotation_level: "failure",
+          title: "RULE",
+          message: "Finding"
+        }]
+      }
+    }
+  }), /annotation is malformed/);
+});
