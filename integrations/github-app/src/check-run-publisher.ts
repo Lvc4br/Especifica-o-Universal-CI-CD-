@@ -69,6 +69,11 @@ export interface PublishCheckRunInput {
   now: string;
   workerId?: string;
   leaseGeneration?: number;
+  /** Final Quality Gate output produced from trusted, validated run artifacts. */
+  qualityGate?: {
+    passed: boolean;
+    output: CheckRunLifecyclePayload["output"];
+  };
 }
 
 /**
@@ -90,6 +95,15 @@ export class CheckRunPublisher {
       currentHeadSha: input.currentHeadSha,
       now: input.now
     });
+    if (input.qualityGate) {
+      if (lifecycle.status !== "completed" ||
+          (job.state !== "success" && job.state !== "failure") ||
+          input.qualityGate.passed !== (job.state === "success")) {
+        throw new Error("Quality Gate output must match the current terminal job result");
+      }
+      validateQualityGateOutput(input.qualityGate.output);
+      lifecycle.output = input.qualityGate.output;
+    }
     const intent = lifecycle.status === "queued"
       ? "queued"
       : lifecycle.status === "in_progress"
@@ -178,5 +192,26 @@ function assertCorrelatedCheckRun(
     checkRun.name !== "Universal CI/CD"
   ) {
     throw new Error("Remote Check Run correlation does not match this job");
+  }
+}
+
+function validateQualityGateOutput(output: CheckRunLifecyclePayload["output"]): void {
+  if (!output || typeof output !== "object" ||
+      typeof output.title !== "string" || output.title.length < 1 || output.title.length > 255 ||
+      typeof output.summary !== "string" || output.summary.length < 1 || output.summary.length > 65_535 ||
+      (output.annotations !== undefined &&
+        (!Array.isArray(output.annotations) || output.annotations.length > 50))) {
+    throw new TypeError("Quality Gate Check Run output is malformed or exceeds GitHub limits");
+  }
+  for (const annotation of output.annotations ?? []) {
+    if (!annotation || typeof annotation.path !== "string" ||
+        annotation.path.length < 1 || annotation.path.length > 1024 ||
+        !Number.isSafeInteger(annotation.start_line) || annotation.start_line < 1 ||
+        !Number.isSafeInteger(annotation.end_line) || annotation.end_line < annotation.start_line ||
+        !["notice", "warning", "failure"].includes(annotation.annotation_level) ||
+        typeof annotation.title !== "string" || annotation.title.length > 255 ||
+        typeof annotation.message !== "string" || annotation.message.length > 65_535) {
+      throw new TypeError("Quality Gate Check Run annotation is malformed");
+    }
   }
 }
