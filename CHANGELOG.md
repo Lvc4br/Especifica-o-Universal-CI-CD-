@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- O publisher agora também rejeita anotações com caminhos absolutos/traversal, colunas inválidas e resultados de Quality Gate associados a um SHA substituído; foram adicionadas regressões específicas para esses casos.
+
 - O publisher idempotente do GitHub App agora aceita saída final do Quality Gate apenas quando ela corresponde ao estado terminal do job, valida limites de título/resumo/anotações e preserva as anotações no Check Run. O runtime Probot/worker ainda não injeta esse resultado.
 
 - O contrato de saída de Check Runs agora tipa as anotações; o formatador correlaciona severidade e regra com o achado do Quality Gate e distingue achados omitidos por falta de vínculo seguro dos que excedem o limite de 50.
