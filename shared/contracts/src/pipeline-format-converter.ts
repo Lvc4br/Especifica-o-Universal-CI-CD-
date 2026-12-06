@@ -12,7 +12,7 @@ export interface AdapterCatalogEntry {
   ecosystem: string;
   category: "quality" | "test" | "build" | "security" | "delivery";
   capability?: "lint" | "code-analysis" | "build" | "test" | "security" | "delivery";
-  diagnosticsFormat?: "ruff-json" | "rubocop-json";
+  diagnosticsFormat?: "ruff-json" | "rubocop-json" | "stylelint-json";
   /** Required by trusted execution; optional for inspection-only catalogs. */
   version?: string;
   /** Declared capabilities of the adapter, not inferred from command text. */
@@ -98,7 +98,7 @@ function validateCatalog(value: unknown, issues: PipelineConversionIssue[]): Ada
       }
     }
     if (entry.diagnosticsFormat !== undefined &&
-        (!["ruff-json", "rubocop-json"].includes(String(entry.diagnosticsFormat)) || entry.category !== "quality" || entry.capability !== "lint")) {
+        (!["ruff-json", "rubocop-json", "stylelint-json"].includes(String(entry.diagnosticsFormat)) || entry.category !== "quality" || entry.capability !== "lint")) {
       addIssue(issues, "error", "CONVERSION_CATALOG_DIAGNOSTICS_FORMAT", path + ".diagnosticsFormat", "Diagnostic output format must be supported by a lint adapter.");
     }
     if (entry.version !== undefined &&
