@@ -110,3 +110,5 @@ Rules must support explicit exclusions, explain why each path matched, avoid fol
 
 
 The dashboard also renders a bounded diagnostic detail list (first 100 findings) with capability, severity, rule, message, safe relative source location, tool, blocking and suppression state. Text is inserted as text content rather than HTML. The diagnostics artifact has its own filesystem watcher so the view refreshes when the CLI writes it.
+
+The dashboard clears previously rendered capability and diagnostic details when no valid latest Quality Gate report is available, avoiding stale findings after report removal or workspace changes.
