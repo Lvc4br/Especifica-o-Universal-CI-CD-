@@ -183,3 +183,9 @@
 - VS Code dashboard: add a bounded diagnostic detail view with rule, message, severity, capability, source location, tool, Quality Gate blocking state and active suppression state. Unsafe source paths are omitted, output is capped at 100 findings, and the diagnostics artifact is watched for live refresh.
 
 - VS Code dashboard: clear previous capability and diagnostic details when the latest Quality Gate report disappears, preventing stale findings from remaining visible after workspace/report changes.
+
+## Unreleased — Trusted Quality Gate artifact validation
+
+- Hardened the GitHub App Quality Gate artifact contract: strict RFC3339 calendar timestamps, per-diagnostic contract validation, recomputed severity totals and invalid indexes, and safe relative source paths.
+- Added regression coverage for impossible dates, severity/count mismatches, invalid diagnostic indexes and Windows path separators.
+- Validation remains separate from authenticity; artifacts still require a future authenticated worker-to-control-plane channel.
