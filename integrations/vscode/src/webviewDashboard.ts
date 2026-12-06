@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { randomBytes } from "node:crypto";
 import type { PlanSnapshot } from "./planSnapshot";
 import type { NativeWorkspacePlan } from "./nativePlan";
+import type { QualityGateSummary } from "./qualityGateSummary";
 
 export interface DashboardState {
   workspaceName: string;
@@ -10,6 +11,7 @@ export interface DashboardState {
   enginePath: string;
   plan?: PlanSnapshot;
   nativePlan?: NativeWorkspacePlan;
+  qualityGate?: QualityGateSummary;
   onboardingCompleted?: boolean;
 }
 
@@ -182,6 +184,17 @@ button{font:inherit;cursor:pointer}.shell{max-width:1180px;margin:0 auto;padding
 <div class="card metric"><div class="metric-label">Aprovação</div><div class="metric-value">Humana</div><div class="metric-note">Confirmação explícita</div></div>
 <div class="card metric"><div class="metric-label">IA</div><div class="metric-value">Opcional</div><div class="metric-note">Não necessária para o Core</div></div>
 </section>
+<div class="section-head"><h2>Quality Gate</h2><span>Última avaliação registrada no workspace</span></div>
+<section class="card plan-panel" aria-live="polite">
+  <div class="plan-meta"><span class="plan-chip" id="quality-gate-status">Ainda não executado</span><span class="plan-chip" id="quality-gate-date">Sem avaliação registrada</span></div>
+  <div class="metrics">
+    <div><div class="metric-label">Erros</div><div class="metric-value" id="quality-errors">—</div></div>
+    <div><div class="metric-label">Avisos</div><div class="metric-value" id="quality-warnings">—</div></div>
+    <div><div class="metric-label">Informações</div><div class="metric-value" id="quality-infos">—</div></div>
+    <div><div class="metric-label">Bloqueios</div><div class="metric-value" id="quality-blocking">—</div></div>
+  </div>
+  <p class="notice-copy" id="quality-gate-note">Execute um fluxo com Quality Gate para registrar o primeiro resultado.</p>
+</section>
 <details class="advanced"><summary>Plano legado do motor (opcional)</summary><div class="section-head"><h2>Plano local mais recente</h2><span id="plan-generated">Aguardando plano</span></div><section class="card plan-panel"><div class="plan-meta" id="plan-meta"></div><div class="plan-list" id="plan-steps"><div class="plan-empty">Nenhum plano do motor foi carregado. Este recurso é opcional.</div></div></section></details>
 <div class="section-head"><h2>Plano nativo do workspace</h2><span id="native-plan-summary">Análise local, sem PowerShell</span></div>
 <section class="card plan-panel"><div class="plan-meta" id="native-plan-meta"></div><div class="plan-list" id="native-plan-steps"><div class="plan-empty">Prepare um plano nativo para ver recomendações baseadas nas tecnologias detectadas.</div></div><div class="notice-copy" id="native-plan-warnings">Nenhum comando, script, build, teste, instalação ou deploy será executado nesta etapa.</div></section>
@@ -298,12 +311,35 @@ function renderPlan(plan) {
   head.append(name,status);article.append(head,reason);list.appendChild(article);
  }
 }
+function renderQualityGate(summary) {
+ const status=document.getElementById("quality-gate-status");
+ const date=document.getElementById("quality-gate-date");
+ const note=document.getElementById("quality-gate-note");
+ if(!summary){
+  status.textContent="Ainda não executado";
+  status.className="plan-chip";
+  date.textContent="Sem avaliação registrada";
+  note.textContent="Execute um fluxo com Quality Gate para registrar o primeiro resultado.";
+  for(const id of ["quality-errors","quality-warnings","quality-infos","quality-blocking"])document.getElementById(id).textContent="—";
+  return;
+ }
+ const passed=summary.status==="passed";
+ status.textContent=passed?"Aprovado":"Bloqueado";
+ status.className="plan-chip "+(passed?"plan-status PLANNED":"plan-status BLOCKED");
+ date.textContent=new Date(summary.evaluatedAt).toLocaleString();
+ document.getElementById("quality-errors").textContent=String(summary.counts.error);
+ document.getElementById("quality-warnings").textContent=String(summary.counts.warning);
+ document.getElementById("quality-infos").textContent=String(summary.counts.info+summary.counts.hint);
+ document.getElementById("quality-blocking").textContent=String(summary.blockingCount);
+ note.textContent=summary.diagnosticsCount+" diagnóstico(s) analisado(s); "+summary.suppressedCount+" supressão(ões) vigente(s).";
+}
 window.addEventListener("message", event => {
  const state=event.data;
  if(state?.type==="native-plan"){renderNativePlan(state.nativePlan);return;}
  if(!state||state.type!=="state")return;
  renderPlan(state.plan);
  renderNativePlan(state.nativePlan);
+ renderQualityGate(state.qualityGate);
  const tutorial=document.getElementById("first-run-tutorial");
  const tutorialVisible=!Boolean(state.onboardingCompleted);
  if(tutorialVisible&&!tutorialWasVisible){tutorialStep=0;}
