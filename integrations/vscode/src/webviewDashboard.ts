@@ -363,8 +363,11 @@ function renderCapabilityHistory(history) {
    const head=document.createElement("div");head.className="diagnostic-head";
    const title=document.createElement("strong");title.textContent=run.runId;
    const date=document.createElement("span");date.className="diagnostic-capability";date.textContent=new Date(run.generatedAt).toLocaleString();
-   const gate=document.createElement("span");gate.className="diagnostic-severity "+(run.gateStatus==="PASSED"?"info":"error");gate.textContent="Gate: "+run.gateStatus;
-   head.append(title,date,gate);article.appendChild(head);
+   const gate=document.createElement("span");gate.className="diagnostic-severity "+(run.gateStatus==="PASSED"?"info":run.gateStatus==="BLOCKED"?"error":"hint");
+   const gateLabels={PASSED:"Aprovado",BLOCKED:"Bloqueado",SKIPPED:"Não aplicado",UNKNOWN:"Indisponível"};
+   gate.textContent="Quality Gate: "+(gateLabels[run.gateStatus]||"Indisponível");
+   const exit=document.createElement("span");exit.className="diagnostic-capability";exit.textContent="Exit code: "+run.exitCode;
+   head.append(title,date,gate,exit);article.appendChild(head);
    const capabilities=document.createElement("div");capabilities.className="capability-history-items";
    for(const item of run.capabilities){
     const row=document.createElement("div");row.className="capability-history-row";
