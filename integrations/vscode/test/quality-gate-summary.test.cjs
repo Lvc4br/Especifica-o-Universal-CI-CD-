@@ -171,7 +171,7 @@ test("limits visible diagnostic details and rejects unsafe source paths", () => 
   try {
     const diagnostics = Array.from({ length: 125 }, (_, index) => ({
       schemaVersion: "1.0", capability: "lint", severity: "warning", ruleId: "RULE_" + index,
-      message: "Finding " + index, file: index === 0 ? "../outside.txt" : index === 1 ? "src\\..\\outside.ts" : index === 2 ? "src/bad\\u0000.ts" : "src/file-" + index + ".ts",
+      message: "Finding " + index, file: index === 0 ? "../outside.txt" : index === 1 ? "src\\..\\outside.ts" : index === 2 ? "src/bad\u0000.ts" : "src/file-" + index + ".ts",
       line: index + 1, column: 2, tool: "test-tool"
     }));
     fs.writeFileSync(reportPath, JSON.stringify(report({ diagnosticsCount: diagnostics.length })));
