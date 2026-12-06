@@ -131,6 +131,10 @@ export function openDashboardPanel(
   const planCreateListener = planWatcher.onDidCreate(refresh);
   const planChangeListener = planWatcher.onDidChange(refresh);
   const planDeleteListener = planWatcher.onDidDelete(refresh);
+  const qualityGateWatcher = vscode.workspace.createFileSystemWatcher("**/.cicd/runs/**/quality/quality-gate-result.json");
+  const qualityGateCreateListener = qualityGateWatcher.onDidCreate(refresh);
+  const qualityGateChangeListener = qualityGateWatcher.onDidChange(refresh);
+  const qualityGateDeleteListener = qualityGateWatcher.onDidDelete(refresh);
   panel.onDidDispose(() => {
     workspaceListener.dispose();
     configListener.dispose();
@@ -138,6 +142,10 @@ export function openDashboardPanel(
     planChangeListener.dispose();
     planDeleteListener.dispose();
     planWatcher.dispose();
+    qualityGateCreateListener.dispose();
+    qualityGateChangeListener.dispose();
+    qualityGateDeleteListener.dispose();
+    qualityGateWatcher.dispose();
   });
 
   return panel;
