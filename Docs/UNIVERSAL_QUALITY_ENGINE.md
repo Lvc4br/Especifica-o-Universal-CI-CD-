@@ -121,3 +121,10 @@ The dashboard clears previously rendered capability and diagnostic details when 
 ## Capability execution history
 
 The VS Code dashboard reads approved pipeline run reports from `.cicd/reports/*-run.json` and displays the latest 30 valid executions. Each report is validated for schema version, explicit `approved: true` and `performed: true` flags, run identifier, timestamp, exit code, bounded result count and file size; symlinked report files and paths outside the reports directory are rejected. Capability status is derived only from persisted result records (`PASSED`, `FAILED`, `BLOCKED`, `SKIPPED`, `NOT_IMPLEMENTED`), never from the absence of diagnostics. When several steps share a capability, the displayed state uses the most consequential outcome while retaining the number of steps. The history refreshes when run reports are created, changed or removed. Malformed individual reports are ignored without hiding other valid runs.
+
+
+## GitHub Checks output mapping (formatter implemented, publication pending)
+
+The GitHub App now has a pure formatter that converts a Quality Gate result and its normalized diagnostics into a Check Run title, summary and source annotations. The summary includes the evaluation time, severity totals, active suppressions, blocking count and fail-closed validation counts. Safe file/line findings map to GitHub annotations (error → failure, warning → warning, info/hint → notice), with a hard limit of 50 annotations per update and an explicit truncation note. Unsafe paths and invalid source locations are omitted from annotations rather than trusted.
+
+The formatter is not wired to Probot or the Check Run publisher. It does not publish results or enable `Checks: write`; end-to-end publication still requires a trusted Quality Gate artifact producer, durable job/lease authorization, deployment configuration and a separate GitHub App permission review.
