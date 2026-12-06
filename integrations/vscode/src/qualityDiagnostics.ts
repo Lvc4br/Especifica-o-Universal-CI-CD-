@@ -30,7 +30,7 @@ export function parseLintReport(reportText: string, workspaceRoot: string): Pars
       if (parsed.length >= MAX_DIAGNOSTICS) throw new Error("Relatório excede 10000 diagnósticos.");
       if (!item || typeof item !== "object") continue;
       const value = item as Record<string, unknown>;
-      if (typeof value.file !== "string" || !value.file || value.file.includes("\\\\") || isAbsolute(value.file)) continue;
+      if (typeof value.file !== "string" || !value.file || value.file.includes("\\") || isAbsolute(value.file)) continue;
       const segments = value.file.split("/");
       if (segments.some(segment => !segment || segment === "." || segment === ".." || segment.includes(":"))) continue;
       const absolute = resolve(root, ...segments);
