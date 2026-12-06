@@ -175,6 +175,8 @@ The `CheckRunPublisher` also accepts an optional final `qualityGate` payload for
 
 ### Bound Quality Gate artifact contract (validation only)
 
+The validator also revalidates each normalized diagnostic against the shared contract's field, severity, suppression and source-path constraints. It recomputes severity totals and invalid diagnostic indexes from the received diagnostic array rather than trusting those summary fields, correlates blocking findings to their exact source entries, and rejects impossible calendar timestamps. This remains shape/consistency validation only; authenticity comes exclusively from the future authenticated worker ingress.
+
 `src/quality-gate-artifact.ts` defines the versioned envelope for a final Quality Gate result. Its provenance binds the artifact to the exact durable job ID, repository, PR number, full head SHA, worker lease owner and fencing generation, plus a per-execution RunId and production timestamp. Validation rejects stale lease generations, cross-repository/PR/SHA artifacts, contradictory terminal decisions, malformed finding-to-diagnostic references, invalid indexes, oversized JSON (5 MiB) and more than 10,000 diagnostics.
 
 This is a validation contract, **not an authenticity mechanism or worker implementation**. The caller must obtain the envelope through an authenticated control-plane channel from a trusted worker and must never accept an artifact uploaded or modified by the pull request as proof of execution. The artifact is not yet produced by the PowerShell engine, persisted by the worker, or passed to the Check Run publisher. No Check Runs are published by this change.
