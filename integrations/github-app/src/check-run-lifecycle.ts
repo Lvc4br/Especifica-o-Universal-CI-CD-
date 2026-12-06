@@ -30,6 +30,7 @@ export interface CheckRunLifecyclePayload {
   output: {
     title: string;
     summary: string;
+    annotations?: CheckRunAnnotation[];
   };
 }
 
