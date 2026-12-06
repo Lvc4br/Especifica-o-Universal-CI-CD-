@@ -183,6 +183,8 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     . (Join-Path $tempRoot "Core/Process.ps1")
     . (Join-Path $tempRoot "Modules/Adapters/Registry.ps1")
     $lintAdapterDefinition = Get-CicdAdapterDefinition -StepId "python-lint" -ProjectRoot $tempRoot
+    $stylelintAdapterDefinition = Get-CicdAdapterDefinition -StepId "css-lint" -ProjectRoot $tempRoot
+    Assert-True ($stylelintAdapterDefinition.diagnosticsFormat -eq "stylelint-json" -and ($stylelintAdapterDefinition.arguments -join " ") -eq "**/*.{css,scss,sass}") "Stylelint adapter must declare structured JSON output without changing its canonical command"
     $analysisAdapterDefinition = Get-CicdAdapterDefinition -StepId "go-vet" -ProjectRoot $tempRoot
     Assert-True ($lintAdapterDefinition.capability -eq "lint") "adapter registry must expose lint capability"
     Assert-True ($analysisAdapterDefinition.capability -eq "code-analysis") "adapter registry must expose code-analysis capability"
@@ -228,6 +230,25 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $rubocopUnsafeJson = ConvertTo-Json -Depth 6 -InputObject @{ files = @(@{ path = "../outside.rb"; offenses = @(@{ severity="error"; message="unsafe"; cop_name="Lint/Syntax" }) }) }
     $rubocopUnsafe = ConvertFrom-CicdRubocopDiagnostics -Json $rubocopUnsafeJson -ProjectRoot $tempRoot
     Assert-True (-not $rubocopUnsafe.valid -and $rubocopUnsafe.diagnostics[0].ruleId -eq "LINT_DIAGNOSTIC_PATH_INVALID") "RuboCop paths outside the project must be rejected"
+
+
+    $stylelintFixtureJson = ConvertTo-Json -Depth 8 -InputObject @(
+        @{ source="styles/main.css"; warnings=@(
+            @{ line=4; column=3; rule="color-no-invalid-hex"; severity="error"; text="Unexpected invalid hex color" },
+            @{ line=7; column=1; rule="declaration-no-important"; severity="warning"; text="Unexpected !important" }
+        ); deprecations=@(); invalidOptionWarnings=@() }
+    )
+    $stylelintFixture = ConvertFrom-CicdStylelintDiagnostics -Json $stylelintFixtureJson -ProjectRoot $tempRoot
+    $stylelintFindings = @($stylelintFixture.diagnostics)
+    Assert-True $stylelintFixture.valid "valid Stylelint JSON must parse"
+    Assert-True ($stylelintFindings.Count -eq 2) "Stylelint parser must return every warning"
+    Assert-True ($stylelintFindings[0].ruleId -eq "STYLELINT_COLOR_NO_INVALID_HEX" -and $stylelintFindings[0].severity -eq "error") "Stylelint must preserve rule identity and error severity"
+    Assert-True ($stylelintFindings[0].file -eq "styles/main.css" -and $stylelintFindings[0].line -eq 4 -and $stylelintFindings[0].column -eq 3) "Stylelint must preserve safe source location"
+    $stylelintInvalid = ConvertFrom-CicdStylelintDiagnostics -Json "{invalid-json" -ProjectRoot $tempRoot
+    Assert-True (-not $stylelintInvalid.valid) "malformed Stylelint output must fail closed"
+    $stylelintUnsafeJson = ConvertTo-Json -Depth 6 -InputObject @(@{ source="../outside.css"; warnings=@(@{rule="color-no-invalid-hex";severity="error";text="unsafe"}) })
+    $stylelintUnsafe = ConvertFrom-CicdStylelintDiagnostics -Json $stylelintUnsafeJson -ProjectRoot $tempRoot
+    Assert-True (-not $stylelintUnsafe.valid -and $stylelintUnsafe.diagnostics[0].ruleId -eq "LINT_DIAGNOSTIC_PATH_INVALID") "Stylelint paths outside the project must be rejected"
 
     $ruffEmpty = ConvertFrom-CicdRuffDiagnostics -Json "[]" -ProjectRoot $tempRoot
     Assert-True ($ruffEmpty.valid -and @($ruffEmpty.diagnostics).Count -eq 0) "empty Ruff output must be a valid clean result"
