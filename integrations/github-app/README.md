@@ -162,3 +162,10 @@ This is persistence and coordination only. It does not start workers, execute pu
 ### Installation-authenticated Checks API facade (not wired)
 
 `src/installation-checks-api.ts` creates an Octokit-compatible Checks API facade that obtains an installation-scoped short-lived token from the injected `InstallationTokenProvider` for each API call, then asks the host factory to create a client bound to that installation. A 401 invalidates the cached token for the next call and is surfaced; this layer does not replay the failed operation, so a Check Run create POST is never repeated here. The host factory must enforce installation ownership, least-privilege permissions, bounded timeouts, and must not log tokens. No private key, token, permission change, network client, or live GitHub API call is included.
+
+
+### Quality Gate Check Run formatting (pure, not wired)
+
+`src/quality-gate-check-run.ts` converts a Quality Gate result plus its diagnostics into the GitHub Checks output shape. It includes the evaluation timestamp, severity totals, active suppressions, blocking count, and fail-closed validation counts. Source findings become GitHub annotations only when their project-relative path and one-based line are safe. Annotation levels map error → failure, warning → warning, and info/hint → notice. The formatter caps annotations at GitHub's 50-annotation request limit and reports truncation in the summary.
+
+This is a pure formatter and is not called by Probot or the Check Run publisher. It does not grant execution authority, add App permissions, or publish results. Wiring it requires a trusted producer of the final Quality Gate artifact, durable job/lease authorization, deployment configuration, and a reviewed `Checks: write` permission increase.
