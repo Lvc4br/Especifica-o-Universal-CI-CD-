@@ -32,7 +32,7 @@ export function parseLintReport(reportText: string, workspaceRoot: string): Pars
       const value = item as Record<string, unknown>;
       if (typeof value.file !== "string" || !value.file || value.file.includes("\\") || isAbsolute(value.file)) continue;
       const segments = value.file.split("/");
-      if (segments.some(segment => !segment || segment === "." || segment === ".." || segment.includes(":") || /[\\u0000-\\u001f\\u007f]/.test(segment))) continue;
+      if (segments.some(segment => !segment || segment === "." || segment === ".." || segment.includes(":") || [...segment].some(character => { const code = character.charCodeAt(0); return code < 32 || code === 127; }))) continue;
       const absolute = resolve(root, ...segments);
       const relativePath = relative(root, absolute);
       if (!relativePath || relativePath === ".." || relativePath.startsWith(".." + sep) || isAbsolute(relativePath)) continue;
