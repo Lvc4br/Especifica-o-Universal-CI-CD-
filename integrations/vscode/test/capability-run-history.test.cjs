@@ -17,6 +17,8 @@ function run(overrides = {}) {
     schemaVersion: "1.0",
     runId: "run-001",
     generatedAt: "2026-12-06T17:00:00.000Z",
+    approved: true,
+    performed: true,
     exitCode: 0,
     qualityGate: { status: "PASSED" },
     results: [
