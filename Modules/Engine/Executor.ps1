@@ -1,4 +1,4 @@
-if (-not (Get-Command ConvertFrom-CicdRuffDiagnostics -ErrorAction SilentlyContinue)) {
+if (-not (Get-Command ConvertFrom-CicdRuffDiagnostics -ErrorAction SilentlyContinue) -or -not (Get-Command ConvertFrom-CicdStylelintDiagnostics -ErrorAction SilentlyContinue)) {
     . (Join-Path $PSScriptRoot "QualityDiagnostics.ps1")
 }
 
@@ -361,6 +361,8 @@ function Invoke-CicdPipeline {
             $processArguments = @($processArguments[0], "--output-format", "json") + @($processArguments | Select-Object -Skip 1)
         } elseif ($adapter.diagnosticsFormat -eq "rubocop-json") {
             $processArguments += @("--format", "json")
+        } elseif ($adapter.diagnosticsFormat -eq "stylelint-json") {
+            $processArguments += @("--formatter", "json")
         }
         $processResult = Invoke-CicdProcess -Executable $command.Source -Arguments $processArguments -WorkingDirectory $ProjectRoot -TimeoutSeconds $TimeoutSeconds
         $nativeDiagnostics = @()
@@ -371,6 +373,10 @@ function Invoke-CicdPipeline {
             $diagnosticOutputInvalid = -not $parsedNative.valid
         } elseif ($adapter.diagnosticsFormat -eq "rubocop-json" -and $adapter.capability -eq "lint") {
             $parsedNative = ConvertFrom-CicdRubocopDiagnostics -Json $processResult.stdout -ProjectRoot $ProjectRoot
+            $nativeDiagnostics = @($parsedNative.diagnostics)
+            $diagnosticOutputInvalid = -not $parsedNative.valid
+        } elseif ($adapter.diagnosticsFormat -eq "stylelint-json" -and $adapter.capability -eq "lint") {
+            $parsedNative = ConvertFrom-CicdStylelintDiagnostics -Json $processResult.stdout -ProjectRoot $ProjectRoot
             $nativeDiagnostics = @($parsedNative.diagnostics)
             $diagnosticOutputInvalid = -not $parsedNative.valid
         }
