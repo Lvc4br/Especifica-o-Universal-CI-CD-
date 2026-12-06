@@ -120,3 +120,21 @@ test("rejects invalid indexes, duplicate findings and malformed timestamps", asy
   assert.match(result.issues.join(" "), /duplicate blocking/);
   assert.match(result.issues.join(" "), /producedAt/);
 });
+
+test("rejects severity counts that do not cover all valid diagnostics", async () => {
+  const { validateTrustedQualityGateArtifact } = await modulePromise;
+  const value = artifact();
+  value.gate.counts.error = 0;
+  const result = validateTrustedQualityGateArtifact(value, { job: leasedJob, terminalState: "failure" });
+  assert.equal(result.valid, false);
+  assert.match(result.issues.join(" "), /severity counts do not match valid diagnostics/);
+});
+
+test("rejects impossible calendar dates in artifact timestamps", async () => {
+  const { validateTrustedQualityGateArtifact } = await modulePromise;
+  const value = artifact();
+  value.provenance.producedAt = "2026-02-30T12:00:00.000Z";
+  const result = validateTrustedQualityGateArtifact(value, { job: leasedJob, terminalState: "failure" });
+  assert.equal(result.valid, false);
+  assert.match(result.issues.join(" "), /producedAt/);
+});
