@@ -1,7 +1,8 @@
 import * as vscode from "vscode";
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
-import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { EngineCommand, runEngineCommand } from "./engineClient";
+import { parseLintReport } from "./qualityDiagnostics";
 import { DashboardProvider } from "./dashboard";
 import { DashboardWebviewViewProvider, openDashboardPanel } from "./webviewDashboard";
 import { normalizePlanSnapshot } from "./planSnapshot";
@@ -23,6 +24,7 @@ let dashboard: DashboardProvider | undefined;
 let dashboardPanel: vscode.WebviewPanel | undefined;
 let dashboardView: DashboardWebviewViewProvider | undefined;
 let latestNativePlan: NativeWorkspacePlan | undefined;
+const lintDiagnostics = vscode.languages.createDiagnosticCollection("universal-cicd-lint");
 
 interface EngineLocation {
   scriptPath: string;
@@ -822,6 +824,53 @@ async function inspectAdapterUpsWithEngine(): Promise<void> {
   }
 }
 
+function publishLintDiagnostics(workspaceRoot: string, stdout: string): number {
+  lintDiagnostics.clear();
+  const reportMatches = [...stdout.matchAll(/^Relatório:\\s*(.+)\\s*$/gim)];
+  const reportPath = reportMatches.at(-1)?.[1]?.trim();
+  if (!reportPath) {
+    output.appendLine("Diagnósticos do Lint: relatório estruturado não encontrado; consulte a saída do motor.");
+    return 0;
+  }
+  try {
+    const root = realpathSync(workspaceRoot);
+    const candidate = resolve(root, reportPath);
+    const relativePath = relative(root, candidate);
+    if (relativePath === ".." || relativePath.startsWith(".." + sep) || isAbsolute(relativePath)) {
+      throw new Error("O relatório está fora do workspace.");
+    }
+    const info = lstatSync(candidate);
+    if (!info.isFile() || info.isSymbolicLink() || info.size > 5 * 1024 * 1024) {
+      throw new Error("O relatório não é um arquivo regular de até 5 MiB.");
+    }
+    const parsed = parseLintReport(readFileSync(candidate, "utf8"), root);
+    const grouped = new Map<string, vscode.Diagnostic[]>();
+    for (const item of parsed) {
+      const uri = vscode.Uri.file(join(root, ...item.file.split("/")));
+      const diagnostics = grouped.get(uri.toString()) ?? [];
+      const severity = item.severity === "error" ? vscode.DiagnosticSeverity.Error
+        : item.severity === "warning" ? vscode.DiagnosticSeverity.Warning
+        : item.severity === "info" ? vscode.DiagnosticSeverity.Information : vscode.DiagnosticSeverity.Hint;
+      const diagnostic = new vscode.Diagnostic(
+        new vscode.Range(item.line - 1, item.column - 1, item.line - 1, item.column),
+        item.message,
+        severity
+      );
+      diagnostic.source = item.tool ? `Universal CI/CD · ${item.tool}` : "Universal CI/CD";
+      diagnostic.code = item.ruleId;
+      diagnostics.push(diagnostic);
+      grouped.set(uri.toString(), diagnostics);
+    }
+    for (const [uri, diagnostics] of grouped) lintDiagnostics.set(vscode.Uri.parse(uri), diagnostics);
+    output.appendLine(`Diagnósticos publicados no painel Problems: ${parsed.length}.`);
+    return parsed.length;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    output.appendLine(`Não foi possível carregar os diagnósticos estruturados: ${message}`);
+    return 0;
+  }
+}
+
 async function execute(command: EngineCommand, approved = false): Promise<boolean> {
   const workspace = vscode.workspace.workspaceFolders?.[0];
   if (!workspace) {
@@ -1004,7 +1053,7 @@ async function executeSandboxWorkflowCommand(context: vscode.ExtensionContext): 
 
 export function activate(context: vscode.ExtensionContext): void {
   output.appendLine("Universal CI/CD extension activated.");
-  context.subscriptions.push(output);
+  context.subscriptions.push(output, lintDiagnostics);
 
   registerNativePlanningCommand(context, plan => {
     latestNativePlan = plan;
@@ -1130,5 +1179,6 @@ export function activate(context: vscode.ExtensionContext): void {
 
 export function deactivate(): void {
   dashboard?.dispose();
+  lintDiagnostics.dispose();
   output.dispose();
 }
