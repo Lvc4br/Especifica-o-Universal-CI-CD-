@@ -1,4 +1,4 @@
-import { lstatSync, readdirSync, readFileSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 
 export interface QualityGateSummary {
@@ -39,12 +39,15 @@ export function readLatestQualityGateSummary(projectRoot: string): QualityGateSu
       .sort((a, b) => b.modifiedAt - a.modifiedAt);
 
     for (const candidate of candidates) {
-      const reportPath = join(candidate.directory, "quality", "quality-gate-result.json");
+      const qualityDirectory = join(candidate.directory, "quality");
+      const reportPath = join(qualityDirectory, "quality-gate-result.json");
       try {
+        const qualityStat = lstatSync(qualityDirectory);
         const reportStat = lstatSync(reportPath);
-        if (!reportStat.isFile() || reportStat.isSymbolicLink() || reportStat.size > MAX_REPORT_BYTES) continue;
-        const reportRealPath = resolve(reportPath);
-        const runsRealPath = resolve(runsPath) + sep;
+        if (!qualityStat.isDirectory() || qualityStat.isSymbolicLink() ||
+            !reportStat.isFile() || reportStat.isSymbolicLink() || reportStat.size > MAX_REPORT_BYTES) continue;
+        const reportRealPath = realpathSync(reportPath);
+        const runsRealPath = realpathSync(runsPath) + sep;
         if (!reportRealPath.startsWith(runsRealPath)) continue;
         const report = JSON.parse(readFileSync(reportPath, "utf8")) as Record<string, unknown>;
         const counts = report.counts as Record<string, unknown> | undefined;
