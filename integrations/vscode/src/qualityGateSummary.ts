@@ -129,8 +129,8 @@ export function readLatestQualityGateSummary(projectRoot: string): QualityGateSu
                 if (details.length < 100) {
                   const file = diagnostic.file;
                   const safeFile = typeof file === "string" && file.length <= 1024 &&
-                    !file.startsWith("/") && !file.includes("\\\\") && !/^[a-zA-Z]:/.test(file) &&
-                    file.split("/").every(segment => segment.length > 0 && segment !== "." && segment !== ".." && !/[\\u0000-\\u001f\\u007f:]/.test(segment))
+                    !file.startsWith("/") && !file.includes("\\") && !/^[a-zA-Z]:/.test(file) &&
+                    file.split("/").every(segment => segment.length > 0 && segment !== "." && segment !== ".." && !/[\u0000-\u001f\u007f:]/.test(segment))
                     ? file : undefined;
                   const line = Number.isSafeInteger(diagnostic.line) && (diagnostic.line as number) > 0 ? diagnostic.line as number : undefined;
                   const column = Number.isSafeInteger(diagnostic.column) && (diagnostic.column as number) > 0 ? diagnostic.column as number : undefined;
