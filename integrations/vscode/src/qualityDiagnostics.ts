@@ -58,6 +58,6 @@ export function parseLintReport(reportText: string, workspaceRoot: string): Pars
 
 /** Extract the first structured report path from the CLI's stable report marker. */
 export function extractLintReportPath(stdout: string): string | undefined {
-  const match = /^Relatório:\\s*(.+?)\\s*$/im.exec(stdout);
+  const match = /^Relatório:\s*(.+?)\s*$/im.exec(stdout);
   return match?.[1]?.trim() || undefined;
 }
