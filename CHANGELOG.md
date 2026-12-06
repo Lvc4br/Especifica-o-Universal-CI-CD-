@@ -162,3 +162,5 @@
 
 
 - VS Code dashboard: add a bounded diagnostic detail view with rule, message, severity, capability, source location, tool, Quality Gate blocking state and active suppression state. Unsafe source paths are omitted, output is capped at 100 findings, and the diagnostics artifact is watched for live refresh.
+
+- VS Code dashboard: clear previous capability and diagnostic details when the latest Quality Gate report disappears, preventing stale findings from remaining visible after workspace/report changes.
