@@ -15,6 +15,22 @@ export interface QualityGateSummary {
     suppressedCount: number;
     counts: { error: number; warning: number; info: number; hint: number };
   }>;
+  diagnosticDetails: {
+    total: number;
+    truncated: boolean;
+    items: Array<{
+      capability: string;
+      severity: "error" | "warning" | "info" | "hint";
+      ruleId: string;
+      message: string;
+      file?: string;
+      line?: number;
+      column?: number;
+      tool?: string;
+      blocking: boolean;
+      suppressed: boolean;
+    }>;
+  };
 }
 
 const MAX_REPORT_BYTES = 1024 * 1024;
@@ -75,6 +91,7 @@ export function readLatestQualityGateSummary(projectRoot: string): QualityGateSu
 
         const evaluatedAt = Date.parse(report.evaluatedAt);
         let capabilities: QualityGateSummary["capabilities"] = [];
+        let diagnosticDetails: QualityGateSummary["diagnosticDetails"] = { total: 0, truncated: false, items: [] };
         const diagnosticsPath = join(qualityDirectory, "diagnostics.json");
         try {
           const diagnosticsStat = lstatSync(diagnosticsPath);
@@ -87,6 +104,7 @@ export function readLatestQualityGateSummary(projectRoot: string): QualityGateSu
               const blockingIndexes = new Set<number>(report.blockingFindings
                 .map((finding: unknown) => finding && typeof finding === "object" ? (finding as Record<string, unknown>).index : undefined)
                 .filter((index: unknown): index is number => Number.isSafeInteger(index) && (index as number) >= 0 && (index as number) < diagnostics.length));
+              const details: QualityGateSummary["diagnosticDetails"]["items"] = [];
               diagnostics.forEach((item, index) => {
                 if (!item || typeof item !== "object") return;
                 const diagnostic = item as Record<string, unknown>;
@@ -105,10 +123,29 @@ export function readLatestQualityGateSummary(projectRoot: string): QualityGateSu
                 const suppression = diagnostic.suppression;
                 const expiry = suppression && typeof suppression === "object" ? (suppression as Record<string, unknown>).expiresAt : undefined;
                 const suppressed = typeof expiry === "string" && Number.isFinite(Date.parse(expiry)) && Date.parse(expiry) > evaluatedAt;
+                const blocking = !suppressed && blockingIndexes.has(index);
                 if (suppressed) group.suppressedCount++;
-                else if (blockingIndexes.has(index)) group.blockingCount++;
+                else if (blocking) group.blockingCount++;
+                if (details.length < 100) {
+                  const file = diagnostic.file;
+                  const safeFile = typeof file === "string" && file.length <= 1024 &&
+                    !file.startsWith("/") && !file.includes("\\\\") && !/^[a-zA-Z]:/.test(file) &&
+                    file.split("/").every(segment => segment.length > 0 && segment !== "." && segment !== ".." && !/[\\u0000-\\u001f\\u007f:]/.test(segment))
+                    ? file : undefined;
+                  const line = Number.isSafeInteger(diagnostic.line) && (diagnostic.line as number) > 0 ? diagnostic.line as number : undefined;
+                  const column = Number.isSafeInteger(diagnostic.column) && (diagnostic.column as number) > 0 ? diagnostic.column as number : undefined;
+                  details.push({
+                    capability, severity: severity as "error" | "warning" | "info" | "hint",
+                    ruleId: typeof diagnostic.ruleId === "string" ? diagnostic.ruleId.slice(0, 128) : "UNKNOWN",
+                    message: typeof diagnostic.message === "string" ? diagnostic.message.slice(0, 2000) : "Diagnostic message unavailable",
+                    ...(safeFile ? { file: safeFile } : {}), ...(line ? { line } : {}), ...(column ? { column } : {}),
+                    ...(typeof diagnostic.tool === "string" ? { tool: diagnostic.tool.slice(0, 80) } : {}),
+                    blocking, suppressed
+                  });
+                }
               });
               capabilities = [...groups.values()].sort((a, b) => a.capability.localeCompare(b.capability));
+              diagnosticDetails = { total: diagnostics.length, truncated: diagnostics.length > details.length, items: details };
             }
           }
         } catch {
@@ -125,7 +162,8 @@ export function readLatestQualityGateSummary(projectRoot: string): QualityGateSu
             blockingCount: report.blockingFindings.length,
             suppressedCount: report.suppressedCount,
             counts: { error: counts.error, warning: counts.warning, info: counts.info, hint: counts.hint },
-            capabilities
+            capabilities,
+            diagnosticDetails
           };
         }
       } catch {
