@@ -945,6 +945,7 @@ async function execute(command: EngineCommand, approved = false): Promise<boolea
         }
 
         output.appendLine(`\nProcesso encerrado com código: ${result.exitCode ?? "desconhecido"}`);
+        if (command === "lint" && approved) publishLintDiagnostics(workspace.uri.fsPath, result.stdout);
         if (result.exitCode !== 0) {
           void vscode.window.showErrorMessage(
             `Universal CI/CD: comando finalizado com código ${result.exitCode ?? "desconhecido"}. Consulte a saída.`
