@@ -11,7 +11,7 @@ export interface QualityGateSummary {
 }
 
 const MAX_REPORT_BYTES = 1024 * 1024;
-const MAX_RUN_DIRECTORIES = 100;
+const MAX_RUN_DIRECTORIES = 10_000;
 
 function isCount(value: unknown): value is number {
   return Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 10000;
@@ -27,9 +27,13 @@ export function readLatestQualityGateSummary(projectRoot: string): QualityGateSu
     if (!cicdStat.isDirectory() || cicdStat.isSymbolicLink() ||
         !runsStat.isDirectory() || runsStat.isSymbolicLink()) return undefined;
 
-    const candidates = readdirSync(runsPath, { withFileTypes: true })
-      .filter(entry => entry.isDirectory() && !entry.isSymbolicLink())
-      .slice(0, MAX_RUN_DIRECTORIES)
+    const runEntries = readdirSync(runsPath, { withFileTypes: true })
+      .filter(entry => entry.isDirectory() && !entry.isSymbolicLink());
+    // Never select an arbitrary subset: doing so could display an older gate result
+    // while silently missing the newest run. Fail closed when the bounded scan is exceeded.
+    if (runEntries.length > MAX_RUN_DIRECTORIES) return undefined;
+
+    const candidates = runEntries
       .map(entry => {
         const directory = join(runsPath, entry.name);
         const stat = lstatSync(directory);
