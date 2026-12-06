@@ -24,9 +24,9 @@
 - [ ] Expandir a normalização nativa para os demais adaptadores de Lint e análise estática.
 - [x] Implementar avaliador Quality Gate fail-closed, política tipada/versionada, bloqueio por severidade e supressões com validade.
 - [x] Integrar Quality Gate ao executor local: diagnósticos isolados por RunId, decisão antes de delivery e bloqueio de artefatos quando a política falhar.
-- [ ] Integrar Quality Gate ao dashboard VS Code e GitHub Checks.
+- [x] Exibir no dashboard VS Code o resultado mais recente do Quality Gate, com estado, horário, severidades e bloqueios.
 - [x] Testar isolamento contra diagnósticos antigos e bloqueio/liberação de delivery com fixtures de integração.
-- [ ] Integrar resultados e histórico de qualidade ao dashboard VS Code e GitHub Checks.
+- [ ] Adicionar histórico de execuções de qualidade e integração com GitHub Checks.
 - [ ] Fixtures reais de lint por linguagem e matriz Windows/Linux.
 
 
