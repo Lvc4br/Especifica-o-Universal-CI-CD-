@@ -8,6 +8,13 @@ export interface QualityGateSummary {
   blockingCount: number;
   suppressedCount: number;
   counts: { error: number; warning: number; info: number; hint: number };
+  capabilities: Array<{
+    capability: string;
+    diagnosticsCount: number;
+    blockingCount: number;
+    suppressedCount: number;
+    counts: { error: number; warning: number; info: number; hint: number };
+  }>;
 }
 
 const MAX_REPORT_BYTES = 1024 * 1024;
@@ -67,6 +74,46 @@ export function readLatestQualityGateSummary(projectRoot: string): QualityGateSu
             !isCount(counts.info) || !isCount(counts.hint)) continue;
 
         const evaluatedAt = Date.parse(report.evaluatedAt);
+        let capabilities: QualityGateSummary["capabilities"] = [];
+        const diagnosticsPath = join(qualityDirectory, "diagnostics.json");
+        try {
+          const diagnosticsStat = lstatSync(diagnosticsPath);
+          const diagnosticsRealPath = realpathSync(diagnosticsPath);
+          if (diagnosticsStat.isFile() && !diagnosticsStat.isSymbolicLink() &&
+              diagnosticsStat.size <= 5 * 1024 * 1024 && diagnosticsRealPath.startsWith(realpathSync(runsPath) + sep)) {
+            const diagnostics = JSON.parse(readFileSync(diagnosticsPath, "utf8")) as unknown;
+            if (Array.isArray(diagnostics) && diagnostics.length <= 10_000) {
+              const groups = new Map<string, QualityGateSummary["capabilities"][number]>();
+              const blockingIndexes = new Set<number>(report.blockingFindings
+                .map((finding: unknown) => finding && typeof finding === "object" ? (finding as Record<string, unknown>).index : undefined)
+                .filter((index: unknown): index is number => Number.isSafeInteger(index) && (index as number) >= 0 && (index as number) < diagnostics.length));
+              diagnostics.forEach((item, index) => {
+                if (!item || typeof item !== "object") return;
+                const diagnostic = item as Record<string, unknown>;
+                const capability = diagnostic.capability;
+                const severity = diagnostic.severity;
+                if (typeof capability !== "string" || !/^[a-z][a-z-]{0,31}$/.test(capability) ||
+                    !["error", "warning", "info", "hint"].includes(String(severity))) return;
+                let group = groups.get(capability);
+                if (!group) {
+                  group = { capability, diagnosticsCount: 0, blockingCount: 0, suppressedCount: 0,
+                    counts: { error: 0, warning: 0, info: 0, hint: 0 } };
+                  groups.set(capability, group);
+                }
+                group.diagnosticsCount++;
+                group.counts[severity as "error" | "warning" | "info" | "hint"]++;
+                const suppression = diagnostic.suppression;
+                const expiry = suppression && typeof suppression === "object" ? (suppression as Record<string, unknown>).expiresAt : undefined;
+                const suppressed = typeof expiry === "string" && Number.isFinite(Date.parse(expiry)) && Date.parse(expiry) > evaluatedAt;
+                if (suppressed) group.suppressedCount++;
+                else if (blockingIndexes.has(index)) group.blockingCount++;
+              });
+              capabilities = [...groups.values()].sort((a, b) => a.capability.localeCompare(b.capability));
+            }
+          }
+        } catch {
+          // The aggregate gate result remains usable if its optional diagnostics artifact is unavailable.
+        }
         if (evaluatedAt > latestEvaluatedAt ||
             (evaluatedAt === latestEvaluatedAt && candidate.modifiedAt > latestDirectoryModifiedAt)) {
           latestEvaluatedAt = evaluatedAt;
@@ -77,7 +124,8 @@ export function readLatestQualityGateSummary(projectRoot: string): QualityGateSu
             diagnosticsCount: report.diagnosticsCount,
             blockingCount: report.blockingFindings.length,
             suppressedCount: report.suppressedCount,
-            counts: { error: counts.error, warning: counts.warning, info: counts.info, hint: counts.hint }
+            counts: { error: counts.error, warning: counts.warning, info: counts.info, hint: counts.hint },
+            capabilities
           };
         }
       } catch {
