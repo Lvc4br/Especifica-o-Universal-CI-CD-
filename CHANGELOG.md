@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Adicionado contrato versionado para artefatos finais do Quality Gate, com vínculo ao job, repositório, PR, SHA e lease fencing atual; valida decisão terminal, correlação dos achados, limites de tamanho/quantidade e timestamps. O contrato valida metadados, mas não substitui canal autenticado nem implementa worker/publicação.
+
 - O publisher agora também rejeita anotações com caminhos absolutos/traversal, colunas inválidas e resultados de Quality Gate associados a um SHA substituído; foram adicionadas regressões específicas para esses casos.
 
 - O publisher idempotente do GitHub App agora aceita saída final do Quality Gate apenas quando ela corresponde ao estado terminal do job, valida limites de título/resumo/anotações e preserva as anotações no Check Run. O runtime Probot/worker ainda não injeta esse resultado.
