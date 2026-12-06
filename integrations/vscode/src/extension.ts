@@ -899,6 +899,7 @@ async function execute(command: EngineCommand, approved = false): Promise<boolea
     ? Math.min(86400, Math.max(1, Math.floor(configuredTimeout)))
     : 600;
 
+  if (command === "lint") lintDiagnostics.clear();
   output.clear();
   let displayedChars = 0;
   const appendOutput = (value: string): void => {
