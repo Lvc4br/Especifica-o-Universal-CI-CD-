@@ -124,7 +124,6 @@ function Invoke-Run {
     foreach ($result in $execution.results) {
         Write-Host ("  [{0}] {1} — {2}" -f $result.status, $result.name, $result.summary)
     }
-    Write-Host "Relatório: $($execution.reportPath)"
     if ($execution.exitCode -ne 0) { exit $execution.exitCode }
 }
 function Invoke-Lint {
@@ -146,6 +145,7 @@ function Invoke-Lint {
         Write-Host "Execução realizada: não"
         return
     }
+    if ($execution.reportPath) { Write-Host "Relatório: $($execution.reportPath)" }
     foreach ($result in $execution.results | Where-Object { $_.id -notin @("security", "delivery-source-archive") }) {
         Write-Host ("  [{0}] {1} — {2}" -f $result.status, $result.name, $result.summary)
         $diagnosticsProperty = $result.PSObject.Properties["diagnostics"]
