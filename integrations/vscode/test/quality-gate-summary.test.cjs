@@ -37,7 +37,8 @@ test("reads the latest valid Quality Gate result", () => {
       blockingCount: 0,
       suppressedCount: 0,
       counts: { error: 0, warning: 2, info: 1, hint: 0 },
-      capabilities: []
+      capabilities: [],
+      diagnosticDetails: { total: 0, truncated: false, items: [] }
     });
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
