@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { EngineCommand, runEngineCommand } from "./engineClient";
-import { parseLintReport } from "./qualityDiagnostics";
+import { extractLintReportPath, parseLintReport } from "./qualityDiagnostics";
 import { DashboardProvider } from "./dashboard";
 import { DashboardWebviewViewProvider, openDashboardPanel } from "./webviewDashboard";
 import { normalizePlanSnapshot } from "./planSnapshot";
@@ -826,8 +826,7 @@ async function inspectAdapterUpsWithEngine(): Promise<void> {
 
 function publishLintDiagnostics(workspaceRoot: string, stdout: string): number {
   lintDiagnostics.clear();
-  const reportMatches = [...stdout.matchAll(/^Relatório:\\s*(.+)\\s*$/gim)];
-  const reportPath = reportMatches.at(-1)?.[1]?.trim();
+  const reportPath = extractLintReportPath(stdout);
   if (!reportPath) {
     output.appendLine("Diagnósticos do Lint: relatório estruturado não encontrado; consulte a saída do motor.");
     return 0;
