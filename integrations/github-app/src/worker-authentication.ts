@@ -19,6 +19,7 @@ export interface WorkerNonceStore {
 }
 
 export interface WorkerAuthenticationInput {
+  workerId: string;
   method: string;
   path: string;
   timestamp: string;
@@ -81,7 +82,7 @@ export async function authenticateWorkerRequest(
     throw new Error("Worker request timestamp is outside the accepted clock window");
   }
 
-  const secret = await options.credentials.getActiveSecret(inputWorkerId(input));
+  const secret = await options.credentials.getActiveSecret(input.workerId);
   if (typeof secret !== "string" || secret.length < 32) {
     throw new Error("Worker is unknown, disabled or has an invalid credential");
   }
@@ -102,7 +103,7 @@ export async function authenticateWorkerRequest(
     throw new Error("Worker request signature verification failed");
   }
 
-  const workerId = inputWorkerId(input);
+  const workerId = input.workerId;
   const expiresAt = new Date((timestamp + maxClockSkewSeconds) * 1000).toISOString();
   const consumed = await options.nonces.consumeNonce({
     workerId,
@@ -141,16 +142,14 @@ export function buildWorkerRequestCanonical(input: {
   ].join("\n");
 }
 
-function inputWorkerId(input: WorkerAuthenticationInput): string {
-  // The worker ID is carried in the signature header prefix: v1:<workerId>:<hex>.
-  return input.signature.split(":")[1] ?? "";
-}
-
 function validateInput(input: WorkerAuthenticationInput): void {
   if (!input || typeof input !== "object") throw new TypeError("Worker request is required");
+  if (typeof input.workerId !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(input.workerId)) {
+    throw new TypeError("Worker ID is malformed");
+  }
   validateCanonicalFields(input);
   if (typeof input.signature !== "string" ||
-      !/^v1:[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}:[a-f0-9]{64}$/i.test(input.signature)) {
+      !/^v1=[a-f0-9]{64}$/i.test(input.signature)) {
     throw new TypeError("Worker signature header is malformed");
   }
   if (!(input.rawBody instanceof Uint8Array)) {
