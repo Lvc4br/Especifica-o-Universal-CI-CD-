@@ -124,7 +124,10 @@ test("rejects invalid signature before parsing or touching stores", async () => 
     artifact
   });
   request.rawBody = Buffer.from("{}");
-  await assert.rejects(acceptWorkerQualityGateArtifact(request, options), /signature verification failed/);
+  await assert.rejects(
+    acceptWorkerQualityGateArtifact(request, options),
+    error => error.name === "WorkerArtifactAuthenticationError"
+  );
   assert.equal(calls.lease.length, 0);
   assert.equal(calls.persist.length, 0);
 });
