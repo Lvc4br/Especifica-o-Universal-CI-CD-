@@ -1,7 +1,7 @@
 import { TextDecoder } from "node:util";
 import type { WorkerCredentialProvider, WorkerAuthenticationInput } from "./worker-authentication.js";
 import { verifyWorkerRequest } from "./worker-authentication.js";
-import type { JobLeaseStore, LeasedPipelineJob } from "./lease-store.js";
+import type { JobLeaseStore } from "./lease-store.js";
 import { validateTrustedQualityGateArtifact } from "./quality-gate-artifact.js";
 import type { TrustedQualityGateArtifact } from "./quality-gate-artifact.js";
 
