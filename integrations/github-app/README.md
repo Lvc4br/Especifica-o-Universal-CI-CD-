@@ -222,3 +222,7 @@ This adapter does not register a route, configure TLS, trust forwarded headers, 
 ### Worker-side request signing helper
 
 \`signWorkerArtifactRequest\` in \`src/worker-artifact-client.ts\` signs already-serialized JSON bytes with the same canonical request format accepted by \`verifyWorkerRequest\`. It generates a cryptographically random nonce by default, enforces body/secret/nonce bounds and returns the exact bytes plus the required \`x-uci-worker-*\` headers. The isolated worker must retrieve its secret from a runtime secret provider; it must never commit or log that secret. The helper does not send network requests or execute project code.
+
+### Signed execution grants
+
+The GitHub App exports \`issueExecutionGrant\` and \`verifyExecutionGrant\`. Grants use Ed25519 so only the control plane holds the private signing key; workers receive public verification keys identified by \`keyId\`. Claims bind the worker, job, repository, PR, exact head SHA, lease generation, policy digest, allowlisted capabilities and short expiry. The initial capability allowlist excludes delivery and arbitrary commands. The helper is a contract primitive only: it does not load/claim a lease, persist grants, provision a worker or execute project code.
