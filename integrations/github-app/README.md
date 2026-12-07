@@ -185,3 +185,8 @@ This is a validation contract, **not an authenticity mechanism or worker impleme
 ## Trusted worker ingress architecture
 
 The next integration boundary is documented in [Trusted GitHub App Worker Ingress](../../Docs/GITHUB_APP_TRUSTED_WORKER_INGRESS.md). It specifies per-worker HMAC authentication, durable nonce/replay protection, lease-generation fencing, trusted artifact acceptance and current-PR-head checks. This is an architecture decision record only: no worker endpoint, execution provider, trusted artifact persistence or automatic Check Run publication is implemented by that document. Do not execute pull-request code in the Probot process or a Vercel control-plane function; an isolated ephemeral runner remains a required, separately selected component.
+
+
+### Worker request authentication (first implementation slice)
+
+The GitHub App package exports `authenticateWorkerRequest` and `buildWorkerRequestCanonical`. Requests are authenticated using a per-worker active secret, HMAC-SHA256 over the exact raw body digest and canonical method/path/timestamp/nonce fields, a bounded clock-skew window, and a nonce-store interface that must be implemented with durable atomic uniqueness in production. The verifier rejects malformed identities, ambiguous paths, stale timestamps, invalid signatures, oversized bodies and replayed nonces. This is a protocol primitive only: no HTTP endpoint or PostgreSQL nonce store is wired yet, and an in-memory nonce store is suitable only for tests.
