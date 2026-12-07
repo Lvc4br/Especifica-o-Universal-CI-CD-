@@ -205,3 +205,10 @@ Apply `migrations/004_quality_gate_artifacts.sql` after migrations 001–003. It
 - Rejects a different digest for an already committed lease as an integrity conflict.
 
 The adapter calculates the digest from the serialized validated artifact. \`persistQualityGateArtifactAndComplete\` is the storage-only variant; \`persistQualityGateArtifactAndCompleteWithNonce\` additionally inserts the verified request nonce in the same transaction. Neither method authenticates the HTTP request or validates the artifact schema itself: callers must use \`verifyWorkerRequest\` over exact raw bytes and \`validateTrustedQualityGateArtifact\` before calling the combined method. No HTTP worker endpoint, isolated runner or Check Run publication is wired. The PostgreSQL integration suite covers storage-only persistence; unit tests cover the combined nonce/artifact transaction.
+
+
+### Framework-neutral trusted worker artifact ingress (not HTTP-wired)
+
+\`src/worker-artifact-ingress.ts\` exports \`acceptWorkerQualityGateArtifact\`. It requires the canonical POST route, verifies HMAC against exact raw bytes before parsing strict UTF-8 JSON, validates the versioned envelope, reloads the exact active worker lease, validates artifact provenance and Quality Gate consistency, and resolves the current PR head before calling the combined nonce/artifact/lease transaction. It returns accepted, duplicate, stale, replay or superseded outcomes. The database transaction rechecks the lease and remains authoritative if the lease changes after the lookup. A GitHub head can still move after preflight; publication must recheck it immediately before creating/updating a Check Run.
+
+This is a framework-neutral service only. It does not register an HTTP route, preserve raw bytes in a web framework, create a database pool, call GitHub itself, start a worker, or execute repository code. The host must provide the credential provider, lease store and current-head resolver.
