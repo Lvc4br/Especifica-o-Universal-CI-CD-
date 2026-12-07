@@ -225,3 +225,13 @@
 - Delegates to the single PostgreSQL transaction that consumes the nonce, rechecks the lease using database time, persists the trusted artifact and completes the job.
 - Added regression tests for valid acceptance, invalid signatures, route mismatch, malformed JSON/UTF-8, unknown fields, stale leases, invalid provenance, superseded PR heads, replay and idempotent outcomes.
 - The service is not wired to an HTTP endpoint or Probot; the host must preserve raw request bytes and inject credentials, PostgreSQL stores and the current-head resolver. No isolated runner or automatic Check Run publication is enabled.
+
+
+## Unreleased — Bounded worker artifact HTTP adapter
+
+- Added \`handleWorkerArtifactHttpRequest\`, a Web Fetch API adapter suitable for a Vercel/serverless route without registering or enabling the route itself.
+- Requires HTTPS and the exact canonical path; rejects query/fragment and path normalization mismatches, unsupported content types, missing authentication headers and invalid content lengths.
+- Reads the request stream with a strict byte cap, preserves the exact body bytes for HMAC verification, checks declared length against actual bytes and returns generic non-cacheable JSON responses.
+- Maps authentication, malformed payload, invalid artifact, replay, stale lease and superseded-head outcomes to bounded HTTP statuses without leaking internal error details.
+- Added tests for successful acceptance, TLS/path enforcement, content type, missing headers, size limits, authentication failures, duplicate/replay/conflict results and generic internal errors.
+- The adapter is not registered with Probot or Vercel; TLS termination, route registration, raw-body preservation and dependency composition remain deployment work.
