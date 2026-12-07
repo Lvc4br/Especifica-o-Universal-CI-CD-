@@ -86,6 +86,7 @@ export { PostgresWorkerNonceStore } from "./postgres-worker-nonce-store.js";
 export {
   acceptWorkerQualityGateArtifact,
   WorkerArtifactIngressError,
+  WorkerArtifactAuthenticationError,
   WORKER_ARTIFACT_INGRESS_PATH
 } from "./worker-artifact-ingress.js";
 export type {
@@ -93,6 +94,8 @@ export type {
   WorkerArtifactIngressStatus,
   WorkerCurrentHeadResolver
 } from "./worker-artifact-ingress.js";
+
+export { handleWorkerArtifactHttpRequest } from "./worker-artifact-http-adapter.js";
 
 export { PostgresJobLeaseStore } from "./lease-store.js";
 export type { JobLeaseStore, LeasedPipelineJob } from "./lease-store.js";
