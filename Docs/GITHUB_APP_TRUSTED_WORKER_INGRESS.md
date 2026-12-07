@@ -47,7 +47,7 @@ UCI-WORKER-V1
 {SHA256_HEX_OF_EXACT_RAW_BODY}
 ```
 
-The signature is the lowercase hexadecimal HMAC-SHA256 of the UTF-8 canonical request, using the worker's active secret. The server must compare signatures in constant time and reject malformed encodings before comparison.
+The signature is the hexadecimal HMAC-SHA256 of the UTF-8 canonical request, using the worker's active secret. The worker identifier is not embedded in the signature string; it selects the credential whose HMAC is then verified. The server must compare signatures in constant time and reject malformed encodings before comparison.
 
 Required controls:
 
