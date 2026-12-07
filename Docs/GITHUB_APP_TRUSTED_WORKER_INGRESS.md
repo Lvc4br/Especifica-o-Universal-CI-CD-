@@ -114,7 +114,7 @@ Artifact insert, nonce consumption and the final lease/generation check must be 
 ## Implementation sequence
 
 1. Add shared canonicalization/signature verification tests (valid signature, altered body/path/method, malformed hex, timestamp skew, unknown worker, nonce replay).
-2. Add PostgreSQL migration and transaction-backed nonce/artifact acceptance tests, including concurrent replay and stale-generation races.
+2. [x] Add the PostgreSQL nonce table and transaction-backed nonce-store adapter with duplicate-consumption and rollback tests. Artifact acceptance and stale-generation race tests remain pending.
 3. Add a framework-neutral ingress service with injected authentication, lease/job store, artifact store and current-head resolver.
 4. Add a small HTTP adapter with raw-body preservation, strict limits, TLS-at-host requirement and generic error responses.
 5. Add worker client and execution-grant protocol; test secret rotation and lease fencing.
