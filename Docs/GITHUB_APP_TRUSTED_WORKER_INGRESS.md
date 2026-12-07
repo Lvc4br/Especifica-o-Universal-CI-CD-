@@ -1,0 +1,132 @@
+# Trusted GitHub App Worker Ingress
+
+## Status
+
+Architecture decision record for the next GitHub App integration milestone. This document defines the security boundary and protocol; it does not implement an HTTP endpoint, run repository code, persist trusted artifacts, or publish GitHub Check Runs.
+
+## Current foundation
+
+The repository already contains:
+
+- Durable webhook delivery deduplication and PR-head job enqueueing.
+- PostgreSQL job leases with monotonically increasing fencing generations.
+- Lease renewal and terminal completion guarded by worker identity and generation.
+- A strict `TrustedQualityGateArtifact` validator bound to repository, PR, head SHA, job ID, lease owner and generation.
+- A pure Quality Gate → Check Run formatter and an idempotent publisher with durable publication locking and stale-head safeguards.
+
+The missing component is a trusted worker/control-plane ingress that joins these pieces without trusting files or claims supplied by pull-request code.
+
+## Trust boundaries
+
+1. **GitHub webhook ingress**: Probot verifies GitHub's webhook signature. The app validates event shape, records the delivery idempotently and enqueues a job.
+2. **Control plane**: owns job state, lease generation, worker identities, replay protection, trusted artifact persistence, current PR-head checks and Check Run publication. It must not execute pull-request code.
+3. **Execution worker**: claims a job, obtains a narrowly scoped execution grant, starts a fresh isolated runner, executes only the policy-approved plan, collects engine output outside the checkout's writable area, and submits a final artifact.
+4. **Untrusted checkout**: all pull-request files, scripts, build hooks, package lifecycle hooks, generated reports and environment-controlled output are untrusted. A report file created or modified by the checkout is evidence to inspect, not proof of what the trusted runner executed.
+
+The worker must not run on the Probot web process. A Vercel deployment may host the control-plane API, but it must not be treated as a sandbox for arbitrary PR execution. The execution provider remains an explicit deployment decision; no provider is assumed or configured by this ADR.
+
+## Worker authentication protocol
+
+Use a per-worker HMAC-SHA256 credential for the first implementation, with credentials held only by the control plane and the worker's secret manager.
+
+Each request must include:
+
+- A stable worker identifier.
+- A UTC Unix timestamp in seconds.
+- A cryptographically random nonce (at least 128 bits).
+- A signature over a canonical request string.
+
+Canonical request:
+
+```text
+UCI-WORKER-V1
+{HTTP_METHOD}
+{CANONICAL_PATH}
+{TIMESTAMP}
+{NONCE}
+{SHA256_HEX_OF_EXACT_RAW_BODY}
+```
+
+The signature is the lowercase hexadecimal HMAC-SHA256 of the UTF-8 canonical request, using the worker's active secret. The server must compare signatures in constant time and reject malformed encodings before comparison.
+
+Required controls:
+
+- Enforce a short timestamp window (initial target: ±5 minutes) using the control-plane clock.
+- Enforce a strict request-body size limit before JSON parsing.
+- Reject unknown, disabled or revoked worker IDs.
+- Store each nonce durably with worker ID and timestamp; uniqueness must be enforced in the database.
+- Consume the nonce and accept the corresponding state change in one database transaction. A replay or transaction retry must not create a second artifact or terminal transition.
+- Support secret rotation with a bounded overlap window; never log secrets, signatures or raw authorization headers.
+- Require TLS. HMAC authenticates the worker; it does not encrypt transport.
+
+The nonce table and artifact persistence must be durable across app instances. An in-memory replay cache is insufficient.
+
+## Lease and execution protocol
+
+1. Worker claims the next eligible job using the existing lease store. The returned `leaseGeneration` is a fencing token.
+2. Control plane issues an execution grant bound to worker ID, job ID, repository, PR number, exact head SHA, lease generation, allowed capabilities, policy digest and expiry.
+3. Worker verifies the grant and checks out the exact SHA in a newly created, isolated, ephemeral runner.
+4. Runner executes only the approved plan. No write token, installation token or long-lived control-plane secret is exposed to repository processes.
+5. The trusted runner wrapper collects exit states and normalized diagnostics through its own control channel. It must not simply read a PR-writable artifact and call it authoritative.
+6. Worker renews the lease while execution is active. Every renewal and completion is conditional on worker ID, lease generation and an unexpired lease.
+7. Worker submits one terminal artifact with provenance matching the leased job and grant.
+8. Control plane authenticates the request, consumes the nonce, reloads the current lease/job transactionally, validates the artifact, and persists it under a unique key such as (job ID, lease generation, run ID).
+9. Before publication, control plane asks GitHub for the current PR head and confirms it still equals the job SHA. It then calls the existing publisher with the persisted validated artifact and rechecks durable authorization under the publication lock.
+10. If the lease expired, generation changed, job is already terminal, artifact was already accepted, or PR head moved, reject or mark the result superseded. Never publish an old result as the current PR result.
+
+A stale worker must not be able to complete a job, renew a lease, persist an artifact or publish a Check Run after a newer lease generation has been issued.
+
+## Artifact acceptance invariants
+
+The existing validator checks artifact shape and binds its provenance to a leased job. The ingress transaction must additionally guarantee:
+
+- The authenticated worker ID equals `provenance.leaseOwner`.
+- The durable job is still `running`, its lease is unexpired, and owner/generation match exactly.
+- Repository, PR number and head SHA match the immutable queued job.
+- The artifact run ID has not already been accepted for that job generation.
+- Terminal state and Quality Gate decision agree.
+- The artifact is stored by the control plane, not referenced from a PR-controlled path or URL.
+- Current PR head is checked again before Check Run publication.
+
+Metadata validation is not cryptographic provenance by itself. HMAC authenticates the submitting worker; the worker's trusted runner boundary is what must establish that the diagnostics and gate result came from the approved execution. If a worker merely forwards a report generated by untrusted project code, the artifact remains untrusted.
+
+## Persistence model to add
+
+A later migration should introduce, at minimum:
+
+- Worker identities and active/previous credential key identifiers (never store plaintext secrets).
+- Durable nonce/replay records with a unique (worker ID, nonce) constraint and expiry cleanup.
+- Immutable execution grants or grant digests, bound to job ID and lease generation.
+- Trusted Quality Gate artifacts with unique (job ID, lease generation, run ID), payload digest, schema version, received timestamp and validated state.
+- An append-only audit trail for claim, renewal, artifact acceptance/rejection, terminal completion and publication outcomes.
+
+Artifact insert, nonce consumption and the final lease/generation check must be atomic. Avoid holding a database transaction open while calling GitHub; use a persisted outbox/reconciliation state for remote publication.
+
+## Failure and retry behavior
+
+- Invalid authentication, timestamp, nonce, schema, provenance or lease: reject without changing job state.
+- Duplicate nonce: reject as replay.
+- Duplicate artifact key with identical digest: return an idempotent duplicate result; with a different digest: raise an integrity incident.
+- Worker crash or lease expiry: allow a new lease generation according to the existing retry policy; previous generation is fenced out.
+- PR head changes during execution: cancel/supersede the old job and do not publish its result as current.
+- GitHub API or database transient failure: retain durable state and reconcile idempotently; do not claim publication succeeded before GitHub confirms it.
+
+## Implementation sequence
+
+1. Add shared canonicalization/signature verification tests (valid signature, altered body/path/method, malformed hex, timestamp skew, unknown worker, nonce replay).
+2. Add PostgreSQL migration and transaction-backed nonce/artifact acceptance tests, including concurrent replay and stale-generation races.
+3. Add a framework-neutral ingress service with injected authentication, lease/job store, artifact store and current-head resolver.
+4. Add a small HTTP adapter with raw-body preservation, strict limits, TLS-at-host requirement and generic error responses.
+5. Add worker client and execution-grant protocol; test secret rotation and lease fencing.
+6. Choose and configure an isolated ephemeral execution provider. Verify no credentials are reachable by PR-controlled processes.
+7. Wire the persisted artifact to the existing Check Run publisher behind a feature flag.
+8. Review GitHub App `Checks: write` permission separately and obtain explicit approval before changing the App registration or enabling publication.
+
+## Explicitly out of scope for this design step
+
+- Selecting or provisioning a runner provider.
+- Enabling `Checks: write` or any other GitHub write permission.
+- Creating live Check Runs.
+- Executing PR code in Vercel, the Probot process, or a persistent host.
+- Treating uploaded artifacts, PR comments, workflow outputs or checkout files as trusted execution proof.
+- Changing `main`, merging the current draft PR, or enabling automatic deployment.
