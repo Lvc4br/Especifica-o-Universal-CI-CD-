@@ -93,3 +93,5 @@ Uma linguagem só será considerada validada após execução real de fixture re
 - [ ] Validar instalação limpa em Windows e Linux.
 - [ ] Executar campanha final de testes e revisão de segurança antes de convidar testadores.
 - [ ] Publicar primeira beta com notas de versão, matriz de compatibilidade e limitações conhecidas.
+
+- [x] Criar persistência PostgreSQL para nonces de workers com chave única composta e testes de duplicidade/rollback; endpoint HTTP e aceitação transacional de artefatos seguem pendentes.
