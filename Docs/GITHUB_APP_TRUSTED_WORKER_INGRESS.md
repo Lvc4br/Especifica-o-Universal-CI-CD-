@@ -71,7 +71,7 @@ The nonce table and artifact persistence must be durable across app instances. A
 5. The trusted runner wrapper collects exit states and normalized diagnostics through its own control channel. It must not simply read a PR-writable artifact and call it authoritative.
 6. Worker renews the lease while execution is active. Every renewal and completion is conditional on worker ID, lease generation and an unexpired lease.
 7. Worker submits one terminal artifact with provenance matching the leased job and grant.
-8. Control plane authenticates the request, consumes the nonce, reloads the current lease/job, validates the artifact, then calls the atomic artifact-and-completion transaction. That transaction rechecks the active lease/fencing generation and stores the artifact under (job ID, lease generation) with a unique run ID and payload digest.
+8. Control plane verifies the HMAC over exact raw request bytes with `verifyWorkerRequest`, parses and validates the artifact against the leased job, then calls `persistQualityGateArtifactAndCompleteWithNonce`. That single PostgreSQL transaction consumes the nonce, rechecks the active lease/fencing generation, stores the artifact under (job ID, lease generation) with a unique run ID and payload digest, and completes the job. A replay returns `replay`; a stale lease rolls back nonce consumption and returns `stale`; an identical artifact retry with a fresh nonce returns `duplicate`.
 9. Before publication, control plane asks GitHub for the current PR head and confirms it still equals the job SHA. It then calls the existing publisher with the persisted validated artifact and rechecks durable authorization under the publication lock.
 10. If the lease expired, generation changed, job is already terminal, artifact was already accepted, or PR head moved, reject or mark the result superseded. Never publish an old result as the current PR result.
 
@@ -105,7 +105,7 @@ A later migration should introduce, at minimum:
 - Trusted Quality Gate artifacts with unique (job ID, lease generation, run ID), payload digest, schema version, received timestamp and validated state.
 - An append-only audit trail for claim, renewal, artifact acceptance/rejection, terminal completion and publication outcomes.
 
-The artifact insert and final lease/generation check are atomic in `PostgresJobLeaseStore.persistQualityGateArtifactAndComplete`. Nonce consumption currently occurs in its own durable transaction; the future ingress must address the residual boundary between nonce consumption and artifact acceptance (for example, by composing both operations in one transaction). Avoid holding a database transaction open while calling GitHub; use a persisted outbox/reconciliation state for remote publication.
+The artifact insert, nonce consumption and final lease/generation check are now atomic in `PostgresJobLeaseStore.persistQualityGateArtifactAndCompleteWithNonce`. The original `persistQualityGateArtifactAndComplete` remains available for trusted internal callers that already enforce replay protection elsewhere. The combined method rolls back nonce consumption if the lease is stale or artifact persistence fails. Avoid holding a database transaction open while calling GitHub; use a persisted outbox/reconciliation state for remote publication.
 
 ## Failure and retry behavior
 
@@ -121,7 +121,7 @@ The artifact insert and final lease/generation check are atomic in `PostgresJobL
 1. Add shared canonicalization/signature verification tests (valid signature, altered body/path/method, malformed hex, timestamp skew, unknown worker, nonce replay).
 2. [x] Add the PostgreSQL nonce table and transaction-backed nonce-store adapter with duplicate-consumption and rollback tests.
 3. [x] Add durable Quality Gate artifact storage and an atomic transaction that commits the artifact with the fenced terminal job transition; cover stale lease, duplicate/conflicting retries and rollback.
-4. Add a framework-neutral ingress service with injected authentication, lease/job store, artifact store and current-head resolver.
+4. [x] Add the framework-neutral verification/storage seam: verify HMAC without consuming nonce, then atomically consume nonce + persist validated artifact + complete fenced lease.
 5. Add a small HTTP adapter with raw-body preservation, strict limits, TLS-at-host requirement and generic error responses.
 6. Add worker client and execution-grant protocol; test secret rotation and lease fencing.
 7. Choose and configure an isolated ephemeral execution provider. Verify no credentials are reachable by PR-controlled processes.
