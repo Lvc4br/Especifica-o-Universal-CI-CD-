@@ -260,7 +260,7 @@ export class PostgresJobLeaseStore implements JobLeaseStore {
            AND state = 'running'
            AND lease_owner = $4
            AND lease_generation = $5
-           AND lease_expires_at > $2
+           AND lease_expires_at > NOW()
            AND repository = $6
            AND pull_request_number = $7
            AND lower(head_sha) = lower($8)`,
@@ -419,7 +419,7 @@ export class PostgresJobLeaseStore implements JobLeaseStore {
            AND state = 'running'
            AND lease_owner = $4
            AND lease_generation = $5
-           AND lease_expires_at > $2
+           AND lease_expires_at > NOW()
            AND repository = $6
            AND pull_request_number = $7
            AND lower(head_sha) = lower($8)`,
