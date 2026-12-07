@@ -2,7 +2,7 @@
 
 ## Status
 
-Architecture decision record for the next GitHub App integration milestone. This document defines the security boundary and protocol; it does not implement an HTTP endpoint, run repository code, persist trusted artifacts, or publish GitHub Check Runs.
+Architecture decision record for the trusted worker integration. The repository now has the framework-neutral artifact ingress, Fetch API adapter, atomic nonce/artifact/lease acceptance and signed execution-grant primitives. It still does not register a production route, provision an isolated runner, execute repository code or publish GitHub Check Runs automatically.
 
 ## Current foundation
 
@@ -65,7 +65,7 @@ The nonce table and artifact persistence must be durable across app instances. A
 ## Lease and execution protocol
 
 1. Worker claims the next eligible job using the existing lease store. The returned `leaseGeneration` is a fencing token.
-2. Control plane issues an execution grant bound to worker ID, job ID, repository, PR number, exact head SHA, lease generation, allowed capabilities, policy digest and expiry.
+2. Control plane issues an Ed25519-signed execution grant bound to worker ID, job ID, repository, PR number, exact head SHA, lease generation, allowlisted capabilities, policy digest and short expiry. The worker verifies it with a public key; the private signing key never leaves the control plane.
 3. Worker verifies the grant and checks out the exact SHA in a newly created, isolated, ephemeral runner.
 4. Runner executes only the approved plan. No write token, installation token or long-lived control-plane secret is exposed to repository processes.
 5. The trusted runner wrapper collects exit states and normalized diagnostics through its own control channel. It must not simply read a PR-writable artifact and call it authoritative.
@@ -123,7 +123,7 @@ The artifact insert, nonce consumption and final lease/generation check are now 
 3. [x] Add durable Quality Gate artifact storage and an atomic transaction that commits the artifact with the fenced terminal job transition; cover stale lease, duplicate/conflicting retries and rollback.
 4. [x] Add framework-neutral artifact ingress: verify HMAC over raw bytes, parse strict UTF-8 JSON, validate the active lease/artifact/current PR head, then atomically consume nonce + persist artifact + complete the fenced lease.
 5. [x] Add a Fetch API HTTP adapter with raw-body preservation, streamed body limits, canonical-path checks, HTTPS-at-host requirement and generic error responses; route registration remains deployment wiring.
-6. Add worker client and execution-grant protocol; test secret rotation and lease fencing.
+6. [x] Add exact-byte worker request signer and Ed25519 execution-grant issue/verify contract; cover signature integrity, key lookup/rotation seam, expiry, capability allowlist and lease fencing. Durable grant issuance/revocation remains deployment integration.
 7. Choose and configure an isolated ephemeral execution provider. Verify no credentials are reachable by PR-controlled processes.
 8. Wire the persisted artifact to the existing Check Run publisher behind a feature flag, with a fresh current-head check immediately before publication.
 9. Review GitHub App `Checks: write` permission separately and obtain explicit approval before changing the App registration or enabling publication.
@@ -136,3 +136,16 @@ The artifact insert, nonce consumption and final lease/generation check are now 
 - Executing PR code in Vercel, the Probot process, or a persistent host.
 - Treating uploaded artifacts, PR comments, workflow outputs or checkout files as trusted execution proof.
 - Changing `main`, merging the current draft PR, or enabling automatic deployment.
+
+
+## Signed execution grant primitive
+
+Implemented in \`src/execution-grant.ts\`:
+
+- Ed25519 asymmetric signatures: the control plane retains the private signing key and the worker receives only a public-key resolver. A compromised worker cannot mint grants.
+- Exact binding to worker ID, durable job ID, repository, PR number, full head SHA and lease-generation fencing token.
+- Binds a SHA-256 policy digest and a sorted, duplicate-free capability allowlist. The first grant version permits only lint, code-analysis, build, test and security; it deliberately excludes delivery and arbitrary commands.
+- Short bounded lifetime (30 seconds to one hour; 5 minutes by default), issue/expiry checks, key ID for public-key rotation and a random 128-bit grant ID.
+- Strict compact-token encoding, exact claim set and signature verification; tests cover tampering, unknown keys, stale generation, moved head, expiry, future issuance, capability escalation and key type.
+
+This is a cryptographic contract, not yet a durable grant service. The caller must load the current active lease and approved policy before issuing a grant, and the worker must verify the grant before starting any checkout-controlled process. Durable one-time grant records/revocation, actual worker provisioning and sandbox enforcement remain pending.
