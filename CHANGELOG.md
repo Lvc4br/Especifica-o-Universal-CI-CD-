@@ -235,3 +235,11 @@
 - Maps authentication, malformed payload, invalid artifact, replay, stale lease and superseded-head outcomes to bounded HTTP statuses without leaking internal error details.
 - Added tests for successful acceptance, TLS/path enforcement, content type, missing headers, size limits, authentication failures, duplicate/replay/conflict results and generic internal errors.
 - The adapter is not registered with Probot or Vercel; TLS termination, route registration, raw-body preservation and dependency composition remain deployment work.
+
+
+## Unreleased — Worker-side artifact request signing
+
+- Added \`signWorkerArtifactRequest\` to generate the canonical HMAC-SHA256 request signature over the exact serialized body bytes.
+- Generates a cryptographically random 24-byte nonce by default, bounds secret/body/nonce inputs and returns the exact raw body with the required worker authentication headers.
+- Added compatibility tests that verify the client signature with the server verifier, reject byte tampering and weak secrets, and validate random nonce/body-size behavior.
+- The helper does not send requests, retrieve secrets or execute repository code. The isolated worker must obtain its credential from a dedicated runtime secret provider that is unavailable to untrusted PR code.
