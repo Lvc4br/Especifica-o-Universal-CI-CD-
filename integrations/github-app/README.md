@@ -180,3 +180,8 @@ The validator also revalidates each normalized diagnostic against the shared con
 `src/quality-gate-artifact.ts` defines the versioned envelope for a final Quality Gate result. Its provenance binds the artifact to the exact durable job ID, repository, PR number, full head SHA, worker lease owner and fencing generation, plus a per-execution RunId and production timestamp. Validation rejects stale lease generations, cross-repository/PR/SHA artifacts, contradictory terminal decisions, malformed finding-to-diagnostic references, invalid indexes, oversized JSON (5 MiB) and more than 10,000 diagnostics.
 
 This is a validation contract, **not an authenticity mechanism or worker implementation**. The caller must obtain the envelope through an authenticated control-plane channel from a trusted worker and must never accept an artifact uploaded or modified by the pull request as proof of execution. The artifact is not yet produced by the PowerShell engine, persisted by the worker, or passed to the Check Run publisher. No Check Runs are published by this change.
+
+
+## Trusted worker ingress architecture
+
+The next integration boundary is documented in [Trusted GitHub App Worker Ingress](../../Docs/GITHUB_APP_TRUSTED_WORKER_INGRESS.md). It specifies per-worker HMAC authentication, durable nonce/replay protection, lease-generation fencing, trusted artifact acceptance and current-PR-head checks. This is an architecture decision record only: no worker endpoint, execution provider, trusted artifact persistence or automatic Check Run publication is implemented by that document. Do not execute pull-request code in the Probot process or a Vercel control-plane function; an isolated ephemeral runner remains a required, separately selected component.
