@@ -80,3 +80,5 @@ export type {
   WorkerNonceStore,
   VerifiedWorkerRequest
 } from "./worker-authentication.js";
+
+export { PostgresWorkerNonceStore } from "./postgres-worker-nonce-store.js";
