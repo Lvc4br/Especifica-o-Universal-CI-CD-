@@ -184,3 +184,19 @@ test("does not expose internal errors in HTTP responses", async () => {
   assert.deepEqual(response.body, { status: "error", code: "internal_error" });
   assert.equal(JSON.stringify(response.body).includes("private"), false);
 });
+
+
+test("maps credential-provider outages to generic server errors, not unauthorized", async () => {
+  const { handleWorkerArtifactHttpRequest } = await modulePromise;
+  const { options } = makeOptions({
+    options: {
+      credentials: {
+        async getActiveSecret() { throw new Error("secret manager is unavailable"); }
+      }
+    }
+  });
+  const request = await signedRequest();
+  const response = await readResponse(await handleWorkerArtifactHttpRequest(request, options));
+  assert.equal(response.status, 500);
+  assert.deepEqual(response.body, { status: "error", code: "internal_error" });
+});
