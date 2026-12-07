@@ -104,7 +104,7 @@ export async function authenticateWorkerRequest(
   }
 
   const workerId = input.workerId;
-  const expiresAt = new Date((timestamp + maxClockSkewSeconds) * 1000).toISOString();
+  const expiresAt = new Date((nowSeconds + maxClockSkewSeconds) * 1000).toISOString();
   const consumed = await options.nonces.consumeNonce({
     workerId,
     nonce: input.nonce,
