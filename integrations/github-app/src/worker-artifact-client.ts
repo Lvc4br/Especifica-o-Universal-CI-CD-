@@ -65,7 +65,6 @@ export function signWorkerArtifactRequest(
 
   const rawBody = Buffer.from(input.rawBody);
   const canonical = buildWorkerRequestCanonical({
-    workerId: input.workerId,
     method: "POST",
     path: WORKER_ARTIFACT_INGRESS_PATH,
     timestamp,
