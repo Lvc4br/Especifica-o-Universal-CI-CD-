@@ -218,3 +218,7 @@ This is a framework-neutral service only. It does not register an HTTP route, pr
 \`src/worker-artifact-http-adapter.ts\` exports \`handleWorkerArtifactHttpRequest\` for a Vercel/serverless host using the standard Fetch API. It requires HTTPS, the exact canonical route and JSON content type; checks declared and streamed body sizes before parsing; preserves the exact body bytes; reads the four \`x-uci-worker-*\` authentication headers; and maps accepted, duplicate, replay, stale, superseded and validation/authentication failures to bounded HTTP status responses with \`Cache-Control: no-store\`. Internal errors are returned generically without database/GitHub details.
 
 This adapter does not register a route, configure TLS, trust forwarded headers, create a database pool or enable the worker. The deployment host must terminate TLS, preserve the original path and pass the untouched Request body. Do not parse and reserialize JSON before calling the adapter.
+
+### Worker-side request signing helper
+
+\`signWorkerArtifactRequest\` in \`src/worker-artifact-client.ts\` signs already-serialized JSON bytes with the same canonical request format accepted by \`verifyWorkerRequest\`. It generates a cryptographically random nonce by default, enforces body/secret/nonce bounds and returns the exact bytes plus the required \`x-uci-worker-*\` headers. The isolated worker must retrieve its secret from a runtime secret provider; it must never commit or log that secret. The helper does not send network requests or execute project code.
