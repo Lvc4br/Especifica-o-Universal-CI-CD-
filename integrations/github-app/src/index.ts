@@ -102,3 +102,21 @@ export type { JobLeaseStore, LeasedPipelineJob } from "./lease-store.js";
 
 export { signWorkerArtifactRequest } from "./worker-artifact-client.js";
 export type { SignWorkerArtifactRequestInput, SignedWorkerArtifactRequest } from "./worker-artifact-client.js";
+
+export {
+  issueExecutionGrant,
+  verifyExecutionGrant,
+  executionPolicyDigest,
+  EXECUTION_GRANT_SCHEMA_VERSION,
+  EXECUTION_GRANT_MIN_TTL_SECONDS,
+  EXECUTION_GRANT_MAX_TTL_SECONDS,
+  EXECUTION_CAPABILITIES
+} from "./execution-grant.js";
+export type {
+  ExecutionGrantClaims,
+  ExecutionGrantBinding,
+  IssueExecutionGrantInput,
+  VerifyExecutionGrantOptions,
+  ExecutionGrantValidation,
+  ExecutionCapability
+} from "./execution-grant.js";
