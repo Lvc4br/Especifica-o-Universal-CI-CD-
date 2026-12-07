@@ -149,3 +149,4 @@ Implemented in \`src/execution-grant.ts\`:
 - Strict compact-token encoding, exact claim set and signature verification; tests cover tampering, unknown keys, stale generation, moved head, expiry, future issuance, capability escalation and key type.
 
 This is a cryptographic contract, not yet a durable grant service. The caller must load the current active lease and approved policy before issuing a grant, and the worker must verify the grant before starting any checkout-controlled process. Durable one-time grant records/revocation, actual worker provisioning and sandbox enforcement remain pending.
+- Verification also requires the caller-supplied approved policy digest and exact capability set to match the signed claims; a valid signature cannot silently broaden the worker's approved plan.
