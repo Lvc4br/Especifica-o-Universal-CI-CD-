@@ -115,6 +115,17 @@ test("rejects malformed signatures, nonce values and ambiguous paths", async () 
     authenticateWorkerRequest({ ...request, path: "/api/v1/worker?admin=true" }, options()),
     /canonical path/
   );
+  for (const path of [
+    "/api/v1/worker/../admin",
+    "/api/v1/worker/./artifacts",
+    "/api/v1/worker/%2e%2e/admin",
+    "/api/v1/worker/%2fadmin"
+  ]) {
+    await assert.rejects(
+      authenticateWorkerRequest({ ...request, path }, options()),
+      /canonical path/
+    );
+  }
 });
 
 test("enforces the request body size limit before credential lookup", async () => {
