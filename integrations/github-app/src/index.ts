@@ -99,3 +99,6 @@ export { handleWorkerArtifactHttpRequest } from "./worker-artifact-http-adapter.
 
 export { PostgresJobLeaseStore } from "./lease-store.js";
 export type { JobLeaseStore, LeasedPipelineJob } from "./lease-store.js";
+
+export { signWorkerArtifactRequest } from "./worker-artifact-client.js";
+export type { SignWorkerArtifactRequestInput, SignedWorkerArtifactRequest } from "./worker-artifact-client.js";
