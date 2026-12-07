@@ -165,3 +165,18 @@ test("retains a boundary-window nonce for a full replay window after receipt", a
   await authenticateWorkerRequest(request, options(store));
   assert.equal(captured.expiresAt, "2026-12-06T18:05:00.000Z");
 });
+
+
+test("verifies a signed request without consuming its nonce for a later atomic transaction", async () => {
+  const { verifyWorkerRequest } = await modulePromise;
+  const store = nonceStore();
+  const request = await signedRequest();
+  const verified = await verifyWorkerRequest(request, {
+    credentials: { async getActiveSecret(id) { return id === workerId ? secret : undefined; } },
+    now: () => now
+  });
+  assert.equal(verified.workerId, workerId);
+  assert.equal(verified.nonce, nonce);
+  assert.equal(verified.nonceExpiresAt, "2026-12-06T18:05:00.000Z");
+  assert.equal(store.seen.size, 0);
+});
