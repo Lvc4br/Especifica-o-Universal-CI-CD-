@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Corrigida a sequência das migrations do GitHub App: a tabela de nonces do worker agora usa `003_worker_nonces.sql`, após `002_job_leases.sql`.
+- Adicionado teste de regressão para impedir prefixos numéricos duplicados nas migrations SQL.
+
 - O protocolo de autenticação do worker agora rejeita caminhos canônicos com segmentos `.`/`..`, barras invertidas, codificação percentual, query ou fragmento, evitando divergências de normalização entre proxy, roteador e assinatura HMAC.
 
 - Adicionado contrato versionado para artefatos finais do Quality Gate, com vínculo ao job, repositório, PR, SHA e lease fencing atual; valida decisão terminal, correlação dos achados, limites de tamanho/quantidade e timestamps. O contrato valida metadados, mas não substitui canal autenticado nem implementa worker/publicação.
