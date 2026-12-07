@@ -14,6 +14,13 @@ export type WorkerArtifactIngressStatus =
   | "replay"
   | "superseded";
 
+export class WorkerArtifactAuthenticationError extends Error {
+  constructor() {
+    super("Worker authentication failed");
+    this.name = "WorkerArtifactAuthenticationError";
+  }
+}
+
 export class WorkerArtifactIngressError extends Error {
   constructor(
     readonly code: "invalid_route" | "invalid_payload" | "invalid_artifact",
@@ -68,12 +75,21 @@ export async function acceptWorkerQualityGateArtifact(
   }
 
   const receivedAtMs = (options.now ?? Date.now)();
-  const verified = await verifyWorkerRequest(request, {
-    credentials: options.credentials,
-    now: () => receivedAtMs,
-    maxClockSkewSeconds: options.maxClockSkewSeconds,
-    maxBodyBytes: options.maxBodyBytes
-  });
+  let verified;
+  try {
+    verified = await verifyWorkerRequest(request, {
+      credentials: options.credentials,
+      now: () => receivedAtMs,
+      maxClockSkewSeconds: options.maxClockSkewSeconds,
+      maxBodyBytes: options.maxBodyBytes
+    });
+  } catch (error) {
+    if (error instanceof RangeError) throw error;
+    if (error instanceof TypeError) {
+      throw new WorkerArtifactIngressError("invalid_payload", "Worker authentication headers are malformed");
+    }
+    throw new WorkerArtifactAuthenticationError();
+  }
 
   let decoded: string;
   try {
