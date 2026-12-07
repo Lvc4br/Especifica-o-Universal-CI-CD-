@@ -216,3 +216,12 @@
 - Duplicate nonce requests return \`replay\`; stale leases roll back nonce consumption; identical artifact retries with a fresh nonce return \`duplicate\`; persistence failures roll back all state changes.
 - Added regression coverage for verification without nonce consumption, atomic acceptance ordering, replay, stale-lease rollback, idempotent retry and nonce expiry validation.
 - This is still a framework-neutral primitive: no HTTP endpoint, isolated execution provider, current-PR-head resolver or automatic Check Run publication is wired.
+
+
+## Unreleased — Framework-neutral trusted worker artifact ingress
+
+- Added \`acceptWorkerQualityGateArtifact\`: verifies the canonical POST route and HMAC over exact raw bytes before strict UTF-8 JSON parsing; rejects unknown envelope fields.
+- Reloads the exact active worker lease, validates the artifact against job/repository/PR/head/worker/fencing generation, and checks the current PR head before persistence.
+- Delegates to the single PostgreSQL transaction that consumes the nonce, rechecks the lease using database time, persists the trusted artifact and completes the job.
+- Added regression tests for valid acceptance, invalid signatures, route mismatch, malformed JSON/UTF-8, unknown fields, stale leases, invalid provenance, superseded PR heads, replay and idempotent outcomes.
+- The service is not wired to an HTTP endpoint or Probot; the host must preserve raw request bytes and inject credentials, PostgreSQL stores and the current-head resolver. No isolated runner or automatic Check Run publication is enabled.
