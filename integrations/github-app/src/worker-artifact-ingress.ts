@@ -1,5 +1,6 @@
 import { TextDecoder } from "node:util";
 import type { WorkerCredentialProvider, WorkerAuthenticationInput, VerifiedWorkerRequest } from "./worker-authentication.js";
+import { WorkerAuthenticationError } from "./worker-authentication.js";
 import { verifyWorkerRequest } from "./worker-authentication.js";
 import type { JobLeaseStore } from "./lease-store.js";
 import { validateTrustedQualityGateArtifact } from "./quality-gate-artifact.js";
@@ -85,10 +86,11 @@ export async function acceptWorkerQualityGateArtifact(
     });
   } catch (error) {
     if (error instanceof RangeError) throw error;
+    if (error instanceof WorkerAuthenticationError) throw new WorkerArtifactAuthenticationError();
     if (error instanceof TypeError) {
       throw new WorkerArtifactIngressError("invalid_payload", "Worker authentication headers are malformed");
     }
-    throw new WorkerArtifactAuthenticationError();
+    throw error;
   }
 
   let decoded: string;
