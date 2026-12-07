@@ -28,8 +28,8 @@
 - [x] Testar isolamento contra diagnósticos antigos e bloqueio/liberação de delivery com fixtures de integração.
 - [x] Adicionar histórico de execuções de qualidade por capability no dashboard VS Code (últimas 30 execuções válidas, com status agregado por etapa).
 - [ ] Publicar resultados por capability em GitHub Checks e incluir histórico/status equivalente nos relatórios CLI.
-- [x] Documentar a fronteira de confiança, autenticação HMAC, replay protection, fencing de leases e sequência de integração do worker GitHub App (ADR; implementação ainda pendente).
-- [x] Implementar o primeiro núcleo de autenticação HMAC de workers, com assinatura do corpo bruto, janela temporal, limite de payload e interface de consumo atômico de nonce (persistência PostgreSQL ainda pendente).
+- [x] Documentar a fronteira de confiança, autenticação HMAC, replay protection, fencing de leases e sequência de integração do worker GitHub App.
+- [x] Implementar autenticação HMAC de workers, assinatura do corpo bruto, janela temporal, limite de payload e consumo durável de nonce PostgreSQL.
 - [ ] Fixtures reais de lint por linguagem e matriz Windows/Linux.
 
 
@@ -95,3 +95,17 @@ Uma linguagem só será considerada validada após execução real de fixture re
 - [ ] Publicar primeira beta com notas de versão, matriz de compatibilidade e limitações conhecidas.
 
 - [x] Criar persistência PostgreSQL para nonces de workers com chave única composta e testes de duplicidade/rollback; endpoint HTTP e aceitação transacional de artefatos seguem pendentes.
+
+
+## Worker GitHub App — segurança e execução remota
+
+- [x] Verificação HMAC de requisições sobre bytes brutos e nonce durável.
+- [x] Ingresso HTTP Fetch API com HTTPS obrigatório, limites de payload e respostas genéricas.
+- [x] Persistência atômica de nonce, artefato confiável e conclusão de lease com fencing.
+- [x] Assinador exato de requisição no lado do worker.
+- [x] Contrato Ed25519 de Execution Grant vinculado a worker/job/repositório/PR/head/lease/policy/capabilities e expiração.
+- [ ] Serviço de emissão/revogação de grants integrado à leitura do lease ativo e à política aprovada.
+- [ ] Worker efêmero isolado com checkout exato por SHA, sem segredos/tokens acessíveis ao código da PR.
+- [ ] Route registration/deployment no control plane, gestão/rotação de chaves e auditoria operacional.
+- [ ] Outbox/reconciliação e publicação automática de GitHub Check Runs atrás de feature flag.
+- [ ] Revisar e aprovar separadamente a permissão GitHub App \`Checks: write\` antes de ativar publicação.
