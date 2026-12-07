@@ -14,10 +14,12 @@ test("PostgreSQL integration: trusted artifact and terminal lease commit atomica
   const pool = new Pool({ connectionString: databaseUrl, max: 6 });
   const suffix = randomUUID();
   const repository = "artifact-integration/" + suffix;
+  const workerId = "artifact-worker-" + suffix;
   const sha = "d".repeat(40);
   const jobId = repository + ":7:" + sha;
   t.after(async () => {
     await pool.query("DELETE FROM uci_cd_jobs WHERE id = $1", [jobId]);
+    await pool.query("DELETE FROM uci_cd_worker_nonces WHERE worker_id = $1", [workerId]);
     await pool.end();
   });
 
@@ -35,7 +37,7 @@ test("PostgreSQL integration: trusted artifact and terminal lease commit atomica
 
   const store = new PostgresJobLeaseStore(pool);
   const claim = await store.claimNextQueuedJob({
-    workerId: "artifact-worker",
+    workerId: workerId,
     now: new Date().toISOString(),
     leaseDurationSeconds: 120,
     maxAttempts: 2
@@ -50,7 +52,7 @@ test("PostgreSQL integration: trusted artifact and terminal lease commit atomica
       repository,
       pullRequestNumber: 7,
       headSha: sha,
-      leaseOwner: "artifact-worker",
+      leaseOwner: workerId,
       leaseGeneration: claim.leaseGeneration,
       runId: "e".repeat(32),
       producedAt: now
@@ -69,7 +71,7 @@ test("PostgreSQL integration: trusted artifact and terminal lease commit atomica
   };
   const completion = {
     jobId,
-    workerId: "artifact-worker",
+    workerId: workerId,
     leaseGeneration: claim.leaseGeneration,
     now,
     state: "success",
@@ -89,7 +91,7 @@ test("PostgreSQL integration: trusted artifact and terminal lease commit atomica
     assert.equal(job.rows[0].lease_owner, null);
     assert.equal(job.rows[0].lease_expires_at, null);
     assert.equal(saved.rowCount, 1);
-    assert.equal(saved.rows[0].lease_owner, "artifact-worker");
+    assert.equal(saved.rows[0].lease_owner, workerId);
     assert.equal(Number(saved.rows[0].lease_generation), claim.leaseGeneration);
     assert.equal(saved.rows[0].terminal_state, "success");
     assert.deepEqual(saved.rows[0].artifact, artifact);
@@ -101,10 +103,7 @@ test("PostgreSQL integration: trusted artifact and terminal lease commit atomica
   });
 
   await t.test("retries the same artifact idempotently", async () => {
-    await assert.rejects(
-      store.persistQualityGateArtifactAndCompleteWithNonce(completion),
-      /nonce has already been used|replay/
-    );
+    assert.equal(await store.persistQualityGateArtifactAndCompleteWithNonce(completion), "replay");
     const retry = {
       ...completion,
       nonce: randomUUID().replaceAll("-", "")
