@@ -122,7 +122,7 @@ The artifact insert, nonce consumption and final lease/generation check are now 
 2. [x] Add the PostgreSQL nonce table and transaction-backed nonce-store adapter with duplicate-consumption and rollback tests.
 3. [x] Add durable Quality Gate artifact storage and an atomic transaction that commits the artifact with the fenced terminal job transition; cover stale lease, duplicate/conflicting retries and rollback.
 4. [x] Add framework-neutral artifact ingress: verify HMAC over raw bytes, parse strict UTF-8 JSON, validate the active lease/artifact/current PR head, then atomically consume nonce + persist artifact + complete the fenced lease.
-5. Add a small HTTP adapter with raw-body preservation, strict limits, TLS-at-host requirement and generic error responses.
+5. [x] Add a Fetch API HTTP adapter with raw-body preservation, streamed body limits, canonical-path checks, HTTPS-at-host requirement and generic error responses; route registration remains deployment wiring.
 6. Add worker client and execution-grant protocol; test secret rotation and lease fencing.
 7. Choose and configure an isolated ephemeral execution provider. Verify no credentials are reachable by PR-controlled processes.
 8. Wire the persisted artifact to the existing Check Run publisher behind a feature flag, with a fresh current-head check immediately before publication.
