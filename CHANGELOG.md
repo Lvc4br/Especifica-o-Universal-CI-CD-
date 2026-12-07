@@ -243,3 +243,13 @@
 - Generates a cryptographically random 24-byte nonce by default, bounds secret/body/nonce inputs and returns the exact raw body with the required worker authentication headers.
 - Added compatibility tests that verify the client signature with the server verifier, reject byte tampering and weak secrets, and validate random nonce/body-size behavior.
 - The helper does not send requests, retrieve secrets or execute repository code. The isolated worker must obtain its credential from a dedicated runtime secret provider that is unavailable to untrusted PR code.
+
+
+## Unreleased — Ed25519 execution grants
+
+- Added a compact Ed25519-signed Execution Grant contract. The control plane signs with a private key; workers verify using a public-key resolver and key ID, enabling public-key rotation without sharing signing authority.
+- Binds grants to worker ID, job ID, repository, PR number, exact head SHA, lease generation, policy SHA-256 digest, allowlisted capabilities and expiry.
+- Limits initial capabilities to lint, code-analysis, build, test and security; delivery and arbitrary commands are not grantable.
+- Enforces a 30-second to one-hour lifetime (five-minute default), random 128-bit grant IDs, strict claim shape and signature/expiry/binding checks.
+- Added tests for valid issuance, tampering, unknown key IDs, stale lease/head mismatch, expired/future grants, overlong TTL, capability escalation, duplicate capabilities and invalid signing keys.
+- This is a signed contract primitive only. Durable grant issuance/revocation, active-lease/policy integration, isolated worker provisioning and automatic Check Run publication remain pending.
