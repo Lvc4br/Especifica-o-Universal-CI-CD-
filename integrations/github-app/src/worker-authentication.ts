@@ -168,8 +168,8 @@ function validateCanonicalFields(input: {
     throw new TypeError("Worker HTTP method is malformed");
   }
   if (typeof input.path !== "string" || input.path.length < 1 || input.path.length > 2048 ||
-      !input.path.startsWith("/") || /[?#%\\u0000-\\u0020\\u007f]/.test(input.path) ||
-      input.path.includes("\\\\") || input.path.includes("//") ||
+      !input.path.startsWith("/") || /[?#%\u0000-\u0020\u007f]/.test(input.path) ||
+      input.path.includes("\\") || input.path.includes("//") ||
       input.path.split("/").some(segment => segment === "." || segment === "..")) {
     throw new TypeError("Worker canonical path must be an unambiguous pathname without query, fragment, encoding or dot segments");
   }
