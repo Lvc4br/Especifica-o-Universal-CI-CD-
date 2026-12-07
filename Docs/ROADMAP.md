@@ -29,6 +29,7 @@
 - [x] Adicionar histórico de execuções de qualidade por capability no dashboard VS Code (últimas 30 execuções válidas, com status agregado por etapa).
 - [ ] Publicar resultados por capability em GitHub Checks e incluir histórico/status equivalente nos relatórios CLI.
 - [x] Documentar a fronteira de confiança, autenticação HMAC, replay protection, fencing de leases e sequência de integração do worker GitHub App (ADR; implementação ainda pendente).
+- [x] Implementar o primeiro núcleo de autenticação HMAC de workers, com assinatura do corpo bruto, janela temporal, limite de payload e interface de consumo atômico de nonce (persistência PostgreSQL ainda pendente).
 - [ ] Fixtures reais de lint por linguagem e matriz Windows/Linux.
 
 
