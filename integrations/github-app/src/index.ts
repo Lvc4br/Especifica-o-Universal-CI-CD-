@@ -82,3 +82,6 @@ export type {
 } from "./worker-authentication.js";
 
 export { PostgresWorkerNonceStore } from "./postgres-worker-nonce-store.js";
+
+export { PostgresJobLeaseStore } from "./lease-store.js";
+export type { JobLeaseStore, LeasedPipelineJob } from "./lease-store.js";
