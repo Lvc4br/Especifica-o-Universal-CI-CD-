@@ -1,5 +1,5 @@
 import { TextDecoder } from "node:util";
-import type { WorkerCredentialProvider, WorkerAuthenticationInput } from "./worker-authentication.js";
+import type { WorkerCredentialProvider, WorkerAuthenticationInput, VerifiedWorkerRequest } from "./worker-authentication.js";
 import { verifyWorkerRequest } from "./worker-authentication.js";
 import type { JobLeaseStore } from "./lease-store.js";
 import { validateTrustedQualityGateArtifact } from "./quality-gate-artifact.js";
@@ -75,7 +75,7 @@ export async function acceptWorkerQualityGateArtifact(
   }
 
   const receivedAtMs = (options.now ?? Date.now)();
-  let verified;
+  let verified: VerifiedWorkerRequest;
   try {
     verified = await verifyWorkerRequest(request, {
       credentials: options.credentials,
