@@ -1,5 +1,12 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
+export class WorkerAuthenticationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "WorkerAuthenticationError";
+  }
+}
+
 export interface WorkerCredentialProvider {
   /** Return the active secret for a known, enabled worker; otherwise undefined. */
   getActiveSecret(workerId: string): Promise<string | undefined>;
@@ -81,12 +88,12 @@ export async function verifyWorkerRequest(
   }
   const nowSeconds = Math.floor(nowMs / 1000);
   if (Math.abs(nowSeconds - timestamp) > maxClockSkewSeconds) {
-    throw new Error("Worker request timestamp is outside the accepted clock window");
+    throw new WorkerAuthenticationError("Worker request timestamp is outside the accepted clock window");
   }
 
   const secret = await options.credentials.getActiveSecret(input.workerId);
   if (typeof secret !== "string" || secret.length < 32) {
-    throw new Error("Worker is unknown, disabled or has an invalid credential");
+    throw new WorkerAuthenticationError("Worker is unknown, disabled or has an invalid credential");
   }
 
   const body = Buffer.from(input.rawBody);
@@ -102,7 +109,7 @@ export async function verifyWorkerRequest(
   const expected = createHmac("sha256", secret).update(canonical, "utf8").digest();
   const supplied = Buffer.from(input.signature.slice(3), "hex");
   if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
-    throw new Error("Worker request signature verification failed");
+    throw new WorkerAuthenticationError("Worker request signature verification failed");
   }
 
   return {
