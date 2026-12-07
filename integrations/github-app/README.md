@@ -226,3 +226,4 @@ This adapter does not register a route, configure TLS, trust forwarded headers, 
 ### Signed execution grants
 
 The GitHub App exports \`issueExecutionGrant\` and \`verifyExecutionGrant\`. Grants use Ed25519 so only the control plane holds the private signing key; workers receive public verification keys identified by \`keyId\`. Claims bind the worker, job, repository, PR, exact head SHA, lease generation, policy digest, allowlisted capabilities and short expiry. The initial capability allowlist excludes delivery and arbitrary commands. The helper is a contract primitive only: it does not load/claim a lease, persist grants, provision a worker or execute project code.
+- Verification also requires the caller-supplied approved policy digest and exact capability set to match the signed claims; a valid signature cannot silently broaden the worker's approved plan.
