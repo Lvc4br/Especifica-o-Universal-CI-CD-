@@ -73,11 +73,13 @@ test("PostgreSQL integration: trusted artifact and terminal lease commit atomica
     leaseGeneration: claim.leaseGeneration,
     now,
     state: "success",
+    nonce: randomUUID().replaceAll("-", ""),
+    nonceExpiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
     artifact
   };
 
   await t.test("persists artifact and terminal state in one transaction", async () => {
-    assert.equal(await store.persistQualityGateArtifactAndComplete(completion), "accepted");
+    assert.equal(await store.persistQualityGateArtifactAndCompleteWithNonce(completion), "accepted");
     const job = await pool.query("SELECT state, lease_owner, lease_expires_at FROM uci_cd_jobs WHERE id = $1", [jobId]);
     const saved = await pool.query(
       "SELECT lease_owner, lease_generation, terminal_state, artifact FROM uci_cd_quality_gate_artifacts WHERE job_id = $1",
@@ -91,10 +93,28 @@ test("PostgreSQL integration: trusted artifact and terminal lease commit atomica
     assert.equal(Number(saved.rows[0].lease_generation), claim.leaseGeneration);
     assert.equal(saved.rows[0].terminal_state, "success");
     assert.deepEqual(saved.rows[0].artifact, artifact);
+    const nonce = await pool.query(
+      "SELECT worker_id, nonce FROM uci_cd_worker_nonces WHERE worker_id = $1 AND nonce = $2",
+      [completion.workerId, completion.nonce]
+    );
+    assert.equal(nonce.rowCount, 1);
   });
 
   await t.test("retries the same artifact idempotently", async () => {
-    assert.equal(await store.persistQualityGateArtifactAndComplete(completion), "duplicate");
+    await assert.rejects(
+      store.persistQualityGateArtifactAndCompleteWithNonce(completion),
+      /nonce has already been used|replay/
+    );
+    const retry = {
+      ...completion,
+      nonce: randomUUID().replaceAll("-", "")
+    };
+    assert.equal(await store.persistQualityGateArtifactAndCompleteWithNonce(retry), "duplicate");
+    const nonces = await pool.query(
+      "SELECT nonce FROM uci_cd_worker_nonces WHERE worker_id = $1",
+      [completion.workerId]
+    );
+    assert.equal(nonces.rowCount, 2);
   });
 
   await t.test("rejects a conflicting artifact for the same fenced attempt", async () => {
@@ -105,6 +125,18 @@ test("PostgreSQL integration: trusted artifact and terminal lease commit atomica
         provenance: { ...artifact.provenance, runId: "f".repeat(32) }
       }
     };
-    await assert.rejects(store.persistQualityGateArtifactAndComplete(conflict), /different artifact is already committed/);
+    await assert.rejects(
+      store.persistQualityGateArtifactAndCompleteWithNonce({
+        ...completion,
+        nonce: randomUUID().replaceAll("-", ""),
+        artifact: conflict.artifact
+      }),
+      /different artifact is already committed/
+    );
+    const nonces = await pool.query(
+      "SELECT nonce FROM uci_cd_worker_nonces WHERE worker_id = $1",
+      [completion.workerId]
+    );
+    assert.equal(nonces.rowCount, 2, "conflicting artifact must roll back nonce consumption");
   });
 });
