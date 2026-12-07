@@ -72,6 +72,7 @@ test("consumes nonce, completes lease and persists artifact in one transaction",
   assert.equal(sql[0], "BEGIN");
   assert.match(sql[1], /DELETE FROM uci_cd_worker_nonces/);
   assert.match(sql[2], /INSERT INTO uci_cd_worker_nonces/);
+  assert.match(sql[2], /WHERE \$3::timestamptz > NOW\(\)/);
   assert.match(sql[3], /SELECT id FROM uci_cd_jobs WHERE id = \$1 FOR UPDATE/);
   assert.match(sql[4], /SELECT lease_owner, terminal_state, artifact_sha256/);
   assert.match(sql[5], /UPDATE uci_cd_jobs/);
