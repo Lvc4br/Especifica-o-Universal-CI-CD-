@@ -11,6 +11,12 @@ export interface LeasedPipelineJob extends PipelineJob {
 }
 
 export interface JobLeaseStore {
+  getActiveLease(input: {
+    jobId: string;
+    workerId: string;
+    leaseGeneration: number;
+    now: string;
+  }): Promise<LeasedPipelineJob | undefined>;
   claimNextQueuedJob(input: {
     workerId: string;
     now: string;
@@ -61,6 +67,26 @@ export interface JobLeaseStore {
  */
 export class PostgresJobLeaseStore implements JobLeaseStore {
   constructor(private readonly pool: PgPoolLike) {}
+
+  async getActiveLease(input: {
+    jobId: string;
+    workerId: string;
+    leaseGeneration: number;
+    now: string;
+  }): Promise<LeasedPipelineJob | undefined> {
+    validateLeaseIdentity(input.jobId, input.workerId, input.leaseGeneration, input.now);
+    const result = await this.poolQueryRows(
+      `SELECT *
+       FROM uci_cd_jobs
+       WHERE id = $1
+         AND state = 'running'
+         AND lease_owner = $2
+         AND lease_generation = $3
+         AND lease_expires_at > NOW()`,
+      [input.jobId, input.workerId, input.leaseGeneration]
+    );
+    return result.rows[0] ? rowToLeasedJob(result.rows[0]) : undefined;
+  }
 
   async claimNextQueuedJob(input: {
     workerId: string;
@@ -466,6 +492,18 @@ export class PostgresJobLeaseStore implements JobLeaseStore {
         try { await client.query("ROLLBACK"); } catch { /* preserve original error */ }
       }
       throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  private async poolQueryRows(
+    sql: string,
+    values: readonly unknown[]
+  ): Promise<{ rows: Record<string, unknown>[]; rowCount: number | null }> {
+    const client = await this.pool.connect();
+    try {
+      return await client.query<Record<string, unknown>>(sql, values);
     } finally {
       client.release();
     }
