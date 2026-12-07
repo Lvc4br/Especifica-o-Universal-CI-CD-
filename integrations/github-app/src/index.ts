@@ -71,3 +71,12 @@ export type {
   TrustedQualityGateArtifact,
   QualityGateArtifactValidation
 } from "./quality-gate-artifact.js";
+
+export { authenticateWorkerRequest, buildWorkerRequestCanonical } from "./worker-authentication.js";
+export type {
+  WorkerAuthenticationInput,
+  WorkerAuthenticationOptions,
+  WorkerCredentialProvider,
+  WorkerNonceStore,
+  VerifiedWorkerRequest
+} from "./worker-authentication.js";
