@@ -335,8 +335,9 @@ export class PostgresJobLeaseStore implements JobLeaseStore {
     if (!/^[a-f0-9]{32,128}$/i.test(input.nonce)) throw new TypeError("nonce is malformed");
     const nonceExpiry = Date.parse(input.nonceExpiresAt);
     const nowMs = Date.parse(input.now);
-    if (!Number.isFinite(nonceExpiry) || nonceExpiry <= nowMs) {
-      throw new TypeError("nonceExpiresAt must be later than now");
+    if (!Number.isFinite(nonceExpiry) || nonceExpiry <= nowMs ||
+        nonceExpiry - nowMs > 60 * 60 * 1000) {
+      throw new TypeError("nonceExpiresAt must be within one hour after now");
     }
     const artifact = input.artifact;
     if (!artifact || typeof artifact !== "object" ||
