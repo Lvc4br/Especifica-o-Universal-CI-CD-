@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
 import type { PipelineJob } from "./orchestration.js";
 import type { PgPoolLike } from "./postgres-store.js";
+import type { TrustedQualityGateArtifact } from "./quality-gate-artifact.js";
 
 export interface LeasedPipelineJob extends PipelineJob {
   leaseOwner: string;
@@ -30,6 +32,14 @@ export interface JobLeaseStore {
     state: "success" | "failure" | "cancelled";
     errorCode?: string;
   }): Promise<boolean>;
+  persistQualityGateArtifactAndComplete(input: {
+    jobId: string;
+    workerId: string;
+    leaseGeneration: number;
+    now: string;
+    state: "success" | "failure";
+    artifact: TrustedQualityGateArtifact;
+  }): Promise<"accepted" | "duplicate" | "stale">;
 }
 
 /**
@@ -166,6 +176,129 @@ export class PostgresJobLeaseStore implements JobLeaseStore {
       [input.state, input.errorCode ?? null, input.now, input.jobId, input.workerId, input.leaseGeneration]
     );
     return result.rowCount === 1;
+  }
+
+
+  /**
+   * Atomically stores a validated trusted artifact and completes its exact
+   * active lease. The artifact's SHA-256 is calculated by this adapter.
+   * A byte-identical retry for the same fenced attempt is idempotent.
+   */
+  async persistQualityGateArtifactAndComplete(input: {
+    jobId: string;
+    workerId: string;
+    leaseGeneration: number;
+    now: string;
+    state: "success" | "failure";
+    artifact: TrustedQualityGateArtifact;
+  }): Promise<"accepted" | "duplicate" | "stale"> {
+    validateLeaseIdentity(input.jobId, input.workerId, input.leaseGeneration, input.now);
+    if (input.state !== "success" && input.state !== "failure") {
+      throw new TypeError("state must be success or failure");
+    }
+    const artifact = input.artifact;
+    if (!artifact || typeof artifact !== "object" ||
+        artifact.provenance?.jobId !== input.jobId ||
+        artifact.provenance?.leaseOwner !== input.workerId ||
+        artifact.provenance?.leaseGeneration !== input.leaseGeneration ||
+        artifact.gate?.passed !== (input.state === "success")) {
+      throw new TypeError("artifact provenance and gate decision must match the completion request");
+    }
+    const serialized = JSON.stringify(artifact);
+    if (typeof serialized !== "string" || Buffer.byteLength(serialized, "utf8") > 5 * 1024 * 1024) {
+      throw new RangeError("artifact exceeds the 5 MiB limit");
+    }
+    const digest = createHash("sha256").update(serialized, "utf8").digest("hex");
+    const client = await this.pool.connect();
+    let transactionOpen = false;
+
+    try {
+      await client.query("BEGIN");
+      transactionOpen = true;
+
+      const existing = await client.query<{
+        lease_owner: string;
+        terminal_state: string;
+        artifact_sha256: string;
+      }>(
+        `SELECT lease_owner, terminal_state, artifact_sha256
+         FROM uci_cd_quality_gate_artifacts
+         WHERE job_id = $1 AND lease_generation = $2
+         FOR UPDATE`,
+        [input.jobId, input.leaseGeneration]
+      );
+      if (existing.rows.length > 0) {
+        const row = existing.rows[0];
+        if (row.lease_owner === input.workerId &&
+            row.terminal_state === input.state &&
+            row.artifact_sha256 === digest) {
+          await client.query("COMMIT");
+          transactionOpen = false;
+          return "duplicate";
+        }
+        throw new Error("A different artifact is already committed for this job lease");
+      }
+
+      const completed = await client.query(
+        `UPDATE uci_cd_jobs
+         SET state = $1,
+             lease_owner = NULL,
+             lease_expires_at = NULL,
+             last_error_code = NULL,
+             updated_at = $2
+         WHERE id = $3
+           AND state = 'running'
+           AND lease_owner = $4
+           AND lease_generation = $5
+           AND lease_expires_at > $2
+           AND repository = $6
+           AND pull_request_number = $7
+           AND lower(head_sha) = lower($8)`,
+        [
+          input.state,
+          input.now,
+          input.jobId,
+          input.workerId,
+          input.leaseGeneration,
+          artifact.provenance.repository,
+          artifact.provenance.pullRequestNumber,
+          artifact.provenance.headSha
+        ]
+      );
+      if (completed.rowCount !== 1) {
+        await client.query("ROLLBACK");
+        transactionOpen = false;
+        return "stale";
+      }
+
+      await client.query(
+        `INSERT INTO uci_cd_quality_gate_artifacts
+           (job_id, lease_generation, lease_owner, run_id, terminal_state,
+            artifact_sha256, artifact, received_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)`,
+        [
+          input.jobId,
+          input.leaseGeneration,
+          input.workerId,
+          artifact.provenance.runId,
+          input.state,
+          digest,
+          serialized,
+          input.now
+        ]
+      );
+
+      await client.query("COMMIT");
+      transactionOpen = false;
+      return "accepted";
+    } catch (error) {
+      if (transactionOpen) {
+        try { await client.query("ROLLBACK"); } catch { /* preserve original error */ }
+      }
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   private async poolQuery(
