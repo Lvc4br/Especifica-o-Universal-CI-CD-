@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Adicionada persistência PostgreSQL de artefatos confiáveis do Quality Gate, com unicidade por job/geração de lease e RunId, digest SHA-256 e JSONB.
+- Implementada conclusão atômica da lease: a transição terminal e a gravação do artefato ocorrem na mesma transação, revalidando worker, geração, repositório, PR, SHA e lease não expirada; retries idênticos são idempotentes e conflitos são rejeitados.
+- Adicionados testes unitários e de integração PostgreSQL para aceite, lease obsoleta, retry duplicado, conflito e rollback. O endpoint autenticado e a publicação de Checks continuam desativados.
+
 - Corrigida a sequência das migrations do GitHub App: a tabela de nonces do worker agora usa `003_worker_nonces.sql`, após `002_job_leases.sql`.
 - Adicionado teste de regressão para impedir prefixos numéricos duplicados nas migrations SQL.
 
