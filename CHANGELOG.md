@@ -189,3 +189,12 @@
 - Hardened the GitHub App Quality Gate artifact contract: strict RFC3339 calendar timestamps, per-diagnostic contract validation, recomputed severity totals and invalid indexes, and safe relative source paths.
 - Added regression coverage for impossible dates, severity/count mismatches, invalid diagnostic indexes and Windows path separators.
 - Validation remains separate from authenticity; artifacts still require a future authenticated worker-to-control-plane channel.
+
+
+### Worker authentication hardening
+
+- Added authenticated worker request verification using per-worker HMAC-SHA256 credentials, exact raw-body hashing, strict canonical request fields, bounded clock skew and request size.
+- Added PostgreSQL-backed nonce consumption with cross-instance uniqueness and transactional expired-key cleanup.
+- Retain replay nonces for a full clock-skew window from server receipt, including requests at the oldest accepted timestamp boundary.
+- Added unit coverage for signature tampering, unknown workers, timestamp skew, nonce replay, PostgreSQL duplicate handling and rollback behavior.
+- No HTTP ingress, runner execution or automatic Check Run publication is enabled by this change.
