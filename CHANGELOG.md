@@ -253,3 +253,6 @@
 - Enforces a 30-second to one-hour lifetime (five-minute default), random 128-bit grant IDs, strict claim shape and signature/expiry/binding checks.
 - Added tests for valid issuance, tampering, unknown key IDs, stale lease/head mismatch, expired/future grants, overlong TTL, capability escalation, duplicate capabilities and invalid signing keys.
 - This is a signed contract primitive only. Durable grant issuance/revocation, active-lease/policy integration, isolated worker provisioning and automatic Check Run publication remain pending.
+
+
+- Hardened Execution Grant verification to compare the signed policy digest and exact sorted capability set against the independently supplied approved plan; added regression tests for policy mismatch and capability-set mismatch.
