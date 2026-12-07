@@ -365,7 +365,8 @@ export class PostgresJobLeaseStore implements JobLeaseStore {
       );
       const nonceInsert = await client.query<{ worker_id: string }>(
         `INSERT INTO uci_cd_worker_nonces (worker_id, nonce, expires_at)
-         VALUES ($1, $2, $3)
+         SELECT $1, $2, $3
+         WHERE $3::timestamptz > NOW()
          ON CONFLICT (worker_id, nonce) DO NOTHING
          RETURNING worker_id`,
         [input.workerId, input.nonce, new Date(nonceExpiry).toISOString()]
@@ -375,6 +376,14 @@ export class PostgresJobLeaseStore implements JobLeaseStore {
         transactionOpen = false;
         return "replay";
       }
+
+      // Serialize concurrent submissions for this job before checking
+      // artifact idempotency. A second fresh-nonce retry then observes the
+      // first committed artifact instead of incorrectly returning stale.
+      await client.query(
+        `SELECT id FROM uci_cd_jobs WHERE id = $1 FOR UPDATE`,
+        [input.jobId]
+      );
 
       const existing = await client.query<{
         lease_owner: string;
