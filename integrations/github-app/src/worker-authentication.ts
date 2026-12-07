@@ -33,6 +33,8 @@ export interface VerifiedWorkerRequest {
   nonce: string;
   timestamp: number;
   bodySha256: string;
+  /** Expiry calculated from server receipt time, not the signed request timestamp. */
+  nonceExpiresAt: string;
 }
 
 export interface WorkerAuthenticationOptions {
@@ -51,13 +53,13 @@ export interface WorkerAuthenticationOptions {
  * A durable WorkerNonceStore is required in production; in-memory stores are
  * suitable only for unit tests.
  */
-export async function authenticateWorkerRequest(
+export async function verifyWorkerRequest(
   input: WorkerAuthenticationInput,
-  options: WorkerAuthenticationOptions
+  options: Pick<WorkerAuthenticationOptions, "credentials" | "now" | "maxClockSkewSeconds" | "maxBodyBytes">
 ): Promise<VerifiedWorkerRequest> {
   validateInput(input);
-  if (!options || !options.credentials || !options.nonces) {
-    throw new TypeError("Worker credential and nonce stores are required");
+  if (!options || !options.credentials) {
+    throw new TypeError("Worker credential provider is required");
   }
 
   const maxClockSkewSeconds = options.maxClockSkewSeconds ?? 300;
@@ -103,23 +105,35 @@ export async function authenticateWorkerRequest(
     throw new Error("Worker request signature verification failed");
   }
 
-  const workerId = input.workerId;
-  const expiresAt = new Date((nowSeconds + maxClockSkewSeconds) * 1000).toISOString();
-  const consumed = await options.nonces.consumeNonce({
-    workerId,
-    nonce: input.nonce,
-    expiresAt
-  });
-  if (!consumed) {
-    throw new Error("Worker request nonce has already been used");
-  }
-
   return {
-    workerId,
+    workerId: input.workerId,
     nonce: input.nonce,
     timestamp,
-    bodySha256: bodyDigest
+    bodySha256: bodyDigest,
+    nonceExpiresAt: new Date((nowSeconds + maxClockSkewSeconds) * 1000).toISOString()
   };
+}
+
+/**
+ * Backwards-compatible authenticate-and-consume helper. In an artifact
+ * ingress, prefer verifyWorkerRequest followed by a transaction that consumes
+ * the nonce together with the artifact and terminal job transition.
+ */
+export async function authenticateWorkerRequest(
+  input: WorkerAuthenticationInput,
+  options: WorkerAuthenticationOptions
+): Promise<VerifiedWorkerRequest> {
+  if (!options || !options.nonces) {
+    throw new TypeError("Worker nonce store is required");
+  }
+  const verified = await verifyWorkerRequest(input, options);
+  const consumed = await options.nonces.consumeNonce({
+    workerId: verified.workerId,
+    nonce: verified.nonce,
+    expiresAt: verified.nonceExpiresAt
+  });
+  if (!consumed) throw new Error("Worker request nonce has already been used");
+  return verified;
 }
 
 /** Build the exact canonical request string used by workers and tests. */
