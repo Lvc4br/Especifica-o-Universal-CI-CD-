@@ -207,3 +207,12 @@
 - Retain replay nonces for a full clock-skew window from server receipt, including requests at the oldest accepted timestamp boundary.
 - Added unit coverage for signature tampering, unknown workers, timestamp skew, nonce replay, PostgreSQL duplicate handling and rollback behavior.
 - No HTTP ingress, runner execution or automatic Check Run publication is enabled by this change.
+
+
+## Unreleased — Atomic worker artifact ingress boundary
+
+- Split \`verifyWorkerRequest\` from nonce consumption so a control-plane ingress can authenticate the exact raw body and validate the artifact before opening the database transaction; retained \`authenticateWorkerRequest\` as a backwards-compatible verify-and-consume helper.
+- Added \`PostgresJobLeaseStore.persistQualityGateArtifactAndCompleteWithNonce\`: durable nonce insertion, replay detection, lease/fencing recheck, artifact persistence and terminal job transition now share one PostgreSQL transaction.
+- Duplicate nonce requests return \`replay\`; stale leases roll back nonce consumption; identical artifact retries with a fresh nonce return \`duplicate\`; persistence failures roll back all state changes.
+- Added regression coverage for verification without nonce consumption, atomic acceptance ordering, replay, stale-lease rollback, idempotent retry and nonce expiry validation.
+- This is still a framework-neutral primitive: no HTTP endpoint, isolated execution provider, current-PR-head resolver or automatic Check Run publication is wired.
