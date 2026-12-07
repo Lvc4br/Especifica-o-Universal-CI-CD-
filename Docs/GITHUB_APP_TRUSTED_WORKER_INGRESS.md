@@ -53,6 +53,7 @@ Required controls:
 
 - Enforce a short timestamp window (initial target: ±5 minutes) using the control-plane clock.
 - Enforce a strict request-body size limit before JSON parsing.
+- Define one canonical pathname: reject query strings, fragments, percent-encoded paths, backslashes, repeated slashes and `.`/`..` segments so reverse proxies and application routers cannot normalize the signed path differently.
 - Reject unknown, disabled or revoked worker IDs.
 - Store each nonce durably with worker ID and timestamp; uniqueness must be enforced in the database.
 - Consume the nonce and accept the corresponding state change in one database transaction. A replay or transaction retry must not create a second artifact or terminal transition.
