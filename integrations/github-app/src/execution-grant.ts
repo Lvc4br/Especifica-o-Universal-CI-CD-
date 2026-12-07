@@ -57,7 +57,10 @@ export interface IssueExecutionGrantInput extends ExecutionGrantBinding {
 
 export interface VerifyExecutionGrantOptions {
   resolvePublicKey(keyId: string): Promise<KeyObject | undefined>;
-  expected: ExecutionGrantBinding;
+  expected: ExecutionGrantBinding & {
+    policySha256: string;
+    allowedCapabilities: readonly ExecutionCapability[];
+  };
   now?: () => number;
   maxFutureClockSkewSeconds?: number;
 }
@@ -175,6 +178,15 @@ export async function verifyExecutionGrant(
         decoded.headSha.toLowerCase() !== options.expected.headSha.toLowerCase() ||
         decoded.leaseGeneration !== options.expected.leaseGeneration) {
       issues.push("grant is not bound to the active worker, job, repository, PR, head SHA and lease generation");
+    }
+    const expectedCapabilities = normalizeCapabilities(options.expected.allowedCapabilities);
+    const grantCapabilities = normalizeCapabilities(decoded.allowedCapabilities);
+    if (decoded.policySha256.toLowerCase() !== options.expected.policySha256.toLowerCase()) {
+      issues.push("grant policy digest does not match the approved policy");
+    }
+    if (grantCapabilities.length !== expectedCapabilities.length ||
+        grantCapabilities.some((capability, index) => capability !== expectedCapabilities[index])) {
+      issues.push("grant capabilities do not exactly match the approved capability set");
     }
   } catch {
     issues.push("expected execution binding is malformed");
