@@ -142,3 +142,15 @@ test("rejects malformed worker identifiers and non-canonical HTTP methods", asyn
     /HTTP method is malformed/
   );
 });
+
+test("retains a boundary-window nonce for a full replay window after receipt", async () => {
+  const { authenticateWorkerRequest } = await modulePromise;
+  let captured;
+  const store = {
+    async consumeNonce(input) { captured = input; return true; }
+  };
+  const boundaryTimestamp = String(Number(timestamp) - 300);
+  const request = await signedRequest({ timestamp: boundaryTimestamp });
+  await authenticateWorkerRequest(request, options(store));
+  assert.equal(captured.expiresAt, "2026-12-06T18:05:00.000Z");
+});
