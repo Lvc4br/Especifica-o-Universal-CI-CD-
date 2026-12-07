@@ -121,7 +121,14 @@ test("rejects expired nonce metadata before opening a database transaction", asy
   const store = new PostgresJobLeaseStore(pool);
   await assert.rejects(
     store.persistQualityGateArtifactAndCompleteWithNonce({ ...input, nonceExpiresAt: input.now }),
-    /later than now/
+    /within one hour after now/
+  );
+  await assert.rejects(
+    store.persistQualityGateArtifactAndCompleteWithNonce({
+      ...input,
+      nonceExpiresAt: "2026-12-07T13:03:01.000Z"
+    }),
+    /within one hour after now/
   );
   assert.equal(pool.calls.length, 0);
 });
