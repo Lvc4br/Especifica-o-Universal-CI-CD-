@@ -192,3 +192,16 @@ The next integration boundary is documented in [Trusted GitHub App Worker Ingres
 The GitHub App package exports `authenticateWorkerRequest` and `buildWorkerRequestCanonical`. Requests are authenticated using a per-worker active secret, HMAC-SHA256 over the exact raw body digest and canonical method/path/timestamp/nonce fields, a bounded clock-skew window, and a nonce-store interface that must be implemented with durable atomic uniqueness in production. The verifier rejects malformed identities, ambiguous paths (including dot segments, percent-encoded paths, backslashes, query strings and fragments), stale timestamps, invalid signatures, oversized bodies and replayed nonces. This is a protocol primitive only: no HTTP endpoint or PostgreSQL nonce store is wired yet, and an in-memory nonce store is suitable only for tests.
 
 The first durable nonce implementation is now available as `PostgresWorkerNonceStore`, backed by migration `003_worker_nonces.sql`. It uses a composite primary key for cross-instance replay protection and a transaction around expired-key cleanup plus insert. This store can be injected into `authenticateWorkerRequest`; the HTTP ingress and trusted artifact acceptance transaction are still not implemented.
+
+
+### Durable trusted Quality Gate artifact persistence
+
+Apply `migrations/004_quality_gate_artifacts.sql` after migrations 001–003. It creates `uci_cd_quality_gate_artifacts`, keyed by job ID and lease generation, with a unique run ID per job, terminal decision, canonical JSON payload and SHA-256 digest.
+
+`PostgresJobLeaseStore.persistQualityGateArtifactAndComplete` is the atomic acceptance boundary for an artifact that has **already** passed `validateTrustedQualityGateArtifact` after authenticated worker ingress. It:
+- Rechecks the exact job, repository, PR, head SHA, worker ID, fencing generation and unexpired running lease in the terminal UPDATE.
+- Persists the artifact and terminal job transition in one PostgreSQL transaction; an insert failure rolls the job transition back.
+- Returns `stale` if the lease is no longer current, `accepted` after the transaction commits, and `duplicate` for an identical retry of the same fenced attempt.
+- Rejects a different digest for an already committed lease as an integrity conflict.
+
+The adapter calculates the digest from the serialized validated artifact. It does not authenticate the HTTP request or validate the artifact schema itself; callers must authenticate raw request bytes, consume the durable nonce and validate the artifact before calling this method. Nonce consumption and artifact acceptance are not yet one combined transaction, and no HTTP worker endpoint or Check Run publication is wired. The PostgreSQL integration suite covers persistence and idempotent retry when `DATABASE_URL` is configured.
