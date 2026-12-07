@@ -33,7 +33,8 @@ export async function handleWorkerArtifactHttpRequest(
   if (url.protocol !== "https:") {
     return jsonResponse(400, { status: "error", code: "https_required" });
   }
-  if (request.method !== "POST" ||
+  if (typeof rawPath !== "string" ||
+      request.method !== "POST" ||
       url.search.length > 0 ||
       url.hash.length > 0 ||
       rawPath !== url.pathname ||
