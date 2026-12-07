@@ -28,6 +28,7 @@
 - [x] Testar isolamento contra diagnósticos antigos e bloqueio/liberação de delivery com fixtures de integração.
 - [x] Adicionar histórico de execuções de qualidade por capability no dashboard VS Code (últimas 30 execuções válidas, com status agregado por etapa).
 - [ ] Publicar resultados por capability em GitHub Checks e incluir histórico/status equivalente nos relatórios CLI.
+- [x] Documentar a fronteira de confiança, autenticação HMAC, replay protection, fencing de leases e sequência de integração do worker GitHub App (ADR; implementação ainda pendente).
 - [ ] Fixtures reais de lint por linguagem e matriz Windows/Linux.
 
 
