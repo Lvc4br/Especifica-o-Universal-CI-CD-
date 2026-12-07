@@ -74,7 +74,7 @@ function makeOptions(overrides = {}) {
     leases: {
       async getActiveLease(input) {
         calls.lease.push(input);
-        return overrides.job === undefined ? job : overrides.job;
+        return Object.prototype.hasOwnProperty.call(overrides, "job") ? overrides.job : job;
       },
       async persistQualityGateArtifactAndCompleteWithNonce(input) {
         calls.persist.push(input);
