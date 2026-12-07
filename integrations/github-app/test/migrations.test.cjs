@@ -8,7 +8,7 @@ test("GitHub App SQL migrations have unique, ordered numeric prefixes", () => {
   const files = fs.readdirSync(directory).filter(name => name.endsWith(".sql"));
   const entries = files.map(name => {
     const match = /^(\d{3})_[a-z0-9_-]+\.sql$/.exec(name);
-    assert.ok(match, \`migration filename must use NNN_name.sql: \${name}\`);
+    assert.ok(match, "migration filename must use NNN_name.sql: " + name);
     return { name, version: Number(match[1]) };
   }).sort((a, b) => a.version - b.version);
 
