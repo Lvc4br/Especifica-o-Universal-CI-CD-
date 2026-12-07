@@ -11,7 +11,9 @@ const expected = {
   repository: "owner/repo",
   pullRequestNumber: 42,
   headSha: "a".repeat(40),
-  leaseGeneration: 7
+  leaseGeneration: 7,
+  policySha256: "b".repeat(64),
+  allowedCapabilities: ["lint", "test", "security"]
 };
 const common = {
   ...expected,
@@ -98,4 +100,18 @@ test("requires an Ed25519 private signing key and computes bounded policy digest
   assert.throws(() => issueExecutionGrant({ ...common, privateKey: rsaKey }), /Ed25519 private key/);
   assert.match(executionPolicyDigest({ b: 2, a: 1 }), /^[a-f0-9]{64}$/);
   assert.throws(() => executionPolicyDigest("x".repeat(1024 * 1024 + 1)), /at most 1 MiB/);
+});
+
+
+test("rejects grants whose policy digest or capability set differs from the approved plan", async () => {
+  const { verifyExecutionGrant } = await grantPromise;
+  const token = await issue();
+  const changedPolicy = await verifyExecutionGrant(token, verifier({
+    expected: { ...expected, policySha256: "d".repeat(64) }
+  }));
+  assert.equal(changedPolicy.valid, false);
+  const expanded = await verifyExecutionGrant(token, verifier({
+    expected: { ...expected, allowedCapabilities: ["lint", "test"] }
+  }));
+  assert.equal(expanded.valid, false);
 });
