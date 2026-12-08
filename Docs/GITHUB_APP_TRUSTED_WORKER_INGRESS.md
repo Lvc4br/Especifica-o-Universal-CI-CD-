@@ -2,7 +2,7 @@
 
 ## Status
 
-Architecture decision record for the trusted worker integration. The repository now has the framework-neutral artifact ingress, Fetch API adapter, atomic nonce/artifact/lease acceptance and signed execution-grant primitives. It still does not register a production route, provision an isolated runner, execute repository code or publish GitHub Check Runs automatically.
+Architecture decision record for the trusted worker integration. The repository now has framework-neutral artifact ingress, a Fetch API adapter, atomic nonce/artifact/lease acceptance, signed execution grants and a PostgreSQL-backed grant lifecycle (issue, one-time consume and revoke). It still does not register a production route, provision an isolated runner, execute repository code or publish GitHub Check Runs automatically.
 
 ## Current foundation
 
@@ -65,11 +65,12 @@ The nonce table and artifact persistence must be durable across app instances. A
 ## Lease and execution protocol
 
 1. Worker claims the next eligible job using the existing lease store. The returned `leaseGeneration` is a fencing token.
-2. Control plane issues an Ed25519-signed execution grant bound to worker ID, job ID, repository, PR number, exact head SHA, lease generation, allowlisted capabilities, policy digest and short expiry. The worker verifies it with a public key; the private signing key never leaves the control plane.
-3. Worker verifies the grant and checks out the exact SHA in a newly created, isolated, ephemeral runner.
-4. Runner executes only the approved plan. No write token, installation token or long-lived control-plane secret is exposed to repository processes.
-5. The trusted runner wrapper collects exit states and normalized diagnostics through its own control channel. It must not simply read a PR-writable artifact and call it authoritative.
-6. Worker renews the lease while execution is active. Every renewal and completion is conditional on worker ID, lease generation and an unexpired lease.
+2. Control plane issues an Ed25519-signed execution grant bound to worker ID, job ID, repository, PR number, exact head SHA, lease generation, allowlisted capabilities, policy digest and short expiry. PostgreSQL locks and rechecks the exact active lease in the same transaction that records the grant ID and token digest. The bearer token is not stored; the worker verifies it with a public key, and the private signing key never leaves the control plane.
+3. Before starting the checkout, the worker presents the grant for one-time consumption. The control plane verifies the signature against the durable record and atomically consumes it only if the same fenced lease remains active. Unused grants can be revoked durably.
+4. Worker verifies the consumed grant and checks out the exact SHA in a newly created, isolated, ephemeral runner.
+5. Runner executes only the approved plan. No write token, installation token or long-lived control-plane secret is exposed to repository processes.
+6. The trusted runner wrapper collects exit states and normalized diagnostics through its own control channel. It must not simply read a PR-writable artifact and call it authoritative.
+7. Worker renews the lease while execution is active. Every renewal and completion is conditional on worker ID, lease generation and an unexpired lease.
 7. Worker submits one terminal artifact with provenance matching the leased job and grant.
 8. Control plane verifies the HMAC over exact raw request bytes with `verifyWorkerRequest`, parses and validates the artifact against the leased job, then calls `persistQualityGateArtifactAndCompleteWithNonce`. That single PostgreSQL transaction consumes the nonce, rechecks the active lease/fencing generation, stores the artifact under (job ID, lease generation) with a unique run ID and payload digest, and completes the job. A replay returns `replay`; a stale lease rolls back nonce consumption and returns `stale`; an identical artifact retry with a fresh nonce returns `duplicate`.
 9. Before publication, control plane asks GitHub for the current PR head and confirms it still equals the job SHA. It then calls the existing publisher with the persisted validated artifact and rechecks durable authorization under the publication lock.
@@ -150,3 +151,11 @@ Implemented in \`src/execution-grant.ts\`:
 
 This is a cryptographic contract, not yet a durable grant service. The caller must load the current active lease and approved policy before issuing a grant, and the worker must verify the grant before starting any checkout-controlled process. Durable one-time grant records/revocation, actual worker provisioning and sandbox enforcement remain pending.
 - Verification also requires the caller-supplied approved policy digest and exact capability set to match the signed claims; a valid signature cannot silently broaden the worker's approved plan.
+
+## Durable execution grant storage
+
+Migration `005_execution_grants.sql` creates `uci_cd_execution_grants`. It stores the grant ID, SHA-256 digest of the exact bearer token, worker/job/repository/PR/head/lease binding, signing key ID, policy digest, capability list and lifecycle timestamps. It never stores the signed token or private key.
+
+`PostgresExecutionGrantStore.persistIfLeaseActive` uses a transaction and row lock to verify the job is still running under the exact worker and fencing generation, with matching repository/PR/head and an unexpired lease according to PostgreSQL's wall clock. `consumeGrant` locks the grant and job, verifies the stored token digest and bindings, then marks the grant consumed exactly once. `revokeGrant` durably revokes an unused grant.
+
+The service is not yet wired to a worker queue or HTTP route. The deployment still needs key management/rotation, a trusted worker transport, lease renewal orchestration, isolated ephemeral compute and end-to-end tests.
