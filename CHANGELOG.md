@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- O digest da política do Execution Grant agora usa JSON canônico com chaves de objeto ordenadas, preservando a ordem dos arrays e rejeitando valores não JSON, referências circulares, propriedades acessoras e estruturas não simples; adicionados testes de estabilidade entre ordens de chave e rejeição de entradas inválidas.
 - O verificador de Execution Grant agora falha de forma fechada quando recebe opções ausentes/malformadas, resolvedor de chave inválido, relógio que lança exceção ou tolerância temporal fora do limite; adicionados testes de regressão para esses cenários.
 - Adicionada persistência PostgreSQL de artefatos confiáveis do Quality Gate, com unicidade por job/geração de lease e RunId, digest SHA-256 e JSONB.
 - Implementada conclusão atômica da lease: a transição terminal e a gravação do artefato ocorrem na mesma transação, revalidando worker, geração, repositório, PR, SHA e lease não expirada; retries idênticos são idempotentes e conflitos são rejeitados.
