@@ -306,7 +306,8 @@ export class PostgresExecutionGrantStore implements ExecutionGrantPersistence {
       }>(
         `SELECT token_sha256, worker_id, job_id, repository, pull_request_number,
                 head_sha, lease_generation, policy_sha256, allowed_capabilities,
-                expires_at, revoked_at, consumed_at
+                expires_at, (expires_at <= clock_timestamp()) AS expired,
+                revoked_at, consumed_at
          FROM uci_cd_execution_grants
          WHERE grant_id = $1
          FOR UPDATE`,
