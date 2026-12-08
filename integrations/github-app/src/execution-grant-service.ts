@@ -398,12 +398,12 @@ function validateRecord(record: DurableExecutionGrantRecord): void {
   if (!record || !/^[a-f0-9]{32}$/.test(record.grantId) ||
       !/^[a-f0-9]{64}$/.test(record.tokenSha256) ||
       !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(record.workerId) ||
-      !record.jobId || record.jobId.trim() !== record.jobId ||
+      typeof record.jobId !== "string" || !record.jobId || record.jobId.trim() !== record.jobId ||
       !/^[^/\\s]{1,100}\/[^/\\s]{1,100}$/.test(record.repository) ||
       !Number.isSafeInteger(record.pullRequestNumber) || record.pullRequestNumber < 1 ||
-      !/^[a-f0-9]{40}$/.test(record.headSha) ||
+      typeof record.headSha !== "string" || !/^[a-f0-9]{40}$/.test(record.headSha) ||
       !Number.isSafeInteger(record.leaseGeneration) || record.leaseGeneration < 1 ||
-      !/^[a-zA-Z0-9._-]{1,64}$/.test(record.keyId) ||
+      typeof record.keyId !== "string" || !/^[a-zA-Z0-9._-]{1,64}$/.test(record.keyId) ||
       !/^[a-f0-9]{64}$/.test(record.policySha256) ||
       !Array.isArray(record.allowedCapabilities) ||
       record.allowedCapabilities.length < 1 ||
