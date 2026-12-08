@@ -4,6 +4,7 @@ import type { PgPoolLike } from "./postgres-store.js";
 import {
   executionPolicyDigest,
   issueExecutionGrant,
+  EXECUTION_CAPABILITIES,
   verifyExecutionGrant,
   type ExecutionCapability,
   type ExecutionGrantClaims,
@@ -404,6 +405,11 @@ function validateRecord(record: DurableExecutionGrantRecord): void {
       !Number.isSafeInteger(record.leaseGeneration) || record.leaseGeneration < 1 ||
       !/^[a-zA-Z0-9._-]{1,64}$/.test(record.keyId) ||
       !/^[a-f0-9]{64}$/.test(record.policySha256) ||
+      !Array.isArray(record.allowedCapabilities) ||
+      record.allowedCapabilities.length < 1 ||
+      record.allowedCapabilities.length > EXECUTION_CAPABILITIES.length ||
+      record.allowedCapabilities.some(capability => !EXECUTION_CAPABILITIES.includes(capability)) ||
+      new Set(record.allowedCapabilities).size !== record.allowedCapabilities.length ||
       !Number.isFinite(Date.parse(record.issuedAt)) ||
       !Number.isFinite(Date.parse(record.expiresAt)) ||
       Date.parse(record.expiresAt) <= Date.parse(record.issuedAt)) {
