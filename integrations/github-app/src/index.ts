@@ -120,3 +120,16 @@ export type {
   ExecutionGrantValidation,
   ExecutionCapability
 } from "./execution-grant.js";
+
+export {
+  issueDurableExecutionGrant,
+  consumeDurableExecutionGrant,
+  revokeDurableExecutionGrant,
+  PostgresExecutionGrantStore
+} from "./execution-grant-service.js";
+export type {
+  DurableExecutionGrantRecord,
+  ExecutionGrantPersistence,
+  IssueDurableExecutionGrantInput,
+  DurableExecutionGrantServiceOptions
+} from "./execution-grant-service.js";
