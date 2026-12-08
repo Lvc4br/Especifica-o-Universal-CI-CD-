@@ -30,7 +30,7 @@ test("PostgreSQL integration: execution grants are lease-bound, durable and one-
   const resolvePublicKey = async id => id === keyId ? publicKey : undefined;
   const serviceOptions = { persistence, resolvePublicKey };
   t.after(async () => {
-    await pool.query("DELETE FROM uci_cd_jobs WHERE id = $1", [jobId]);
+    await pool.query("DELETE FROM uci_cd_jobs WHERE repository = $1", [repository]);
     await pool.end();
   });
 
