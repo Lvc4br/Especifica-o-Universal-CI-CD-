@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Implementado ciclo de vida durável de Execution Grants: migration PostgreSQL 005, emissão Ed25519 condicionada à lease ativa e revalidada sob lock, persistência somente do SHA-256 do token, consumo único com nova checagem de lease/fencing e revogação de grants não consumidos. Adicionados testes de serviço e integração PostgreSQL; worker real, transporte, KMS/rotação de chaves e runner isolado continuam pendentes.
 - O digest da política do Execution Grant agora usa JSON canônico com chaves de objeto ordenadas, preservando a ordem dos arrays e rejeitando valores não JSON, referências circulares, propriedades acessoras e estruturas não simples; adicionados testes de estabilidade entre ordens de chave e rejeição de entradas inválidas.
 - O verificador de Execution Grant agora falha de forma fechada quando recebe opções ausentes/malformadas, resolvedor de chave inválido, relógio que lança exceção ou tolerância temporal fora do limite; adicionados testes de regressão para esses cenários.
 - Adicionada persistência PostgreSQL de artefatos confiáveis do Quality Gate, com unicidade por job/geração de lease e RunId, digest SHA-256 e JSONB.
