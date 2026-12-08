@@ -115,3 +115,20 @@ test("rejects grants whose policy digest or capability set differs from the appr
   }));
   assert.equal(expanded.valid, false);
 });
+
+
+test("fails closed for malformed verifier options and clock failures", async () => {
+  const { verifyExecutionGrant } = await grantPromise;
+  const token = await issue();
+  assert.equal((await verifyExecutionGrant(token, undefined)).valid, false);
+  assert.equal((await verifyExecutionGrant(token, {})).valid, false);
+  assert.equal((await verifyExecutionGrant(token, verifier({
+    resolvePublicKey: undefined
+  }))).valid, false);
+  assert.equal((await verifyExecutionGrant(token, verifier({
+    now: () => { throw new Error("clock unavailable"); }
+  }))).valid, false);
+  assert.equal((await verifyExecutionGrant(token, verifier({
+    maxFutureClockSkewSeconds: 301
+  }))).valid, false);
+});
