@@ -14,7 +14,7 @@ The repository already contains:
 - A strict `TrustedQualityGateArtifact` validator bound to repository, PR, head SHA, job ID, lease owner and generation.
 - A pure Quality Gate → Check Run formatter and an idempotent publisher with durable publication locking and stale-head safeguards.
 
-The remaining components are the authenticated worker/control-plane ingress and the isolated execution worker. Durable artifact storage and atomic fenced completion now exist as a storage primitive; this does not yet authenticate an HTTP request or establish that a trusted runner produced the diagnostics.
+The authenticated framework-neutral worker ingress, Fetch API adapter, HMAC replay protection, atomic artifact acceptance and durable grant lifecycle are implemented as primitives. The remaining components are production route registration, worker orchestration and the isolated execution worker; these primitives do not establish that a trusted runner produced diagnostics until the runner boundary exists.
 
 ## Trust boundaries
 
@@ -71,10 +71,10 @@ The nonce table and artifact persistence must be durable across app instances. A
 5. Runner executes only the approved plan. No write token, installation token or long-lived control-plane secret is exposed to repository processes.
 6. The trusted runner wrapper collects exit states and normalized diagnostics through its own control channel. It must not simply read a PR-writable artifact and call it authoritative.
 7. Worker renews the lease while execution is active. Every renewal and completion is conditional on worker ID, lease generation and an unexpired lease.
-7. Worker submits one terminal artifact with provenance matching the leased job and grant.
-8. Control plane verifies the HMAC over exact raw request bytes with `verifyWorkerRequest`, parses and validates the artifact against the leased job, then calls `persistQualityGateArtifactAndCompleteWithNonce`. That single PostgreSQL transaction consumes the nonce, rechecks the active lease/fencing generation, stores the artifact under (job ID, lease generation) with a unique run ID and payload digest, and completes the job. A replay returns `replay`; a stale lease rolls back nonce consumption and returns `stale`; an identical artifact retry with a fresh nonce returns `duplicate`.
-9. Before publication, control plane asks GitHub for the current PR head and confirms it still equals the job SHA. It then calls the existing publisher with the persisted validated artifact and rechecks durable authorization under the publication lock.
-10. If the lease expired, generation changed, job is already terminal, artifact was already accepted, or PR head moved, reject or mark the result superseded. Never publish an old result as the current PR result.
+8. Worker submits one terminal artifact with provenance matching the leased job and grant.
+9. Control plane verifies the HMAC over exact raw request bytes with `verifyWorkerRequest`, parses and validates the artifact against the leased job, then calls `persistQualityGateArtifactAndCompleteWithNonce`. That single PostgreSQL transaction consumes the nonce, rechecks the active lease/fencing generation, stores the artifact under (job ID, lease generation) with a unique run ID and payload digest, and completes the job. A replay returns `replay`; a stale lease rolls back nonce consumption and returns `stale`; an identical artifact retry with a fresh nonce returns `duplicate`.
+10. Before publication, control plane asks GitHub for the current PR head and confirms it still equals the job SHA. It then calls the existing publisher with the persisted validated artifact and rechecks durable authorization under the publication lock.
+11. If the lease expired, generation changed, job is already terminal, artifact was already accepted, or PR head moved, reject or mark the result superseded. Never publish an old result as the current PR result.
 
 A stale worker must not be able to complete a job, renew a lease, persist an artifact or publish a Check Run after a newer lease generation has been issued.
 
@@ -96,7 +96,7 @@ Metadata validation is not cryptographic provenance by itself. HMAC authenticate
 
 Implemented in migration `004_quality_gate_artifacts.sql`: a durable artifact table with unique `(job_id, lease_generation)` and `(job_id, run_id)` constraints, payload digest, terminal state, worker identity, JSONB artifact and receipt timestamp. `PostgresJobLeaseStore.persistQualityGateArtifactAndComplete` calculates the artifact digest and atomically updates the job's terminal state and inserts the artifact, guarded by current owner, generation, repository, PR, SHA and unexpired lease. Identical retries return duplicate; conflicting artifacts reject; a stale lease returns stale. The caller must validate the artifact first. This storage primitive does not yet join nonce consumption in the same transaction.
 
-Additional future persistence requirements:
+The current persistence model also includes migration `005_execution_grants.sql`: immutable grant IDs, exact bearer-token SHA-256 digests, worker/job/repository/PR/head/lease binding, signing key ID, policy digest, capability set, expiry, revocation and one-time consumption. The bearer token and private key are never stored. Issuance and consumption both lock and recheck the active fenced job lease using PostgreSQL's wall clock. Worker identity/credential registry and append-only operational audit remain future persistence work.
 
 A later migration should introduce, at minimum:
 
