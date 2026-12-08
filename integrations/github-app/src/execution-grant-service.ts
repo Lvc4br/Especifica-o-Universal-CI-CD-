@@ -234,7 +234,7 @@ export class PostgresExecutionGrantStore implements ExecutionGrantPersistence {
                 policy_sha256, allowed_capabilities, issued_at, expires_at
          FROM uci_cd_execution_grants
          WHERE grant_id = $1 AND revoked_at IS NULL AND consumed_at IS NULL
-           AND expires_at > NOW()`,
+           AND expires_at > clock_timestamp()`,
         [grantId]
       );
       const row = result.rows[0];
@@ -301,7 +301,7 @@ export class PostgresExecutionGrantStore implements ExecutionGrantPersistence {
         token_sha256: string; worker_id: string; job_id: string;
         repository: string; pull_request_number: number; head_sha: string;
         lease_generation: number; policy_sha256: string;
-        allowed_capabilities: unknown; expires_at: string;
+        allowed_capabilities: unknown; expires_at: string; expired: boolean;
         revoked_at: string | null; consumed_at: string | null;
       }>(
         `SELECT token_sha256, worker_id, job_id, repository, pull_request_number,
@@ -341,7 +341,7 @@ export class PostgresExecutionGrantStore implements ExecutionGrantPersistence {
       const lease = await client.query(
         `SELECT id FROM uci_cd_jobs
          WHERE id = $1 AND state = 'running' AND lease_owner = $2
-           AND lease_generation = $3 AND lease_expires_at > NOW()
+           AND lease_generation = $3 AND lease_expires_at > clock_timestamp()
            AND repository = $4 AND pull_request_number = $5
            AND lower(head_sha) = lower($6)
          FOR UPDATE`,
@@ -355,7 +355,7 @@ export class PostgresExecutionGrantStore implements ExecutionGrantPersistence {
         `UPDATE uci_cd_execution_grants
          SET consumed_at = NOW()
          WHERE grant_id = $1 AND consumed_at IS NULL AND revoked_at IS NULL
-           AND expires_at > NOW()`,
+           AND expires_at > clock_timestamp()`,
         [input.grantId]
       );
       await client.query("COMMIT");
