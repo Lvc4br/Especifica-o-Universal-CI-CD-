@@ -125,7 +125,7 @@ export class PostgresWorkerDispatcher {
         privateKey: options.privateKey,
         policySha256,
         allowedCapabilities: options.allowedCapabilities,
-        ttlSeconds: options.grantTtlSeconds,
+        ttlSeconds: options.grantTtlSeconds ?? Math.min(300, leaseDurationSeconds),
         now: () => nowMs
       });
       const encodedClaims = grantToken.split(".")[0];
@@ -163,7 +163,7 @@ function validateOptions(options: WorkerDispatchOptions): void {
   if (typeof options.workerId !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(options.workerId)) {
     throw new TypeError("workerId is malformed");
   }
-  if (typeof options.keyId !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(options.keyId)) {
+  if (typeof options.keyId !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(options.keyId)) {
     throw new TypeError("keyId is malformed");
   }
   if (!options.privateKey || options.privateKey.asymmetricKeyType !== "ed25519") {
@@ -183,5 +183,9 @@ function validateOptions(options: WorkerDispatchOptions): void {
     if (!Number.isSafeInteger(resolved) || resolved < min || resolved > max) {
       throw new TypeError(name + " is outside its allowed bounds");
     }
+  }
+  const leaseDuration = options.leaseDurationSeconds ?? 120;
+  if (options.grantTtlSeconds !== undefined && options.grantTtlSeconds > leaseDuration) {
+    throw new TypeError("grantTtlSeconds must not exceed the initial lease duration");
   }
 }
