@@ -227,3 +227,15 @@ This adapter does not register a route, configure TLS, trust forwarded headers, 
 
 The GitHub App exports \`issueExecutionGrant\` and \`verifyExecutionGrant\`. Grants use Ed25519 so only the control plane holds the private signing key; workers receive public verification keys identified by \`keyId\`. Claims bind the worker, job, repository, PR, exact head SHA, lease generation, policy digest, allowlisted capabilities and short expiry. The initial capability allowlist excludes delivery and arbitrary commands. The helper is a contract primitive only: it does not load/claim a lease, persist grants, provision a worker or execute project code.
 - Verification also requires the caller-supplied approved policy digest and exact capability set to match the signed claims; a valid signature cannot silently broaden the worker's approved plan.
+
+### Durable Execution Grant service
+
+The GitHub App now exports `PostgresExecutionGrantStore`, `issueDurableExecutionGrant`, `consumeDurableExecutionGrant` and `revokeDurableExecutionGrant`.
+
+- Migration `005_execution_grants.sql` stores grant identity, worker/job/PR/head/lease fencing, policy digest, capability set, issue/expiry times and revocation/consumption timestamps. It stores only a SHA-256 digest of the bearer token, never the token or private signing key.
+- Issuance signs the approved policy digest and exact capability allowlist, then inserts the grant only after a PostgreSQL transaction locks and rechecks the exact running job lease, worker, generation, repository, PR and head SHA using the database clock.
+- Consumption verifies the Ed25519 signature against the durable record, compares the exact token digest and atomically marks the grant consumed only while the same fenced lease remains active. A grant can be consumed once.
+- Revocation is durable and only affects an unused grant; optional worker scoping prevents accidental cross-worker revocation.
+- Delivery and arbitrary commands remain outside the capability allowlist.
+
+This is a storage/service boundary, not a worker runtime. It does not provision isolated compute, fetch private keys from a KMS, deliver grants to a worker, execute repository code, or publish Check Runs. Key management and worker transport must be provided by the deployment control plane. PostgreSQL integration tests require `DATABASE_URL`.
