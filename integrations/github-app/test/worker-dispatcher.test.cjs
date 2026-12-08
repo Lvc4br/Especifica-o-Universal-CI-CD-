@@ -117,4 +117,7 @@ test("rejects unsafe dispatcher configuration", async () => {
   assert.throws(() => new PostgresWorkerDispatcher(pool, {
     ...config(privateKey), leaseDurationSeconds: 1
   }), /outside its allowed bounds/);
+  assert.throws(() => new PostgresWorkerDispatcher(pool, {
+    ...config(privateKey), leaseDurationSeconds: 60, grantTtlSeconds: 120
+  }), /must not exceed the initial lease duration/);
 });
