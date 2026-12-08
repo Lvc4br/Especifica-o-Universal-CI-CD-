@@ -133,3 +133,6 @@ export type {
   IssueDurableExecutionGrantInput,
   DurableExecutionGrantServiceOptions
 } from "./execution-grant-service.js";
+
+export { PostgresWorkerDispatcher } from "./worker-dispatcher.js";
+export type { WorkerDispatchOptions, DispatchedWorkerJob } from "./worker-dispatcher.js";
