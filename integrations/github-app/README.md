@@ -239,3 +239,10 @@ The GitHub App now exports `PostgresExecutionGrantStore`, `issueDurableExecution
 - Delivery and arbitrary commands remain outside the capability allowlist.
 
 This is a storage/service boundary, not a worker runtime. It does not provision isolated compute, fetch private keys from a KMS, deliver grants to a worker, execute repository code, or publish Check Runs. Key management and worker transport must be provided by the deployment control plane. PostgreSQL integration tests require `DATABASE_URL`.
+
+
+## Atomic worker dispatch with durable grants
+
+`src/worker-dispatcher.ts` adds `PostgresWorkerDispatcher`. It claims the oldest queued (or expired, retryable) job with `FOR UPDATE SKIP LOCKED`, increments the lease fencing generation, signs a short-lived Ed25519 Execution Grant, and inserts only the grant digest and signed claims into `uci_cd_execution_grants` in the same PostgreSQL transaction. If grant persistence fails, the lease claim is rolled back. If no job is available, no grant is issued.
+
+The dispatcher is a control-plane primitive, not a production worker runtime: it does not execute PR code, transport the grant, renew leases, or publish GitHub Check Runs. Configure a dedicated worker identity, Ed25519 private key held outside the repository, a narrowly scoped policy/capability set, and bounded lease/retry settings. The grant's private signing key must never be sent to a worker. The current dispatcher does not add GitHub App permissions.
