@@ -94,17 +94,14 @@ Metadata validation is not cryptographic provenance by itself. HMAC authenticate
 
 ## Persistence model
 
-Implemented in migration `004_quality_gate_artifacts.sql`: a durable artifact table with unique `(job_id, lease_generation)` and `(job_id, run_id)` constraints, payload digest, terminal state, worker identity, JSONB artifact and receipt timestamp. `PostgresJobLeaseStore.persistQualityGateArtifactAndComplete` calculates the artifact digest and atomically updates the job's terminal state and inserts the artifact, guarded by current owner, generation, repository, PR, SHA and unexpired lease. Identical retries return duplicate; conflicting artifacts reject; a stale lease returns stale. The caller must validate the artifact first. This storage primitive does not yet join nonce consumption in the same transaction.
+Implemented in migration `004_quality_gate_artifacts.sql`: a durable artifact table with unique `(job_id, lease_generation)` and `(job_id, run_id)` constraints, payload digest, terminal state, worker identity, JSONB artifact and receipt timestamp. `PostgresJobLeaseStore.persistQualityGateArtifactAndComplete` calculates the artifact digest and atomically updates the job's terminal state and inserts the artifact, guarded by current owner, generation, repository, PR, SHA and unexpired lease. Identical retries return duplicate; conflicting artifacts reject; a stale lease returns stale. The caller must validate the artifact first. The combined nonce/artifact method below joins replay consumption and final lease validation in the same transaction.
 
 The current persistence model also includes migration `005_execution_grants.sql`: immutable grant IDs, exact bearer-token SHA-256 digests, worker/job/repository/PR/head/lease binding, signing key ID, policy digest, capability set, expiry, revocation and one-time consumption. The bearer token and private key are never stored. Issuance and consumption both lock and recheck the active fenced job lease using PostgreSQL's wall clock. Worker identity/credential registry and append-only operational audit remain future persistence work.
 
-A later migration should introduce, at minimum:
+Future persistence work is limited to:
 
 - Worker identities and active/previous credential key identifiers (never store plaintext secrets).
-- Durable nonce/replay records with a unique (worker ID, nonce) constraint and expiry cleanup.
-- Immutable execution grants or grant digests, bound to job ID and lease generation.
-- Trusted Quality Gate artifacts with unique (job ID, lease generation, run ID), payload digest, schema version, received timestamp and validated state.
-- An append-only audit trail for claim, renewal, artifact acceptance/rejection, terminal completion and publication outcomes.
+- An append-only operational audit trail for claim, renewal, grant issue/consume/revoke, artifact acceptance/rejection, terminal completion and publication outcomes.
 
 The artifact insert, nonce consumption and final lease/generation check are now atomic in `PostgresJobLeaseStore.persistQualityGateArtifactAndCompleteWithNonce`. The framework-neutral `acceptWorkerQualityGateArtifact` service verifies raw-byte HMAC, parses strict JSON, reloads the active fenced lease, validates artifact provenance and checks the current PR head before invoking that transaction. The original `persistQualityGateArtifactAndComplete` remains available for trusted internal callers that already enforce replay protection elsewhere. The combined method rolls back nonce consumption if the lease is stale or artifact persistence fails. Avoid holding a database transaction open while calling GitHub; use a persisted outbox/reconciliation state for remote publication.
 
