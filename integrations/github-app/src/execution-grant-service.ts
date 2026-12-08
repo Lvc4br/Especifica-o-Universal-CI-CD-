@@ -187,7 +187,7 @@ export class PostgresExecutionGrantStore implements ExecutionGrantPersistence {
            AND state = 'running'
            AND lease_owner = $2
            AND lease_generation = $3
-           AND lease_expires_at > NOW()
+           AND lease_expires_at > clock_timestamp()
            AND repository = $4
            AND pull_request_number = $5
            AND lower(head_sha) = lower($6)
@@ -322,7 +322,7 @@ export class PostgresExecutionGrantStore implements ExecutionGrantPersistence {
       if (row.consumed_at) {
         await client.query("COMMIT"); transactionOpen = false; return "already-consumed";
       }
-      if (Date.parse(String(row.expires_at)) <= Date.now()) {
+      if (row.expired) {
         await client.query("COMMIT"); transactionOpen = false; return "expired";
       }
       const storedCapabilities = typeof row.allowed_capabilities === "string"
