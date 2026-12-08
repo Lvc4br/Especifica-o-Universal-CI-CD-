@@ -264,3 +264,6 @@
 ### Added
 - PostgreSQL worker dispatcher that atomically claims a fenced job lease and persists its signed Execution Grant in one transaction.
 - Dispatcher tests covering successful grant issuance, empty queues, unsafe configuration, and rollback when grant persistence fails.
+
+
+- Bound dispatcher-issued Execution Grant lifetime to the initial lease duration; added a regression test rejecting a longer configured grant TTL.
