@@ -132,3 +132,21 @@ test("fails closed for malformed verifier options and clock failures", async () 
     maxFutureClockSkewSeconds: 301
   }))).valid, false);
 });
+
+
+test("computes policy digests from canonical JSON independent of object key order", async () => {
+  const { executionPolicyDigest } = await grantPromise;
+  assert.equal(
+    executionPolicyDigest({ z: 1, nested: { b: true, a: [1, 2] } }),
+    executionPolicyDigest({ nested: { a: [1, 2], b: true }, z: 1 })
+  );
+  assert.notEqual(
+    executionPolicyDigest({ capabilities: ["lint", "test"] }),
+    executionPolicyDigest({ capabilities: ["test", "lint"] })
+  );
+  assert.throws(() => executionPolicyDigest({ value: undefined }), /JSON-compatible/);
+  assert.throws(() => executionPolicyDigest({ value: Number.NaN }), /finite JSON numbers/);
+  const circular = {};
+  circular.self = circular;
+  assert.throws(() => executionPolicyDigest(circular), /circular references/);
+});
