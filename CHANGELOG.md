@@ -259,3 +259,8 @@
 
 
 - Hardened Execution Grant verification to compare the signed policy digest and exact sorted capability set against the independently supplied approved plan; added regression tests for policy mismatch and capability-set mismatch.
+
+
+### Added
+- PostgreSQL worker dispatcher that atomically claims a fenced job lease and persists its signed Execution Grant in one transaction.
+- Dispatcher tests covering successful grant issuance, empty queues, unsafe configuration, and rollback when grant persistence fails.
