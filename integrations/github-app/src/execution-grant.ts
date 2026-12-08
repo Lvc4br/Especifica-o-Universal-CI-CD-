@@ -233,16 +233,64 @@ export async function verifyExecutionGrant(
 }
 
 export function executionPolicyDigest(policy: unknown): string {
-  let serialized: string;
-  try {
-    serialized = JSON.stringify(policy);
-  } catch {
-    throw new TypeError("policy must be JSON serializable");
-  }
-  if (typeof serialized !== "string" || Buffer.byteLength(serialized, "utf8") > 1024 * 1024) {
+  const serialized = canonicalJson(policy);
+  if (Buffer.byteLength(serialized, "utf8") > 1024 * 1024) {
     throw new RangeError("policy must serialize to at most 1 MiB");
   }
   return createHash("sha256").update(serialized, "utf8").digest("hex");
+}
+
+function canonicalJson(value: unknown, ancestors = new Set<object>()): string {
+  if (value === null) return "null";
+  if (typeof value === "string" || typeof value === "boolean") return JSON.stringify(value);
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw new TypeError("policy must contain only finite JSON numbers");
+    return JSON.stringify(value);
+  }
+  if (typeof value !== "object") {
+    throw new TypeError("policy must contain only JSON-compatible values");
+  }
+  if (ancestors.has(value)) throw new TypeError("policy must not contain circular references");
+  ancestors.add(value);
+  try {
+    if (Array.isArray(value)) {
+      const items: string[] = [];
+      for (let index = 0; index < value.length; index += 1) {
+        if (!Object.prototype.hasOwnProperty.call(value, index)) {
+          throw new TypeError("policy arrays must not contain sparse entries");
+        }
+        items.push(canonicalJson(value[index], ancestors));
+      }
+      if (Reflect.ownKeys(value).some(key =>
+        typeof key === "symbol" ||
+        (key !== "length" && !(typeof key === "string" && /^(0|[1-9][0-9]*)$/.test(key) &&
+          Number(key) < value.length)))) {
+        throw new TypeError("policy arrays must not contain extra properties");
+      }
+      return "[" + items.join(",") + "]";
+    }
+
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw new TypeError("policy objects must be plain JSON objects");
+    }
+    const descriptors = Object.getOwnPropertyDescriptors(value);
+    const keys = Reflect.ownKeys(descriptors);
+    if (keys.some(key => typeof key === "symbol")) {
+      throw new TypeError("policy objects must not contain symbol keys");
+    }
+    const serialized: string[] = [];
+    for (const key of (keys as string[]).sort()) {
+      const descriptor = descriptors[key];
+      if (!descriptor.enumerable || !("value" in descriptor)) {
+        throw new TypeError("policy objects must contain enumerable data properties only");
+      }
+      serialized.push(JSON.stringify(key) + ":" + canonicalJson(descriptor.value, ancestors));
+    }
+    return "{" + serialized.join(",") + "}";
+  } finally {
+    ancestors.delete(value);
+  }
 }
 
 function normalizeCapabilities(value: readonly ExecutionCapability[]): ExecutionCapability[] {
