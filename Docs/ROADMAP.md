@@ -30,6 +30,10 @@
 - [ ] Publicar resultados por capability em GitHub Checks e incluir histórico/status equivalente nos relatórios CLI.
 - [x] Documentar a fronteira de confiança, autenticação HMAC, replay protection, fencing de leases e sequência de integração do worker GitHub App.
 - [x] Implementar autenticação HMAC de workers, assinatura do corpo bruto, janela temporal, limite de payload e consumo durável de nonce PostgreSQL.
+- [x] Implementar grants Ed25519 vinculados à lease, política e capabilities aprovadas.
+- [x] Persistir grants no PostgreSQL com emissão transacional, digest do token, consumo único e revogação durável.
+- [ ] Integrar a emissão/consumo ao dispatcher e ao worker real; implementar gestão/rotação de chaves.
+- [ ] Provisionar runner efêmero isolado e executar somente o plano aprovado sem expor tokens ao código do PR.
 - [ ] Fixtures reais de lint por linguagem e matriz Windows/Linux.
 
 
