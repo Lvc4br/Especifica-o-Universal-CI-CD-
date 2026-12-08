@@ -128,6 +128,16 @@ export async function verifyExecutionGrant(
   options: VerifyExecutionGrantOptions
 ): Promise<ExecutionGrantValidation> {
   const issues: string[] = [];
+  if (!options || typeof options !== "object" ||
+      typeof options.resolvePublicKey !== "function" ||
+      !options.expected || typeof options.expected !== "object" ||
+      (options.now !== undefined && typeof options.now !== "function") ||
+      (options.maxFutureClockSkewSeconds !== undefined &&
+        (!Number.isSafeInteger(options.maxFutureClockSkewSeconds) ||
+          options.maxFutureClockSkewSeconds < 0 ||
+          options.maxFutureClockSkewSeconds > 300))) {
+    return { valid: false, issues: ["grant verification options are malformed"] };
+  }
   if (typeof token !== "string" || token.length < 1 || token.length > 16_384) {
     return { valid: false, issues: ["grant token is missing or exceeds 16 KiB"] };
   }
@@ -192,7 +202,13 @@ export async function verifyExecutionGrant(
     issues.push("expected execution binding is malformed");
   }
 
-  const nowMs = (options.now ?? Date.now)();
+  let nowMs: number;
+  try {
+    nowMs = (options.now ?? Date.now)();
+  } catch {
+    issues.push("verification clock failed");
+    nowMs = Number.NaN;
+  }
   const skew = options.maxFutureClockSkewSeconds ?? 30;
   if (!Number.isSafeInteger(nowMs) || nowMs < 0 ||
       !Number.isSafeInteger(skew) || skew < 0 || skew > 300) {
