@@ -60,6 +60,8 @@ export interface VercelSandboxProviderOptions {
   maxSourceBytes?: number;
   workspacePath?: string;
   maxSessionDurationSeconds?: number;
+  /** Verified plan cap; defaults to the connected Hobby plan's 4 vCPUs. */
+  maxVcpus?: number;
 }
 
 const DEFAULT_MAX_FILES = 2_000;
@@ -84,11 +86,12 @@ export class VercelSandboxProvider implements IsolatedRunnerProvider {
     const maxFiles = options.maxSourceFiles ?? DEFAULT_MAX_FILES;
     const maxBytes = options.maxSourceBytes ?? DEFAULT_MAX_SOURCE_BYTES;
     const maxSession = options.maxSessionDurationSeconds ?? HOBBY_MAX_SESSION_SECONDS;
+    const maxVcpus = options.maxVcpus ?? 4;
     if (!Number.isSafeInteger(maxFiles) || maxFiles < 1 ||
         !Number.isSafeInteger(maxBytes) || maxBytes < 1) {
       throw new RangeError("source limits must be positive safe integers");
     }
-    if (!Number.isSafeInteger(maxSession) || maxSession < 60 || maxSession > 86_400) {
+    if (!Number.isSafeInteger(maxVcpus) || maxVcpus < 1 || maxVcpus > 32) {\n      throw new RangeError("maximum vCPU allocation must be between 1 and 32");\n    }\n    if (!Number.isSafeInteger(maxSession) || maxSession < 60 || maxSession > 86_400) {
       throw new RangeError("maximum session duration must be between 60 seconds and 24 hours");
     }
     this.options = options;
@@ -96,7 +99,14 @@ export class VercelSandboxProvider implements IsolatedRunnerProvider {
 
   async start(request: Readonly<IsolatedRunnerRequest>, signal: AbortSignal): Promise<IsolatedRunnerHandle> {
     if (signal.aborted) throw new Error("runner startup cancelled");
+    if (!Number.isFinite(request.resources.cpuLimit) || request.resources.cpuLimit <= 0) {
+      throw new RangeError("requested CPU limit must be a positive finite number");
+    }
     const vcpus = Math.ceil(request.resources.cpuLimit);
+    const maxVcpus = this.options.maxVcpus ?? 4;
+    if (vcpus > maxVcpus) {
+      throw new RangeError("requested vCPUs exceed the configured Vercel plan limit");
+    }
     const memory = vcpus * 2048;
     if (request.resources.memoryLimitMb !== memory) {
       throw new RangeError("requested memory must exactly match Vercel Sandbox memory for allocated vCPUs");
@@ -139,8 +149,9 @@ export class VercelSandboxProvider implements IsolatedRunnerProvider {
       let totalBytes = 0;
       const seen = new Set<string>();
       const root = this.options.workspacePath ?? DEFAULT_WORKSPACE;
-      if (typeof root !== "string" || !root.startsWith("/") || root.includes("\\") ||
-          root.includes("\0") || root.split("/").some(part => part === "." || part === "..")) {
+      if (typeof root !== "string" || !root.startsWith("/") || root === "/" || root.endsWith("/") ||
+          root.includes("\\") || root.includes("\0") ||
+          root.split("/").slice(1).some(part => part === "" || part === "." || part === "..")) {
         throw new TypeError("workspace path must be an absolute safe POSIX path");
       }
       const upload = files.map(file => {
