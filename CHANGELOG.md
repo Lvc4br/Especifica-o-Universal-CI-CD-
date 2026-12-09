@@ -267,3 +267,12 @@
 
 
 - Bound dispatcher-issued Execution Grant lifetime to the initial lease duration; added a regression test rejecting a longer configured grant TTL.
+
+
+## Unreleased — Unified worker HTTP router
+
+- Added `handleWorkerHttpRequest` to route the exact artifact-ingress and heartbeat endpoints through the Fetch API.
+- Heartbeat routing enforces HTTPS, canonical path, JSON content type, bounded streaming body, content-length consistency and generic non-cacheable responses.
+- Preserves raw request bytes for HMAC verification; server-side lease duration remains controlled by the host.
+- Added route-boundary tests for unknown paths, HTTP rejection, missing authentication and query-string variants.
+- The handler is not deployed or registered with Probot/Vercel; production route composition, TLS, rate limiting, credential delivery and isolated worker runtime remain pending.
