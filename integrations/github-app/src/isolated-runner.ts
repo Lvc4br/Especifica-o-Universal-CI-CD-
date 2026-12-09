@@ -190,3 +190,38 @@ export async function runIsolatedWorkerJob(
   }
 }
 
+
+function validateOptions(options: RunIsolatedWorkerJobOptions): void {
+  if (!options || typeof options !== "object") throw new TypeError("runner options are required");
+  if (typeof options.grantToken !== "string" || !options.grantToken) throw new TypeError("grantToken is required");
+  if (!options.expected || !options.provider || typeof options.provider.start !== "function") {
+    throw new TypeError("expected grant binding and runner provider are required");
+  }
+  if (!options.grantVerification || typeof options.grantVerification.resolvePublicKey !== "function") {
+    throw new TypeError("grant public-key resolver is required");
+  }
+  if (options.signal !== undefined && typeof options.signal.aborted !== "boolean") {
+    throw new TypeError("signal must be an AbortSignal");
+  }
+  const { timeoutSeconds, memoryLimitMb, cpuLimit } = options.resources ?? {} as RunnerResourceLimits;
+  if (!Number.isSafeInteger(timeoutSeconds) || timeoutSeconds < 1 || timeoutSeconds > MAX_TIMEOUT_SECONDS) {
+    throw new RangeError("timeoutSeconds must be between 1 and 7200");
+  }
+  if (!Number.isSafeInteger(memoryLimitMb) || memoryLimitMb < 128 || memoryLimitMb > MAX_MEMORY_LIMIT_MB) {
+    throw new RangeError("memoryLimitMb must be between 128 and 32768");
+  }
+  if (!Number.isFinite(cpuLimit) || cpuLimit <= 0 || cpuLimit > MAX_CPU_LIMIT) {
+    throw new RangeError("cpuLimit must be greater than 0 and at most 32");
+  }
+}
+
+function validateResult(result: IsolatedRunnerResult): IsolatedRunnerResult {
+  if (!result || !Number.isSafeInteger(result.exitCode) || result.exitCode < 0 || result.exitCode > 255 ||
+      typeof result.executionId !== "string" || !/^[a-zA-Z0-9._:-]{1,128}$/.test(result.executionId) ||
+      !Number.isFinite(Date.parse(result.startedAt)) ||
+      !Number.isFinite(Date.parse(result.completedAt)) ||
+      Date.parse(result.completedAt) < Date.parse(result.startedAt)) {
+    throw new TypeError("runner provider returned an invalid execution result");
+  }
+  return result;
+}
