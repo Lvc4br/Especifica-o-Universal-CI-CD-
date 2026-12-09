@@ -150,3 +150,59 @@ test("rejects non-canonical workspace roots before writing source files", async 
   await assert.rejects(() => provider.start(request, new AbortController().signal), /absolute safe POSIX path/);
   assert.equal(calls.some(call => call[0] === "writeFiles"), false);
 });
+
+
+test("retries cleanup after source preparation fails", async () => {
+  let stopAttempts = 0;
+  const provider = new VercelSandboxProvider({
+    sdk: {
+      async create() {
+        return {
+          async writeFiles() {},
+          async stop() {
+            stopAttempts += 1;
+            if (stopAttempts === 1) throw new Error("transient stop failure");
+          }
+        };
+      }
+    },
+    image: "registry.example/uci-runner@sha256:" + "c".repeat(64),
+    async resolveSourceFiles() {
+      return [{ path: "../escape", content: Buffer.from("blocked") }];
+    },
+    async executeApprovedCapabilities() {
+      throw new Error("executor must not start");
+    }
+  });
+  await assert.rejects(() => provider.start(request, new AbortController().signal), /unsafe source path/);
+  assert.equal(stopAttempts, 2);
+});
+
+test("surfaces repeated cleanup failure instead of hiding a potentially live sandbox", async () => {
+  let stopAttempts = 0;
+  const provider = new VercelSandboxProvider({
+    sdk: {
+      async create() {
+        return {
+          async writeFiles() {},
+          async stop() {
+            stopAttempts += 1;
+            throw new Error("stop unavailable");
+          }
+        };
+      }
+    },
+    image: "registry.example/uci-runner@sha256:" + "c".repeat(64),
+    async resolveSourceFiles() {
+      return [{ path: "../escape", content: Buffer.from("blocked") }];
+    },
+    async executeApprovedCapabilities() {
+      throw new Error("executor must not start");
+    }
+  });
+  await assert.rejects(
+    () => provider.start(request, new AbortController().signal),
+    error => error instanceof AggregateError && /cleanup retries were unsuccessful/.test(error.message)
+  );
+  assert.equal(stopAttempts, 2);
+});
