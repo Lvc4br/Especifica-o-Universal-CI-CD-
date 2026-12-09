@@ -14,11 +14,11 @@ export interface WorkerHeartbeatOptions {
   credentials: WorkerCredentialProvider;
   now?: () => number;
   maxClockSkewSeconds?: number;
-}
-
-export interface WorkerHeartbeatInput extends WorkerAuthenticationInput {
+  /** Server-controlled lease extension; never accepted from worker payload. */
   leaseDurationSeconds?: number;
 }
+
+export interface WorkerHeartbeatInput extends WorkerAuthenticationInput {}
 
 export type WorkerHeartbeatResult =
   | { status: "renewed"; leaseExpiresAt: string; leaseGeneration: number }
@@ -40,10 +40,9 @@ export async function renewWorkerHeartbeat(
   if (input.method !== "POST" || input.path !== WORKER_HEARTBEAT_PATH) {
     throw new TypeError("heartbeat must use the canonical POST route");
   }
-  if (!Number.isSafeInteger(input.leaseDurationSeconds) ||
-      (input.leaseDurationSeconds as number) < 15 ||
-      (input.leaseDurationSeconds as number) > 3600) {
-    throw new TypeError("leaseDurationSeconds must be between 15 and 3600");
+  const leaseDurationSeconds = options.leaseDurationSeconds ?? 120;
+  if (!Number.isSafeInteger(leaseDurationSeconds) || leaseDurationSeconds < 15 || leaseDurationSeconds > 3600) {
+    throw new TypeError("server leaseDurationSeconds must be between 15 and 3600");
   }
 
   const verified = await verifyWorkerRequest(input, {
@@ -98,7 +97,7 @@ export async function renewWorkerHeartbeat(
          AND lease_generation = $4
          AND lease_expires_at > clock_timestamp()
        RETURNING lease_expires_at, lease_generation`,
-      [input.leaseDurationSeconds, body.jobId, verified.workerId, body.leaseGeneration]
+      [leaseDurationSeconds, body.jobId, verified.workerId, body.leaseGeneration]
     );
     if (renewed.rows.length !== 1) {
       await client.query("ROLLBACK");
