@@ -120,7 +120,7 @@ Uma linguagem só será considerada validada após execução real de fixture re
 - [x] Claim one queued/expired job with PostgreSQL row locking and fencing generation.
 - [x] Issue a short-lived Ed25519 Execution Grant bound to the exact repository, PR head, worker, job and lease generation.
 - [x] Persist the grant digest and lease claim in one transaction; roll back both on grant persistence failure.
-- [ ] Add authenticated worker transport, heartbeat and lease renewal.
+- [x] Implementar heartbeat HMAC com nonce durável e renovação transacional da lease (rota ainda precisa ser registrada no host).\n- [ ] Adicionar transporte autenticado do worker e registro/deploy da rota.
 - [ ] Add cancellation, timeout handling, retry backoff and durable dispatch reconciliation.
 - [ ] Provision ephemeral isolated execution environments and run only granted capabilities.
 - [ ] Wire validated terminal artifacts to GitHub Check Runs after separate permission approval.
