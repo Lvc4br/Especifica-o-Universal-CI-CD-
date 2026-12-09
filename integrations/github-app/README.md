@@ -285,3 +285,18 @@ The host's `terminate` implementation must terminate the actual child process/co
 `src/isolated-runner.ts` exports `runIsolatedWorkerJob` and the `IsolatedRunnerProvider` contract. The worker verifies the Ed25519 Execution Grant and its exact job/PR/head/lease/policy/capability binding before requesting compute. Only the verified, frozen, capability-scoped claims and bounded resource limits are passed to the provider; the bearer grant is not forwarded to the provider or repository process. Provisioning is abortable and bounded to 120 seconds; cancellation during startup is propagated, and any handle returned late is terminated and disposed. After startup, the lifecycle enforces the configured execution timeout, calls the provider's termination hook on external cancellation/timeout, and disposes the ephemeral handle.
 
 This is deliberately an adapter boundary, **not a security sandbox**. A production provider still must implement and demonstrate ephemeral VM/container isolation, exact-SHA checkout, CPU/memory/disk/network limits, credential separation, capability enforcement, process-tree termination and cleanup. The provider must never expose worker HMAC secrets, GitHub installation tokens, signing keys, database credentials or control-plane environment variables to repository-controlled code. No provider is selected or deployed by this package. See [RUNNER_PROVIDER_ADR.md](./RUNNER_PROVIDER_ADR.md) for the accepted isolation target, rejected deployment assumptions, and production acceptance tests. The local VS Code Docker sandbox is a separate trust domain and must not be reused as the remote PR worker; its workspace-secret exposure gates remain fail-closed.
+
+
+## Remote runner provider candidate — Vercel Sandbox
+
+The first concrete provider candidate is **Vercel Sandbox**, not Vercel
+Functions. Sandbox provisions a dedicated Firecracker microVM per sandbox and
+supports a host-enforced egress firewall. The implementation is not present
+or enabled yet. See [the runner provider ADR](RUNNER_PROVIDER_ADR.md).
+
+The future adapter must create non-persistent sandboxes with explicit
+`networkPolicy: "deny-all"`, use a controlled versioned image, transfer only
+a bounded source archive from a trusted exact-SHA checkout, and keep every
+GitHub/worker/database/signing credential outside the guest. It must enforce
+plan-aware time/resource/output limits and verify stop/cleanup on all paths.
+Vercel Sandbox defaults to permissive egress unless a policy is supplied.
