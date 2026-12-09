@@ -136,3 +136,13 @@ export type {
 
 export { PostgresWorkerDispatcher } from "./worker-dispatcher.js";
 export type { WorkerDispatchOptions, DispatchedWorkerJob } from "./worker-dispatcher.js";
+
+export {
+  renewWorkerHeartbeat,
+  WORKER_HEARTBEAT_PATH
+} from "./worker-heartbeat.js";
+export type {
+  WorkerHeartbeatInput,
+  WorkerHeartbeatOptions,
+  WorkerHeartbeatResult
+} from "./worker-heartbeat.js";
