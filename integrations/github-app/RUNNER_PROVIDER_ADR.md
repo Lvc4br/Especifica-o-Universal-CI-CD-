@@ -76,6 +76,33 @@ credentials.
 - Audit records for grant ID, lease generation, image digest, VM ID, limits,
   start/end, termination reason, and cleanup result; never log credentials.
 
+## Relationship to the existing VS Code Docker sandbox
+
+The repository also contains a separate local VS Code execution provider:
+`integrations/vscode/src/dockerSandboxProvider.ts`. It is designed for
+user-approved local adapter execution, not for the GitHub App's multi-tenant
+remote worker pool.
+
+Its current provider contract explicitly reports
+`secretAccess: "workspace-files-readable"`: a read-only bind mount still lets
+the container read every file in the mounted workspace. The local snapshot
+approval/lifecycle design in
+`Docs/DOCKER_SANDBOX_SNAPSHOT_APPROVAL_LIFECYCLE_V1.md` therefore requires
+the original workspace mount to remain blocked until a verified, host-owned,
+filtered snapshot is implemented and bound to approval. That document also
+states that Docker's host kernel/daemon remain in the trusted computing base.
+
+Consequently:
+
+- Do not reuse `DockerSandboxProvider` as the remote GitHub App worker.
+- Do not weaken the local `provider-workspace-files-may-expose-secrets` or
+  `SANDBOX_WORKSPACE_SECRET_FILTER_UNAVAILABLE` fail-closed gates.
+- Completing the local snapshot workflow does not satisfy the remote
+  single-tenant VM/microVM requirement in this ADR.
+- A future shared adapter catalog may be reused only as validated metadata;
+  runtime execution, credentials, isolation, filesystem access and lifecycle
+  must remain separate trust domains.
+
 ## Provider choices not approved by this ADR
 
 - A Vercel Function or ordinary serverless function is not, by itself, an
