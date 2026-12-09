@@ -118,8 +118,8 @@ export async function runIsolatedWorkerJob(
     });
     const startupTimeout = new Promise<{ kind: "start-timeout" }>(resolve => {
       startTimeout = setTimeout(() => {
-        controller.abort();
         resolve({ kind: "start-timeout" });
+        controller.abort();
       }, RUNNER_START_TIMEOUT_MS);
     });
     const starting = options.provider.start(request, controller.signal).then(
@@ -143,6 +143,8 @@ export async function runIsolatedWorkerJob(
     }
     handle = startup.value;
     if (startTimeout) clearTimeout(startTimeout);
+    if (abortListener) controller.signal.removeEventListener("abort", abortListener);
+    abortListener = undefined;
     if (!handle || typeof handle.wait !== "function" ||
         typeof handle.terminate !== "function" || typeof handle.dispose !== "function") {
       throw new TypeError("runner provider returned an invalid handle");
