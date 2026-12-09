@@ -1,4 +1,4 @@
-# Changelog
+- GitHub App: adicionada fronteira injetável de runner efêmero; Execution Grant Ed25519 é validado antes do provisionamento, e somente vínculo de job/PR/SHA/lease, capabilities aprovadas e limites de recursos são encaminhados ao provider. Provisionamento tem timeout de 120 s, cancelamento, limpeza de handles tardios e descarte após execução. O contrato não é sandbox: provider real, isolamento VM/container e testes de encerramento continuam pendentes.\n# Changelog
 
 ## Unreleased\n\n- GitHub App: heartbeat de worker autenticado por HMAC, com nonce durável e renovação de lease na mesma transação PostgreSQL; replay e lease obsoleta não renovam a execução.\n- Testes unitários para renovação, replay, lease obsoleta e validação da rota.
 
