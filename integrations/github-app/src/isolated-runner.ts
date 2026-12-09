@@ -121,14 +121,14 @@ export async function runIsolatedWorkerJob(
     };
     const aborted = new Promise<{ kind: "cancelled" }>(resolve => {
       abortListener = () => {
-        void stop("cancelled").finally(() => resolve({ kind: "cancelled" }));
+        void stop("cancelled").then(() => resolve({ kind: "cancelled" }), () => resolve({ kind: "cancelled" }));
       };
       if (controller.signal.aborted) abortListener();
       else controller.signal.addEventListener("abort", abortListener, { once: true });
     });
     const timedOut = new Promise<{ kind: "timeout" }>(resolve => {
       timeout = setTimeout(() => {
-        void stop("timeout").finally(() => resolve({ kind: "timeout" }));
+        void stop("timeout").then(() => resolve({ kind: "timeout" }), () => resolve({ kind: "timeout" }));
       }, options.resources.timeoutSeconds * 1000);
     });
     const completed = handle.wait().then(result => ({ kind: "completed" as const, result }));
