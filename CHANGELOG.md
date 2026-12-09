@@ -1,3 +1,8 @@
+## Unreleased — Vercel Sandbox adapter foundation
+
+- Added an injectable Vercel Sandbox provider adapter with explicit non-persistent sessions, default-deny egress, SHA-256-pinned image validation, bounded source-file transfer, path traversal/duplicate rejection, platform-aligned vCPU/memory allocation, and startup-failure cleanup.
+- Added adapter tests for security configuration, source path validation, image pinning, resource mismatch, and cleanup. The real SDK binding, trusted exact-SHA checkout, approved-plan executor, production image, crash reconciliation, deployment configuration, and adversarial provider tests remain pending; production execution is still disabled.
+
 ## Unreleased — Vercel Sandbox provider selection
 
 - Corrected the runner-provider decision: Vercel Sandbox is distinct from Vercel Functions and is the preferred first implementation candidate. Its documented Firecracker microVM per sandbox and host-enforced egress firewall align with the remote runner isolation target.
