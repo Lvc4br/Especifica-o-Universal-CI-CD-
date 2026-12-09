@@ -149,11 +149,11 @@ The dispatcher remains an injectable PostgreSQL control-plane component; it is n
 - [x] Verificar Execution Grant e vínculo exato antes de provisionar compute.
 - [x] Encaminhar ao provider somente claims aprovadas, capabilities allowlisted e limites de recursos; não encaminhar bearer grant.
 - [x] Implementar timeout de provisionamento (120 s) e execução, cancelamento, encerramento e descarte do handle; testar cancelamento durante startup.
-- [ ] Implementar adapter Vercel Sandbox (microVM Firecracker) com `persistent: false`, `networkPolicy: deny-all`, imagem versionada, checkout confiável exato por SHA e transferência limitada de source; manter execução desativada até validação.
+- [x] Criar base do adapter Vercel Sandbox com `persistent: false`, `networkPolicy: deny-all`, validação de imagem digest-pinned, limites de arquivos/bytes e limpeza em falha de startup.\n- [ ] Ligar o SDK real, checkout confiável exato por SHA e executor de plano aprovado; manter execução desativada até validação.
 - [ ] Testar encerramento forçado de árvore de processos e limpeza após falha/crash do worker.
 
 - [x] Registrar ADR de segurança para VM/microVM descartável, exclusiva por job, com checkout exato, isolamento de credenciais, limites de rede/recursos e critérios de aceitação.
 - [x] Documentar a separação entre o Docker Sandbox local do VS Code e o worker remoto do GitHub App.
-- [x] Selecionar Vercel Sandbox como primeiro provider candidato documentado (microVM Firecracker e firewall de egress host-enforced).\n- [ ] Implementar/provisionar adapter e supervisor Vercel Sandbox, checkout confiável e limpeza verificável; não confundir com Vercel Functions.
+- [x] Selecionar Vercel Sandbox como primeiro provider candidato documentado (microVM Firecracker e firewall de egress host-enforced).\n- [ ] Implementar binding do SDK Vercel, supervisor/reconciliação após crash, checkout confiável e limpeza verificável; não confundir com Vercel Functions.
 - [ ] Validar testes adversariais de filesystem, rede, credenciais, limites, cancelamento e isolamento entre jobs.
 - [ ] Só então habilitar execução remota por feature flag; publicação automática de Check Runs continua dependendo da integração autenticada e revisão de permissões.
