@@ -1,0 +1,119 @@
+import {
+  runWorkerHeartbeatLoop,
+  type WorkerHeartbeatRuntimeOptions,
+  type WorkerHeartbeatLoopResult
+} from "./worker-runtime.js";
+
+export interface LeasedWorkerTaskOptions<T> {
+  heartbeat: Omit<WorkerHeartbeatRuntimeOptions, "signal" | "onLeaseLost">;
+  execute(signal: AbortSignal): Promise<T>;
+  signal?: AbortSignal;
+  /** Host hook for terminating the actual child process/container on lease loss. */
+  terminate?: (reason: Extract<WorkerHeartbeatLoopResult, { status: "lease-lost" }>["reason"]) => void | Promise<void>;
+  onLeaseLost?: (reason: Extract<WorkerHeartbeatLoopResult, { status: "lease-lost" }>["reason"]) => void;
+}
+
+export type LeasedWorkerTaskResult<T> =
+  | { status: "completed"; value: T }
+  | { status: "cancelled" }
+  | { status: "lease-lost"; reason: Extract<WorkerHeartbeatLoopResult, { status: "lease-lost" }>["reason"] };
+
+/**
+ * Couples a cooperative task to its fenced heartbeat lifecycle.
+ *
+ * The task receives an AbortSignal. When the lease becomes stale, replayed,
+ * mismatched or expires, the signal is aborted and the host termination hook
+ * is awaited. A task that finishes first stops its heartbeat loop. The host
+ * must implement terminate using its process/container supervisor; this
+ * module never launches or supervises untrusted code itself.
+ */
+export async function runLeasedWorkerTask<T>(
+  options: LeasedWorkerTaskOptions<T>
+): Promise<LeasedWorkerTaskResult<T>> {
+  if (!options || typeof options.execute !== "function") {
+    throw new TypeError("leased task execute callback is required");
+  }
+  if (options.signal && typeof options.signal.aborted !== "boolean") {
+    throw new TypeError("external AbortSignal is invalid");
+  }
+  if (options.terminate !== undefined && typeof options.terminate !== "function") {
+    throw new TypeError("terminate must be a function");
+  }
+
+  const taskController = new AbortController();
+  const heartbeatController = new AbortController();
+  let leaseLossReason: Extract<WorkerHeartbeatLoopResult, { status: "lease-lost" }>["reason"] | undefined;
+  let externalCancelled = false;
+
+  const onExternalAbort = () => {
+    externalCancelled = true;
+    taskController.abort();
+    heartbeatController.abort();
+  };
+  if (options.signal?.aborted) onExternalAbort();
+  else options.signal?.addEventListener("abort", onExternalAbort, { once: true });
+
+  const taskOutcome = options.execute(taskController.signal).then(
+    value => ({ kind: "completed" as const, value }),
+    error => ({ kind: "failed" as const, error })
+  );
+
+  const heartbeatPromise = runWorkerHeartbeatLoop({
+    ...options.heartbeat,
+    signal: heartbeatController.signal,
+    onLeaseLost: reason => {
+      leaseLossReason = reason;
+      taskController.abort();
+      options.onLeaseLost?.(reason);
+    }
+  });
+
+  const externalAbortPromise = options.signal
+    ? new Promise<{ kind: "external-abort" }>(resolve => {
+        if (options.signal!.aborted) resolve({ kind: "external-abort" });
+        else options.signal!.addEventListener("abort", () => resolve({ kind: "external-abort" }), { once: true });
+      })
+    : new Promise<never>(() => undefined);
+
+  try {
+    const first = await Promise.race([
+      taskOutcome,
+      heartbeatPromise.then(result => ({ kind: "heartbeat" as const, result })),
+      externalAbortPromise
+    ]);
+
+    if (first.kind === "external-abort") {
+      taskController.abort();
+      heartbeatController.abort();
+      return { status: "cancelled" };
+    }
+
+    if (first.kind === "heartbeat") {
+      if (first.result.status === "lease-lost") {
+        taskController.abort();
+        await options.terminate?.(first.result.reason);
+        return first.result;
+      }
+      // Heartbeat can only stop normally when its signal is aborted.
+      return { status: "cancelled" };
+    }
+
+    if (leaseLossReason) {
+      taskController.abort();
+      await options.terminate?.(leaseLossReason);
+      return { status: "lease-lost", reason: leaseLossReason };
+    }
+    if (externalCancelled || options.signal?.aborted) {
+      heartbeatController.abort();
+      return { status: "cancelled" };
+    }
+
+    heartbeatController.abort();
+    await heartbeatPromise;
+    if (first.kind === "failed") throw first.error;
+    return { status: "completed", value: first.value };
+  } finally {
+    options.signal?.removeEventListener("abort", onExternalAbort);
+    heartbeatController.abort();
+  }
+}
