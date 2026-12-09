@@ -98,7 +98,8 @@ Uma linguagem só será considerada validada após execução real de fixture re
 - [ ] Executar campanha final de testes e revisão de segurança antes de convidar testadores.
 - [ ] Publicar primeira beta com notas de versão, matriz de compatibilidade e limitações conhecidas.
 
-- [x] Criar persistência PostgreSQL para nonces de workers com chave única composta e testes de duplicidade/rollback; endpoint HTTP e aceitação transacional de artefatos seguem pendentes.
+- [x] Criar persistência PostgreSQL para nonces de workers com chave única composta e testes de duplicidade/rollback.
+- [x] Implementar ingresso HTTP autenticado e aceitação transacional de artefatos/conclusão de lease com fencing.
 
 
 ## Worker GitHub App — segurança e execução remota
@@ -108,7 +109,7 @@ Uma linguagem só será considerada validada após execução real de fixture re
 - [x] Persistência atômica de nonce, artefato confiável e conclusão de lease com fencing.
 - [x] Assinador exato de requisição no lado do worker.
 - [x] Contrato Ed25519 de Execution Grant vinculado a worker/job/repositório/PR/head/lease/policy/capabilities e expiração.
-- [ ] Serviço de emissão/revogação de grants integrado à leitura do lease ativo e à política aprovada.
+- [x] Serviço durável de emissão, consumo único e revogação de grants, vinculado ao lease ativo e à política aprovada.
 - [ ] Worker efêmero isolado com checkout exato por SHA, sem segredos/tokens acessíveis ao código da PR.
 - [ ] Route registration/deployment no control plane, gestão/rotação de chaves e auditoria operacional.
 - [ ] Outbox/reconciliação e publicação automática de GitHub Check Runs atrás de feature flag.
