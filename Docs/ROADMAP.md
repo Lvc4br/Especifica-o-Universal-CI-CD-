@@ -33,7 +33,7 @@
 - [x] Implementar grants Ed25519 vinculados à lease, política e capabilities aprovadas.
 - [x] Persistir grants no PostgreSQL com emissão transacional, digest do token, consumo único e revogação durável.
 - [ ] Integrar a emissão/consumo ao dispatcher e ao worker real; implementar gestão/rotação de chaves.
-- [ ] Provisionar runner efêmero isolado e executar somente o plano aprovado sem expor tokens ao código do PR.
+- [ ] Provisionar implementação real de runner efêmero isolado e executar somente o plano aprovado sem expor tokens ao código do PR.
 - [ ] Fixtures reais de lint por linguagem e matriz Windows/Linux.
 
 
@@ -140,3 +140,13 @@ The dispatcher remains an injectable PostgreSQL control-plane component; it is n
 
 - [x] Criar assinador HMAC do heartbeat no lado do worker, compatível com o verificador do control plane.
 - [x] Implementar loop de heartbeat com margem de renovação, retry limitado de transporte e parada cooperativa via AbortSignal.
+
+
+### Runner provider boundary
+
+- [x] Definir contrato injetável de provider/handle para runner efêmero.
+- [x] Verificar Execution Grant e vínculo exato antes de provisionar compute.
+- [x] Encaminhar ao provider somente claims aprovadas, capabilities allowlisted e limites de recursos; não encaminhar bearer grant.
+- [x] Implementar timeout, cancelamento, encerramento e descarte do handle no ciclo de execução.
+- [ ] Implementar provider concreto de VM/container isolado e validar checkout exato por SHA, limites de recursos, rede e ausência de credenciais no processo do PR.
+- [ ] Testar encerramento forçado de árvore de processos e limpeza após falha/crash do worker.
