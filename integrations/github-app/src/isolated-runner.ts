@@ -1,0 +1,187 @@
+import {
+  verifyExecutionGrant,
+  type ExecutionCapability,
+  type ExecutionGrantBinding,
+  type ExecutionGrantClaims,
+  type VerifyExecutionGrantOptions
+} from "./execution-grant.js";
+
+export interface RunnerResourceLimits {
+  timeoutSeconds: number;
+  memoryLimitMb: number;
+  cpuLimit: number;
+}
+
+export interface IsolatedRunnerRequest extends ExecutionGrantBinding {
+  policySha256: string;
+  allowedCapabilities: readonly ExecutionCapability[];
+  resources: Readonly<RunnerResourceLimits>;
+}
+
+export interface IsolatedRunnerResult {
+  exitCode: number;
+  startedAt: string;
+  completedAt: string;
+  /** Provider-defined opaque identifier; never include credentials or workspace paths. */
+  executionId: string;
+}
+
+export interface IsolatedRunnerHandle {
+  wait(): Promise<IsolatedRunnerResult>;
+  terminate(reason: "cancelled" | "timeout" | "lease-lost"): Promise<void>;
+  dispose(): Promise<void>;
+}
+
+/**
+ * Adapter boundary for a real ephemeral VM/container provider.
+ *
+ * Implementations MUST checkout only request.headSha, enforce the resource
+ * limits, expose only request.allowedCapabilities, keep control-plane/worker
+ * credentials outside the repository process, and make terminate() wait for
+ * the workload to stop. This interface itself does not provide isolation.
+ */
+export interface IsolatedRunnerProvider {
+  start(request: Readonly<IsolatedRunnerRequest>, signal: AbortSignal): Promise<IsolatedRunnerHandle>;
+}
+
+export interface RunIsolatedWorkerJobOptions {
+  grantToken: string;
+  grantVerification: Omit<VerifyExecutionGrantOptions, "expected">;
+  expected: ExecutionGrantBinding & {
+    policySha256: string;
+    allowedCapabilities: readonly ExecutionCapability[];
+  };
+  provider: IsolatedRunnerProvider;
+  resources: RunnerResourceLimits;
+  signal?: AbortSignal;
+}
+
+export type IsolatedRunnerOutcome =
+  | { status: "completed"; grant: ExecutionGrantClaims; result: IsolatedRunnerResult }
+  | { status: "cancelled"; grant: ExecutionGrantClaims }
+  | { status: "timed-out"; grant: ExecutionGrantClaims };
+
+const MAX_TIMEOUT_SECONDS = 2 * 60 * 60;
+const MAX_MEMORY_LIMIT_MB = 32 * 1024;
+const MAX_CPU_LIMIT = 32;
+
+/**
+ * Verifies the signed grant before asking a provider to create an ephemeral
+ * runner. The bearer grant is never forwarded to the provider or job process.
+ */
+export async function runIsolatedWorkerJob(
+  options: RunIsolatedWorkerJobOptions
+): Promise<IsolatedRunnerOutcome> {
+  validateOptions(options);
+  const verification = await verifyExecutionGrant(options.grantToken, {
+    ...options.grantVerification,
+    expected: options.expected
+  });
+  if (!verification.valid) {
+    throw new Error("Execution grant rejected: " + verification.issues.join("; "));
+  }
+
+  const grant = verification.claims;
+  const controller = new AbortController();
+  const onAbort = () => controller.abort();
+  if (options.signal?.aborted) controller.abort();
+  else options.signal?.addEventListener("abort", onAbort, { once: true });
+
+  if (controller.signal.aborted) {
+    options.signal?.removeEventListener("abort", onAbort);
+    return { status: "cancelled", grant };
+  }
+
+  const request: Readonly<IsolatedRunnerRequest> = Object.freeze({
+    workerId: grant.workerId,
+    jobId: grant.jobId,
+    repository: grant.repository,
+    pullRequestNumber: grant.pullRequestNumber,
+    headSha: grant.headSha,
+    leaseGeneration: grant.leaseGeneration,
+    policySha256: grant.policySha256,
+    allowedCapabilities: Object.freeze([...grant.allowedCapabilities]),
+    resources: Object.freeze({ ...options.resources })
+  });
+
+  let handle: IsolatedRunnerHandle | undefined;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  let abortListener: (() => void) | undefined;
+  let termination: Promise<void> | undefined;
+  try {
+    handle = await options.provider.start(request, controller.signal);
+    if (!handle || typeof handle.wait !== "function" ||
+        typeof handle.terminate !== "function" || typeof handle.dispose !== "function") {
+      throw new TypeError("runner provider returned an invalid handle");
+    }
+
+    const stop = (reason: "cancelled" | "timeout" | "lease-lost") => {
+      if (!termination) termination = handle!.terminate(reason);
+      return termination;
+    };
+    const aborted = new Promise<{ kind: "cancelled" }>(resolve => {
+      abortListener = () => {
+        void stop("cancelled").finally(() => resolve({ kind: "cancelled" }));
+      };
+      if (controller.signal.aborted) abortListener();
+      else controller.signal.addEventListener("abort", abortListener, { once: true });
+    });
+    const timedOut = new Promise<{ kind: "timeout" }>(resolve => {
+      timeout = setTimeout(() => {
+        void stop("timeout").finally(() => resolve({ kind: "timeout" }));
+      }, options.resources.timeoutSeconds * 1000);
+    });
+    const completed = handle.wait().then(result => ({ kind: "completed" as const, result }));
+
+    const outcome = await Promise.race([completed, aborted, timedOut]);
+    if (outcome.kind === "cancelled") return { status: "cancelled", grant };
+    if (outcome.kind === "timeout") return { status: "timed-out", grant };
+    return { status: "completed", grant, result: validateResult(outcome.result) };
+  } finally {
+    if (timeout) clearTimeout(timeout);
+    if (abortListener) controller.signal.removeEventListener("abort", abortListener);
+    options.signal?.removeEventListener("abort", onAbort);
+    if (handle) {
+      if (controller.signal.aborted && !termination) {
+        termination = handle.terminate("cancelled");
+      }
+      if (termination) await termination;
+      await handle.dispose();
+    }
+  }
+}
+
+function validateOptions(options: RunIsolatedWorkerJobOptions): void {
+  if (!options || typeof options !== "object") throw new TypeError("runner options are required");
+  if (typeof options.grantToken !== "string" || !options.grantToken) throw new TypeError("grantToken is required");
+  if (!options.expected || !options.provider || typeof options.provider.start !== "function") {
+    throw new TypeError("expected grant binding and runner provider are required");
+  }
+  if (!options.grantVerification || typeof options.grantVerification.resolvePublicKey !== "function") {
+    throw new TypeError("grant public-key resolver is required");
+  }
+  if (options.signal !== undefined && typeof options.signal.aborted !== "boolean") {
+    throw new TypeError("signal must be an AbortSignal");
+  }
+  const { timeoutSeconds, memoryLimitMb, cpuLimit } = options.resources ?? {} as RunnerResourceLimits;
+  if (!Number.isSafeInteger(timeoutSeconds) || timeoutSeconds < 1 || timeoutSeconds > MAX_TIMEOUT_SECONDS) {
+    throw new RangeError("timeoutSeconds must be between 1 and 7200");
+  }
+  if (!Number.isSafeInteger(memoryLimitMb) || memoryLimitMb < 128 || memoryLimitMb > MAX_MEMORY_LIMIT_MB) {
+    throw new RangeError("memoryLimitMb must be between 128 and 32768");
+  }
+  if (!Number.isFinite(cpuLimit) || cpuLimit <= 0 || cpuLimit > MAX_CPU_LIMIT) {
+    throw new RangeError("cpuLimit must be greater than 0 and at most 32");
+  }
+}
+
+function validateResult(result: IsolatedRunnerResult): IsolatedRunnerResult {
+  if (!result || !Number.isSafeInteger(result.exitCode) ||
+      typeof result.executionId !== "string" || !/^[a-zA-Z0-9._:-]{1,128}$/.test(result.executionId) ||
+      !Number.isFinite(Date.parse(result.startedAt)) ||
+      !Number.isFinite(Date.parse(result.completedAt)) ||
+      Date.parse(result.completedAt) < Date.parse(result.startedAt)) {
+    throw new TypeError("runner provider returned an invalid execution result");
+  }
+  return result;
+}
