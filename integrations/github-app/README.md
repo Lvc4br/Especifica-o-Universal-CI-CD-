@@ -264,3 +264,10 @@ The dispatcher also caps the default grant lifetime to the initial lease duratio
 ### Worker heartbeat signing client
 
 `src/worker-heartbeat-client.ts` exports `signWorkerHeartbeatRequest`. It creates the strict `{jobId, leaseGeneration}` JSON body, generates a cryptographically random nonce by default, and signs the exact bytes for the canonical heartbeat route using the same HMAC canonicalization as the server. Tests verify direct compatibility with `verifyWorkerRequest`. The helper does not send network requests or retrieve credentials; the worker host must inject its secret from a runtime-only secret provider.
+
+
+### Worker heartbeat runtime loop (host-injected)
+
+`src/worker-runtime.ts` exports `runWorkerHeartbeatLoop`. It schedules heartbeat renewals before the lease safety margin, signs each request with the existing worker HMAC helper, and accepts renewals only for the same fencing generation. Transient transport failures are retried with a bounded retry interval only while the current lease has enough remaining time. Stale/replayed responses, generation mismatches and an exhausted safety window stop the loop fail-closed and report a lease-loss reason; an external `AbortSignal` provides cooperative shutdown.
+
+The clock/sleep and transport are injectable for deterministic tests. This is a lifecycle primitive, not a complete worker: it does not start job execution, create a child process, enforce OS/container isolation, terminate a running task, obtain secrets, or register/deploy the HTTP endpoint. The host must connect lease loss and abort to cancellation of the job process and must keep worker credentials outside the checked-out repository workspace.
