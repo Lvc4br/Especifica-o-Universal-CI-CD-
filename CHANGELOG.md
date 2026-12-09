@@ -4,7 +4,7 @@
 
 - Added `integrations/github-app/RUNNER_PROVIDER_ADR.md` defining one disposable single-tenant VM/microVM per remote job as the production isolation target, with exact-SHA checkout, credential separation, host-enforced resource/network controls, supervisor termination and acceptance tests.
 - Explicitly distinguished the GitHub App remote worker from the existing local VS Code Docker sandbox. The local provider's workspace-readable secret exposure remains fail-closed; its pending filtered-snapshot design is not a substitute for remote VM isolation.
-- No concrete remote provider is selected or deployed; no PR-controlled code is executed by the control plane.
+- No concrete remote provider is selected or deployed; no PR-controlled code is executed by the control plane. See [the runner provider ADR](integrations/github-app/RUNNER_PROVIDER_ADR.md) for the distinction between local VS Code Docker execution and the remote GitHub App worker.
 
 ## Unreleased\n\n- GitHub App: heartbeat de worker autenticado por HMAC, com nonce durável e renovação de lease na mesma transação PostgreSQL; replay e lease obsoleta não renovam a execução.\n- Testes unitários para renovação, replay, lease obsoleta e validação da rota.
 
