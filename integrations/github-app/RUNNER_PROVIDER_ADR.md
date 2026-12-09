@@ -1,6 +1,6 @@
 # ADR: Isolated GitHub App worker provider
 
-- Status: **Accepted as the security target; concrete provider not yet selected**
+- Status: **Accepted security target; Vercel Sandbox selected as the first provider candidate, integration and production approval pending**
 - Scope: GitHub App worker execution for pull-request-controlled source code
 - Related contract: `src/isolated-runner.ts`
 
@@ -13,7 +13,7 @@ run; they do not isolate untrusted code. A provider must enforce the boundary
 at the operating-system / virtual-machine layer.
 
 The current provider interface is intentionally not described as a sandbox.
-No production runner is enabled by this decision record.
+Vercel Sandbox is now the preferred first implementation candidate because it provides a dedicated Firecracker microVM per sandbox and host-enforced egress policies. The repository does not yet contain its adapter, deployment configuration, or acceptance-test evidence; no production runner is enabled by this decision record.
 
 ## Decision
 
@@ -103,11 +103,50 @@ Consequently:
   runtime execution, credentials, isolation, filesystem access and lifecycle
   must remain separate trust domains.
 
-## Provider choices not approved by this ADR
+## Provider evaluation and selected candidate
 
-- A Vercel Function or ordinary serverless function is not, by itself, an
-  isolated arbitrary-code runner. It may host control-plane HTTP endpoints,
-  subject to platform limits, but must not be treated as the VM boundary.
+### Vercel Sandbox — preferred first implementation
+
+Vercel Sandbox is distinct from Vercel Functions. Its documented runtime
+creates a dedicated Firecracker microVM with its own guest kernel and
+filesystem for each sandbox. Its network firewall is enforced outside the
+microVM and supports `deny-all` and explicit allow policies. This satisfies
+the architectural isolation target in principle and fits the existing Vercel
+account without introducing a second infrastructure vendor.
+
+The adapter must enforce all of the following rather than rely on defaults:
+
+- Create a fresh sandbox for each job with `persistent: false` and an explicit
+  `networkPolicy: "deny-all"`; never inherit the platform's `allow-all` default.
+- Use a controlled, versioned runner image. Do not rely on a mutable `latest`
+  image tag for production execution.
+- Checkout the exact authorized SHA in a trusted component outside the guest;
+  transfer only a bounded source archive through `writeFiles` or an equivalent
+  safe upload API. Do not place GitHub tokens, App credentials, worker HMAC
+  secrets, database credentials, or grant tokens in the guest.
+- Preinstall approved tools in the runner image. Do not temporarily open
+  unrestricted egress to run package-manager scripts from an untrusted PR.
+- Apply provider/session timeout and application-side CPU, memory, disk,
+  output-size, and wall-clock limits; reject requests that exceed the plan's
+  documented limits. Treat logs and files returned by the guest as untrusted.
+- Stop the sandbox on every terminal path and reconcile orphaned sandboxes
+  after control-plane restarts. Verify `persistent: false` and cleanup behavior
+  with provider-level tests before enabling jobs.
+- Account for plan-specific limits: Vercel currently documents a 45-minute
+  maximum continuous session on Hobby and 24 hours on Pro/Enterprise. Hobby
+  concurrency and usage quotas must be checked before rollout.
+
+Vercel Sandbox's own microVM and firewall reduce the need to operate Firecracker
+hosts, but they do not replace our trusted checkout, credential separation,
+resource policy, audit trail, and cleanup requirements. The default outbound
+policy is permissive, so an omitted firewall setting is a security failure.
+
+A Vercel Function or ordinary serverless function is still only a possible
+control-plane host; it is not interchangeable with Vercel Sandbox and must
+never be treated as the VM boundary.
+
+### Other provider choices not selected
+
 - A persistent shared Docker host is not an acceptable hostile-code boundary.
 - A GitHub Actions workflow is not automatically a substitute for this
   provider: its token permissions, secrets exposure, runner tenancy, artifact
@@ -137,8 +176,9 @@ Consequently:
 
 ## Consequences / remaining work
 
-The current `IsolatedRunnerProvider` contract can be implemented against this
-target, but production execution remains disabled until a provider and its
-infrastructure are selected, provisioned, threat-modeled, and tested against
-the acceptance list above. The current Vercel + GitHub setup does not, by
-itself, establish this isolation boundary.
+The current `IsolatedRunnerProvider` contract can be implemented against the
+Vercel Sandbox candidate, but production execution remains disabled until the
+adapter, trusted source-transfer path, deployment credentials, resource and
+network policies, cleanup/reconciliation, cost limits, and acceptance tests
+are implemented and reviewed. Merely having a Vercel account or deploying a
+Vercel Function does not activate this boundary.
