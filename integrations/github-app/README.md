@@ -309,9 +309,11 @@ Vercel Sandbox SDK. It explicitly requests a non-persistent sandbox, a
 `deny-all` egress policy, a SHA-256-pinned image, bounded source-file transfer,
 and vCPU allocations supported by the platform. The SDK derives 2048 MiB
 of memory per vCPU, so the adapter rejects any request whose memory limit does
-not exactly match that allocation. It also enforces the configured session
-timeout ceiling, validates the absolute workspace root, rejects unsafe or
-duplicate paths, and retries cleanup if a stop attempt fails.
+not exactly match that allocation. It also enforces the configured session timeout and vCPU ceilings (4 vCPUs
+by default for the connected Hobby plan), validates a canonical absolute
+workspace root, rejects unsafe or duplicate paths, and allows cleanup retry
+when a stop attempt fails. Resource ceilings may be raised only after the
+operator verifies the Vercel plan and configures its actual limits.
 
 The adapter deliberately injects two trusted control-plane dependencies:
 an exact-SHA source resolver and an approved-capability executor. Neither may
