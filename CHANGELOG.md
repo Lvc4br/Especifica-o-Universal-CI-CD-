@@ -293,3 +293,12 @@
 - Stops fail-closed on stale/replayed heartbeat responses, fencing-generation mismatch or lease expiry; supports cooperative shutdown through `AbortSignal`.
 - Added deterministic tests for renewal, transient retry, stale lease, generation mismatch and expiry.
 - This remains a runtime primitive: process cancellation wiring, isolated runner provisioning and production route registration are not included.
+
+
+## Unreleased — Lease-bound worker task cancellation
+
+- Added `runLeasedWorkerTask` to coordinate task completion, heartbeat renewal and cooperative cancellation.
+- Aborts the task signal on stale/replayed/expired leases or fencing-generation mismatch and invokes an injected host termination hook.
+- Stops heartbeat renewal when the task completes and propagates executor failures after cleanup.
+- Added tests for successful completion, stale lease termination, external cancellation and executor errors.
+- Actual child-process/container termination remains the responsibility of the isolated runner host.
