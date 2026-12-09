@@ -183,7 +183,18 @@ export class VercelSandboxProvider implements IsolatedRunnerProvider {
         }
       };
     } catch (error) {
-      try { await stop(); } catch { /* preserve the startup failure */ }
+      try {
+        await stop();
+      } catch (firstCleanupError) {
+        try {
+          await stop();
+        } catch (secondCleanupError) {
+          throw new AggregateError(
+            [error, firstCleanupError, secondCleanupError],
+            "sandbox startup failed and cleanup retries were unsuccessful"
+          );
+        }
+      }
       throw error;
     }
   }
