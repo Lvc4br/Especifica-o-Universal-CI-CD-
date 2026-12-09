@@ -134,9 +134,9 @@ The dispatcher remains an injectable PostgreSQL control-plane component; it is n
 - [x] Exigir HTTPS, caminhos canônicos, JSON e limites de corpo no heartbeat.
 - [x] Manter autenticação HMAC e renovação transacional com nonce de uso único.
 - [ ] Registrar a rota no host de produção e configurar TLS, rate limits, segredos e pools.
-- [ ] Implementar loop de heartbeat no worker, cancelamento, timeout e reconciliação.
+- [x] Implementar loop de heartbeat no worker com retry limitado, margem de segurança e cancelamento cooperativo.\n- [ ] Ligar a perda de lease ao encerramento do processo de execução e à reconciliação durável.
 - [ ] Provisionar runner efêmero isolado e executar apenas capacidades autorizadas.
 
 
 - [x] Criar assinador HMAC do heartbeat no lado do worker, compatível com o verificador do control plane.
-- [ ] Implementar loop de heartbeat com margem de renovação, timeout de rede e parada cooperativa.
+- [x] Implementar loop de heartbeat com margem de renovação, retry limitado de transporte e parada cooperativa via AbortSignal.
