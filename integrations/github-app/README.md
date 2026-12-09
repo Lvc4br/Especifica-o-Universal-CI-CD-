@@ -278,3 +278,10 @@ The clock/sleep and transport are injectable for deterministic tests. This is a 
 `src/leased-worker-task.ts` exports `runLeasedWorkerTask`, which couples an injected task callback to the heartbeat loop. The task receives an `AbortSignal`; normal task completion stops heartbeat renewal, and external cancellation stops both lifecycles. If the lease is stale, replayed, expired or fenced by a newer generation, the task signal is aborted and an optional host `terminate` hook is awaited.
 
 The host's `terminate` implementation must terminate the actual child process/container and confirm its shutdown. The callback is deliberately injected: this package does not launch processes, create containers, or claim that aborting an in-process promise can forcibly stop arbitrary code. Do not run pull-request code in the GitHub App process. The isolated runner must own execution and credentials separately.
+
+
+### Isolated runner provider boundary (not a sandbox implementation)
+
+`src/isolated-runner.ts` exports `runIsolatedWorkerJob` and the `IsolatedRunnerProvider` contract. The worker verifies the Ed25519 Execution Grant and its exact job/PR/head/lease/policy/capability binding before requesting compute. Only the verified, frozen, capability-scoped claims and bounded resource limits are passed to the provider; the bearer grant is not forwarded to the provider or repository process. The lifecycle enforces a maximum execution timeout, calls the provider's termination hook on external cancellation/timeout, and disposes the ephemeral handle.
+
+This is deliberately an adapter boundary, **not a security sandbox**. A production provider still must implement and demonstrate ephemeral VM/container isolation, exact-SHA checkout, CPU/memory/disk/network limits, credential separation, capability enforcement, process-tree termination and cleanup. The provider must never expose worker HMAC secrets, GitHub installation tokens, signing keys, database credentials or control-plane environment variables to repository-controlled code. No provider is selected or deployed by this package.
