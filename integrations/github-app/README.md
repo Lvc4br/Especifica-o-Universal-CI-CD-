@@ -254,3 +254,8 @@ The dispatcher also caps the default grant lifetime to the initial lease duratio
 ### Authenticated worker heartbeat
 
 `src/worker-heartbeat.ts` exports `renewWorkerHeartbeat` for the canonical `POST /api/uci/workers/heartbeat` route. It verifies the HMAC against the exact raw request bytes, validates a strict bounded payload, and renews only the currently active worker/job/lease-generation tuple. The nonce insert and lease renewal share one PostgreSQL transaction: replays do not extend a lease, and a stale lease rolls back nonce consumption. PostgreSQL `clock_timestamp()` is authoritative for lease expiry and renewal. The host still must register and expose the HTTPS route, preserve raw bytes, inject the credential provider and pool, and implement worker scheduling/shutdown. This does not execute repository code or publish Check Runs.
+
+
+### Unified worker HTTP router
+
+`src/worker-http-router.ts` exports `handleWorkerHttpRequest`, a Fetch API router that dispatches the canonical artifact-ingress and heartbeat paths to their independently injected adapters. Both endpoints require HTTPS and exact paths; heartbeat requests enforce JSON content type, bounded streaming body reads, content-length consistency and the existing HMAC/nonce checks. Responses are non-cacheable and intentionally generic. The router is a handler, not a deployment: the host must register it on the intended HTTPS route, compose credential providers and PostgreSQL pools, configure TLS/timeouts/rate limits, and keep worker credentials inaccessible to checked-out PR code. No Probot route, Vercel deployment or runner is automatically enabled by this module.
