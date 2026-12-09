@@ -146,3 +146,6 @@ export type {
   WorkerHeartbeatOptions,
   WorkerHeartbeatResult
 } from "./worker-heartbeat.js";
+
+export { handleWorkerHttpRequest } from "./worker-http-router.js";
+export type { WorkerHttpRoutesOptions } from "./worker-http-router.js";
