@@ -126,3 +126,13 @@ Uma linguagem só será considerada validada após execução real de fixture re
 - [ ] Wire validated terminal artifacts to GitHub Check Runs after separate permission approval.
 
 The dispatcher remains an injectable PostgreSQL control-plane component; it is not yet registered in the Probot runtime and does not execute untrusted code.
+
+
+### Worker lifecycle — HTTP integration layer
+
+- [x] Expor roteador Fetch API unificado para ingresso de artefatos e heartbeat.
+- [x] Exigir HTTPS, caminhos canônicos, JSON e limites de corpo no heartbeat.
+- [x] Manter autenticação HMAC e renovação transacional com nonce de uso único.
+- [ ] Registrar a rota no host de produção e configurar TLS, rate limits, segredos e pools.
+- [ ] Implementar loop de heartbeat no worker, cancelamento, timeout e reconciliação.
+- [ ] Provisionar runner efêmero isolado e executar apenas capacidades autorizadas.
