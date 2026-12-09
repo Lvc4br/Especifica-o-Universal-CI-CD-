@@ -9,7 +9,8 @@
 - Recorded mandatory adapter safeguards: disposable sandboxes, explicit default-deny network policy, controlled image, trusted exact-SHA checkout and bounded source transfer, no reusable credentials in the guest, plan-aware limits, and verified cleanup.
 - No adapter or production execution is enabled yet. Vercel Functions remain control-plane hosting only; Vercel Sandbox must be integrated and adversarially validated before use.
 
-- GitHub App: adicionada fronteira injetável de runner efêmero; Execution Grant Ed25519 é validado antes do provisionamento, e somente vínculo de job/PR/SHA/lease, capabilities aprovadas e limites de recursos são encaminhados ao provider. Provisionamento tem timeout de 120 s, cancelamento, limpeza de handles tardios e descarte após execução. O contrato não é sandbox: provider real, isolamento VM/container e testes de encerramento continuam pendentes.\n# Changelog
+- GitHub App: adicionada fronteira injetável de runner efêmero; Execution Grant Ed25519 é validado antes do provisionamento, e somente vínculo de job/PR/SHA/lease, capabilities aprovadas e limites de recursos são encaminhados ao provider. Provisionamento tem timeout de 120 s, cancelamento, limpeza de handles tardios e descarte após execução. O contrato não é sandbox: provider real, isolamento VM/container e testes de encerramento continuam pendentes.
+# Changelog
 
 ## Unreleased — Runner provider security boundary
 
