@@ -62,7 +62,7 @@ export interface VercelSandboxProviderOptions {
 
 const DEFAULT_MAX_FILES = 2_000;
 const DEFAULT_MAX_SOURCE_BYTES = 25 * 1024 * 1024;
-const DEFAULT_WORKSPACE = "/vercel/sandbox/workspace";
+const DEFAULT_WORKSPACE = "/vercel/sandbox/workspace";\nconst HOBBY_MAX_SESSION_SECONDS = 45 * 60;
 
 export class VercelSandboxProvider implements IsolatedRunnerProvider {
   private readonly options: VercelSandboxProviderOptions;
