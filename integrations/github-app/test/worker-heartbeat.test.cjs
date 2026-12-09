@@ -17,7 +17,7 @@ function request(body = { jobId: "job-1", leaseGeneration: 4 }) {
   const signature = "v1=" + createHmac("sha256", secret).update(canonical).digest("hex");
   return {
     workerId: "worker-1", method: "POST", path: WORKER_HEARTBEAT_PATH,
-    timestamp, nonce, signature, rawBody, leaseDurationSeconds: 120
+    timestamp, nonce, signature, rawBody
   };
 }
 
@@ -50,7 +50,8 @@ function fakePool({ stale = false } = {}) {
 const options = pool => ({
   pool,
   credentials: { getActiveSecret: async id => id === "worker-1" ? secret : undefined },
-  now: () => now
+  now: () => now,
+  leaseDurationSeconds: 120
 });
 
 test("renews an active lease and consumes the nonce in the same transaction", async () => {
@@ -87,6 +88,6 @@ test("rejects non-canonical routes and excessive lease durations", async () => {
     { ...request(), path: WORKER_HEARTBEAT_PATH + "?x=1" }, options(fake.pool)
   ), /canonical POST route/);
   await assert.rejects(() => renewWorkerHeartbeat(
-    { ...request(), leaseDurationSeconds: 7200 }, options(fake.pool)
+    request(), { ...options(fake.pool), leaseDurationSeconds: 7200 }
   ), /between 15 and 3600/);
 });
