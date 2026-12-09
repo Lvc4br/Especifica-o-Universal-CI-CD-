@@ -165,8 +165,8 @@ export class VercelSandboxProvider implements IsolatedRunnerProvider {
         terminate: async () => { await stop(); },
         dispose: async () => {
           if (disposed) return;
-          disposed = true;
           await stop();
+          disposed = true;
         }
       };
     } catch (error) {
