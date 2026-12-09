@@ -153,6 +153,9 @@ export type { WorkerHttpRoutesOptions } from "./worker-http-router.js";
 export { signWorkerHeartbeatRequest } from "./worker-heartbeat-client.js";
 
 export { runWorkerHeartbeatLoop } from "./worker-runtime.js";
+
+export { runLeasedWorkerTask } from "./leased-worker-task.js";
+export type { LeasedWorkerTaskOptions, LeasedWorkerTaskResult } from "./leased-worker-task.js";
 export type {
   WorkerHeartbeatTransport,
   WorkerHeartbeatResponse,
