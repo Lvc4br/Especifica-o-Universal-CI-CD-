@@ -307,8 +307,11 @@ Vercel Sandbox defaults to permissive egress unless a policy is supplied.
 `src/vercel-sandbox-provider.ts` adds an injectable provider adapter for the
 Vercel Sandbox SDK. It explicitly requests a non-persistent sandbox, a
 `deny-all` egress policy, a SHA-256-pinned image, bounded source-file transfer,
-and vCPU/memory allocations supported by the platform. It rejects unsafe or
-duplicate paths and stops the sandbox when source preparation fails.
+and vCPU allocations supported by the platform. The SDK derives 2048 MiB
+of memory per vCPU, so the adapter rejects any request whose memory limit does
+not exactly match that allocation. It also enforces the configured session
+timeout ceiling, validates the absolute workspace root, rejects unsafe or
+duplicate paths, and retries cleanup if a stop attempt fails.
 
 The adapter deliberately injects two trusted control-plane dependencies:
 an exact-SHA source resolver and an approved-capability executor. Neither may
