@@ -150,3 +150,9 @@ The dispatcher remains an injectable PostgreSQL control-plane component; it is n
 - [x] Implementar timeout de provisionamento (120 s) e execução, cancelamento, encerramento e descarte do handle; testar cancelamento durante startup.
 - [ ] Implementar provider concreto de VM/container isolado e validar checkout exato por SHA, limites de recursos, rede e ausência de credenciais no processo do PR.
 - [ ] Testar encerramento forçado de árvore de processos e limpeza após falha/crash do worker.
+
+- [x] Registrar ADR de segurança para VM/microVM descartável, exclusiva por job, com checkout exato, isolamento de credenciais, limites de rede/recursos e critérios de aceitação.
+- [x] Documentar a separação entre o Docker Sandbox local do VS Code e o worker remoto do GitHub App.
+- [ ] Selecionar/provisionar provider real de VM/microVM; implementar supervisor, checkout confiável e limpeza verificável.
+- [ ] Validar testes adversariais de filesystem, rede, credenciais, limites, cancelamento e isolamento entre jobs.
+- [ ] Só então habilitar execução remota por feature flag; publicação automática de Check Runs continua dependendo da integração autenticada e revisão de permissões.
