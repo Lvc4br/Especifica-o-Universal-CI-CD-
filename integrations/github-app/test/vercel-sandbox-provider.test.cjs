@@ -50,7 +50,7 @@ test("creates a non-persistent microVM with explicit deny-all egress and pinned 
   assert.equal(create.persistent, false);
   assert.equal(create.networkPolicy, "deny-all");
   assert.match(create.image, /@sha256:/);
-  assert.deepEqual(create.resources, { vcpus: 1, memory: 2048 });
+  assert.deepEqual(create.resources, { vcpus: 1 });
   const result = await handle.wait();
   assert.equal(result.exitCode, 0);
   assert.equal(result.executionId, "sbx-test");
@@ -85,7 +85,7 @@ test("rejects memory requests that do not match the Vercel vCPU allocation", asy
   await assert.rejects(() => provider.start({
     ...request,
     resources: { ...request.resources, memoryLimitMb: 1024 }
-  }, new AbortController().signal), /memory exceeds/);
+  }, new AbortController().signal), /exactly match/);
   assert.equal(calls.some(call => call[0] === "create"), false);
 });
 
