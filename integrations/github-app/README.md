@@ -311,8 +311,8 @@ and vCPU allocations supported by the platform. The SDK derives 2048 MiB
 of memory per vCPU, so the adapter rejects any request whose memory limit does
 not exactly match that allocation. It also enforces the configured session timeout and vCPU ceilings (4 vCPUs
 by default for the connected Hobby plan), validates a canonical absolute
-workspace root, rejects unsafe or duplicate paths, and allows cleanup retry
-when a stop attempt fails. Resource ceilings may be raised only after the
+workspace root, rejects unsafe or duplicate paths, and retries cleanup once after a stop failure. Repeated cleanup failure is
+surfaced as an aggregate error instead of being hidden. Resource ceilings may be raised only after the
 operator verifies the Vercel plan and configures its actual limits.
 
 The adapter deliberately injects two trusted control-plane dependencies:
