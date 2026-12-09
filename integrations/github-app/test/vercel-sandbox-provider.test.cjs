@@ -113,8 +113,6 @@ test("enforces configured source file and byte limits", async () => {
 
 test("allows cleanup retry when the first sandbox stop fails", async () => {
   let stopAttempts = 0;
-  const { provider } = fixture();
-  const original = provider.start.bind(provider);
   const retrySandbox = {
     sandboxId: "sbx-retry",
     async writeFiles() {},
