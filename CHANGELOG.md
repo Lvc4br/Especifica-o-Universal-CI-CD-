@@ -276,3 +276,11 @@
 - Preserves raw request bytes for HMAC verification; server-side lease duration remains controlled by the host.
 - Added route-boundary tests for unknown paths, HTTP rejection, missing authentication and query-string variants.
 - The handler is not deployed or registered with Probot/Vercel; production route composition, TLS, rate limiting, credential delivery and isolated worker runtime remain pending.
+
+
+## Unreleased — Worker heartbeat signing client
+
+- Added `signWorkerHeartbeatRequest` to create the strict heartbeat payload and HMAC-sign the exact raw bytes accepted by the worker heartbeat ingress.
+- Uses cryptographically random nonces by default and validates worker/job identity, fencing generation, secret strength and nonce format.
+- Added compatibility tests that verify the signed request through the server authentication verifier and reject malformed bindings.
+- The helper does not send network requests or load secrets; runtime credential delivery and the worker heartbeat loop remain host responsibilities.
