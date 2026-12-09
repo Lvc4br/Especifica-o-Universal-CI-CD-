@@ -111,7 +111,7 @@ function Get-CicdExecutionPlan {
         @{ enabled=[bool]$Config.pipeline.test; id="dart-tests"; name="Dart tests"; category="test"; technology="Dart"; tool="dart"; command="dart test"; applies=($hasDart -and (Test-Path (Join-Path $ProjectRoot "pubspec.yaml"))) },
         @{ enabled=[bool]$Config.pipeline.build; id="dart-build"; name="Dart build"; category="build"; technology="Dart"; tool="dart"; command="dart compile exe bin/main.dart"; applies=($hasDart -and (Test-Path (Join-Path $ProjectRoot "bin/main.dart"))) },
         @{ enabled=[bool]$Config.pipeline.check; id="html-lint"; name="HTML validation"; category="check"; technology="HTML"; tool="htmlhint"; command="htmlhint ."; applies=($technologies -contains "HTML") },
-        @{ enabled=[bool]$Config.pipeline.check; id="css-lint"; name="CSS lint"; category="check"; technology="CSS"; tool="stylelint"; command="stylelint \"**/*.{css,scss,sass}\""; applies=($technologies -contains "CSS") },
+        @{ enabled=[bool]$Config.pipeline.check; id="css-lint"; name="CSS lint"; category="check"; technology="CSS"; tool="stylelint"; command='stylelint "**/*.{css,scss,sass}"'; applies=($technologies -contains "CSS") },
         @{ enabled=[bool]$Config.pipeline.check; id="sql-lint"; name="SQL lint"; category="check"; technology="SQL"; tool="sqlfluff"; command="sqlfluff lint ."; applies=($technologies -contains "SQL") },
         @{ enabled=[bool]$Config.pipeline.check; id="go-vet"; name="Go vet"; category="check"; technology="Go"; tool="go"; command="go vet ./..."; applies=$hasGo },
         @{ enabled=[bool]$Config.pipeline.test; id="go-tests"; name="Go tests"; category="test"; technology="Go"; tool="go"; command="go test ./..."; applies=$hasGo },
