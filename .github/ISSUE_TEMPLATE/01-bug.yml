@@ -1,0 +1,37 @@
+name: Reportar falha do Universal CI-CD
+description: Relate falha de detecção, planejamento, execução ou relatório.
+title: "[BUG] "
+body:
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Etapa afetada
+      options: [init, validate-config, detect, plan, run, run-workspaces, relatório JSON, integração CI, Outra]
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: Versão do PowerShell e sistema operacional
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Projeto de reprodução e comandos executados
+      description: Remova caminhos privados e segredos antes de compartilhar.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Saída observada e esperada
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Trecho do relatório JSON
+      description: Redija/mascare qualquer informação sensível.
+    validations:
+      required: false
