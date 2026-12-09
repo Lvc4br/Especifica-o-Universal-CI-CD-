@@ -105,3 +105,19 @@ test("enforces timeout and disposes the runner", async () => {
   assert.equal(result.status, "timed-out");
   assert.deepEqual(runner.calls, [["terminate", "timeout"], ["dispose"]]);
 });
+
+test("cancels a runner while provider provisioning is still pending", async () => {
+  const controller = new AbortController();
+  let starts = 0;
+  const pending = runIsolatedWorkerJob(options({
+    async start(_request, signal) {
+      starts++;
+      assert.equal(signal.aborted, false);
+      return new Promise(() => undefined);
+    }
+  }, { signal: controller.signal }));
+  setTimeout(() => controller.abort(), 10);
+  const result = await pending;
+  assert.equal(starts, 1);
+  assert.equal(result.status, "cancelled");
+});
