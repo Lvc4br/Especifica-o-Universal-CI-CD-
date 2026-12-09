@@ -145,8 +145,11 @@ export async function runIsolatedWorkerJob(
       if (controller.signal.aborted && !termination) {
         termination = handle.terminate("cancelled");
       }
-      if (termination) await termination;
-      await handle.dispose();
+      try {
+        if (termination) await termination;
+      } finally {
+        await handle.dispose();
+      }
     }
   }
 }
