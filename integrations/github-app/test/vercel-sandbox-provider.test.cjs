@@ -97,3 +97,42 @@ test("enforces the connected Hobby plan 45-minute session ceiling by default", a
   }, new AbortController().signal), /plan limit/);
   assert.equal(calls.some(call => call[0] === "create"), false);
 });
+
+
+test("enforces configured source file and byte limits", async () => {
+  const { provider, calls } = fixture({
+    maxSourceFiles: 1,
+    maxSourceBytes: 2,
+    async resolveSourceFiles() {
+      return [{ path: "src/index.js", content: Buffer.from("too large") }];
+    }
+  });
+  await assert.rejects(() => provider.start(request, new AbortController().signal), /byte limit/);
+  assert.deepEqual(calls.filter(call => call[0] === "stop"), [["stop"]]);
+});
+
+test("allows cleanup retry when the first sandbox stop fails", async () => {
+  let stopAttempts = 0;
+  const { provider } = fixture();
+  const original = provider.start.bind(provider);
+  const retrySandbox = {
+    sandboxId: "sbx-retry",
+    async writeFiles() {},
+    async stop() {
+      stopAttempts += 1;
+      if (stopAttempts === 1) throw new Error("temporary stop failure");
+    }
+  };
+  const retryProvider = new VercelSandboxProvider({
+    sdk: { async create() { return retrySandbox; } },
+    image: "registry.example/uci-runner@sha256:" + "c".repeat(64),
+    async resolveSourceFiles() { return []; },
+    async executeApprovedCapabilities() {
+      return { exitCode: 0, startedAt: "2026-12-09T12:00:00.000Z", completedAt: "2026-12-09T12:00:01.000Z" };
+    }
+  });
+  const handle = await retryProvider.start(request, new AbortController().signal);
+  await assert.rejects(() => handle.dispose(), /temporary stop failure/);
+  await handle.dispose();
+  assert.equal(stopAttempts, 2);
+});
