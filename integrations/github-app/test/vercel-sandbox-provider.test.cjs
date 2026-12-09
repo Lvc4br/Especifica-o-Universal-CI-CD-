@@ -1,0 +1,90 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { VercelSandboxProvider } = require("../dist/vercel-sandbox-provider.js");
+
+const request = {
+  workerId: "worker-1",
+  jobId: "job-1",
+  repository: "acme/repo",
+  pullRequestNumber: 7,
+  headSha: "a".repeat(40),
+  leaseGeneration: 3,
+  policySha256: "b".repeat(64),
+  allowedCapabilities: ["lint"],
+  resources: { timeoutSeconds: 60, memoryLimitMb: 2048, cpuLimit: 1 }
+};
+
+function fixture(overrides = {}) {
+  const calls = [];
+  const sandbox = {
+    sandboxId: "sbx-test",
+    async writeFiles(files) { calls.push(["writeFiles", files]); },
+    async stop() { calls.push(["stop"]); },
+    async runCommand() { throw new Error("commands must be executed only by trusted plan executor"); }
+  };
+  const sdk = {
+    async create(options) { calls.push(["create", options]); return sandbox; }
+  };
+  const provider = new VercelSandboxProvider({
+    sdk,
+    image: "registry.example/uci-runner@sha256:" + "c".repeat(64),
+    async resolveSourceFiles() {
+      return [{ path: "src/index.js", content: Buffer.from("console.log('ok')") }];
+    },
+    async executeApprovedCapabilities() {
+      return {
+        exitCode: 0,
+        startedAt: "2026-12-09T12:00:00.000Z",
+        completedAt: "2026-12-09T12:00:01.000Z"
+      };
+    },
+    ...overrides
+  });
+  return { provider, calls, sandbox };
+}
+
+test("creates a non-persistent microVM with explicit deny-all egress and pinned image", async () => {
+  const { provider, calls } = fixture();
+  const handle = await provider.start(request, new AbortController().signal);
+  const create = calls.find(call => call[0] === "create")[1];
+  assert.equal(create.persistent, false);
+  assert.equal(create.networkPolicy, "deny-all");
+  assert.match(create.image, /@sha256:/);
+  assert.deepEqual(create.resources, { vcpus: 1, memory: 2048 });
+  const result = await handle.wait();
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.executionId, "sbx-test");
+  await handle.dispose();
+  assert.deepEqual(calls.filter(call => call[0] === "stop"), [["stop"]]);
+});
+
+test("uploads only bounded, validated relative source paths", async () => {
+  const { provider, calls } = fixture();
+  const handle = await provider.start(request, new AbortController().signal);
+  const uploaded = calls.find(call => call[0] === "writeFiles")[1];
+  assert.equal(uploaded[0].path, "/vercel/sandbox/workspace/src/index.js");
+  await handle.dispose();
+});
+
+test("rejects path traversal and stops the microVM on startup failure", async () => {
+  const { provider, calls } = fixture({
+    async resolveSourceFiles() {
+      return [{ path: "../escape", content: Buffer.from("no") }];
+    }
+  });
+  await assert.rejects(() => provider.start(request, new AbortController().signal), /unsafe source path/);
+  assert.deepEqual(calls.filter(call => call[0] === "stop"), [["stop"]]);
+});
+
+test("rejects an image that is not pinned by sha256 digest", () => {
+  assert.throws(() => fixture({ image: "registry.example/uci-runner:latest" }), /pinned by sha256/);
+});
+
+test("rejects memory requests above the Vercel vCPU allocation", async () => {
+  const { provider, calls } = fixture();
+  await assert.rejects(() => provider.start({
+    ...request,
+    resources: { ...request.resources, memoryLimitMb: 4096 }
+  }, new AbortController().signal), /memory exceeds/);
+  assert.equal(calls.some(call => call[0] === "create"), false);
+});
