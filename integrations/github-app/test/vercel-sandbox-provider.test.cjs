@@ -134,3 +134,19 @@ test("allows cleanup retry when the first sandbox stop fails", async () => {
   await handle.dispose();
   assert.equal(stopAttempts, 2);
 });
+
+
+test("enforces the connected Hobby plan four-vCPU ceiling", async () => {
+  const { provider, calls } = fixture();
+  await assert.rejects(() => provider.start({
+    ...request,
+    resources: { timeoutSeconds: 60, memoryLimitMb: 10240, cpuLimit: 5 }
+  }, new AbortController().signal), /configured Vercel plan limit/);
+  assert.equal(calls.some(call => call[0] === "create"), false);
+});
+
+test("rejects non-canonical workspace roots before writing source files", async () => {
+  const { provider, calls } = fixture({ workspacePath: "/vercel//sandbox/workspace" });
+  await assert.rejects(() => provider.start(request, new AbortController().signal), /absolute safe POSIX path/);
+  assert.equal(calls.some(call => call[0] === "writeFiles"), false);
+});
