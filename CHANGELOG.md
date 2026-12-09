@@ -284,3 +284,12 @@
 - Uses cryptographically random nonces by default and validates worker/job identity, fencing generation, secret strength and nonce format.
 - Added compatibility tests that verify the signed request through the server authentication verifier and reject malformed bindings.
 - The helper does not send network requests or load secrets; runtime credential delivery and the worker heartbeat loop remain host responsibilities.
+
+
+## Unreleased — Worker heartbeat runtime loop
+
+- Added an injectable worker heartbeat loop with bounded scheduling margin and HMAC request signing.
+- Retries transient transport failures only while the existing lease remains inside its safety window.
+- Stops fail-closed on stale/replayed heartbeat responses, fencing-generation mismatch or lease expiry; supports cooperative shutdown through `AbortSignal`.
+- Added deterministic tests for renewal, transient retry, stale lease, generation mismatch and expiry.
+- This remains a runtime primitive: process cancellation wiring, isolated runner provisioning and production route registration are not included.
