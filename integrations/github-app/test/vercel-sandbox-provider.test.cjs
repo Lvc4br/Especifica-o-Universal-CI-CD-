@@ -80,11 +80,11 @@ test("rejects an image that is not pinned by sha256 digest", () => {
   assert.throws(() => fixture({ image: "registry.example/uci-runner:latest" }), /pinned by sha256/);
 });
 
-test("rejects memory requests above the Vercel vCPU allocation", async () => {
+test("rejects memory requests that do not match the Vercel vCPU allocation", async () => {
   const { provider, calls } = fixture();
   await assert.rejects(() => provider.start({
     ...request,
-    resources: { ...request.resources, memoryLimitMb: 4096 }
+    resources: { ...request.resources, memoryLimitMb: 1024 }
   }, new AbortController().signal), /memory exceeds/);
   assert.equal(calls.some(call => call[0] === "create"), false);
 });
