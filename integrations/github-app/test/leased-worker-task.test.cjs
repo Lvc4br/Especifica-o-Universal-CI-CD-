@@ -10,7 +10,7 @@ function harness() {
   return {
     clock: {
       now: () => now,
-      sleep: async ms => { now += ms; }
+      sleep: async ms => { await new Promise(resolve => setTimeout(resolve, 1)); now += ms; }
     },
     now: () => now
   };
@@ -73,10 +73,13 @@ test("external cancellation stops both task and heartbeat", async () => {
     heartbeat: heartbeat(h, { async post() { return { status: "stale" }; } }),
     signal: controller.signal,
     async execute(signal) {
-      return new Promise(resolve => signal.addEventListener("abort", () => {
-        taskAborted = true;
-        resolve("cancelled");
-      }, { once: true }));
+      return new Promise(resolve => {
+        if (signal.aborted) { taskAborted = true; resolve("cancelled"); return; }
+        signal.addEventListener("abort", () => {
+          taskAborted = true;
+          resolve("cancelled");
+        }, { once: true });
+      });
     }
   });
   controller.abort();
