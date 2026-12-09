@@ -8,6 +8,7 @@ import {
 } from "./worker-heartbeat.js";
 import type { WorkerHeartbeatOptions } from "./worker-heartbeat.js";
 import type { WorkerAuthenticationInput } from "./worker-authentication.js";
+import { WorkerAuthenticationError } from "./worker-authentication.js";
 
 export interface WorkerHttpRoutesOptions {
   artifact: WorkerArtifactIngressOptions;
@@ -64,8 +65,9 @@ export async function handleWorkerHttpRequest(
     return response(409, result);
   } catch (error) {
     if (error instanceof RangeError) return response(413, { status: "error", code: "body_too_large" });
+    if (error instanceof WorkerAuthenticationError) return response(401, { status: "error", code: "unauthorized" });
     if (error instanceof TypeError) return response(400, { status: "error", code: "invalid_request" });
-    return response(401, { status: "error", code: "unauthorized" });
+    return response(500, { status: "error", code: "internal_error" });
   }
 }
 
