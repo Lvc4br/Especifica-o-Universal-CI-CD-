@@ -259,3 +259,8 @@ The dispatcher also caps the default grant lifetime to the initial lease duratio
 ### Unified worker HTTP router
 
 `src/worker-http-router.ts` exports `handleWorkerHttpRequest`, a Fetch API router that dispatches the canonical artifact-ingress and heartbeat paths to their independently injected adapters. Both endpoints require HTTPS and exact paths; heartbeat requests enforce JSON content type, bounded streaming body reads, content-length consistency and the existing HMAC/nonce checks. Responses are non-cacheable and intentionally generic. The router is a handler, not a deployment: the host must register it on the intended HTTPS route, compose credential providers and PostgreSQL pools, configure TLS/timeouts/rate limits, and keep worker credentials inaccessible to checked-out PR code. No Probot route, Vercel deployment or runner is automatically enabled by this module.
+
+
+### Worker heartbeat signing client
+
+`src/worker-heartbeat-client.ts` exports `signWorkerHeartbeatRequest`. It creates the strict `{jobId, leaseGeneration}` JSON body, generates a cryptographically random nonce by default, and signs the exact bytes for the canonical heartbeat route using the same HMAC canonicalization as the server. Tests verify direct compatibility with `verifyWorkerRequest`. The helper does not send network requests or retrieve credentials; the worker host must inject its secret from a runtime-only secret provider.
