@@ -167,3 +167,14 @@ export type {
   SignWorkerHeartbeatRequestInput,
   SignedWorkerHeartbeatRequest
 } from "./worker-heartbeat-client.js";
+
+export { runIsolatedWorkerJob } from "./isolated-runner.js";
+export type {
+  IsolatedRunnerProvider,
+  IsolatedRunnerHandle,
+  IsolatedRunnerRequest,
+  IsolatedRunnerResult,
+  RunnerResourceLimits,
+  RunIsolatedWorkerJobOptions,
+  IsolatedRunnerOutcome
+} from "./isolated-runner.js";
