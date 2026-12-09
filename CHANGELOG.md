@@ -17,7 +17,10 @@
 - Explicitly distinguished the GitHub App remote worker from the existing local VS Code Docker sandbox. The local provider's workspace-readable secret exposure remains fail-closed; its pending filtered-snapshot design is not a substitute for remote VM isolation.
 - No concrete remote provider is selected or deployed; no PR-controlled code is executed by the control plane. See [the runner provider ADR](integrations/github-app/RUNNER_PROVIDER_ADR.md) for the distinction between local VS Code Docker execution and the remote GitHub App worker.
 
-## Unreleased\n\n- GitHub App: heartbeat de worker autenticado por HMAC, com nonce durável e renovação de lease na mesma transação PostgreSQL; replay e lease obsoleta não renovam a execução.\n- Testes unitários para renovação, replay, lease obsoleta e validação da rota.
+## Unreleased
+
+- GitHub App: heartbeat de worker autenticado por HMAC, com nonce durável e renovação de lease na mesma transação PostgreSQL; replay e lease obsoleta não renovam a execução.
+- Testes unitários para renovação, replay, lease obsoleta e validação da rota.
 
 - Implementado ciclo de vida durável de Execution Grants: migration PostgreSQL 005, emissão Ed25519 condicionada à lease ativa e revalidada sob lock, persistência somente do SHA-256 do token, consumo único com nova checagem de lease/fencing e revogação de grants não consumidos. Adicionados testes de serviço e integração PostgreSQL; worker real, transporte, KMS/rotação de chaves e runner isolado continuam pendentes.
 - O digest da política do Execution Grant agora usa JSON canônico com chaves de objeto ordenadas, preservando a ordem dos arrays e rejeitando valores não JSON, referências circulares, propriedades acessoras e estruturas não simples; adicionados testes de estabilidade entre ordens de chave e rejeição de entradas inválidas.
