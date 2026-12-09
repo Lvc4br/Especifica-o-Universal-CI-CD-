@@ -178,3 +178,12 @@ export type {
   RunIsolatedWorkerJobOptions,
   IsolatedRunnerOutcome
 } from "./isolated-runner.js";
+
+export { VercelSandboxProvider } from "./vercel-sandbox-provider.js";
+export type {
+  VercelSandboxFile,
+  VercelSandboxSession,
+  VercelSandboxSdk,
+  VercelSandboxCreateOptions,
+  VercelSandboxProviderOptions
+} from "./vercel-sandbox-provider.js";
