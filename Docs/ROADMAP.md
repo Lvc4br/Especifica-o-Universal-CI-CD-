@@ -148,7 +148,7 @@ The dispatcher remains an injectable PostgreSQL control-plane component; it is n
 - [x] Verificar Execution Grant e vínculo exato antes de provisionar compute.
 - [x] Encaminhar ao provider somente claims aprovadas, capabilities allowlisted e limites de recursos; não encaminhar bearer grant.
 - [x] Implementar timeout de provisionamento (120 s) e execução, cancelamento, encerramento e descarte do handle; testar cancelamento durante startup.
-- [ ] Implementar provider concreto de VM/container isolado e validar checkout exato por SHA, limites de recursos, rede e ausência de credenciais no processo do PR.
+- [ ] Selecionar e implementar provider concreto de VM/microVM efêmera e single-tenant por job; validar checkout exato por SHA, limites host-enforced de recursos/rede e ausência de credenciais no processo do PR.
 - [ ] Testar encerramento forçado de árvore de processos e limpeza após falha/crash do worker.
 
 - [x] Registrar ADR de segurança para VM/microVM descartável, exclusiva por job, com checkout exato, isolamento de credenciais, limites de rede/recursos e critérios de aceitação.
