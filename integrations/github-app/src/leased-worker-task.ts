@@ -53,7 +53,7 @@ export async function runLeasedWorkerTask<T>(
   if (options.signal?.aborted) onExternalAbort();
   else options.signal?.addEventListener("abort", onExternalAbort, { once: true });
 
-  const taskOutcome = options.execute(taskController.signal).then(
+  const taskOutcome = Promise.resolve().then(() => options.execute(taskController.signal)).then(
     value => ({ kind: "completed" as const, value }),
     error => ({ kind: "failed" as const, error })
   );
@@ -68,10 +68,12 @@ export async function runLeasedWorkerTask<T>(
     }
   });
 
+  let resolveExternalAbort: (() => void) | undefined;
   const externalAbortPromise = options.signal
     ? new Promise<{ kind: "external-abort" }>(resolve => {
-        if (options.signal!.aborted) resolve({ kind: "external-abort" });
-        else options.signal!.addEventListener("abort", () => resolve({ kind: "external-abort" }), { once: true });
+        resolveExternalAbort = () => resolve({ kind: "external-abort" });
+        if (options.signal!.aborted) resolveExternalAbort();
+        else options.signal!.addEventListener("abort", resolveExternalAbort, { once: true });
       })
     : new Promise<never>(() => undefined);
 
@@ -114,6 +116,7 @@ export async function runLeasedWorkerTask<T>(
     return { status: "completed", value: first.value };
   } finally {
     options.signal?.removeEventListener("abort", onExternalAbort);
+    if (resolveExternalAbort) options.signal?.removeEventListener("abort", resolveExternalAbort);
     heartbeatController.abort();
   }
 }
