@@ -48,13 +48,15 @@ export async function runWorkerHeartbeatLoop(
   const retryIntervalMs = options.retryIntervalMs ?? 5_000;
   const safetyMarginMs = options.safetyMarginMs ?? 15_000;
   let leaseExpiresAt = Date.parse(options.initialLeaseExpiresAt);
+  let retryImmediately = false;
 
   while (!options.signal.aborted) {
     const remainingMs = leaseExpiresAt - clock.now();
     const safeWindowMs = remainingMs - safetyMarginMs;
     if (safeWindowMs <= 0) return lose(options, "lease-expired");
 
-    const waitMs = Math.min(heartbeatIntervalMs, safeWindowMs);
+    const waitMs = retryImmediately ? 0 : Math.min(heartbeatIntervalMs, safeWindowMs);
+    retryImmediately = false;
     if (waitMs > 0) {
       try {
         await clock.sleep(waitMs, options.signal);
@@ -89,6 +91,7 @@ export async function runWorkerHeartbeatLoop(
       if (options.signal.aborted) return { status: "cancelled" };
       const retryWindowMs = leaseExpiresAt - clock.now() - safetyMarginMs;
       if (retryWindowMs <= 0) return lose(options, "lease-expired");
+      retryImmediately = true;
       try {
         await clock.sleep(Math.min(retryIntervalMs, retryWindowMs), options.signal);
       } catch (sleepError) {
