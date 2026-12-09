@@ -13,7 +13,7 @@ run; they do not isolate untrusted code. A provider must enforce the boundary
 at the operating-system / virtual-machine layer.
 
 The current provider interface is intentionally not described as a sandbox.
-Vercel Sandbox is now the preferred first implementation candidate because it provides a dedicated Firecracker microVM per sandbox and host-enforced egress policies. The repository does not yet contain its adapter, deployment configuration, or acceptance-test evidence; no production runner is enabled by this decision record.
+Vercel Sandbox is the preferred first implementation candidate because it provides a dedicated Firecracker microVM per sandbox and host-enforced egress policies. The repository now contains an injectable adapter foundation and focused contract tests, but not the real SDK binding, trusted checkout, approved executor, deployment configuration, or provider-level acceptance evidence. No production runner is enabled.
 
 ## Decision
 
