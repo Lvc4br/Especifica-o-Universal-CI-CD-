@@ -249,3 +249,8 @@ The dispatcher is a control-plane primitive, not a production worker runtime: it
 
 
 The dispatcher also caps the default grant lifetime to the initial lease duration and rejects an explicitly configured grant TTL longer than that lease. Lease renewal and grant rotation/re-issuance remain a separate worker-lifecycle milestone.
+
+
+### Authenticated worker heartbeat
+
+`src/worker-heartbeat.ts` exports `renewWorkerHeartbeat` for the canonical `POST /api/uci/workers/heartbeat` route. It verifies the HMAC against the exact raw request bytes, validates a strict bounded payload, and renews only the currently active worker/job/lease-generation tuple. The nonce insert and lease renewal share one PostgreSQL transaction: replays do not extend a lease, and a stale lease rolls back nonce consumption. PostgreSQL `clock_timestamp()` is authoritative for lease expiry and renewal. The host still must register and expose the HTTPS route, preserve raw bytes, inject the credential provider and pool, and implement worker scheduling/shutdown. This does not execute repository code or publish Check Runs.
