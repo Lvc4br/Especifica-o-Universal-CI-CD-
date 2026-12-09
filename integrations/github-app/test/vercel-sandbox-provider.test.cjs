@@ -88,3 +88,12 @@ test("rejects memory requests that do not match the Vercel vCPU allocation", asy
   }, new AbortController().signal), /memory exceeds/);
   assert.equal(calls.some(call => call[0] === "create"), false);
 });
+
+test("enforces the connected Hobby plan 45-minute session ceiling by default", async () => {
+  const { provider, calls } = fixture();
+  await assert.rejects(() => provider.start({
+    ...request,
+    resources: { ...request.resources, timeoutSeconds: 2701 }
+  }, new AbortController().signal), /plan limit/);
+  assert.equal(calls.some(call => call[0] === "create"), false);
+});
