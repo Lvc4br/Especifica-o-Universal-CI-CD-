@@ -1,7 +1,7 @@
 ## Unreleased — Vercel Sandbox adapter foundation
 
-- Added an injectable Vercel Sandbox provider adapter with explicit non-persistent sessions, default-deny egress, SHA-256-pinned image validation, bounded source-file transfer, path traversal/duplicate rejection, platform-aligned vCPU allocation (the platform derives 2048 MiB per vCPU), exact memory-limit matching, Hobby-default session timeout enforcement, validated workspace root, and retryable idempotent cleanup.
-- Added adapter tests for security configuration, source path validation, image pinning, resource mismatch, plan session ceiling, and cleanup. The real SDK binding, trusted exact-SHA checkout, approved-plan executor, production image, crash reconciliation, deployment configuration, and adversarial provider tests remain pending; production execution is still disabled.
+- Added an injectable Vercel Sandbox provider adapter with explicit non-persistent sessions, default-deny egress, SHA-256-pinned image validation, bounded source-file transfer, path traversal/duplicate rejection, platform-aligned vCPU allocation (the platform derives 2048 MiB per vCPU), exact memory-limit matching, Hobby-default 4-vCPU/45-minute ceilings, validated canonical workspace root, bounded source limits, and retryable cleanup that surfaces repeated stop failures.
+- Added adapter tests for security configuration, source path validation, image pinning, resource mismatch, plan CPU/session ceilings, source file/byte limits, workspace canonicalization, and cleanup retry/failure reporting. The real SDK binding, trusted exact-SHA checkout, approved-plan executor, production image, crash reconciliation, deployment configuration, and adversarial provider tests remain pending; production execution is still disabled.
 
 ## Unreleased — Vercel Sandbox provider selection
 
