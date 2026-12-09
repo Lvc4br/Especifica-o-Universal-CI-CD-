@@ -149,7 +149,7 @@ The dispatcher remains an injectable PostgreSQL control-plane component; it is n
 - [x] Verificar Execution Grant e vínculo exato antes de provisionar compute.
 - [x] Encaminhar ao provider somente claims aprovadas, capabilities allowlisted e limites de recursos; não encaminhar bearer grant.
 - [x] Implementar timeout de provisionamento (120 s) e execução, cancelamento, encerramento e descarte do handle; testar cancelamento durante startup.
-- [x] Criar base do adapter Vercel Sandbox com `persistent: false`, `networkPolicy: deny-all`, validação de imagem digest-pinned, limites de arquivos/bytes e limpeza em falha de startup.\n- [ ] Ligar o SDK real, checkout confiável exato por SHA e executor de plano aprovado; manter execução desativada até validação.
+- [x] Criar base do adapter Vercel Sandbox com `persistent: false`, `networkPolicy: deny-all`, validação de imagem digest-pinned, limites de arquivos/bytes, alocação de recursos compatível e teto de sessão Hobby de 45 minutos.\n- [ ] Ligar o SDK real, checkout confiável exato por SHA e executor de plano aprovado; manter execução desativada até validação.
 - [ ] Testar encerramento forçado de árvore de processos e limpeza após falha/crash do worker.
 
 - [x] Registrar ADR de segurança para VM/microVM descartável, exclusiva por job, com checkout exato, isolamento de credenciais, limites de rede/recursos e critérios de aceitação.
