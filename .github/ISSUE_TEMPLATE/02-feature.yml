@@ -1,0 +1,28 @@
+name: Solicitar adaptador ou capacidade
+description: Proponha suporte a ecossistema, ferramenta ou etapa de pipeline.
+title: "[FEATURE] "
+body:
+  - type: input
+    id: ecosystem
+    attributes:
+      label: Linguagem, runtime ou ferramenta
+    validations:
+      required: true
+  - type: textarea
+    id: commands
+    attributes:
+      label: Comandos e convenções esperados
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Detecção, check, teste e build esperados
+    validations:
+      required: true
+  - type: textarea
+    id: safety
+    attributes:
+      label: Riscos de execução e requisitos de segurança
+    validations:
+      required: true
