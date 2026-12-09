@@ -317,3 +317,5 @@ The actual SDK binding, trusted checkout implementation, production image,
 deployment secrets, plan-aware quota checks, and provider-level adversarial
 tests remain pending. The adapter is not wired into Probot or production
 dispatch, and remote execution remains disabled.
+
+The connected Vercel team currently reports the Hobby plan. The adapter therefore defaults to a 45-minute maximum session and rejects longer requests before provisioning; operators may raise the configured ceiling only after verifying an upgraded plan. This is separate from the engine's generic two-hour execution ceiling.
