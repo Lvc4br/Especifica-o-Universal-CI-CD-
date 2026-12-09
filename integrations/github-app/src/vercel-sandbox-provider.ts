@@ -133,7 +133,7 @@ export class VercelSandboxProvider implements IsolatedRunnerProvider {
     try {
       if (signal.aborted) throw new Error("runner startup cancelled");
       const files = await this.options.resolveSourceFiles(request, signal);
-      if (!Array.isArray(files) || files.length > maxFiles) {
+      if (!Array.isArray(files) || files.length > (this.options.maxSourceFiles ?? DEFAULT_MAX_FILES)) {
         throw new RangeError("source file count exceeds configured limit");
       }
       let totalBytes = 0;
@@ -149,7 +149,7 @@ export class VercelSandboxProvider implements IsolatedRunnerProvider {
         seen.add(normalized);
         if (!(file.content instanceof Uint8Array)) throw new TypeError("source content must be bytes");
         totalBytes += file.content.byteLength;
-        if (totalBytes > maxBytes) throw new RangeError("source archive exceeds configured byte limit");
+        if (totalBytes > (this.options.maxSourceBytes ?? DEFAULT_MAX_SOURCE_BYTES)) throw new RangeError("source archive exceeds configured byte limit");
         return { path: root + "/" + normalized, content: file.content };
       });
       if (signal.aborted) throw new Error("runner startup cancelled");
