@@ -271,3 +271,10 @@ The dispatcher also caps the default grant lifetime to the initial lease duratio
 `src/worker-runtime.ts` exports `runWorkerHeartbeatLoop`. It schedules heartbeat renewals before the lease safety margin, signs each request with the existing worker HMAC helper, and accepts renewals only for the same fencing generation. Transient transport failures are retried with a bounded retry interval only while the current lease has enough remaining time. Stale/replayed responses, generation mismatches and an exhausted safety window stop the loop fail-closed and report a lease-loss reason; an external `AbortSignal` provides cooperative shutdown.
 
 The clock/sleep and transport are injectable for deterministic tests. This is a lifecycle primitive, not a complete worker: it does not start job execution, create a child process, enforce OS/container isolation, terminate a running task, obtain secrets, or register/deploy the HTTP endpoint. The host must connect lease loss and abort to cancellation of the job process and must keep worker credentials outside the checked-out repository workspace.
+
+
+### Lease-bound task cancellation
+
+`src/leased-worker-task.ts` exports `runLeasedWorkerTask`, which couples an injected task callback to the heartbeat loop. The task receives an `AbortSignal`; normal task completion stops heartbeat renewal, and external cancellation stops both lifecycles. If the lease is stale, replayed, expired or fenced by a newer generation, the task signal is aborted and an optional host `terminate` hook is awaited.
+
+The host's `terminate` implementation must terminate the actual child process/container and confirm its shutdown. The callback is deliberately injected: this package does not launch processes, create containers, or claim that aborting an in-process promise can forcibly stop arbitrary code. Do not run pull-request code in the GitHub App process. The isolated runner must own execution and credentials separately.
