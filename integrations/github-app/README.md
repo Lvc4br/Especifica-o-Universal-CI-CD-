@@ -300,3 +300,20 @@ a bounded source archive from a trusted exact-SHA checkout, and keep every
 GitHub/worker/database/signing credential outside the guest. It must enforce
 plan-aware time/resource/output limits and verify stop/cleanup on all paths.
 Vercel Sandbox defaults to permissive egress unless a policy is supplied.
+
+
+### Vercel Sandbox adapter foundation
+
+`src/vercel-sandbox-provider.ts` adds an injectable provider adapter for the
+Vercel Sandbox SDK. It explicitly requests a non-persistent sandbox, a
+`deny-all` egress policy, a SHA-256-pinned image, bounded source-file transfer,
+and vCPU/memory allocations supported by the platform. It rejects unsafe or
+duplicate paths and stops the sandbox when source preparation fails.
+
+The adapter deliberately injects two trusted control-plane dependencies:
+an exact-SHA source resolver and an approved-capability executor. Neither may
+run PR-controlled scripts during checkout or accept arbitrary host commands.
+The actual SDK binding, trusted checkout implementation, production image,
+deployment secrets, plan-aware quota checks, and provider-level adversarial
+tests remain pending. The adapter is not wired into Probot or production
+dispatch, and remote execution remains disabled.
