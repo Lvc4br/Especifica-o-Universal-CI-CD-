@@ -136,3 +136,7 @@ The dispatcher remains an injectable PostgreSQL control-plane component; it is n
 - [ ] Registrar a rota no host de produção e configurar TLS, rate limits, segredos e pools.
 - [ ] Implementar loop de heartbeat no worker, cancelamento, timeout e reconciliação.
 - [ ] Provisionar runner efêmero isolado e executar apenas capacidades autorizadas.
+
+
+- [x] Criar assinador HMAC do heartbeat no lado do worker, compatível com o verificador do control plane.
+- [ ] Implementar loop de heartbeat com margem de renovação, timeout de rede e parada cooperativa.
