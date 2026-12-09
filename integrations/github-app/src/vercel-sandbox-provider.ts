@@ -91,7 +91,9 @@ export class VercelSandboxProvider implements IsolatedRunnerProvider {
         !Number.isSafeInteger(maxBytes) || maxBytes < 1) {
       throw new RangeError("source limits must be positive safe integers");
     }
-    if (!Number.isSafeInteger(maxVcpus) || maxVcpus < 1 || maxVcpus > 32) {\n      throw new RangeError("maximum vCPU allocation must be between 1 and 32");\n    }\n    if (!Number.isSafeInteger(maxSession) || maxSession < 60 || maxSession > 86_400) {
+    if (!Number.isSafeInteger(maxVcpus) || maxVcpus < 1 || maxVcpus > 32) {
+      throw new RangeError("maximum vCPU allocation must be between 1 and 32");
+    }\n    if (!Number.isSafeInteger(maxSession) || maxSession < 60 || maxSession > 86_400) {
       throw new RangeError("maximum session duration must be between 60 seconds and 24 hours");
     }
     this.options = options;
