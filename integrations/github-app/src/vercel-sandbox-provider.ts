@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type {
   IsolatedRunnerHandle,
   IsolatedRunnerProvider,
@@ -19,6 +20,7 @@ export interface VercelSandboxCommandResult {
 /** Minimal SDK surface used by this adapter; the real @vercel/sandbox SDK is injected. */
 export interface VercelSandboxSession {
   readonly sandboxId?: string;
+  readonly name?: string;
   readonly vcpus?: number;
   readonly memory?: number;
   writeFiles(files: Array<{ path: string; content: Uint8Array }>): Promise<void>;
@@ -35,7 +37,7 @@ export interface VercelSandboxCreateOptions {
   timeout: number;
   persistent: false;
   networkPolicy: "deny-all";
-  resources: { vcpus: number; memory: number };
+  resources: { vcpus: number };
 }
 
 export interface VercelSandboxSdk {
@@ -57,7 +59,7 @@ export interface VercelSandboxProviderOptions {
   maxSourceFiles?: number;
   maxSourceBytes?: number;
   workspacePath?: string;
-  now?: () => Date;
+  maxSessionDurationSeconds?: number;
 }
 
 const DEFAULT_MAX_FILES = 2_000;
@@ -79,6 +81,16 @@ export class VercelSandboxProvider implements IsolatedRunnerProvider {
         typeof options.executeApprovedCapabilities !== "function") {
       throw new TypeError("trusted source resolver and approved-plan executor are required");
     }
+    const maxFiles = options.maxSourceFiles ?? DEFAULT_MAX_FILES;
+    const maxBytes = options.maxSourceBytes ?? DEFAULT_MAX_SOURCE_BYTES;
+    const maxSession = options.maxSessionDurationSeconds ?? HOBBY_MAX_SESSION_SECONDS;
+    if (!Number.isSafeInteger(maxFiles) || maxFiles < 1 ||
+        !Number.isSafeInteger(maxBytes) || maxBytes < 1) {
+      throw new RangeError("source limits must be positive safe integers");
+    }
+    if (!Number.isSafeInteger(maxSession) || maxSession < 60 || maxSession > 86_400) {
+      throw new RangeError("maximum session duration must be between 60 seconds and 24 hours");
+    }
     this.options = options;
   }
 
@@ -86,40 +98,51 @@ export class VercelSandboxProvider implements IsolatedRunnerProvider {
     if (signal.aborted) throw new Error("runner startup cancelled");
     const vcpus = Math.ceil(request.resources.cpuLimit);
     const memory = vcpus * 2048;
-    if (request.resources.memoryLimitMb > memory) {
-      throw new RangeError("requested memory exceeds Vercel Sandbox memory for allocated vCPUs");
+    if (request.resources.memoryLimitMb !== memory) {
+      throw new RangeError("requested memory must exactly match Vercel Sandbox memory for allocated vCPUs");
+    }
+    const maxSession = this.options.maxSessionDurationSeconds ?? HOBBY_MAX_SESSION_SECONDS;
+    if (!Number.isSafeInteger(request.resources.timeoutSeconds) ||
+        request.resources.timeoutSeconds < 1 || request.resources.timeoutSeconds > maxSession) {
+      throw new RangeError("requested timeout exceeds configured Vercel Sandbox plan limit");
     }
 
-    // These security settings are explicit. Never rely on SDK defaults:
-    // persistence defaults on and outbound network defaults to allow-all.
+    // Vercel allocates 2048 MiB per vCPU; memory is not an independent SDK option.
+    // Never rely on SDK defaults: persistence defaults on and outbound network defaults to allow-all.
     const sandbox = await this.options.sdk.create({
       image: this.options.image,
       timeout: request.resources.timeoutSeconds * 1000,
       persistent: false,
       networkPolicy: "deny-all",
-      resources: { vcpus, memory }
+      resources: { vcpus }
     });
 
-    let stopped = false;
     let disposed = false;
     let execution: Promise<IsolatedRunnerResult> | undefined;
-    const stop = async () => {
-      if (stopped) return;
-      stopped = true;
-      await sandbox.stop();
+    let stopPromise: Promise<void> | undefined;
+    const stop = () => {
+      if (!stopPromise) {
+        stopPromise = sandbox.stop().then(() => undefined).catch(error => {
+          stopPromise = undefined;
+          throw error;
+        });
+      }
+      return stopPromise;
     };
 
     try {
       if (signal.aborted) throw new Error("runner startup cancelled");
       const files = await this.options.resolveSourceFiles(request, signal);
-      const maxFiles = this.options.maxSourceFiles ?? DEFAULT_MAX_FILES;
-      const maxBytes = this.options.maxSourceBytes ?? DEFAULT_MAX_SOURCE_BYTES;
       if (!Array.isArray(files) || files.length > maxFiles) {
         throw new RangeError("source file count exceeds configured limit");
       }
       let totalBytes = 0;
       const seen = new Set<string>();
       const root = this.options.workspacePath ?? DEFAULT_WORKSPACE;
+      if (typeof root !== "string" || !root.startsWith("/") || root.includes("\\") ||
+          root.includes("\0") || root.split("/").some(part => part === "." || part === "..")) {
+        throw new TypeError("workspace path must be an absolute safe POSIX path");
+      }
       const upload = files.map(file => {
         const normalized = validateRelativePath(file.path);
         if (seen.has(normalized)) throw new TypeError("duplicate source path");
@@ -132,14 +155,10 @@ export class VercelSandboxProvider implements IsolatedRunnerProvider {
       if (signal.aborted) throw new Error("runner startup cancelled");
       await sandbox.writeFiles(upload);
 
-      const startedAt = (this.options.now ?? (() => new Date()))().toISOString();
-      execution = this.options.executeApprovedCapabilities({ sandbox, request, signal }).then(result => {
-        const completedAt = (this.options.now ?? (() => new Date()))().toISOString();
-        return {
-          ...result,
-          executionId: sandbox.sandboxId ?? "vercel-sandbox"
-        };
-      });
+      execution = this.options.executeApprovedCapabilities({ sandbox, request, signal }).then(result => ({
+        ...result,
+        executionId: sandbox.sandboxId ?? sandbox.name ?? randomUUID()
+      }));
 
       return {
         wait: () => execution!,
