@@ -1,0 +1,170 @@
+import type {
+  IsolatedRunnerHandle,
+  IsolatedRunnerProvider,
+  IsolatedRunnerRequest,
+  IsolatedRunnerResult
+} from "./isolated-runner.js";
+
+export interface VercelSandboxFile {
+  path: string;
+  content: Uint8Array;
+}
+
+export interface VercelSandboxCommandResult {
+  exitCode: number;
+  stdout(): Promise<string>;
+  stderr(): Promise<string>;
+}
+
+/** Minimal SDK surface used by this adapter; the real @vercel/sandbox SDK is injected. */
+export interface VercelSandboxSession {
+  readonly sandboxId?: string;
+  readonly vcpus?: number;
+  readonly memory?: number;
+  writeFiles(files: Array<{ path: string; content: Uint8Array }>): Promise<void>;
+  runCommand(command: string, args?: string[], options?: {
+    cwd?: string;
+    timeoutMs?: number;
+    signal?: AbortSignal;
+  }): Promise<VercelSandboxCommandResult>;
+  stop(): Promise<unknown>;
+}
+
+export interface VercelSandboxCreateOptions {
+  image: string;
+  timeout: number;
+  persistent: false;
+  networkPolicy: "deny-all";
+  resources: { vcpus: number; memory: number };
+}
+
+export interface VercelSandboxSdk {
+  create(options: VercelSandboxCreateOptions): Promise<VercelSandboxSession>;
+}
+
+export interface VercelSandboxProviderOptions {
+  sdk: VercelSandboxSdk;
+  /** Immutable, operator-controlled image reference; mutable tags are rejected by deployment policy. */
+  image: string;
+  /** Trusted control-plane checkout/packaging. Never implement this by running PR scripts. */
+  resolveSourceFiles(request: Readonly<IsolatedRunnerRequest>, signal: AbortSignal): Promise<readonly VercelSandboxFile[]>;
+  /** Trusted plan executor. It must map only the signed capabilities to allowlisted commands. */
+  executeApprovedCapabilities(input: {
+    sandbox: VercelSandboxSession;
+    request: Readonly<IsolatedRunnerRequest>;
+    signal: AbortSignal;
+  }): Promise<Omit<IsolatedRunnerResult, "executionId">>;
+  maxSourceFiles?: number;
+  maxSourceBytes?: number;
+  workspacePath?: string;
+  now?: () => Date;
+}
+
+const DEFAULT_MAX_FILES = 2_000;
+const DEFAULT_MAX_SOURCE_BYTES = 25 * 1024 * 1024;
+const DEFAULT_WORKSPACE = "/vercel/sandbox/workspace";
+
+export class VercelSandboxProvider implements IsolatedRunnerProvider {
+  private readonly options: VercelSandboxProviderOptions;
+
+  constructor(options: VercelSandboxProviderOptions) {
+    if (!options || !options.sdk || typeof options.sdk.create !== "function") {
+      throw new TypeError("Vercel Sandbox SDK adapter is required");
+    }
+    if (typeof options.image !== "string" || !/^[^\s@]+@sha256:[a-f0-9]{64}$/.test(options.image)) {
+      throw new TypeError("runner image must be pinned by sha256 digest");
+    }
+    if (typeof options.resolveSourceFiles !== "function" ||
+        typeof options.executeApprovedCapabilities !== "function") {
+      throw new TypeError("trusted source resolver and approved-plan executor are required");
+    }
+    this.options = options;
+  }
+
+  async start(request: Readonly<IsolatedRunnerRequest>, signal: AbortSignal): Promise<IsolatedRunnerHandle> {
+    if (signal.aborted) throw new Error("runner startup cancelled");
+    const vcpus = Math.ceil(request.resources.cpuLimit);
+    const memory = vcpus * 2048;
+    if (request.resources.memoryLimitMb > memory) {
+      throw new RangeError("requested memory exceeds Vercel Sandbox memory for allocated vCPUs");
+    }
+
+    // These security settings are explicit. Never rely on SDK defaults:
+    // persistence defaults on and outbound network defaults to allow-all.
+    const sandbox = await this.options.sdk.create({
+      image: this.options.image,
+      timeout: request.resources.timeoutSeconds * 1000,
+      persistent: false,
+      networkPolicy: "deny-all",
+      resources: { vcpus, memory }
+    });
+
+    let stopped = false;
+    let disposed = false;
+    let execution: Promise<IsolatedRunnerResult> | undefined;
+    const stop = async () => {
+      if (stopped) return;
+      stopped = true;
+      await sandbox.stop();
+    };
+
+    try {
+      if (signal.aborted) throw new Error("runner startup cancelled");
+      const files = await this.options.resolveSourceFiles(request, signal);
+      const maxFiles = this.options.maxSourceFiles ?? DEFAULT_MAX_FILES;
+      const maxBytes = this.options.maxSourceBytes ?? DEFAULT_MAX_SOURCE_BYTES;
+      if (!Array.isArray(files) || files.length > maxFiles) {
+        throw new RangeError("source file count exceeds configured limit");
+      }
+      let totalBytes = 0;
+      const seen = new Set<string>();
+      const root = this.options.workspacePath ?? DEFAULT_WORKSPACE;
+      const upload = files.map(file => {
+        const normalized = validateRelativePath(file.path);
+        if (seen.has(normalized)) throw new TypeError("duplicate source path");
+        seen.add(normalized);
+        if (!(file.content instanceof Uint8Array)) throw new TypeError("source content must be bytes");
+        totalBytes += file.content.byteLength;
+        if (totalBytes > maxBytes) throw new RangeError("source archive exceeds configured byte limit");
+        return { path: root + "/" + normalized, content: file.content };
+      });
+      if (signal.aborted) throw new Error("runner startup cancelled");
+      await sandbox.writeFiles(upload);
+
+      const startedAt = (this.options.now ?? (() => new Date()))().toISOString();
+      execution = this.options.executeApprovedCapabilities({ sandbox, request, signal }).then(result => {
+        const completedAt = (this.options.now ?? (() => new Date()))().toISOString();
+        return {
+          ...result,
+          executionId: sandbox.sandboxId ?? "vercel-sandbox"
+        };
+      });
+
+      return {
+        wait: () => execution!,
+        terminate: async () => { await stop(); },
+        dispose: async () => {
+          if (disposed) return;
+          disposed = true;
+          await stop();
+        }
+      };
+    } catch (error) {
+      try { await stop(); } catch { /* preserve the startup failure */ }
+      throw error;
+    }
+  }
+}
+
+function validateRelativePath(value: string): string {
+  if (typeof value !== "string" || value.length === 0 || value.length > 1024 ||
+      value.startsWith("/") || value.includes("\\") || value.includes("\0") ||
+      /^[a-zA-Z]:/.test(value)) {
+    throw new TypeError("unsafe source path");
+  }
+  const parts = value.split("/");
+  if (parts.some(part => part === "" || part === "." || part === "..")) {
+    throw new TypeError("unsafe source path");
+  }
+  return parts.join("/");
+}
