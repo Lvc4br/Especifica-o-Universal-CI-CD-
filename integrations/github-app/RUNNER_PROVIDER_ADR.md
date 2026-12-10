@@ -13,7 +13,7 @@ run; they do not isolate untrusted code. A provider must enforce the boundary
 at the operating-system / virtual-machine layer.
 
 The current provider interface is intentionally not described as a sandbox.
-Vercel Sandbox is the preferred first implementation candidate because it provides a dedicated Firecracker microVM per sandbox and host-enforced egress policies. The repository now contains an injectable adapter foundation and focused contract tests, but not the real SDK binding, trusted checkout, approved executor, deployment configuration, or provider-level acceptance evidence. No production runner is enabled.
+Vercel Sandbox is the preferred first implementation candidate because it provides a dedicated Firecracker microVM per sandbox and host-enforced egress policies. The repository now contains an injectable provider and a tested structural binding for the real `@vercel/sandbox` v5 API. The binding maps `Sandbox.create`, `name`, `writeFiles`, object-form `runCommand`, and permanent `delete({ deleteOrphanSnapshots: true })`; it verifies `persistent === false` and passes cancellation to startup. The SDK is an optional peer dependency and is not loaded by deployments that do not enable remote execution. Trusted checkout, approved executor, deployment configuration, live provisioning and provider-level acceptance evidence remain absent. No production runner is enabled.
 
 ## Decision
 
@@ -176,9 +176,11 @@ never be treated as the VM boundary.
 
 ## Consequences / remaining work
 
-The current `IsolatedRunnerProvider` contract can be implemented against the
-Vercel Sandbox candidate, but production execution remains disabled until the
-adapter, trusted source-transfer path, deployment credentials, resource and
-network policies, cleanup/reconciliation, cost limits, and acceptance tests
-are implemented and reviewed. Merely having a Vercel account or deploying a
+The Vercel Sandbox adapter and SDK binding are implemented as a tested
+integration slice, but production execution remains disabled until the
+composition root installs and injects the compatible SDK (v5.2.0 requires
+Node.js 22.19.0 or later), trusted source-transfer path, approved executor,
+deployment credentials, resource and network policies, live provisioning,
+cleanup/reconciliation, cost limits, and adversarial acceptance tests are
+implemented and reviewed. Merely having a Vercel account or deploying a
 Vercel Function does not activate this boundary.
