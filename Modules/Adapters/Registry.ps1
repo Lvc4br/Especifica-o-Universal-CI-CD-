@@ -141,7 +141,7 @@ function Test-CicdAdapterDependencies {
 
         $modulesPath = Join-Path $ProjectRoot "node_modules"
         if (-not (Test-Path -LiteralPath $modulesPath)) {
-            return [pscustomobject]@{ available=$false; reason="O package.json declara $($requiredPackages.Count) dependência(s) obrigatória(s), mas node_modules não existe. Instalação automática está desabilitada." }
+            return [pscustomobject]@{ available=$false; reason="Dependência obrigatória '$($requiredPackages[0])' não encontrada: node_modules não existe. O package.json declara $($requiredPackages.Count) dependência(s) obrigatória(s); instalação automática está desabilitada." }
         }
         $modulesItem = Get-Item -LiteralPath $modulesPath -Force -ErrorAction Stop
         if (-not $modulesItem.PSIsContainer -or ($modulesItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
