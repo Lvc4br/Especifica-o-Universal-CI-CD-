@@ -121,17 +121,60 @@ function Test-CicdAdapterDependencies {
         if ($manifest -isnot [System.Collections.IDictionary]) {
             return [pscustomobject]@{ available=$false; reason="Manifesto package.json possui estrutura inválida." }
         }
-        $declaredCount = 0
-        foreach ($section in @("dependencies", "devDependencies", "optionalDependencies", "peerDependencies")) {
+        $requiredPackages = [System.Collections.Generic.List[string]]::new()
+        foreach ($section in @("dependencies", "devDependencies", "peerDependencies")) {
             if ($manifest.Contains($section)) {
                 if ($manifest[$section] -isnot [System.Collections.IDictionary]) {
                     return [pscustomobject]@{ available=$false; reason="Seção '$section' inválida no package.json." }
                 }
-                $declaredCount += $manifest[$section].Count
+                foreach ($packageName in $manifest[$section].Keys) {
+                    $requiredPackages.Add([string]$packageName)
+                }
             }
         }
-        if ($declaredCount -eq 0) {
+        if ($manifest.Contains("optionalDependencies") -and $manifest.optionalDependencies -isnot [System.Collections.IDictionary]) {
+            return [pscustomobject]@{ available=$false; reason="Seção 'optionalDependencies' inválida no package.json." }
+        }
+        if ($requiredPackages.Count -eq 0) {
             return [pscustomobject]@{ available=$true; reason=$null }
+        }
+
+        $modulesPath = Join-Path $ProjectRoot "node_modules"
+        if (-not (Test-Path -LiteralPath $modulesPath)) {
+            return [pscustomobject]@{ available=$false; reason="O package.json declara $($requiredPackages.Count) dependência(s) obrigatória(s), mas node_modules não existe. Instalação automática está desabilitada." }
+        }
+        $modulesItem = Get-Item -LiteralPath $modulesPath -Force -ErrorAction Stop
+        if (-not $modulesItem.PSIsContainer -or ($modulesItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            return [pscustomobject]@{ available=$false; reason="node_modules precisa ser um diretório local, não um symlink/junction." }
+        }
+
+        $modulesRoot = [System.IO.Path]::GetFullPath($modulesPath).TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
+        foreach ($packageName in $requiredPackages) {
+            if ($packageName -notmatch '^(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$') {
+                return [pscustomobject]@{ available=$false; reason="Nome de pacote não suportado na seção de dependências: '$packageName'." }
+            }
+            $relativePackagePath = $packageName.Replace('/', [System.IO.Path]::DirectorySeparatorChar)
+            $packagePath = [System.IO.Path]::GetFullPath((Join-Path $modulesPath $relativePackagePath))
+            if (-not $packagePath.StartsWith($modulesRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+                return [pscustomobject]@{ available=$false; reason="Caminho de pacote fora de node_modules: '$packageName'." }
+            }
+            if (-not (Test-Path -LiteralPath $packagePath -PathType Container)) {
+                return [pscustomobject]@{ available=$false; reason="Dependência obrigatória '$packageName' não encontrada em node_modules." }
+            }
+            $packageItem = Get-Item -LiteralPath $packagePath -Force -ErrorAction Stop
+            if (($packageItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                return [pscustomobject]@{ available=$false; reason="Dependência '$packageName' é symlink/junction; resolução por links não é aceita nesta verificação conservadora." }
+            }
+            $packageManifest = Join-Path $packagePath "package.json"
+            if (-not (Test-Path -LiteralPath $packageManifest -PathType Leaf)) {
+                return [pscustomobject]@{ available=$false; reason="Manifesto da dependência '$packageName' ausente em node_modules." }
+            }
+            $packageManifestItem = Get-Item -LiteralPath $packageManifest -Force -ErrorAction Stop
+            if (($packageManifestItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0 -or $packageManifestItem.Length -gt 1048576) {
+                return [pscustomobject]@{ available=$false; reason="Manifesto da dependência '$packageName' é link ou excede 1 MiB." }
+            }
+        }
+        return [pscustomobject]@{ available=$true; reason=$null }
         }
 
         $modulesPath = Join-Path $ProjectRoot "node_modules"
