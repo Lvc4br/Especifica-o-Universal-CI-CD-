@@ -17,6 +17,7 @@ function fakeSandbox(overrides = {}) {
       };
     },
     async stop() { calls.push(["stop"]); },
+    async delete(options) { calls.push(["delete", options]); },
     ...overrides
   };
   return { sandbox, calls };
@@ -61,7 +62,7 @@ test("binds the real Sandbox.create API and enforces disposable session settings
     signal: controller.signal
   });
   await handle.stop();
-  assert.deepEqual(calls.filter(call => call[0] === "stop"), [["stop"]]);
+  assert.deepEqual(calls.filter(call => call[0] === "delete"), [["delete", { deleteOrphanSnapshots: true }]]);
 });
 
 test("rejects persistent or incompatible SDK sessions", async () => {
@@ -76,6 +77,7 @@ test("rejects persistent or incompatible SDK sessions", async () => {
     networkPolicy: "deny-all",
     resources: { vcpus: 1 }
   }), /incompatible or persistent/);
+  assert.deepEqual(persistent.calls.filter(call => call[0] === "delete"), [["delete", { deleteOrphanSnapshots: true }]]);
 });
 
 test("rejects an invalid Sandbox API at construction", () => {
