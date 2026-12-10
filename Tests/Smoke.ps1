@@ -67,6 +67,17 @@ try {
     Assert-True ($lintOutput -match "Execução realizada: não") "lint must not execute tools without explicit approval"
     Assert-True ($lintOutput -match "Go vet|Python static checks|Rust format check") "lint must expose detected static-check adapters"
     Assert-True ($lintOutput -notmatch "Python tests|Python package build|JavaScript/TypeScript tests|JavaScript/TypeScript build") "lint must exclude test and build stages"
+    $capabilityLintOutput = & pwsh -NoProfile -File $scriptPath execute-capability -Capability lint -ProjectPath $tempRoot 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 0) "capability-scoped lint plan must exit successfully; output: $capabilityLintOutput"
+    Assert-True ($capabilityLintOutput -match "capability: lint") "capability executor must identify the selected capability"
+    Assert-True ($capabilityLintOutput -match "Execução realizada: não") "capability executor must remain plan-only without -Approve"
+    Assert-True ($capabilityLintOutput -notmatch "Python tests|Python package build|JavaScript/TypeScript tests|JavaScript/TypeScript build") "capability-scoped lint must exclude test/build capabilities"
+    $capabilityAnalysisOutput = & pwsh -NoProfile -File $scriptPath execute-capability -Capability code-analysis -ProjectPath $tempRoot 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 0) "code-analysis capability plan must exit successfully; output: $capabilityAnalysisOutput"
+    Assert-True ($capabilityAnalysisOutput -match "capability: code-analysis") "capability executor must isolate code-analysis"
+    Assert-True ($capabilityAnalysisOutput -notmatch "Python static checks|Ruff") "code-analysis must exclude lint capability"
+    $invalidCapabilityOutput = & pwsh -NoProfile -File $scriptPath execute-capability -Capability delivery -ProjectPath $tempRoot 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -ne 0) "delivery must not be accepted as a worker execution capability"
     $structureRulesPath = Join-Path $tempRoot ".cicd/structure.rules.json"
     $priorRunDiagnosticsPath = Join-Path $tempRoot ".cicd/runs/previous/quality/diagnostics.json"
     New-Item -ItemType Directory -Path (Split-Path -Parent $priorRunDiagnosticsPath) -Force | Out-Null
