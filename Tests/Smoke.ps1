@@ -653,6 +653,28 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True (@($failedStageReport.results | Where-Object { $_.id -eq "delivery-source-archive" -and $_.status -eq "BLOCKED" }).Count -eq 1) "failed analysis must block source archive delivery"
     Assert-True (@(Get-ChildItem -LiteralPath (Join-Path $qualityRunProject ".cicd/artifacts") -Filter "*.zip" -File).Count -eq 1) "blocked analysis must not create another source artifact"
 
+    # A JavaScript pipeline with declared dependencies and no installed packages must block before npm starts.
+    $dependencyBlockedProject = Join-Path $tempRoot "dependency-blocked-project"
+    New-Item -ItemType Directory -Path $dependencyBlockedProject | Out-Null
+    & pwsh -NoProfile -File $scriptPath init -ProjectPath $dependencyBlockedProject
+    $dependencyBlockedConfigPath = Join-Path $dependencyBlockedProject ".cicd/config.json"
+    $dependencyBlockedConfig = Get-Content -LiteralPath $dependencyBlockedConfigPath -Raw | ConvertFrom-Json
+    $dependencyBlockedConfig.pipeline.check = $true
+    $dependencyBlockedConfig | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $dependencyBlockedConfigPath -Encoding utf8
+    @{
+        name="dependency-blocked-fixture"
+        scripts=@{ lint="node lint.js" }
+        dependencies=@{ "missing-package-for-smoke-test"="1.0.0" }
+    } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $dependencyBlockedProject "package.json") -Encoding utf8
+    Set-Content -LiteralPath (Join-Path $dependencyBlockedProject "index.js") -Value "const value = 1;" -Encoding utf8
+    $dependencyBlockedOutput = & pwsh -NoProfile -File $scriptPath run -Approve -ProjectPath $dependencyBlockedProject 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -in @(1,3)) "JavaScript pipeline must fail closed when declared dependencies are absent; output: $dependencyBlockedOutput"
+    Assert-True ($dependencyBlockedOutput -match "BLOCKED|missing-package-for-smoke-test") "JavaScript pipeline must expose the dependency block before npm execution; output: $dependencyBlockedOutput"
+    $dependencyBlockedReportFile = Get-ChildItem -LiteralPath (Join-Path $dependencyBlockedProject ".cicd/reports") -Filter "*-run.json" -File | Select-Object -First 1
+    Assert-True ($null -ne $dependencyBlockedReportFile) "blocked JavaScript pipeline must persist an execution report"
+    $dependencyBlockedReport = Get-Content -LiteralPath $dependencyBlockedReportFile.FullName -Raw | ConvertFrom-Json
+    Assert-True (@($dependencyBlockedReport.results | Where-Object { $_.id -eq "js-lint" -and $_.status -eq "BLOCKED" -and $_.summary -match "missing-package-for-smoke-test" }).Count -eq 1) "execution report must retain the precise missing JavaScript package finding"
+
     # With no diagnostic producer and no failed stage, the gate must be explicitly skipped, not passed.
     $skippedGateProject = Join-Path $tempRoot "skipped-gate-project"
     New-Item -ItemType Directory -Path $skippedGateProject | Out-Null
