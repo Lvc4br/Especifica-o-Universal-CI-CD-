@@ -39,6 +39,9 @@ export function createVercelSandboxApprovedExecutor(
 
   validateAbsolutePosixPath(runnerPath, "runnerPath");
   validateAbsolutePosixPath(workspacePath, "workspacePath");
+  if (!runnerPath.startsWith("/opt/uci/bin/")) {
+    throw new TypeError("runner executable must live under the trusted /opt/uci/bin image directory");
+  }
   if (runnerPath === workspacePath || runnerPath.startsWith(workspacePath + "/")) {
     throw new TypeError("runner executable must live outside the untrusted workspace");
   }
