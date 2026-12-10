@@ -83,3 +83,20 @@ test("rejects persistent or incompatible SDK sessions", async () => {
 test("rejects an invalid Sandbox API at construction", () => {
   assert.throws(() => createVercelSandboxSdkAdapter({}), /Sandbox API with create/);
 });
+
+test("surfaces sandbox deletion failures so the supervisor can retry cleanup", async () => {
+  const broken = fakeSandbox({
+    async delete() { throw new Error("delete API unavailable"); }
+  });
+  const adapter = createVercelSandboxSdkAdapter({
+    async create() { return broken.sandbox; }
+  });
+  const handle = await adapter.create({
+    image: "registry.example/runner@sha256:" + "a".repeat(64),
+    timeout: 60_000,
+    persistent: false,
+    networkPolicy: "deny-all",
+    resources: { vcpus: 1 }
+  });
+  await assert.rejects(() => handle.stop(), /delete API unavailable/);
+});
