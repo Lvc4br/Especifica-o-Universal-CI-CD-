@@ -109,24 +109,30 @@ export class GitHubTrustedSourceResolver {
       return parseJsonRecord(await readBoundedText(response, maxBytes));
     };
 
-    const assertCurrentHead = async (): Promise<void> => {
+    const assertCurrentHead = async (): Promise<string> => {
       const pullRequest = await api(`${repoPath}/pulls/${request.pullRequestNumber}`, 64 * 1024);
       const head = pullRequest.head;
-      if (!isRecord(head) || typeof head.sha !== "string" ||
+      if (pullRequest.state !== "open" || !isRecord(head) || typeof head.sha !== "string" ||
           head.sha.toLowerCase() !== request.headSha.toLowerCase()) {
-        throw new Error("pull request head changed; exact-SHA checkout refused");
+        throw new Error("pull request is closed or its head changed; exact-SHA checkout refused");
       }
+      if (!isRecord(head.repo) || typeof head.repo.full_name !== "string" ||
+          !/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(head.repo.full_name)) {
+        throw new Error("pull request head repository is unavailable; exact-SHA checkout refused");
+      }
+      const [headOwner, headRepositoryName] = head.repo.full_name.split("/");
+      return `/repos/${encodeURIComponent(headOwner)}/${encodeURIComponent(headRepositoryName)}`;
     };
 
-    await assertCurrentHead();
-    const commit = await api(`${repoPath}/git/commits/${request.headSha}`, 256 * 1024);
+    const sourceRepoPath = await assertCurrentHead();
+    const commit = await api(`${sourceRepoPath}/git/commits/${request.headSha}`, 256 * 1024);
     if (typeof commit.sha !== "string" || commit.sha.toLowerCase() !== request.headSha.toLowerCase()) {
       throw new Error("GitHub commit response does not match the authorized head SHA");
     }
     if (!isRecord(commit.tree) || typeof commit.tree.sha !== "string" || !isSha(commit.tree.sha)) {
       throw new TypeError("GitHub commit response did not contain a valid tree SHA");
     }
-    const tree = await api(`${repoPath}/git/trees/${commit.tree.sha}?recursive=1`);
+    const tree = await api(`${sourceRepoPath}/git/trees/${commit.tree.sha}?recursive=1`);
     if (typeof tree.sha !== "string" || tree.sha.toLowerCase() !== commit.tree.sha.toLowerCase()) {
       throw new Error("GitHub tree response does not match the authorized commit tree");
     }
@@ -151,7 +157,7 @@ export class GitHubTrustedSourceResolver {
         const index = cursor++;
         if (index >= files.length) return;
         const entry = files[index];
-        const blob = await api(`${repoPath}/git/blobs/${entry.sha}`,
+        const blob = await api(`${sourceRepoPath}/git/blobs/${entry.sha}`,
           Math.min(MAX_JSON_BYTES, Math.ceil(entry.size * 4 / 3) + 8192),
           controller.signal);
         resolved[index] = {
@@ -168,7 +174,10 @@ export class GitHubTrustedSourceResolver {
       ));
       if (controller.signal.aborted) throw new Error("trusted source checkout cancelled");
       // A second head check closes the window where a PR was updated while blobs were being read.
-      await assertCurrentHead();
+      const finalSourceRepoPath = await assertCurrentHead();
+      if (finalSourceRepoPath !== sourceRepoPath) {
+        throw new Error("pull request head repository changed during checkout");
+      }
       return Object.freeze(resolved);
     } catch (error) {
       controller.abort();
