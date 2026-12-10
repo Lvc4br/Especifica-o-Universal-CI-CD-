@@ -140,7 +140,7 @@ test("enforces the connected Hobby plan four-vCPU ceiling", async () => {
   const { provider, calls } = fixture();
   await assert.rejects(() => provider.start({
     ...request,
-    resources: { timeoutSeconds: 60, memoryLimitMb: 10240, cpuLimit: 5 }
+    resources: { timeoutSeconds: 60, memoryLimitMb: 12288, cpuLimit: 6 }
   }, new AbortController().signal), /configured Vercel plan limit/);
   assert.equal(calls.some(call => call[0] === "create"), false);
 });
