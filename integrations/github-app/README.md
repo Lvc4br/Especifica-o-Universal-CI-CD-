@@ -291,8 +291,9 @@ This is deliberately an adapter boundary, **not a security sandbox**. A producti
 
 The first concrete provider candidate is **Vercel Sandbox**, not Vercel
 Functions. Sandbox provisions a dedicated Firecracker microVM per sandbox and
-supports a host-enforced egress firewall. The implementation is not present
-or enabled yet. See [the runner provider ADR](RUNNER_PROVIDER_ADR.md).
+supports a host-enforced egress firewall. An injectable adapter and tested
+SDK binding are now present, but production execution is not wired or enabled.
+See [the runner provider ADR](RUNNER_PROVIDER_ADR.md).
 
 The future adapter must create non-persistent sandboxes with explicit
 `networkPolicy: "deny-all"`, use a controlled versioned image, transfer only
