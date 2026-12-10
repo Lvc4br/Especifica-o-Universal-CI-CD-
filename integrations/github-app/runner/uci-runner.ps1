@@ -30,7 +30,8 @@ try {
         throw "Workspace must be a canonical absolute POSIX path."
     }
     $segments = $Workspace.Split("/")
-    if (@($segments | Where-Object { $_ -in @("", ".", "..") }).Count -gt 1) {
+    if ($segments[0] -ne "" -or
+        @($segments | Select-Object -Skip 1 | Where-Object { $_ -in @("", ".", "..") }).Count -gt 0) {
         throw "Workspace path contains an unsafe segment."
     }
     $workspacePath = [System.IO.Path]::GetFullPath($Workspace)
