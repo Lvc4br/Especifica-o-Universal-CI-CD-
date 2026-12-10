@@ -18,7 +18,7 @@ Consequently, the current integration is not yet a universal project build/test 
 
 ## Initial safe operating mode
 
-The local engine now performs one conservative, read-only JavaScript presence check: if `package.json` declares dependencies and `node_modules` is absent, the adapter is marked `BLOCKED` before execution. It rejects malformed/oversized or linked manifests and linked/non-directory `node_modules`. This does not prove that every package is installed or integrity-verified, and it is not a dependency resolver. It does not yet provide equivalent manifest-aware checks for other ecosystems.
+The local engine now performs one conservative, read-only JavaScript preflight: if `package.json` declares required dependencies, the adapter is marked `BLOCKED` before execution when `node_modules`, a direct required package directory, or that package's manifest is absent. It rejects malformed/oversized or linked manifests, linked/non-directory `node_modules`, and linked package directories. It does not verify transitive dependency completeness, lockfile integrity, or package provenance, and it is not a dependency resolver. It does not yet provide equivalent manifest-aware checks for other ecosystems.
 
 Until a separately reviewed dependency resolver exists:
 
