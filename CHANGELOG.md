@@ -1,6 +1,6 @@
 ## Unreleased — trusted GitHub exact-SHA source resolver
 
-- Added `GitHubTrustedSourceResolver` using the GitHub App installation-token provider. It verifies the PR head against the signed job SHA before and after source retrieval, resolves the commit and recursive tree, fetches Git blobs without executing repository code, and verifies Git object SHA-1 integrity.
+- Added `GitHubTrustedSourceResolver` using the GitHub App installation-token provider. It verifies the PR is open and its head SHA against the signed job before and after source retrieval, resolves fork-aware source from the PR's actual head repository, resolves the commit and recursive tree, fetches Git blobs without executing repository code, and verifies Git object SHA-1 integrity.
 - The resolver rejects truncated/unverified trees, symlinks, submodules, unsupported Git modes, unsafe/case-colliding paths, malformed metadata, invalid base64, oversized responses, and file-count/per-file/aggregate size violations. Defaults: 2,000 files, 25 MiB total, 10 MiB per file, four concurrent reads. It rejects redirects, propagates cancellation, and invalidates installation tokens on HTTP 401.
 - Added mocked-API tests for exact-head checks, head changes during transfer, symlink/submodule/path rejection, truncated trees, resource limits, blob integrity, authentication failure and pre-aborted cancellation. Live GitHub App access and production composition remain pending; resolver is not wired to the Vercel provider and remote execution remains disabled.
 

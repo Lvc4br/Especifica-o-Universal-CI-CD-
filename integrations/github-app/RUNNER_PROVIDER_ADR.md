@@ -38,11 +38,14 @@ credentials.
 2. Confirm the lease is active before provisioning. Bind the VM identity to
    that job and fencing generation.
 3. Resolve and fetch the exact requested head in a trusted checkout component.
-   The implemented `GitHubTrustedSourceResolver` checks the PR head before
-   and after source transfer, reads the commit/tree/blob objects through the
-   GitHub App installation API, verifies Git blob object hashes, and rejects
-   symlinks, submodules, truncated trees, unsafe paths and bounded-size
-   violations. Do not execute repository scripts during checkout. Private-
+   The implemented `GitHubTrustedSourceResolver` checks that the PR is open and
+   that its head SHA matches the signed grant before and after source transfer.
+   It reads from the PR's actual `head.repo.full_name` (including forks),
+   resolves commit/tree/blob objects through the GitHub App installation API,
+   verifies Git blob object hashes, and rejects symlinks, submodules, truncated
+   trees, unsafe paths and bounded-size violations. The installation must be
+   able to read the source repository; missing/deleted or inaccessible forks
+   fail closed. Do not execute repository scripts during checkout. Private-
    repository credentials stay in the trusted component and are never sent
    into the guest.
 4. Provision a fresh VM from an immutable, digest-pinned runner image.

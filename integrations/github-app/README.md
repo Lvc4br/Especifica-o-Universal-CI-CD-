@@ -362,3 +362,9 @@ The resolver's tests use a mocked GitHub API; private-repository credentials,
 live GitHub App installation access, source checkout under a real PR, and
 end-to-end VM provisioning remain unvalidated. No PR-controlled code is run
 during checkout, and remote execution remains disabled.
+
+For pull requests from forks, the resolver uses the PR's current
+`head.repo.full_name` as the source repository while keeping the PR lookup
+bound to the base repository and PR number. The source repository must be
+readable by the configured GitHub App installation token; unavailable or
+deleted fork repositories fail closed. Closed PRs are not checked out.

@@ -153,12 +153,15 @@ The dispatcher remains an injectable PostgreSQL control-plane component; it is n
 - [x] Encaminhar ao provider somente claims aprovadas, capabilities allowlisted e limites de recursos; não encaminhar bearer grant.
 - [x] Implementar timeout de provisionamento (120 s) e execução, cancelamento, encerramento e descarte do handle; testar cancelamento durante startup.
 - [x] Criar base do adapter Vercel Sandbox com `persistent: false`, `networkPolicy: deny-all`, validação de imagem digest-pinned, limites de arquivos/bytes, alocação de recursos compatível e teto de sessão Hobby de 45 minutos.
-- [ ] Ligar o SDK real, checkout confiável exato por SHA e executor de plano aprovado; manter execução desativada até validação.
+- [x] Implementar binding do SDK real Vercel Sandbox e adapter testado; o peer opcional exige Node.js 22.19.0+ quando habilitado.
+- [x] Implementar resolver confiável GitHub exact-SHA com verificação de PR aberto/head antes e depois, suporte a fork source repository, integridade de blobs, rejeição de symlink/submodule e limites de leitura.
+- [ ] Implementar executor de plano aprovado que traduza somente capabilities assinadas em comandos fixos allowlisted.
 - [ ] Testar encerramento forçado de árvore de processos e limpeza após falha/crash do worker.
 
 - [x] Registrar ADR de segurança para VM/microVM descartável, exclusiva por job, com checkout exato, isolamento de credenciais, limites de rede/recursos e critérios de aceitação.
 - [x] Documentar a separação entre o Docker Sandbox local do VS Code e o worker remoto do GitHub App.
 - [x] Selecionar Vercel Sandbox como primeiro provider candidato documentado (microVM Firecracker e firewall de egress host-enforced).
-- [ ] Implementar binding do SDK Vercel, supervisor/reconciliação após crash, checkout confiável e limpeza verificável; não confundir com Vercel Functions.
+- [x] Implementar binding do SDK Vercel e resolver de checkout confiável; não confundir com Vercel Functions.
+- [ ] Implementar composition root de produção, supervisor/reconciliação após crash e limpeza verificável de sandboxes órfãos.
 - [ ] Validar testes adversariais de filesystem, rede, credenciais, limites, cancelamento e isolamento entre jobs.
 - [ ] Só então habilitar execução remota por feature flag; publicação automática de Check Runs continua dependendo da integração autenticada e revisão de permissões.
