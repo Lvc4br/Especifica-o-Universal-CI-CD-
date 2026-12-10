@@ -408,7 +408,7 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $noDependencyCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript"
     Assert-True ($noDependencyCheck.available) "JavaScript project without declared packages must not require node_modules"
 
-    @{ name="missing-dependencies"; dependencies=@{ "safe-package"="1.0.0" }; devDependencies=@{ "test-runner"="2.0.0" } } |
+    @{ name="missing-dependencies"; dependencies=@{ "safe-package"="1.0.0"; "@types/node"="22.0.0" }; devDependencies=@{ "test-runner"="2.0.0" } } |
         ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $dependencyProject "package.json") -Encoding utf8
     $missingDependencyCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript"
     Assert-True (-not $missingDependencyCheck.available -and $missingDependencyCheck.reason -match "node_modules") "declared JavaScript dependencies without node_modules must be blocked before execution"
@@ -418,14 +418,19 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $emptyModulesCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript"
     Assert-True (-not $emptyModulesCheck.available -and $emptyModulesCheck.reason -match "safe-package") "an empty node_modules directory must not satisfy declared dependencies"
 
-    foreach ($packageName in @("safe-package", "test-runner")) {
-        $packageFixture = Join-Path $modulesFixture $packageName
-        New-Item -ItemType Directory -Path $packageFixture | Out-Null
+    foreach ($packageName in @("safe-package", "test-runner", "@types/node")) {
+        $packageFixture = Join-Path $modulesFixture ($packageName.Replace('/', [System.IO.Path]::DirectorySeparatorChar))
+        New-Item -ItemType Directory -Path $packageFixture -Force | Out-Null
         @{ name=$packageName; version="1.0.0" } |
             ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $packageFixture "package.json") -Encoding utf8
     }
     $availableDependencyCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript"
-    Assert-True ($availableDependencyCheck.available) "all direct required packages with local manifests must satisfy the presence preflight"
+    Assert-True ($availableDependencyCheck.available) "all direct required packages, including scoped packages, with local manifests must satisfy the presence preflight"
+
+    Set-Content -LiteralPath (Join-Path $modulesFixture "safe-package/package.json") -Value "{ invalid json" -Encoding utf8
+    $malformedInstalledPackageCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript"
+    Assert-True (-not $malformedInstalledPackageCheck.available -and $malformedInstalledPackageCheck.reason -match "Não foi possível validar") "malformed installed package manifests must fail closed"
+    @{ name="safe-package"; version="1.0.0" } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $modulesFixture "safe-package/package.json") -Encoding utf8
 
     Remove-Item -LiteralPath (Join-Path $modulesFixture "test-runner") -Recurse -Force
     $partialModulesCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript"
