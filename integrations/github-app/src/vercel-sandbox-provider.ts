@@ -124,6 +124,36 @@ export class VercelSandboxProvider implements IsolatedRunnerProvider {
       throw new RangeError("requested timeout exceeds configured Vercel Sandbox plan limit");
     }
 
+    // Resolve and validate all untrusted source before provisioning billable compute.
+    // The trusted resolver must verify the exact PR head and never execute repository code.
+    const files = await this.options.resolveSourceFiles(request, signal);
+    if (!Array.isArray(files) || files.length > (this.options.maxSourceFiles ?? DEFAULT_MAX_FILES)) {
+      throw new RangeError("source file count exceeds configured limit");
+    }
+    let totalBytes = 0;
+    const seen = new Set<string>();
+    const root = this.options.workspacePath ?? DEFAULT_WORKSPACE;
+    if (typeof root !== "string" || !root.startsWith("/") || root === "/" || root.endsWith("/") ||
+        root.includes("\\") || root.includes("\0") ||
+        root.split("/").slice(1).some(part => part === "" || part === "." || part === "..")) {
+      throw new TypeError("workspace path must be an absolute safe POSIX path");
+    }
+    const upload = files.map(file => {
+      if (!file || typeof file !== "object") throw new TypeError("source file entry must be an object");
+      const normalized = validateRelativePath(file.path);
+      const collisionKey = normalized.toLowerCase();
+      if (seen.has(collisionKey)) throw new TypeError("duplicate or case-colliding source path");
+      seen.add(collisionKey);
+      if (!(file.content instanceof Uint8Array)) throw new TypeError("source content must be bytes");
+      totalBytes += file.content.byteLength;
+      if (!Number.isSafeInteger(totalBytes) ||
+          totalBytes > (this.options.maxSourceBytes ?? DEFAULT_MAX_SOURCE_BYTES)) {
+        throw new RangeError("source archive exceeds configured byte limit");
+      }
+      return { path: root + "/" + normalized, content: file.content };
+    });
+    if (signal.aborted) throw new Error("runner startup cancelled");
+
     // Vercel allocates 2048 MiB per vCPU; memory is not an independent SDK option.
     // Never rely on SDK defaults: persistence defaults on and outbound network defaults to allow-all.
     const sandbox = await this.options.sdk.create({
@@ -150,30 +180,7 @@ export class VercelSandboxProvider implements IsolatedRunnerProvider {
 
     try {
       if (signal.aborted) throw new Error("runner startup cancelled");
-      const files = await this.options.resolveSourceFiles(request, signal);
-      if (!Array.isArray(files) || files.length > (this.options.maxSourceFiles ?? DEFAULT_MAX_FILES)) {
-        throw new RangeError("source file count exceeds configured limit");
-      }
-      let totalBytes = 0;
-      const seen = new Set<string>();
-      const root = this.options.workspacePath ?? DEFAULT_WORKSPACE;
-      if (typeof root !== "string" || !root.startsWith("/") || root === "/" || root.endsWith("/") ||
-          root.includes("\\") || root.includes("\0") ||
-          root.split("/").slice(1).some(part => part === "" || part === "." || part === "..")) {
-        throw new TypeError("workspace path must be an absolute safe POSIX path");
-      }
-      const upload = files.map(file => {
-        const normalized = validateRelativePath(file.path);
-        if (seen.has(normalized)) throw new TypeError("duplicate source path");
-        seen.add(normalized);
-        if (!(file.content instanceof Uint8Array)) throw new TypeError("source content must be bytes");
-        totalBytes += file.content.byteLength;
-        if (totalBytes > (this.options.maxSourceBytes ?? DEFAULT_MAX_SOURCE_BYTES)) throw new RangeError("source archive exceeds configured byte limit");
-        return { path: root + "/" + normalized, content: file.content };
-      });
-      if (signal.aborted) throw new Error("runner startup cancelled");
       await sandbox.writeFiles(upload);
-
       execution = this.options.executeApprovedCapabilities({ sandbox, request, signal }).then(result => ({
         ...result,
         executionId: sandbox.sandboxId ?? sandbox.name ?? randomUUID()
