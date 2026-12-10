@@ -153,17 +153,21 @@ function Test-CicdAdapterDependencies {
             if ($packageName -notmatch '^(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$') {
                 return [pscustomobject]@{ available=$false; reason="Nome de pacote não suportado na seção de dependências: '$packageName'." }
             }
-            $relativePackagePath = $packageName.Replace('/', [System.IO.Path]::DirectorySeparatorChar)
-            $packagePath = [System.IO.Path]::GetFullPath((Join-Path $modulesPath $relativePackagePath))
+            $relativeSegments = $packageName.Split('/')
+            $packagePath = $modulesPath
+            foreach ($segment in $relativeSegments) {
+                $packagePath = Join-Path $packagePath $segment
+                if (-not (Test-Path -LiteralPath $packagePath -PathType Container)) {
+                    return [pscustomobject]@{ available=$false; reason="Dependência obrigatória '$packageName' não encontrada em node_modules." }
+                }
+                $segmentItem = Get-Item -LiteralPath $packagePath -Force -ErrorAction Stop
+                if (($segmentItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                    return [pscustomobject]@{ available=$false; reason="Caminho da dependência '$packageName' contém symlink/junction; resolução por links não é aceita nesta verificação conservadora." }
+                }
+            }
+            $packagePath = [System.IO.Path]::GetFullPath($packagePath)
             if (-not $packagePath.StartsWith($modulesRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
                 return [pscustomobject]@{ available=$false; reason="Caminho de pacote fora de node_modules: '$packageName'." }
-            }
-            if (-not (Test-Path -LiteralPath $packagePath -PathType Container)) {
-                return [pscustomobject]@{ available=$false; reason="Dependência obrigatória '$packageName' não encontrada em node_modules." }
-            }
-            $packageItem = Get-Item -LiteralPath $packagePath -Force -ErrorAction Stop
-            if (($packageItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
-                return [pscustomobject]@{ available=$false; reason="Dependência '$packageName' é symlink/junction; resolução por links não é aceita nesta verificação conservadora." }
             }
             $packageManifest = Join-Path $packagePath "package.json"
             if (-not (Test-Path -LiteralPath $packageManifest -PathType Leaf)) {
@@ -172,6 +176,12 @@ function Test-CicdAdapterDependencies {
             $packageManifestItem = Get-Item -LiteralPath $packageManifest -Force -ErrorAction Stop
             if (($packageManifestItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0 -or $packageManifestItem.Length -gt 1048576) {
                 return [pscustomobject]@{ available=$false; reason="Manifesto da dependência '$packageName' é link ou excede 1 MiB." }
+            }
+            $installedManifest = Get-Content -LiteralPath $packageManifest -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+            if ($installedManifest -isnot [System.Collections.IDictionary] -or
+                $installedManifest.name -isnot [string] -or
+                [string]::IsNullOrWhiteSpace([string]$installedManifest.name)) {
+                return [pscustomobject]@{ available=$false; reason="Manifesto instalado da dependência '$packageName' possui estrutura inválida." }
             }
         }
         return [pscustomobject]@{ available=$true; reason=$null }
