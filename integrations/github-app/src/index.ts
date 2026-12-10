@@ -193,3 +193,6 @@ export type { VercelSandboxSdkApi, VercelSandboxSdkInstance } from "./vercel-san
 
 export { GitHubTrustedSourceResolver } from "./github-trusted-source-resolver.js";
 export type { GitHubTrustedSourceResolverOptions, GitHubApiFetch } from "./github-trusted-source-resolver.js";
+
+export { createGitHubVercelSandboxProvider } from "./github-vercel-sandbox-provider.js";
+export type { GitHubVercelSandboxProviderOptions } from "./github-vercel-sandbox-provider.js";
