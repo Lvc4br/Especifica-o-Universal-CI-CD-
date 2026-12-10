@@ -403,10 +403,19 @@ capabilities, applies the remaining total execution deadline to each command,
 propagates cancellation, stops on the first nonzero exit code, and bounds
 combined stdout/stderr to 1 MiB per capability by default.
 
-This module is an invocation adapter, **not the runner binary itself**.
-The trusted image must still contain a reviewed `/opt/uci/bin/uci-runner`
-that implements the capability handlers and their fixed tool/argument
-allowlists. That executable, the production image build/publish workflow,
-tool inventory, and adversarial command tests have not yet been completed.
-Remote execution must remain disabled until those pieces are present and
-verified.
+This module is an invocation adapter. The corresponding PowerShell entrypoint
+source now lives at `integrations/github-app/runner/uci-runner.ps1`; it accepts
+only the fixed `execute` action, the five signed capabilities, a canonical
+workspace path and a bounded timeout. It launches the trusted engine with
+`ProcessStartInfo.ArgumentList` (no shell), strips the child environment to a
+small allowlist, rejects symlinked workspace/engine entrypoints, and kills the
+engine process tree when its deadline expires. The engine CLI now exposes
+`execute-capability`, plan-only by default and requiring `-Approve` for actual
+execution; `delivery` is not an accepted worker capability.
+
+The runner image must still place the script at `/opt/uci/bin/uci-runner`, the
+engine and its modules under `/opt/uci/engine`, and install a reviewed toolchain.
+No Dockerfile/image publication workflow was added: repository policy requires
+explicit maintainer authorization before changing publishing workflows or
+permissions. The image artifact, tool inventory, capability handlers and
+adversarial image tests remain pending. Remote execution must remain disabled.

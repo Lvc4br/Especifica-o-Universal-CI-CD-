@@ -157,7 +157,9 @@ The dispatcher remains an injectable PostgreSQL control-plane component; it is n
 - [x] Implementar resolver confiável GitHub exact-SHA com verificação de PR aberto/head antes e depois, suporte a fork source repository, integridade de blobs, rejeição de symlink/submodule e limites de leitura.
 - [x] Compor resolver GitHub com Vercel Sandbox; validar SHA, paths e limites antes de provisionar compute.
 - [x] Implementar adapter executor de capabilities com entrypoint fixo `/opt/uci/bin/uci-runner`, argumentos allowlisted, deadline, cancelamento, fail-fast e limite de saída.
-- [ ] Construir/revisar o executável image-owned `uci-runner`, handlers para lint/code-analysis/build/test/security e toolchain pré-instalado; não habilitar execução antes de testes adversariais.
+- [x] Implementar comando PowerShell `execute-capability` (plan-only por padrão, aprovação explícita, capability filter exato, sem delivery/Quality Gate).
+- [x] Implementar entrypoint PowerShell `integrations/github-app/runner/uci-runner.ps1` com argumentos fixos, ambiente mínimo, validação do workspace e timeout/cancelamento do processo.
+- [ ] Empacotar runner em imagem com script em `/opt/uci/bin/uci-runner`, engine/módulos em `/opt/uci/engine` e toolchain pré-instalado; workflow de publicação depende de autorização explícita do mantenedor.
 - [ ] Testar encerramento forçado de árvore de processos e limpeza após falha/crash do worker.
 
 - [x] Registrar ADR de segurança para VM/microVM descartável, exclusiva por job, com checkout exato, isolamento de credenciais, limites de rede/recursos e critérios de aceitação.

@@ -1,3 +1,10 @@
+## Unreleased — capability-scoped PowerShell runner entrypoint
+
+- Added the PowerShell CLI command `execute-capability -Capability {lint,code-analysis,build,test,security}`. It is plan-only by default, requires `-Approve` to execute, enables only the selected pipeline stage, applies an exact capability filter, and always disables delivery and the standalone Quality Gate. Delivery is not a valid worker capability.
+- Added `integrations/github-app/runner/uci-runner.ps1`, a fixed image entrypoint that validates the action/capability/workspace/timeout, rejects unsafe or symlinked workspace/engine roots, invokes the trusted engine through `ProcessStartInfo.ArgumentList` without a shell, forwards only a small environment allowlist, and kills the engine process tree on timeout.
+- Extended PowerShell smoke coverage for capability-only planning, delivery rejection, runner argument mapping, credential environment stripping, workspace traversal rejection and timeout termination.
+- Boundary: the entrypoint source is not yet packaged into a runner image. The image build, preinstalled toolchain, image-level adversarial tests and publishing workflow remain pending. Per `AGENTS.md`, publishing workflow/permission changes require explicit maintainer authorization; remote execution remains disabled.
+
 ## Unreleased — approved capability executor adapter
 
 - Added `createVercelSandboxApprovedExecutor`, which invokes only the fixed image-owned `/opt/uci/bin/uci-runner` entrypoint with signed capability IDs and a workspace path as separate arguments. It rejects delivery/unknown/duplicate capabilities, does not invoke a shell or accept PR-controlled commands/paths, applies the remaining total deadline, propagates cancellation, stops after the first nonzero exit code, and bounds combined stdout/stderr to 1 MiB per capability by default.
