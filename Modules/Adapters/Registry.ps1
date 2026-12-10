@@ -94,6 +94,60 @@ function Get-CicdAdapterCatalog {
     return $catalog
 }
 
+function Test-CicdAdapterDependencies {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$ProjectRoot,
+        [Parameter(Mandatory)][string]$Ecosystem
+    )
+
+    # This is a read-only, conservative preflight. It never invokes a package manager
+    # or executes repository-controlled scripts.
+    if ($Ecosystem -ne "javascript") {
+        return [pscustomobject]@{ available=$true; reason=$null }
+    }
+
+    $manifestPath = Join-Path $ProjectRoot "package.json"
+    if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
+        return [pscustomobject]@{ available=$false; reason="Manifesto package.json ausente; dependências JavaScript não podem ser verificadas." }
+    }
+
+    try {
+        $manifestItem = Get-Item -LiteralPath $manifestPath -Force -ErrorAction Stop
+        if (($manifestItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0 -or $manifestItem.Length -gt 1048576) {
+            return [pscustomobject]@{ available=$false; reason="Manifesto package.json é link ou excede o limite de 1 MiB." }
+        }
+        $manifest = Get-Content -LiteralPath $manifestPath -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+        if ($manifest -isnot [System.Collections.IDictionary]) {
+            return [pscustomobject]@{ available=$false; reason="Manifesto package.json possui estrutura inválida." }
+        }
+        $declaredCount = 0
+        foreach ($section in @("dependencies", "devDependencies", "optionalDependencies", "peerDependencies")) {
+            if ($manifest.Contains($section)) {
+                if ($manifest[$section] -isnot [System.Collections.IDictionary]) {
+                    return [pscustomobject]@{ available=$false; reason="Seção '$section' inválida no package.json." }
+                }
+                $declaredCount += $manifest[$section].Count
+            }
+        }
+        if ($declaredCount -eq 0) {
+            return [pscustomobject]@{ available=$true; reason=$null }
+        }
+
+        $modulesPath = Join-Path $ProjectRoot "node_modules"
+        if (-not (Test-Path -LiteralPath $modulesPath)) {
+            return [pscustomobject]@{ available=$false; reason="O package.json declara $declaredCount dependência(s), mas node_modules não existe. Instalação automática está desabilitada." }
+        }
+        $modulesItem = Get-Item -LiteralPath $modulesPath -Force -ErrorAction Stop
+        if (-not $modulesItem.PSIsContainer -or ($modulesItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            return [pscustomobject]@{ available=$false; reason="node_modules precisa ser um diretório local, não um symlink/junction." }
+        }
+        return [pscustomobject]@{ available=$true; reason=$null }
+    } catch {
+        return [pscustomobject]@{ available=$false; reason="Não foi possível validar package.json com segurança: $($_.Exception.Message)" }
+    }
+}
+
 function Get-CicdAdapterDefinition {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$StepId,[Parameter(Mandatory)][string]$ProjectRoot)
@@ -135,6 +189,7 @@ function Get-CicdAdapterDefinition {
 
     return [pscustomobject]@{
         tool = [string]$selected.tool
+        ecosystem = [string]$definition.ecosystem
         arguments = @($selected.arguments)
         capability = $capability
         diagnosticsFormat = if ($definition.Contains("diagnosticsFormat")) { [string]$definition.diagnosticsFormat } else { $null }
