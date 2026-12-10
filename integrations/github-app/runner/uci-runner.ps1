@@ -21,7 +21,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 try {
-    if ($args.Count -gt 0) {
+    if ($MyInvocation.UnboundArguments.Count -gt 0) {
         throw "Unexpected positional arguments are not accepted."
     }
     if (-not $Workspace.StartsWith("/") -or $Workspace -eq "/" -or
