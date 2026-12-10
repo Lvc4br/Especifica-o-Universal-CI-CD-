@@ -38,9 +38,13 @@ credentials.
 2. Confirm the lease is active before provisioning. Bind the VM identity to
    that job and fencing generation.
 3. Resolve and fetch the exact requested head in a trusted checkout component.
-   Do not execute repository scripts during checkout. Private-repository
-   credentials, if needed, stay in that trusted component and are discarded
-   before source is transferred into the guest.
+   The implemented `GitHubTrustedSourceResolver` checks the PR head before
+   and after source transfer, reads the commit/tree/blob objects through the
+   GitHub App installation API, verifies Git blob object hashes, and rejects
+   symlinks, submodules, truncated trees, unsafe paths and bounded-size
+   violations. Do not execute repository scripts during checkout. Private-
+   repository credentials stay in the trusted component and are never sent
+   into the guest.
 4. Provision a fresh VM from an immutable, digest-pinned runner image.
 5. Transfer only the checked-out source and non-secret job metadata. Do not
    mount the host filesystem, Docker socket, control-plane sockets, or secret
@@ -176,10 +180,11 @@ never be treated as the VM boundary.
 
 ## Consequences / remaining work
 
-The Vercel Sandbox adapter and SDK binding are implemented as a tested
-integration slice, but production execution remains disabled until the
-composition root installs and injects the compatible SDK (v5.2.0 requires
-Node.js 22.19.0 or later), trusted source-transfer path, approved executor,
+The Vercel Sandbox adapter, SDK binding, and bounded GitHub exact-SHA source
+resolver are implemented as tested integration slices, but production
+execution remains disabled until the composition root installs and injects
+the compatible SDK (v5.2.0 requires Node.js 22.19.0 or later), wires the
+resolver into a trusted source-transfer path, supplies the approved executor,
 deployment credentials, resource and network policies, live provisioning,
 cleanup/reconciliation, cost limits, and adversarial acceptance tests are
 implemented and reviewed. Merely having a Vercel account or deploying a
