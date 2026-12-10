@@ -51,6 +51,7 @@ Uso: pwsh ./cicd.ps1 <comando> [-ProjectPath <diretório>]
   run              Executa etapas allowlisted (exige -Approve)
   lint             Planeja/executa somente adaptadores com capability lint (exige -Approve para executar)
   execute-capability Executa somente uma capability allowlisted (exige -Capability e -Approve para executar)
+  -Capability      lint, code-analysis, build, test ou security (nunca delivery)
   discover-projects Localiza projetos em um workspace/monorepo
   run-workspaces   Planeja ou executa projetos encontrados
   history          Lista o histórico de execuções
