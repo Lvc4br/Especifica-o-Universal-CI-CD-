@@ -416,7 +416,7 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $modulesFixture = Join-Path $dependencyProject "node_modules"
     New-Item -ItemType Directory -Path $modulesFixture | Out-Null
     $emptyModulesCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript"
-    Assert-True (-not $emptyModulesCheck.available -and $emptyModulesCheck.reason -match "safe-package") "an empty node_modules directory must not satisfy declared dependencies"
+    Assert-True (-not $emptyModulesCheck.available -and $emptyModulesCheck.reason -match "safe-package|test-runner|@types/node") "an empty node_modules directory must not satisfy declared dependencies"
 
     foreach ($packageName in @("safe-package", "test-runner", "@types/node")) {
         $packageFixture = Join-Path $modulesFixture ($packageName.Replace('/', [System.IO.Path]::DirectorySeparatorChar))
