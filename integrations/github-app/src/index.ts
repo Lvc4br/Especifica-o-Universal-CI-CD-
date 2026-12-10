@@ -196,3 +196,6 @@ export type { GitHubTrustedSourceResolverOptions, GitHubApiFetch } from "./githu
 
 export { createGitHubVercelSandboxProvider } from "./github-vercel-sandbox-provider.js";
 export type { GitHubVercelSandboxProviderOptions } from "./github-vercel-sandbox-provider.js";
+
+export { createVercelSandboxApprovedExecutor } from "./vercel-sandbox-approved-executor.js";
+export type { VercelSandboxApprovedExecutorOptions } from "./vercel-sandbox-approved-executor.js";
