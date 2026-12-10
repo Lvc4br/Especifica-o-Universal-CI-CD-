@@ -39,11 +39,11 @@ export function createVercelSandboxApprovedExecutor(
 
   validateAbsolutePosixPath(runnerPath, "runnerPath");
   validateAbsolutePosixPath(workspacePath, "workspacePath");
-  if (!runnerPath.startsWith("/opt/uci/bin/")) {
-    throw new TypeError("runner executable must live under the trusted /opt/uci/bin image directory");
-  }
   if (runnerPath === workspacePath || runnerPath.startsWith(workspacePath + "/")) {
     throw new TypeError("runner executable must live outside the untrusted workspace");
+  }
+  if (!runnerPath.startsWith("/opt/uci/bin/")) {
+    throw new TypeError("runner executable must live under the trusted /opt/uci/bin image directory");
   }
   if (!Number.isSafeInteger(maxOutputBytes) || maxOutputBytes < 1 || maxOutputBytes > 16 * 1024 * 1024) {
     throw new RangeError("maxOutputBytes must be between 1 byte and 16 MiB");
