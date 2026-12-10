@@ -13,7 +13,7 @@ run; they do not isolate untrusted code. A provider must enforce the boundary
 at the operating-system / virtual-machine layer.
 
 The current provider interface is intentionally not described as a sandbox.
-Vercel Sandbox is the preferred first implementation candidate because it provides a dedicated Firecracker microVM per sandbox and host-enforced egress policies. The repository now contains an injectable provider and a tested structural binding for the real `@vercel/sandbox` v5 API. The binding maps `Sandbox.create`, `name`, `writeFiles`, object-form `runCommand`, and permanent `delete({ deleteOrphanSnapshots: true })`; it verifies `persistent === false` and passes cancellation to startup. The SDK is an optional peer dependency and is not loaded by deployments that do not enable remote execution. Trusted checkout, approved executor, deployment configuration, live provisioning and provider-level acceptance evidence remain absent. No production runner is enabled.
+Vercel Sandbox is the preferred first implementation candidate because it provides a dedicated Firecracker microVM per sandbox and host-enforced egress policies. The repository now contains an injectable provider, a tested structural binding for the real `@vercel/sandbox` v5 API, a bounded fork-aware GitHub exact-SHA source resolver, a composition helper, a fixed-entrypoint approved-executor adapter, a capability-scoped PowerShell CLI command, and the PowerShell runner entrypoint source. The SDK is an optional peer dependency and is not loaded by deployments that do not enable remote execution. These are tested integration components, not a deployed worker: the runner image/toolchain, production dispatch composition, live provisioning, crash reconciliation and provider-level adversarial acceptance evidence remain absent. No production runner is enabled.
 
 ## Decision
 
@@ -60,8 +60,11 @@ credentials.
    `createVercelSandboxApprovedExecutor` invokes a fixed
    `/opt/uci/bin/uci-runner` image entrypoint with capability IDs as separate
    arguments; it does not invoke a shell or accept PR-supplied commands. The
-   actual image-owned executable and capability handlers must be built and
-   reviewed before production activation.
+   PowerShell runner source and the `execute-capability` engine command are
+   implemented. The image must still package the entrypoint at
+   `/opt/uci/bin/uci-runner`, include the engine/modules under
+   `/opt/uci/engine`, and provide reviewed capability handlers and a
+   preinstalled toolchain before production activation.
 8. Stream bounded logs and collect bounded outputs. Treat all output, generated
    files, annotations, and artifacts as untrusted until validated by the
    control plane.
@@ -192,9 +195,11 @@ and `createGitHubVercelSandboxProvider` composition helper are implemented
 and tested. The helper resolves and validates the exact source before it
 creates billable compute. Production execution remains disabled until the
 deployed worker composition installs and injects the compatible SDK (v5.2.0
-requires Node.js 22.19.0 or later), includes the reviewed `/opt/uci/bin/uci-runner` executable and capability
-handlers, connects authenticated dispatch and lease lifecycle, configures deployment
-credentials and resource/network policies, and adds live provisioning,
-crash reconciliation, cost controls, and adversarial acceptance evidence.
+requires Node.js 22.19.0 or later), packages the runner entrypoint at
+`/opt/uci/bin/uci-runner` with the engine/modules under `/opt/uci/engine`,
+provides reviewed capability handlers and a preinstalled toolchain, connects
+authenticated dispatch and lease lifecycle, configures deployment credentials
+and resource/network policies, and adds live provisioning, crash
+reconciliation, cost controls, and adversarial acceptance evidence.
 Merely having a Vercel account or deploying a Vercel Function does not
 activate this boundary.
