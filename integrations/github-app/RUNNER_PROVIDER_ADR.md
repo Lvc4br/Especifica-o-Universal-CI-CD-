@@ -183,12 +183,14 @@ never be treated as the VM boundary.
 
 ## Consequences / remaining work
 
-The Vercel Sandbox adapter, SDK binding, and bounded GitHub exact-SHA source
-resolver are implemented as tested integration slices, but production
-execution remains disabled until the composition root installs and injects
-the compatible SDK (v5.2.0 requires Node.js 22.19.0 or later), wires the
-resolver into a trusted source-transfer path, supplies the approved executor,
-deployment credentials, resource and network policies, live provisioning,
-cleanup/reconciliation, cost limits, and adversarial acceptance tests are
-implemented and reviewed. Merely having a Vercel account or deploying a
-Vercel Function does not activate this boundary.
+The Vercel Sandbox adapter, SDK binding, bounded GitHub exact-SHA resolver,
+and `createGitHubVercelSandboxProvider` composition helper are implemented
+and tested. The helper resolves and validates the exact source before it
+creates billable compute. Production execution remains disabled until the
+deployed worker composition installs and injects the compatible SDK (v5.2.0
+requires Node.js 22.19.0 or later), supplies the approved capability executor,
+connects authenticated dispatch and lease lifecycle, configures deployment
+credentials and resource/network policies, and adds live provisioning,
+crash reconciliation, cost controls, and adversarial acceptance evidence.
+Merely having a Vercel account or deploying a Vercel Function does not
+activate this boundary.

@@ -357,11 +357,30 @@ under explicit byte limits; redirects are rejected; a 401 invalidates the
 cached installation token. Cancellation is propagated to in-flight reads.
 
 This is a trusted source-transfer component, not a complete worker activation.
-It is not yet wired into the Vercel provider's production composition root.
-The resolver's tests use a mocked GitHub API; private-repository credentials,
-live GitHub App installation access, source checkout under a real PR, and
-end-to-end VM provisioning remain unvalidated. No PR-controlled code is run
-during checkout, and remote execution remains disabled.
+`src/github-vercel-sandbox-provider.ts` exports
+`createGitHubVercelSandboxProvider`, which composes this resolver with the
+Vercel provider. The provider resolves and validates all source files before
+creating billable VM compute, so stale PR heads, symlinks, unsafe paths and
+size-limit failures do not provision a sandbox. The composition helper accepts
+the SDK adapter, installation-token provider, image and trusted approved-plan
+executor as explicit dependencies. Example:
+
+```ts
+const provider = createGitHubVercelSandboxProvider({
+  sdk: createVercelSandboxSdkAdapter(Sandbox),
+  installationId,
+  tokenProvider,
+  image: runnerImageDigest,
+  executeApprovedCapabilities
+});
+```
+
+The resolver and composition tests use a mocked GitHub API; private-repository
+credentials, live GitHub App installation access, source checkout under a real
+PR, and end-to-end VM provisioning remain unvalidated. The helper is not yet
+wired into the deployed worker dispatcher or production environment. No
+PR-controlled code is run during checkout, and remote execution remains
+disabled.
 
 For pull requests from forks, the resolver uses the PR's current
 `head.repo.full_name` as the source repository while keeping the PR lookup

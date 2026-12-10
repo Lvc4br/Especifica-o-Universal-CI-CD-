@@ -155,6 +155,7 @@ The dispatcher remains an injectable PostgreSQL control-plane component; it is n
 - [x] Criar base do adapter Vercel Sandbox com `persistent: false`, `networkPolicy: deny-all`, validação de imagem digest-pinned, limites de arquivos/bytes, alocação de recursos compatível e teto de sessão Hobby de 45 minutos.
 - [x] Implementar binding do SDK real Vercel Sandbox e adapter testado; o peer opcional exige Node.js 22.19.0+ quando habilitado.
 - [x] Implementar resolver confiável GitHub exact-SHA com verificação de PR aberto/head antes e depois, suporte a fork source repository, integridade de blobs, rejeição de symlink/submodule e limites de leitura.
+- [x] Compor resolver GitHub com Vercel Sandbox; validar SHA, paths e limites antes de provisionar compute.
 - [ ] Implementar executor de plano aprovado que traduza somente capabilities assinadas em comandos fixos allowlisted.
 - [ ] Testar encerramento forçado de árvore de processos e limpeza após falha/crash do worker.
 
@@ -162,6 +163,6 @@ The dispatcher remains an injectable PostgreSQL control-plane component; it is n
 - [x] Documentar a separação entre o Docker Sandbox local do VS Code e o worker remoto do GitHub App.
 - [x] Selecionar Vercel Sandbox como primeiro provider candidato documentado (microVM Firecracker e firewall de egress host-enforced).
 - [x] Implementar binding do SDK Vercel e resolver de checkout confiável; não confundir com Vercel Functions.
-- [ ] Implementar composition root de produção, supervisor/reconciliação após crash e limpeza verificável de sandboxes órfãos.
+- [ ] Integrar helper ao worker dispatcher/composition root de produção, implementar supervisor/reconciliação após crash e limpeza verificável de sandboxes órfãos.
 - [ ] Validar testes adversariais de filesystem, rede, credenciais, limites, cancelamento e isolamento entre jobs.
 - [ ] Só então habilitar execução remota por feature flag; publicação automática de Check Runs continua dependendo da integração autenticada e revisão de permissões.
