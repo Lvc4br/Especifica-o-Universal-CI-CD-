@@ -119,7 +119,7 @@ test("rejects unsafe paths, including traversal and .git entries", async () => {
 
 test("rejects truncated trees and source limits before blob transfer", async () => {
   const truncated = fixture({ truncated: true });
-  await assert.rejects(() => truncated.resolver.resolveSourceFiles(request(), new AbortController().signal), /truncated source tree/);
+  await assert.rejects(() => truncated.resolver.resolveSourceFiles(request(), new AbortController().signal), /truncated or unverified source tree/);
   const limited = fixture({ resolverOptions: { maxFiles: 1 } });
   await assert.rejects(() => limited.resolver.resolveSourceFiles(request(), new AbortController().signal), /file count exceeds/);
   assert.equal(limited.calls.some(call => call.url.includes("/git/blobs/")), false);
@@ -190,7 +190,7 @@ test("rejects commit and tree identities that do not match the requested head", 
 });
 
 test("enforces total source byte limits before downloading any blob", async () => {
-  const { resolver, calls } = fixture({ resolverOptions: { maxTotalBytes: 10 } });
+  const { resolver, calls } = fixture({ resolverOptions: { maxTotalBytes: 10, maxFileBytes: 10 } });
   await assert.rejects(() => resolver.resolveSourceFiles(request(), new AbortController().signal), /source size exceeds/);
   assert.equal(calls.some(call => call.url.includes("/git/blobs/")), false);
 });
