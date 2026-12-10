@@ -47,8 +47,8 @@ test("runs only the fixed image-owned entrypoint with signed capabilities as arg
     "/opt/uci/bin/uci-runner"
   ]);
   assert.deepEqual(vm.calls.map(call => call.args), [
-    ["execute", "--capability", "lint", "--workspace", "/vercel/sandbox/workspace"],
-    ["execute", "--capability", "test", "--workspace", "/vercel/sandbox/workspace"]
+    ["execute", "-Capability", "lint", "-Workspace", "/vercel/sandbox/workspace", "-TimeoutMs", "9900"],
+    ["execute", "-Capability", "test", "-Workspace", "/vercel/sandbox/workspace", "-TimeoutMs", "9800"]
   ]);
   assert.ok(vm.calls.every(call => call.options.cwd === "/vercel/sandbox/workspace"));
   assert.ok(vm.calls.every(call => call.options.timeoutMs > 0 && call.options.signal === signal));
