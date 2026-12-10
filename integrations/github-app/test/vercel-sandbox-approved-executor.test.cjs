@@ -84,6 +84,9 @@ test("rejects runner executables located inside the untrusted workspace", () => 
   assert.throws(() => createVercelSandboxApprovedExecutor({
     runnerPath: "/opt/uci/../workspace/runner"
   }), /canonical absolute POSIX path/);
+  assert.throws(() => createVercelSandboxApprovedExecutor({
+    runnerPath: "/tmp/runner"
+  }), /trusted \/opt\/uci\/bin image directory/);
 });
 
 test("enforces remaining total execution time before each capability", async () => {
