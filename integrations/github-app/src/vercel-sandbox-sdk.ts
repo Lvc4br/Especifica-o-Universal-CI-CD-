@@ -94,7 +94,9 @@ export function createVercelSandboxSdkAdapter(api: VercelSandboxSdkApi): VercelS
           };
           return normalized;
         },
-        // Delete the sandbox, not merely stop its current session. This removes\n        // sandbox metadata and requests orphan-snapshot cleanup as well.\n        stop: () => sandbox.delete({ deleteOrphanSnapshots: true })
+        // Delete the sandbox, not merely stop its current session. This removes
+        // sandbox metadata and requests orphan-snapshot cleanup as well.
+        stop: () => sandbox.delete({ deleteOrphanSnapshots: true })
       };
       return session;
     }
