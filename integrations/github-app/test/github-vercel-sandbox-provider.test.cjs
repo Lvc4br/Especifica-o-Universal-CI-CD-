@@ -6,7 +6,7 @@ const { createGitHubVercelSandboxProvider } = require("../dist/github-vercel-san
 const headSha = "a".repeat(40);
 const treeSha = "b".repeat(40);
 const blob = Buffer.from("ok");
-const blobSha = createHash("sha1").update(`blob ${blob.length}\\0`).update(blob).digest("hex");
+const blobSha = createHash("sha1").update(`blob ${blob.length}\0`).update(blob).digest("hex");
 
 const request = {
   workerId: "worker-1",
