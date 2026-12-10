@@ -117,7 +117,7 @@ export class GitHubTrustedSourceResolver {
         throw new Error("pull request is closed or its head changed; exact-SHA checkout refused");
       }
       if (!isRecord(head.repo) || typeof head.repo.full_name !== "string" ||
-          !/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(head.repo.full_name)) {
+          !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(head.repo.full_name)) {
         throw new Error("pull request head repository is unavailable; exact-SHA checkout refused");
       }
       const [headOwner, headRepositoryName] = head.repo.full_name.split("/");
