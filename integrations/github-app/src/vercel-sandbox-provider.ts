@@ -88,9 +88,9 @@ export class VercelSandboxProvider implements IsolatedRunnerProvider {
     const maxBytes = options.maxSourceBytes ?? DEFAULT_MAX_SOURCE_BYTES;
     const maxSession = options.maxSessionDurationSeconds ?? HOBBY_MAX_SESSION_SECONDS;
     const maxVcpus = options.maxVcpus ?? 4;
-    if (!Number.isSafeInteger(maxFiles) || maxFiles < 1 ||
-        !Number.isSafeInteger(maxBytes) || maxBytes < 1) {
-      throw new RangeError("source limits must be positive safe integers");
+    if (!Number.isSafeInteger(maxFiles) || maxFiles < 1 || maxFiles > DEFAULT_MAX_FILES ||
+        !Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > DEFAULT_MAX_SOURCE_BYTES) {
+      throw new RangeError("source limits must stay within 1-2000 files and 1-25 MiB");
     }
     if (!Number.isSafeInteger(maxVcpus) || maxVcpus < 1 || maxVcpus > 32) {
       throw new RangeError("maximum vCPU allocation must be between 1 and 32");
