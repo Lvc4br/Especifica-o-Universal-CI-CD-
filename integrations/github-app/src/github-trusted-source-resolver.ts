@@ -120,11 +120,17 @@ export class GitHubTrustedSourceResolver {
 
     await assertCurrentHead();
     const commit = await api(`${repoPath}/git/commits/${request.headSha}`, 256 * 1024);
+    if (typeof commit.sha !== "string" || commit.sha.toLowerCase() !== request.headSha.toLowerCase()) {
+      throw new Error("GitHub commit response does not match the authorized head SHA");
+    }
     if (!isRecord(commit.tree) || typeof commit.tree.sha !== "string" || !isSha(commit.tree.sha)) {
       throw new TypeError("GitHub commit response did not contain a valid tree SHA");
     }
     const tree = await api(`${repoPath}/git/trees/${commit.tree.sha}?recursive=1`);
-    if (tree.truncated === true) throw new Error("GitHub returned a truncated source tree; checkout refused");
+    if (typeof tree.sha !== "string" || tree.sha.toLowerCase() !== commit.tree.sha.toLowerCase()) {
+      throw new Error("GitHub tree response does not match the authorized commit tree");
+    }
+    if (tree.truncated !== false) throw new Error("GitHub returned a truncated or unverified source tree; checkout refused");
     if (!Array.isArray(tree.tree)) throw new TypeError("GitHub tree response is malformed");
 
     const files = selectBlobEntries(tree.tree as GitTreeEntry[], {
