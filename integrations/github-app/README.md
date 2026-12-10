@@ -303,6 +303,12 @@ plan-aware time/resource/output limits and verify stop/cleanup on all paths.
 Vercel Sandbox defaults to permissive egress unless a policy is supplied.
 
 
+### Remote dependency resolution boundary
+
+The runner image's preinstalled language tools are not equivalent to installing each repository's project dependencies. The current Sandbox policy is `networkPolicy: "deny-all"`, and the source-transfer flow does not install npm, Python, Composer, Bundler, Maven/Gradle, Cargo, NuGet, or other project dependencies. Do not enable unrestricted egress or run package-manager bootstrap scripts to work around this.
+
+The initial remote runner must fail closed when a capability requires unavailable dependencies. A verified offline cache or a separate, isolated dependency-fetch stage requires its own design, integrity/provenance checks, credential boundary, tests, and approval. See [DEPENDENCY_RESOLUTION_POLICY.md](./DEPENDENCY_RESOLUTION_POLICY.md). Remote execution remains disabled until this gap and the other production acceptance criteria are closed.
+
 ### Vercel Sandbox adapter foundation
 
 `src/vercel-sandbox-provider.ts` adds an injectable provider adapter for the
