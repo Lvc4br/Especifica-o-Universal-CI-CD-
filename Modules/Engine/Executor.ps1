@@ -350,6 +350,12 @@ function Invoke-CicdPipeline {
             continue
         }
 
+        $dependencyCheck = Test-CicdAdapterDependencies -ProjectRoot $ProjectRoot -Ecosystem $adapter.ecosystem
+        if (-not $dependencyCheck.available) {
+            $results.Add((New-CicdResult -Id $step.id -Name $step.name -Status "BLOCKED" -Summary ([string]$dependencyCheck.reason) -Tool $adapter.tool))
+            continue
+        }
+
         $command = Get-Command -Name $adapter.tool -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($null -eq $command) {
             $results.Add((New-CicdResult -Id $step.id -Name $step.name -Status "BLOCKED" -Summary "Executável '$($adapter.tool)' não encontrado."))
