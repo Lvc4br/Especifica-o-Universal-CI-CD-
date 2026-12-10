@@ -413,9 +413,23 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $missingDependencyCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript"
     Assert-True (-not $missingDependencyCheck.available -and $missingDependencyCheck.reason -match "node_modules") "declared JavaScript dependencies without node_modules must be blocked before execution"
 
-    New-Item -ItemType Directory -Path (Join-Path $dependencyProject "node_modules") | Out-Null
+    $modulesFixture = Join-Path $dependencyProject "node_modules"
+    New-Item -ItemType Directory -Path $modulesFixture | Out-Null
+    $emptyModulesCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript"
+    Assert-True (-not $emptyModulesCheck.available -and $emptyModulesCheck.reason -match "safe-package") "an empty node_modules directory must not satisfy declared dependencies"
+
+    foreach ($packageName in @("safe-package", "test-runner")) {
+        $packageFixture = Join-Path $modulesFixture $packageName
+        New-Item -ItemType Directory -Path $packageFixture | Out-Null
+        @{ name=$packageName; version="1.0.0" } |
+            ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $packageFixture "package.json") -Encoding utf8
+    }
     $availableDependencyCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript"
-    Assert-True ($availableDependencyCheck.available) "a local node_modules directory must satisfy the conservative presence preflight"
+    Assert-True ($availableDependencyCheck.available) "all direct required packages with local manifests must satisfy the presence preflight"
+
+    Remove-Item -LiteralPath (Join-Path $modulesFixture "test-runner") -Recurse -Force
+    $partialModulesCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript"
+    Assert-True (-not $partialModulesCheck.available -and $partialModulesCheck.reason -match "test-runner") "a partially populated node_modules directory must be blocked"
 
     $malformedDependencyProject = Join-Path $tempRoot "malformed-dependency-preflight"
     New-Item -ItemType Directory -Path $malformedDependencyProject | Out-Null
