@@ -86,7 +86,7 @@ export function createVercelSandboxApprovedExecutor(
       // identifier varies; no PR-controlled command or shell is evaluated here.
       const result = await sandbox.runCommand(
         runnerPath,
-        ["execute", "--capability", capability, "--workspace", workspacePath],
+        ["execute", "-Capability", capability, "-Workspace", workspacePath, "-TimeoutMs", String(remainingMs)],
         { cwd: workspacePath, timeoutMs: remainingMs, signal }
       );
       if (!result || !Number.isSafeInteger(result.exitCode) || result.exitCode < 0 || result.exitCode > 255 ||
