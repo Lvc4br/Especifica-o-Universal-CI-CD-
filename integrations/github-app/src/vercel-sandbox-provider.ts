@@ -38,6 +38,7 @@ export interface VercelSandboxCreateOptions {
   persistent: false;
   networkPolicy: "deny-all";
   resources: { vcpus: number };
+  signal?: AbortSignal;
 }
 
 export interface VercelSandboxSdk {
@@ -107,6 +108,9 @@ export class VercelSandboxProvider implements IsolatedRunnerProvider {
     }
     const vcpus = Math.ceil(request.resources.cpuLimit);
     const maxVcpus = this.options.maxVcpus ?? 4;
+    if (vcpus !== 1 && vcpus % 2 !== 0) {
+      throw new RangeError("Vercel Sandbox supports one or an even number of vCPUs");
+    }
     if (vcpus > maxVcpus) {
       throw new RangeError("requested vCPUs exceed the configured Vercel plan limit");
     }
@@ -127,7 +131,8 @@ export class VercelSandboxProvider implements IsolatedRunnerProvider {
       timeout: request.resources.timeoutSeconds * 1000,
       persistent: false,
       networkPolicy: "deny-all",
-      resources: { vcpus }
+      resources: { vcpus },
+      signal
     });
 
     let disposed = false;
