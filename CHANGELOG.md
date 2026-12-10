@@ -1,3 +1,9 @@
+## Unreleased — trusted GitHub exact-SHA source resolver
+
+- Added `GitHubTrustedSourceResolver` using the GitHub App installation-token provider. It verifies the PR head against the signed job SHA before and after source retrieval, resolves the commit and recursive tree, fetches Git blobs without executing repository code, and verifies Git object SHA-1 integrity.
+- The resolver rejects truncated/unverified trees, symlinks, submodules, unsupported Git modes, unsafe/case-colliding paths, malformed metadata, invalid base64, oversized responses, and file-count/per-file/aggregate size violations. Defaults: 2,000 files, 25 MiB total, 10 MiB per file, four concurrent reads. It rejects redirects, propagates cancellation, and invalidates installation tokens on HTTP 401.
+- Added mocked-API tests for exact-head checks, head changes during transfer, symlink/submodule/path rejection, truncated trees, resource limits, blob integrity, authentication failure and pre-aborted cancellation. Live GitHub App access and production composition remain pending; resolver is not wired to the Vercel provider and remote execution remains disabled.
+
 ## Unreleased — Vercel Sandbox adapter foundation
 
 - Added an injectable Vercel Sandbox provider adapter with explicit non-persistent sessions, default-deny egress, SHA-256-pinned image validation, bounded source-file transfer, path traversal/duplicate rejection, platform-aligned vCPU allocation (the platform derives 2048 MiB per vCPU), exact memory-limit matching, Hobby-default 4-vCPU/45-minute ceilings, validated canonical workspace root, bounded source limits, and retryable cleanup that surfaces repeated stop failures.
