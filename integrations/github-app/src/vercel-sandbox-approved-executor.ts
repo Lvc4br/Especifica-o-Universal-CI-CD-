@@ -90,6 +90,7 @@ export function createVercelSandboxApprovedExecutor(
           typeof result.stdout !== "function" || typeof result.stderr !== "function") {
         throw new TypeError("trusted runner returned a malformed command result");
       }
+      if (signal.aborted) throw new Error("approved capability execution cancelled");
       const [stdout, stderr] = await Promise.all([result.stdout(), result.stderr()]);
       if (typeof stdout !== "string" || typeof stderr !== "string" ||
           Buffer.byteLength(stdout, "utf8") + Buffer.byteLength(stderr, "utf8") > maxOutputBytes) {
@@ -99,6 +100,7 @@ export function createVercelSandboxApprovedExecutor(
       if (exitCode !== 0) break;
     }
 
+    if (signal.aborted) throw new Error("approved capability execution cancelled");
     const completedMs = now();
     if (!Number.isSafeInteger(completedMs) || completedMs < startedMs) {
       throw new TypeError("clock returned an invalid completion timestamp");
