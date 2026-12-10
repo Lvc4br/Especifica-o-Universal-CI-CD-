@@ -187,3 +187,6 @@ export type {
   VercelSandboxCreateOptions,
   VercelSandboxProviderOptions
 } from "./vercel-sandbox-provider.js";
+
+export { createVercelSandboxSdkAdapter } from "./vercel-sandbox-sdk.js";
+export type { VercelSandboxSdkApi, VercelSandboxSdkInstance } from "./vercel-sandbox-sdk.js";
