@@ -182,20 +182,6 @@ function Test-CicdAdapterDependencies {
                 $installedManifest.name -isnot [string] -or
                 [string]::IsNullOrWhiteSpace([string]$installedManifest.name)) {
                 return [pscustomobject]@{ available=$false; reason="Manifesto instalado da dependência '$packageName' possui estrutura inválida." }
-            }
-        }
-        return [pscustomobject]@{ available=$true; reason=$null }
-        }
-
-        $modulesPath = Join-Path $ProjectRoot "node_modules"
-        if (-not (Test-Path -LiteralPath $modulesPath)) {
-            return [pscustomobject]@{ available=$false; reason="O package.json declara $declaredCount dependência(s), mas node_modules não existe. Instalação automática está desabilitada." }
-        }
-        $modulesItem = Get-Item -LiteralPath $modulesPath -Force -ErrorAction Stop
-        if (-not $modulesItem.PSIsContainer -or ($modulesItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
-            return [pscustomobject]@{ available=$false; reason="node_modules precisa ser um diretório local, não um symlink/junction." }
-        }
-        return [pscustomobject]@{ available=$true; reason=$null }
     } catch {
         return [pscustomobject]@{ available=$false; reason="Não foi possível validar package.json com segurança: $($_.Exception.Message)" }
     }
