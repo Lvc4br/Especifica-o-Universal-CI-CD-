@@ -190,3 +190,6 @@ export type {
 
 export { createVercelSandboxSdkAdapter } from "./vercel-sandbox-sdk.js";
 export type { VercelSandboxSdkApi, VercelSandboxSdkInstance } from "./vercel-sandbox-sdk.js";
+
+export { GitHubTrustedSourceResolver } from "./github-trusted-source-resolver.js";
+export type { GitHubTrustedSourceResolverOptions, GitHubApiFetch } from "./github-trusted-source-resolver.js";
