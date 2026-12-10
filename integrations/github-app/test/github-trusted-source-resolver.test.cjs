@@ -52,9 +52,10 @@ function fixture(options = {}) {
       const sha = options.headSequence?.[pullReads - 1] ?? options.headSha ?? headSha;
       return response({ head: { sha } });
     }
-    if (url.includes("/git/commits/")) return response({ tree: { sha: treeSha } });
+    if (url.includes("/git/commits/")) return response({ sha: headSha, tree: { sha: treeSha } });
     if (url.includes("/git/trees/")) {
       return response({
+        sha: options.treeSha ?? treeSha,
         truncated: options.truncated ?? false,
         tree: options.tree ?? files
       });
@@ -166,4 +167,30 @@ test("rejects an already-aborted checkout before requesting a token", async () =
   controller.abort();
   await assert.rejects(() => resolver.resolveSourceFiles(request(), controller.signal), /cancelled/);
   assert.equal(tokenCalls, 0);
+});
+
+test("rejects commit and tree identities that do not match the requested head", async () => {
+  const badCommit = fixture();
+  badCommit.resolver = new GitHubTrustedSourceResolver({
+    installationId: 99,
+    tokenProvider: {
+      async getToken() { return "ghs-test-token"; },
+      invalidate() {}
+    },
+    async fetch(url) {
+      if (url.includes("/pulls/12")) return response({ head: { sha: headSha } });
+      if (url.includes("/git/commits/")) return response({ sha: "d".repeat(40), tree: { sha: treeSha } });
+      throw new Error("unexpected URL");
+    }
+  });
+  await assert.rejects(() => badCommit.resolver.resolveSourceFiles(request(), new AbortController().signal), /does not match the authorized head SHA/);
+
+  const badTree = fixture({ treeSha: "d".repeat(40) });
+  await assert.rejects(() => badTree.resolver.resolveSourceFiles(request(), new AbortController().signal), /does not match the authorized commit tree/);
+});
+
+test("enforces total source byte limits before downloading any blob", async () => {
+  const { resolver, calls } = fixture({ resolverOptions: { maxTotalBytes: 10 } });
+  await assert.rejects(() => resolver.resolveSourceFiles(request(), new AbortController().signal), /source size exceeds/);
+  assert.equal(calls.some(call => call.url.includes("/git/blobs/")), false);
 });
