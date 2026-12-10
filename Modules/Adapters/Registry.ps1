@@ -182,6 +182,9 @@ function Test-CicdAdapterDependencies {
                 $installedManifest.name -isnot [string] -or
                 [string]::IsNullOrWhiteSpace([string]$installedManifest.name)) {
                 return [pscustomobject]@{ available=$false; reason="Manifesto instalado da dependência '$packageName' possui estrutura inválida." }
+            }
+        }
+        return [pscustomobject]@{ available=$true; reason=$null }
     } catch {
         return [pscustomobject]@{ available=$false; reason="Não foi possível validar package.json com segurança: $($_.Exception.Message)" }
     }
