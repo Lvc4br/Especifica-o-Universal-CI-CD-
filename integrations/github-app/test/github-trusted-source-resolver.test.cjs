@@ -50,7 +50,7 @@ function fixture(options = {}) {
     if (url.includes("/pulls/12")) {
       pullReads += 1;
       const sha = options.headSequence?.[pullReads - 1] ?? options.headSha ?? headSha;
-      return response({ head: { sha } });
+      return response({ state: "open", head: { sha, repo: { full_name: options.headRepository ?? "acme/widgets" } } });
     }
     if (url.includes("/git/commits/")) return response({ sha: headSha, tree: { sha: treeSha } });
     if (url.includes("/git/trees/")) {
@@ -178,7 +178,7 @@ test("rejects commit and tree identities that do not match the requested head", 
       invalidate() {}
     },
     async fetch(url) {
-      if (url.includes("/pulls/12")) return response({ head: { sha: headSha } });
+      if (url.includes("/pulls/12")) return response({ state: "open", head: { sha: headSha, repo: { full_name: "acme/widgets" } } });
       if (url.includes("/git/commits/")) return response({ sha: "d".repeat(40), tree: { sha: treeSha } });
       throw new Error("unexpected URL");
     }
@@ -193,4 +193,46 @@ test("enforces total source byte limits before downloading any blob", async () =
   const { resolver, calls } = fixture({ resolverOptions: { maxTotalBytes: 10, maxFileBytes: 10 } });
   await assert.rejects(() => resolver.resolveSourceFiles(request(), new AbortController().signal), /source size exceeds/);
   assert.equal(calls.some(call => call.url.includes("/git/blobs/")), false);
+});
+
+test("uses the PR head repository for forked source code and revalidates it", async () => {
+  const calls = [];
+  const resolver = new GitHubTrustedSourceResolver({
+    installationId: 99,
+    tokenProvider: {
+      async getToken() { return "ghs-test-token"; },
+      invalidate() {}
+    },
+    async fetch(url) {
+      calls.push(url);
+      if (url.includes("/pulls/12")) {
+        return response({ state: "open", head: { sha: headSha, repo: { full_name: "contributor/widgets-fork" } } });
+      }
+      if (url.includes("/git/commits/")) {
+        return response({ sha: headSha, tree: { sha: treeSha } });
+      }
+      if (url.includes("/git/trees/")) {
+        return response({ sha: treeSha, truncated: false, tree: [] });
+      }
+      throw new Error("unexpected URL " + url);
+    }
+  });
+  const result = await resolver.resolveSourceFiles(request(), new AbortController().signal);
+  assert.deepEqual(result, []);
+  assert.ok(calls.some(url => url.includes("/repos/contributor/widgets-fork/git/commits/")));
+  assert.equal(calls.filter(url => url.includes("/pulls/12")).length, 2);
+});
+
+test("refuses closed pull requests before reading source", async () => {
+  const resolver = new GitHubTrustedSourceResolver({
+    installationId: 99,
+    tokenProvider: {
+      async getToken() { return "ghs-test-token"; },
+      invalidate() {}
+    },
+    async fetch() {
+      return response({ state: "closed", head: { sha: headSha, repo: { full_name: "acme/widgets" } } });
+    }
+  });
+  await assert.rejects(() => resolver.resolveSourceFiles(request(), new AbortController().signal), /closed or its head changed/);
 });
