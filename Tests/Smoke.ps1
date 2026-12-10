@@ -398,6 +398,30 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True ($redacted -notmatch "supersecret|abcdefghijklmnop") "report output must redact common secrets"
     Assert-True (@(Get-CicdUpsAllowedAdapters).Count -eq 45) "UPS allowlist must load all canonical catalog adapters"
     Assert-True ((Get-CicdAdapter -StepId "python-tests" -ProjectRoot $tempRoot).tool -eq "pytest") "known adapter must resolve from canonical catalog"
+    $javascriptAdapter = Get-CicdAdapter -StepId "js-tests" -ProjectRoot $tempRoot
+    Assert-True ($javascriptAdapter.ecosystem -eq "javascript") "adapter must expose its declared ecosystem for dependency preflight"
+
+    $dependencyProject = Join-Path $tempRoot "dependency-preflight"
+    New-Item -ItemType Directory -Path $dependencyProject | Out-Null
+    @{ name="no-dependencies"; scripts=@{ test="node test.js" } } |
+        ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $dependencyProject "package.json") -Encoding utf8
+    $noDependencyCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript"
+    Assert-True ($noDependencyCheck.available) "JavaScript project without declared packages must not require node_modules"
+
+    @{ name="missing-dependencies"; dependencies=@{ "safe-package"="1.0.0" }; devDependencies=@{ "test-runner"="2.0.0" } } |
+        ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $dependencyProject "package.json") -Encoding utf8
+    $missingDependencyCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript"
+    Assert-True (-not $missingDependencyCheck.available -and $missingDependencyCheck.reason -match "node_modules") "declared JavaScript dependencies without node_modules must be blocked before execution"
+
+    New-Item -ItemType Directory -Path (Join-Path $dependencyProject "node_modules") | Out-Null
+    $availableDependencyCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript"
+    Assert-True ($availableDependencyCheck.available) "a local node_modules directory must satisfy the conservative presence preflight"
+
+    $malformedDependencyProject = Join-Path $tempRoot "malformed-dependency-preflight"
+    New-Item -ItemType Directory -Path $malformedDependencyProject | Out-Null
+    Set-Content -LiteralPath (Join-Path $malformedDependencyProject "package.json") -Value "{ invalid json" -Encoding utf8
+    $malformedDependencyCheck = Test-CicdAdapterDependencies -ProjectRoot $malformedDependencyProject -Ecosystem "javascript"
+    Assert-True (-not $malformedDependencyCheck.available) "malformed package manifests must fail dependency preflight closed"
     Assert-True ((Get-CicdAdapter -StepId "go-tests" -ProjectRoot $tempRoot).arguments -join " " -eq "test ./...") "Go test adapter must use canonical test command"
     Assert-True ((Get-CicdAdapter -StepId "rust-tests" -ProjectRoot $tempRoot).arguments -join " " -eq "test --workspace") "Rust test adapter must target workspace"
     Assert-True ((Get-CicdAdapter -StepId "dotnet-tests" -ProjectRoot $tempRoot).arguments -join " " -eq "test") ".NET test adapter must use dotnet test"
