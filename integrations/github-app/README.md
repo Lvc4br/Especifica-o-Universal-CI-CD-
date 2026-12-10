@@ -371,7 +371,9 @@ const provider = createGitHubVercelSandboxProvider({
   installationId,
   tokenProvider,
   image: runnerImageDigest,
-  executeApprovedCapabilities
+  executeApprovedCapabilities: createVercelSandboxApprovedExecutor({
+    workspacePath: "/vercel/sandbox/workspace"
+  })
 });
 ```
 
@@ -387,3 +389,24 @@ For pull requests from forks, the resolver uses the PR's current
 bound to the base repository and PR number. The source repository must be
 readable by the configured GitHub App installation token; unavailable or
 deleted fork repositories fail closed. Closed PRs are not checked out.
+
+
+### Approved capability executor adapter
+
+`src/vercel-sandbox-approved-executor.ts` exports
+`createVercelSandboxApprovedExecutor`. It invokes only the fixed,
+image-owned `/opt/uci/bin/uci-runner` entrypoint with the signed capability
+identifier and the configured workspace path as separate arguments. It does
+not invoke a shell, accept PR-supplied commands, or accept an executable path
+inside the untrusted workspace. It rejects `delivery` and unknown/duplicate
+capabilities, applies the remaining total execution deadline to each command,
+propagates cancellation, stops on the first nonzero exit code, and bounds
+combined stdout/stderr to 1 MiB per capability by default.
+
+This module is an invocation adapter, **not the runner binary itself**.
+The trusted image must still contain a reviewed `/opt/uci/bin/uci-runner`
+that implements the capability handlers and their fixed tool/argument
+allowlists. That executable, the production image build/publish workflow,
+tool inventory, and adversarial command tests have not yet been completed.
+Remote execution must remain disabled until those pieces are present and
+verified.

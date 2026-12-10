@@ -1,3 +1,9 @@
+## Unreleased — approved capability executor adapter
+
+- Added `createVercelSandboxApprovedExecutor`, which invokes only the fixed image-owned `/opt/uci/bin/uci-runner` entrypoint with signed capability IDs and a workspace path as separate arguments. It rejects delivery/unknown/duplicate capabilities, does not invoke a shell or accept PR-controlled commands/paths, applies the remaining total deadline, propagates cancellation, stops after the first nonzero exit code, and bounds combined stdout/stderr to 1 MiB per capability by default.
+- Added tests for fixed command/argument construction, capability allowlisting, fail-fast behavior, timeout budget, cancellation, output limits and trusted executable path validation.
+- Boundary: this is the control-plane invocation adapter only. The actual runner executable, capability handlers, preinstalled toolchain, immutable production image and adversarial acceptance tests remain pending; remote execution remains disabled.
+
 ## Unreleased — trusted GitHub exact-SHA source resolver
 
 - Added `GitHubTrustedSourceResolver` using the GitHub App installation-token provider. It verifies the PR is open and its head SHA against the signed job before and after source retrieval, resolves fork-aware source from the PR's actual head repository, resolves the commit and recursive tree, fetches Git blobs without executing repository code, and verifies Git object SHA-1 integrity.

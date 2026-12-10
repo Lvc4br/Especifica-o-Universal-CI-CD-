@@ -156,7 +156,8 @@ The dispatcher remains an injectable PostgreSQL control-plane component; it is n
 - [x] Implementar binding do SDK real Vercel Sandbox e adapter testado; o peer opcional exige Node.js 22.19.0+ quando habilitado.
 - [x] Implementar resolver confiável GitHub exact-SHA com verificação de PR aberto/head antes e depois, suporte a fork source repository, integridade de blobs, rejeição de symlink/submodule e limites de leitura.
 - [x] Compor resolver GitHub com Vercel Sandbox; validar SHA, paths e limites antes de provisionar compute.
-- [ ] Implementar executor de plano aprovado que traduza somente capabilities assinadas em comandos fixos allowlisted.
+- [x] Implementar adapter executor de capabilities com entrypoint fixo `/opt/uci/bin/uci-runner`, argumentos allowlisted, deadline, cancelamento, fail-fast e limite de saída.
+- [ ] Construir/revisar o executável image-owned `uci-runner`, handlers para lint/code-analysis/build/test/security e toolchain pré-instalado; não habilitar execução antes de testes adversariais.
 - [ ] Testar encerramento forçado de árvore de processos e limpeza após falha/crash do worker.
 
 - [x] Registrar ADR de segurança para VM/microVM descartável, exclusiva por job, com checkout exato, isolamento de credenciais, limites de rede/recursos e critérios de aceitação.

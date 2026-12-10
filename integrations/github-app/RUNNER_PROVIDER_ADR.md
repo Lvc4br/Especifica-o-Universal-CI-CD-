@@ -56,8 +56,12 @@ credentials.
    guest. Deny inbound networking and default-deny outbound networking.
    Any explicitly allowed network capability must be separately represented
    in policy and enforced by the host, not merely by guest configuration.
-7. Execute only the capabilities in the verified grant. Do not interpret
-   arbitrary user-supplied command strings as privileged host commands.
+7. Execute only the capabilities in the verified grant. The implemented
+   `createVercelSandboxApprovedExecutor` invokes a fixed
+   `/opt/uci/bin/uci-runner` image entrypoint with capability IDs as separate
+   arguments; it does not invoke a shell or accept PR-supplied commands. The
+   actual image-owned executable and capability handlers must be built and
+   reviewed before production activation.
 8. Stream bounded logs and collect bounded outputs. Treat all output, generated
    files, annotations, and artifacts as untrusted until validated by the
    control plane.
@@ -188,8 +192,8 @@ and `createGitHubVercelSandboxProvider` composition helper are implemented
 and tested. The helper resolves and validates the exact source before it
 creates billable compute. Production execution remains disabled until the
 deployed worker composition installs and injects the compatible SDK (v5.2.0
-requires Node.js 22.19.0 or later), supplies the approved capability executor,
-connects authenticated dispatch and lease lifecycle, configures deployment
+requires Node.js 22.19.0 or later), includes the reviewed `/opt/uci/bin/uci-runner` executable and capability
+handlers, connects authenticated dispatch and lease lifecycle, configures deployment
 credentials and resource/network policies, and adds live provisioning,
 crash reconciliation, cost controls, and adversarial acceptance evidence.
 Merely having a Vercel account or deploying a Vercel Function does not
