@@ -34,6 +34,7 @@ export interface VercelSandboxSdkInstance {
     stderr(): Promise<string>;
   }>;
   stop(): Promise<unknown>;
+  delete(options?: { deleteOrphanSnapshots?: boolean; signal?: AbortSignal }): Promise<void>;
 }
 
 export interface VercelSandboxSdkApi {
@@ -53,8 +54,23 @@ export function createVercelSandboxSdkAdapter(api: VercelSandboxSdkApi): VercelS
           sandbox.persistent !== false ||
           typeof sandbox.writeFiles !== "function" ||
           typeof sandbox.runCommand !== "function" ||
-          typeof sandbox.stop !== "function") {
-        throw new TypeError("Vercel Sandbox SDK returned an incompatible or persistent sandbox");
+          typeof sandbox.stop !== "function" ||
+          typeof sandbox.delete !== "function") {
+        const compatibilityError = new TypeError("Vercel Sandbox SDK returned an incompatible or persistent sandbox");
+        if (sandbox && typeof sandbox.delete === "function") {
+          try {
+            await sandbox.delete({ deleteOrphanSnapshots: true });
+          } catch (cleanupError) {
+            throw new AggregateError([compatibilityError, cleanupError], "incompatible Vercel Sandbox session could not be deleted");
+          }
+        } else if (sandbox && typeof sandbox.stop === "function") {
+          try {
+            await sandbox.stop();
+          } catch (cleanupError) {
+            throw new AggregateError([compatibilityError, cleanupError], "incompatible Vercel Sandbox session could not be stopped");
+          }
+        }
+        throw compatibilityError;
       }
 
       const session: VercelSandboxSession = {
@@ -78,7 +94,7 @@ export function createVercelSandboxSdkAdapter(api: VercelSandboxSdkApi): VercelS
           };
           return normalized;
         },
-        stop: () => sandbox.stop()
+        // Delete the sandbox, not merely stop its current session. This removes\n        // sandbox metadata and requests orphan-snapshot cleanup as well.\n        stop: () => sandbox.delete({ deleteOrphanSnapshots: true })
       };
       return session;
     }
