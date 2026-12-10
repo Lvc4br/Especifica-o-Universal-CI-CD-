@@ -318,9 +318,20 @@ operator verifies the Vercel plan and configures its actual limits.
 The adapter deliberately injects two trusted control-plane dependencies:
 an exact-SHA source resolver and an approved-capability executor. Neither may
 run PR-controlled scripts during checkout or accept arbitrary host commands.
-The actual SDK binding, trusted checkout implementation, production image,
-deployment secrets, plan-aware quota checks, and provider-level adversarial
-tests remain pending. The adapter is not wired into Probot or production
-dispatch, and remote execution remains disabled.
+The concrete SDK binding now lives in `src/vercel-sandbox-sdk.ts` and exports
+`createVercelSandboxSdkAdapter(Sandbox)`. It maps the SDK's static
+`Sandbox.create()` API, `name`, `writeFiles`, object-form `runCommand`, and
+permanent `delete({ deleteOrphanSnapshots: true })` cleanup into the provider
+contract; it verifies `persistent === false` and passes cancellation to
+startup. `@vercel/sandbox` is an optional peer dependency so installations
+that do not enable remote execution do not load the SDK. To activate the
+adapter in a worker deployment, install the compatible SDK
+(`npm install @vercel/sandbox@5.2.0`) on Node.js 22.19.0 or later, then pass
+the imported `Sandbox` class to the factory. The SDK adapter and provider
+contract have unit tests, but no live Vercel provisioning or hostile-code
+acceptance test has been run. Trusted checkout, approved executor, production
+image, deployment credentials, quota/reconciliation, and provider-level
+adversarial tests remain pending. The adapter is not wired into Probot or
+production dispatch, and remote execution remains disabled.
 
 The connected Vercel team currently reports the Hobby plan. The adapter therefore defaults to a 45-minute maximum session and rejects longer requests before provisioning; operators may raise the configured ceiling only after verifying an upgraded plan. This is separate from the engine's generic two-hour execution ceiling.
