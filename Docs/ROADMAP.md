@@ -160,6 +160,7 @@ The dispatcher remains an injectable PostgreSQL control-plane component; it is n
 - [x] Implementar comando PowerShell `execute-capability` (plan-only por padrão, aprovação explícita, capability filter exato, sem delivery/Quality Gate).
 - [x] Implementar entrypoint PowerShell `integrations/github-app/runner/uci-runner.ps1` com argumentos fixos, ambiente mínimo, validação do workspace e timeout/cancelamento do processo.
 - [ ] Empacotar runner em imagem com script em `/opt/uci/bin/uci-runner`, engine/módulos em `/opt/uci/engine` e toolchain pré-instalado; workflow de publicação depende de autorização explícita do mantenedor.
+- [ ] Definir e implementar resolução segura de dependências (cache offline verificado ou etapa isolada de fetch), sem abrir egress irrestrito ao código do PR; política inicial documentada em `integrations/github-app/DEPENDENCY_RESOLUTION_POLICY.md`.
 - [ ] Testar encerramento forçado de árvore de processos e limpeza após falha/crash do worker.
 
 - [x] Registrar ADR de segurança para VM/microVM descartável, exclusiva por job, com checkout exato, isolamento de credenciais, limites de rede/recursos e critérios de aceitação.
