@@ -38,11 +38,11 @@ function fixture(options = {}) {
   const invalidated = [];
   const files = [
     { path: "src/app.js", mode: "100644", type: "blob", sha: blobSha("hello"), size: 5 },
-    { path: "scripts/run.sh", mode: "100755", type: "blob", sha: blobSha("#!/bin/sh"), size: 8 }
+    { path: "scripts/run.sh", mode: "100755", type: "blob", sha: blobSha("#!/bin/sh"), size: 9 }
   ];
   const blobs = new Map([
     [files[0].sha, { sha: files[0].sha, size: 5, encoding: "base64", content: Buffer.from("hello").toString("base64") }],
-    [files[1].sha, { sha: files[1].sha, size: 8, encoding: "base64", content: Buffer.from("#!/bin/sh").toString("base64") }]
+    [files[1].sha, { sha: files[1].sha, size: 9, encoding: "base64", content: Buffer.from("#!/bin/sh").toString("base64") }]
   ]);
   let pullReads = 0;
   const fetch = async (url, init) => {
