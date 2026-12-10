@@ -1,11 +1,12 @@
  [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("version", "init", "detect", "status", "validate-config", "plan", "run", "discover-projects", "run-workspaces", "history", "export-report", "inspect-ups", "lint", "inspect-structure", "quality-gate", "help")]
+    [ValidateSet("version", "init", "detect", "status", "validate-config", "plan", "run", "discover-projects", "run-workspaces", "history", "export-report", "inspect-ups", "lint", "execute-capability", "inspect-structure", "quality-gate", "help")]
     [string]$Command = "help",
     [switch]$Approve,
     [ValidateRange(1, 86400)][int]$TimeoutSeconds = 600,
     [string]$ProjectPath = ".",
+    [ValidateSet("lint", "code-analysis", "build", "test", "security")][string]$Capability,
     [string]$ReportPath,
     [string]$UpsPath = ".cicd/pipeline.ups.json",
     [string]$StructureRulesPath = ".cicd/structure.rules.json",
@@ -49,6 +50,7 @@ Uso: pwsh ./cicd.ps1 <comando> [-ProjectPath <diretório>]
   plan             Gera plano de pipeline sem executar comandos
   run              Executa etapas allowlisted (exige -Approve)
   lint             Planeja/executa somente adaptadores com capability lint (exige -Approve para executar)
+  execute-capability Executa somente uma capability allowlisted (exige -Capability e -Approve para executar)
   discover-projects Localiza projetos em um workspace/monorepo
   run-workspaces   Planeja ou executa projetos encontrados
   history          Lista o histórico de execuções
@@ -164,6 +166,36 @@ function Invoke-Lint {
     Write-Host "Relatório: $($execution.reportPath)"
     if ($execution.exitCode -ne 0) { exit $execution.exitCode }
 }
+
+function Invoke-Capability {
+    if ([string]::IsNullOrWhiteSpace($Capability)) {
+        throw "O comando execute-capability exige -Capability."
+    }
+    $config = Get-CicdConfig -Path $script:ConfigPath
+    # Keep stage switches narrow; CapabilityFilter is the second, independent guard.
+    $config.pipeline.check = $Capability -in @("lint", "code-analysis")
+    $config.pipeline.test = $Capability -eq "test"
+    $config.pipeline.build = $Capability -eq "build"
+    $config.pipeline.security = $Capability -eq "security"
+    $config.pipeline.delivery = $false
+    $execution = Invoke-CicdPipeline -ProjectRoot $script:ProjectRoot -Config $config -Approve:$Approve -EnableQualityGate:$false -CapabilityFilter @($Capability) -TimeoutSeconds $TimeoutSeconds
+    Write-Host ("Universal CI/CD — capability: {0}" -f $Capability)
+    if (-not $execution.approved) {
+        Write-CicdLog -Level WARN -Message "Plano somente leitura: nenhuma ferramenta foi executada. Revise e use -Approve para executar."
+        foreach ($step in $execution.plan.steps | Where-Object { $_.capability -eq $Capability }) {
+            Write-Host ("  [{0}] {1} — {2}" -f $step.status, $step.name, $step.reason)
+        }
+        Write-Host "Execução realizada: não"
+        return
+    }
+    foreach ($result in $execution.results) {
+        Write-Host ("  [{0}] {1} — {2}" -f $result.status, $result.name, $result.summary)
+    }
+    if ($execution.reportPath) { Write-Host ("Relatório: {0}" -f $execution.reportPath) }
+    Write-Host "Execução realizada: sim"
+    if ($execution.exitCode -ne 0) { exit $execution.exitCode }
+}
+
 function Show-WorkspaceProjects {
     $config = Get-CicdConfig -Path $script:ConfigPath
     $projects = @(Get-CicdWorkspaceProjects -Root $script:ProjectRoot -ExcludeDirectories @($config.detection.excludeDirectories))
@@ -274,6 +306,7 @@ try {
         "plan" { Invoke-Plan }
         "run" { Invoke-Run }
         "lint" { Invoke-Lint }
+        "execute-capability" { Invoke-Capability }
         "inspect-structure" { Invoke-StructureInspection }
         "quality-gate" { Invoke-QualityGate }
         "discover-projects" { Show-WorkspaceProjects }
