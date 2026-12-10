@@ -8,7 +8,7 @@ const treeSha = "b".repeat(40);
 
 function blobSha(value) {
   const bytes = Buffer.from(value);
-  return createHash("sha1").update(`blob ${bytes.length}\\0`).update(bytes).digest("hex");
+  return createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
 }
 
 function response(value, status = 200) {
@@ -78,7 +78,7 @@ function fixture(options = {}) {
 }
 
 test("reads only the exact current PR SHA and verifies Git blob bytes", async () => {
-  const { resolver, calls, files } = fixture();
+  const { resolver, calls } = fixture();
   const result = await resolver.resolveSourceFiles(request(), new AbortController().signal);
   assert.deepEqual(result.map(file => file.path), ["scripts/run.sh", "src/app.js"]);
   assert.equal(Buffer.from(result[0].content).toString("utf8"), "#!/bin/sh");
@@ -125,15 +125,17 @@ test("rejects truncated trees and source limits before blob transfer", async () 
 });
 
 test("rejects blob content whose Git object SHA does not match the tree", async () => {
+  const expectedSha = blobSha("hello");
   const { resolver } = fixture({
+    tree: [{ path: "a.txt", mode: "100644", type: "blob", sha: expectedSha, size: 5 }],
     blobOverride: {
-      sha: blobSha("not hello"),
-      size: 9,
+      sha: expectedSha,
+      size: 5,
       encoding: "base64",
-      content: Buffer.from("not hello").toString("base64")
+      content: Buffer.from("jello").toString("base64")
     }
   });
-  await assert.rejects(() => resolver.resolveSourceFiles(request(), new AbortController().signal), /metadata does not match/);
+  await assert.rejects(() => resolver.resolveSourceFiles(request(), new AbortController().signal), /integrity verification/);
 });
 
 test("invalidates the installation token after an API 401", async () => {
