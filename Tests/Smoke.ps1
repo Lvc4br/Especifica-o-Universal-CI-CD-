@@ -78,6 +78,64 @@ try {
     Assert-True ($capabilityAnalysisOutput -notmatch "Python static checks|Ruff") "code-analysis must exclude lint capability"
     $invalidCapabilityOutput = & pwsh -NoProfile -File $scriptPath execute-capability -Capability delivery -ProjectPath $tempRoot 2>&1 | Out-String
     Assert-True ($LASTEXITCODE -ne 0) "delivery must not be accepted as a worker execution capability"
+    if (-not $IsWindows) {
+        $runnerSource = Join-Path $PSScriptRoot "../integrations/github-app/runner/uci-runner.ps1"
+        $runnerRoot = Join-Path $tempRoot "runner-test"
+        $runnerBin = Join-Path $runnerRoot "bin"
+        $runnerEngine = Join-Path $runnerRoot "engine"
+        $runnerWorkspace = Join-Path $runnerRoot "workspace"
+        New-Item -ItemType Directory -Path $runnerBin, $runnerEngine, $runnerWorkspace -Force | Out-Null
+        $runnerPath = Join-Path $runnerBin "uci-runner.ps1"
+        Copy-Item -LiteralPath $runnerSource -Destination $runnerPath -Force
+        $fakeEngine = @'
+param(
+    [Parameter(Position = 0)][string]$Command,
+    [string]$Capability,
+    [string]$ProjectPath,
+    [switch]$Approve,
+    [int]$TimeoutSeconds
+)
+[pscustomobject]@{
+    command = $Command
+    capability = $Capability
+    projectPath = $ProjectPath
+    approved = $Approve.IsPresent
+    timeoutSeconds = $TimeoutSeconds
+    hasGithubToken = -not [string]::IsNullOrWhiteSpace($env:GITHUB_TOKEN)
+} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $ProjectPath ".runner-invocation.json")
+if (Test-Path -LiteralPath (Join-Path $ProjectPath ".runner-sleep")) {
+    Start-Sleep -Seconds 5
+}
+exit 0
+'@
+        Set-Content -LiteralPath (Join-Path $runnerEngine "cicd.ps1") -Value $fakeEngine -Encoding utf8
+        $previousGithubToken = $env:GITHUB_TOKEN
+        try {
+            $env:GITHUB_TOKEN = "must-not-reach-runner-child"
+            $runnerOutput = & pwsh -NoProfile -File $runnerPath execute -Capability lint -Workspace $runnerWorkspace -TimeoutMs 1500 2>&1 | Out-String
+            Assert-True ($LASTEXITCODE -eq 0) "trusted runner entrypoint must invoke the engine; output: $runnerOutput"
+            $runnerInvocation = Get-Content -LiteralPath (Join-Path $runnerWorkspace ".runner-invocation.json") -Raw | ConvertFrom-Json
+            Assert-True ($runnerInvocation.command -eq "execute-capability") "runner must invoke only the capability-scoped engine command"
+            Assert-True ($runnerInvocation.capability -eq "lint") "runner must forward only the selected allowlisted capability"
+            Assert-True ($runnerInvocation.approved -eq $true) "runner must require explicit approval from the signed worker grant"
+            Assert-True ($runnerInvocation.timeoutSeconds -eq 2) "runner must round the remaining millisecond budget up to seconds"
+            Assert-True ($runnerInvocation.hasGithubToken -eq $false) "runner must not forward GitHub credentials into the engine child"
+            $invalidRunnerCapability = & pwsh -NoProfile -File $runnerPath execute -Capability delivery -Workspace $runnerWorkspace -TimeoutMs 1000 2>&1 | Out-String
+            Assert-True ($LASTEXITCODE -ne 0) "trusted runner must reject delivery capability"
+            $unsafeRunnerWorkspace = $runnerWorkspace + "/../workspace"
+            $unsafeRunnerOutput = & pwsh -NoProfile -File $runnerPath execute -Capability lint -Workspace $unsafeRunnerWorkspace -TimeoutMs 1000 2>&1 | Out-String
+            Assert-True ($LASTEXITCODE -ne 0) "trusted runner must reject workspace traversal"
+            New-Item -ItemType File -Path (Join-Path $runnerWorkspace ".runner-sleep") -Force | Out-Null
+            $timeoutRunnerOutput = & pwsh -NoProfile -File $runnerPath execute -Capability lint -Workspace $runnerWorkspace -TimeoutMs 1000 2>&1 | Out-String
+            Assert-True ($LASTEXITCODE -eq 124) "trusted runner must terminate the engine when its wall-clock budget expires"
+        } finally {
+            if ($null -eq $previousGithubToken) {
+                Remove-Item Env:GITHUB_TOKEN -ErrorAction SilentlyContinue
+            } else {
+                $env:GITHUB_TOKEN = $previousGithubToken
+            }
+        }
+    }
     $structureRulesPath = Join-Path $tempRoot ".cicd/structure.rules.json"
     $priorRunDiagnosticsPath = Join-Path $tempRoot ".cicd/runs/previous/quality/diagnostics.json"
     New-Item -ItemType Directory -Path (Split-Path -Parent $priorRunDiagnosticsPath) -Force | Out-Null
