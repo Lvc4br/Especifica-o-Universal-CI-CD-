@@ -66,14 +66,15 @@ test("uploads only bounded, validated relative source paths", async () => {
   await handle.dispose();
 });
 
-test("rejects path traversal and stops the microVM on startup failure", async () => {
+test("rejects path traversal before provisioning any microVM", async () => {
   const { provider, calls } = fixture({
     async resolveSourceFiles() {
       return [{ path: "../escape", content: Buffer.from("no") }];
     }
   });
   await assert.rejects(() => provider.start(request, new AbortController().signal), /unsafe source path/);
-  assert.deepEqual(calls.filter(call => call[0] === "stop"), [["stop"]]);
+  assert.equal(calls.some(call => call[0] === "create"), false);
+  assert.equal(calls.some(call => call[0] === "stop"), false);
 });
 
 test("rejects an image that is not pinned by sha256 digest", () => {
@@ -108,7 +109,8 @@ test("enforces configured source file and byte limits", async () => {
     }
   });
   await assert.rejects(() => provider.start(request, new AbortController().signal), /byte limit/);
-  assert.deepEqual(calls.filter(call => call[0] === "stop"), [["stop"]]);
+  assert.equal(calls.some(call => call[0] === "create"), false);
+  assert.equal(calls.some(call => call[0] === "stop"), false);
 });
 
 test("allows cleanup retry when the first sandbox stop fails", async () => {
@@ -148,17 +150,18 @@ test("enforces the connected Hobby plan four-vCPU ceiling", async () => {
 test("rejects non-canonical workspace roots before writing source files", async () => {
   const { provider, calls } = fixture({ workspacePath: "/vercel//sandbox/workspace" });
   await assert.rejects(() => provider.start(request, new AbortController().signal), /absolute safe POSIX path/);
+  assert.equal(calls.some(call => call[0] === "create"), false);
   assert.equal(calls.some(call => call[0] === "writeFiles"), false);
 });
 
 
-test("retries cleanup after source preparation fails", async () => {
+test("retries cleanup when source upload fails after provisioning", async () => {
   let stopAttempts = 0;
   const provider = new VercelSandboxProvider({
     sdk: {
       async create() {
         return {
-          async writeFiles() {},
+          async writeFiles() { throw new Error("source upload failed"); },
           async stop() {
             stopAttempts += 1;
             if (stopAttempts === 1) throw new Error("transient stop failure");
@@ -168,23 +171,23 @@ test("retries cleanup after source preparation fails", async () => {
     },
     image: "registry.example/uci-runner@sha256:" + "c".repeat(64),
     async resolveSourceFiles() {
-      return [{ path: "../escape", content: Buffer.from("blocked") }];
+      return [{ path: "src/index.js", content: Buffer.from("valid") }];
     },
     async executeApprovedCapabilities() {
       throw new Error("executor must not start");
     }
   });
-  await assert.rejects(() => provider.start(request, new AbortController().signal), /unsafe source path/);
+  await assert.rejects(() => provider.start(request, new AbortController().signal), /source upload failed/);
   assert.equal(stopAttempts, 2);
 });
 
-test("surfaces repeated cleanup failure instead of hiding a potentially live sandbox", async () => {
+test("surfaces repeated cleanup failure after source upload instead of hiding a live sandbox", async () => {
   let stopAttempts = 0;
   const provider = new VercelSandboxProvider({
     sdk: {
       async create() {
         return {
-          async writeFiles() {},
+          async writeFiles() { throw new Error("source upload failed"); },
           async stop() {
             stopAttempts += 1;
             throw new Error("stop unavailable");
@@ -194,7 +197,7 @@ test("surfaces repeated cleanup failure instead of hiding a potentially live san
     },
     image: "registry.example/uci-runner@sha256:" + "c".repeat(64),
     async resolveSourceFiles() {
-      return [{ path: "../escape", content: Buffer.from("blocked") }];
+      return [{ path: "src/index.js", content: Buffer.from("valid") }];
     },
     async executeApprovedCapabilities() {
       throw new Error("executor must not start");
@@ -213,5 +216,15 @@ test("rejects unsupported odd vCPU allocations before provisioning", async () =>
     ...request,
     resources: { timeoutSeconds: 60, memoryLimitMb: 6144, cpuLimit: 3 }
   }, new AbortController().signal), /one or an even number/);
+  assert.equal(calls.some(call => call[0] === "create"), false);
+});
+
+test("does not provision a VM when the trusted resolver rejects a stale PR head", async () => {
+  const { provider, calls } = fixture({
+    async resolveSourceFiles() {
+      throw new Error("pull request head changed; exact-SHA checkout refused");
+    }
+  });
+  await assert.rejects(() => provider.start(request, new AbortController().signal), /head changed/);
   assert.equal(calls.some(call => call[0] === "create"), false);
 });
