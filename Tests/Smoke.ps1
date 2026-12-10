@@ -427,6 +427,11 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $availableDependencyCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript"
     Assert-True ($availableDependencyCheck.available) "all direct required packages, including scoped packages, with local manifests must satisfy the presence preflight"
 
+    @{ name="different-package"; version="1.0.0" } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $modulesFixture "safe-package/package.json") -Encoding utf8
+    $mismatchedInstalledPackageCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript"
+    Assert-True (-not $mismatchedInstalledPackageCheck.available -and $mismatchedInstalledPackageCheck.reason -match "safe-package") "an installed package manifest must identify the exact declared package name"
+    @{ name="safe-package"; version="1.0.0" } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $modulesFixture "safe-package/package.json") -Encoding utf8
+
     Set-Content -LiteralPath (Join-Path $modulesFixture "safe-package/package.json") -Value "{ invalid json" -Encoding utf8
     $malformedInstalledPackageCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript"
     Assert-True (-not $malformedInstalledPackageCheck.available -and $malformedInstalledPackageCheck.reason -match "Não foi possível validar") "malformed installed package manifests must fail closed"

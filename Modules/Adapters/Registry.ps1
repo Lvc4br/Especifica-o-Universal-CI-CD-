@@ -180,7 +180,8 @@ function Test-CicdAdapterDependencies {
             $installedManifest = Get-Content -LiteralPath $packageManifest -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -ErrorAction Stop
             if ($installedManifest -isnot [System.Collections.IDictionary] -or
                 $installedManifest.name -isnot [string] -or
-                [string]::IsNullOrWhiteSpace([string]$installedManifest.name)) {
+                [string]::IsNullOrWhiteSpace([string]$installedManifest.name) -or
+                -not [string]::Equals([string]$installedManifest.name, $packageName, [System.StringComparison]::OrdinalIgnoreCase)) {
                 return [pscustomobject]@{ available=$false; reason="Manifesto instalado da dependência '$packageName' possui estrutura inválida." }
             }
         }
