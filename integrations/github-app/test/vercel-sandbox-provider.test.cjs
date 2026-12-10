@@ -206,3 +206,12 @@ test("surfaces repeated cleanup failure instead of hiding a potentially live san
   );
   assert.equal(stopAttempts, 2);
 });
+
+test("rejects unsupported odd vCPU allocations before provisioning", async () => {
+  const { provider, calls } = fixture();
+  await assert.rejects(() => provider.start({
+    ...request,
+    resources: { timeoutSeconds: 60, memoryLimitMb: 6144, cpuLimit: 3 }
+  }, new AbortController().signal), /one or an even number/);
+  assert.equal(calls.some(call => call[0] === "create"), false);
+});
