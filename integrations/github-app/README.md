@@ -336,3 +336,29 @@ adversarial tests remain pending. The adapter is not wired into Probot or
 production dispatch, and remote execution remains disabled.
 
 The connected Vercel team currently reports the Hobby plan. The adapter therefore defaults to a 45-minute maximum session and rejects longer requests before provisioning; operators may raise the configured ceiling only after verifying an upgraded plan. This is separate from the engine's generic two-hour execution ceiling.
+
+
+### Trusted exact-SHA source resolver
+
+`src/github-trusted-source-resolver.ts` adds
+`GitHubTrustedSourceResolver`, backed by the GitHub App installation-token
+provider. It verifies the PR's current head against the signed grant before
+reading source and checks the PR head again after all blobs are downloaded.
+It resolves the commit and recursive Git tree through the GitHub API, then
+fetches individual Git blobs without cloning the repository, extracting an
+archive, or running repository scripts.
+
+The resolver fails closed on truncated/unverified trees, symlinks, submodules,
+unsupported Git modes, unsafe or case-colliding paths, oversized responses,
+file-count/aggregate/per-file limits, blob metadata mismatches, and Git blob
+SHA-1 integrity mismatches. Defaults are at most 2,000 files, 25 MiB total,
+10 MiB per file, and four concurrent blob reads. API responses are streamed
+under explicit byte limits; redirects are rejected; a 401 invalidates the
+cached installation token. Cancellation is propagated to in-flight reads.
+
+This is a trusted source-transfer component, not a complete worker activation.
+It is not yet wired into the Vercel provider's production composition root.
+The resolver's tests use a mocked GitHub API; private-repository credentials,
+live GitHub App installation access, source checkout under a real PR, and
+end-to-end VM provisioning remain unvalidated. No PR-controlled code is run
+during checkout, and remote execution remains disabled.
