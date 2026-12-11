@@ -350,7 +350,7 @@ function Invoke-CicdPipeline {
             continue
         }
 
-        $dependencyCheck = Test-CicdAdapterDependencies -ProjectRoot $ProjectRoot -Ecosystem $adapter.ecosystem
+        $dependencyCheck = Test-CicdAdapterDependencies -ProjectRoot $ProjectRoot -Ecosystem $adapter.ecosystem -StepId $step.id
         if (-not $dependencyCheck.available) {
             $results.Add((New-CicdResult -Id $step.id -Name $step.name -Status "BLOCKED" -Summary ([string]$dependencyCheck.reason) -Tool $adapter.tool))
             continue

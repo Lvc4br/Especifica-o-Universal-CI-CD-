@@ -401,21 +401,31 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $javascriptAdapter = Get-CicdAdapter -StepId "js-tests" -ProjectRoot $tempRoot
     Assert-True ($javascriptAdapter.ecosystem -eq "javascript") "adapter must expose its declared ecosystem for dependency preflight"
 
+    $stepScopedProject = Join-Path $tempRoot "step-scoped-dependency-preflight"
+    New-Item -ItemType Directory -Path $stepScopedProject | Out-Null
+    Set-Content -LiteralPath (Join-Path $stepScopedProject "package.json") -Value "{ invalid json" -Encoding utf8
+    $pythonLintPreflight = Test-CicdAdapterDependencies -ProjectRoot $stepScopedProject -Ecosystem "python" -StepId "python-lint"
+    Assert-True ($pythonLintPreflight.available) "Python Ruff lint must not be blocked by an unrelated malformed JavaScript manifest"
+    $phpValidatePreflight = Test-CicdAdapterDependencies -ProjectRoot $stepScopedProject -Ecosystem "php" -StepId "php-build"
+    Assert-True ($phpValidatePreflight.available) "Composer validate must not require vendor dependencies or parse unrelated manifests"
+    $unknownJavaScriptStep = Test-CicdAdapterDependencies -ProjectRoot $stepScopedProject -Ecosystem "javascript" -StepId "js-custom"
+    Assert-True (-not $unknownJavaScriptStep.available -and $unknownJavaScriptStep.reason -match "sem política") "unknown JavaScript steps must fail closed instead of inheriting a generic dependency policy"
+
     $dependencyProject = Join-Path $tempRoot "dependency-preflight"
     New-Item -ItemType Directory -Path $dependencyProject | Out-Null
     @{ name="no-dependencies"; scripts=@{ test="node test.js" } } |
         ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $dependencyProject "package.json") -Encoding utf8
-    $noDependencyCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript"
+    $noDependencyCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript" -StepId "js-tests"
     Assert-True ($noDependencyCheck.available) "JavaScript project without declared packages must not require node_modules"
 
     @{ name="missing-dependencies"; dependencies=@{ "safe-package"="1.0.0"; "@types/node"="22.0.0" }; devDependencies=@{ "test-runner"="2.0.0" } } |
         ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $dependencyProject "package.json") -Encoding utf8
-    $missingDependencyCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript"
+    $missingDependencyCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript" -StepId "js-tests"
     Assert-True (-not $missingDependencyCheck.available -and $missingDependencyCheck.reason -match "node_modules") "declared JavaScript dependencies without node_modules must be blocked before execution"
 
     $modulesFixture = Join-Path $dependencyProject "node_modules"
     New-Item -ItemType Directory -Path $modulesFixture | Out-Null
-    $emptyModulesCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript"
+    $emptyModulesCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript" -StepId "js-tests"
     Assert-True (-not $emptyModulesCheck.available -and $emptyModulesCheck.reason -match "safe-package|test-runner|@types/node") "an empty node_modules directory must not satisfy declared dependencies"
 
     foreach ($packageName in @("safe-package", "test-runner", "@types/node")) {
@@ -424,27 +434,27 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
         @{ name=$packageName; version="1.0.0" } |
             ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $packageFixture "package.json") -Encoding utf8
     }
-    $availableDependencyCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript"
+    $availableDependencyCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript" -StepId "js-tests"
     Assert-True ($availableDependencyCheck.available) "all direct required packages, including scoped packages, with local manifests must satisfy the presence preflight"
 
     @{ name="different-package"; version="1.0.0" } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $modulesFixture "safe-package/package.json") -Encoding utf8
-    $mismatchedInstalledPackageCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript"
+    $mismatchedInstalledPackageCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript" -StepId "js-tests"
     Assert-True (-not $mismatchedInstalledPackageCheck.available -and $mismatchedInstalledPackageCheck.reason -match "safe-package") "an installed package manifest must identify the exact declared package name"
     @{ name="safe-package"; version="1.0.0" } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $modulesFixture "safe-package/package.json") -Encoding utf8
 
     Set-Content -LiteralPath (Join-Path $modulesFixture "safe-package/package.json") -Value "{ invalid json" -Encoding utf8
-    $malformedInstalledPackageCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript"
+    $malformedInstalledPackageCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript" -StepId "js-tests"
     Assert-True (-not $malformedInstalledPackageCheck.available -and $malformedInstalledPackageCheck.reason -match "Não foi possível validar") "malformed installed package manifests must fail closed"
     @{ name="safe-package"; version="1.0.0" } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $modulesFixture "safe-package/package.json") -Encoding utf8
 
     Remove-Item -LiteralPath (Join-Path $modulesFixture "test-runner") -Recurse -Force
-    $partialModulesCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript"
+    $partialModulesCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript" -StepId "js-tests"
     Assert-True (-not $partialModulesCheck.available -and $partialModulesCheck.reason -match "test-runner") "a partially populated node_modules directory must be blocked"
 
     $malformedDependencyProject = Join-Path $tempRoot "malformed-dependency-preflight"
     New-Item -ItemType Directory -Path $malformedDependencyProject | Out-Null
     Set-Content -LiteralPath (Join-Path $malformedDependencyProject "package.json") -Value "{ invalid json" -Encoding utf8
-    $malformedDependencyCheck = Test-CicdAdapterDependencies -ProjectRoot $malformedDependencyProject -Ecosystem "javascript"
+    $malformedDependencyCheck = Test-CicdAdapterDependencies -ProjectRoot $malformedDependencyProject -Ecosystem "javascript" -StepId "js-tests"
     Assert-True (-not $malformedDependencyCheck.available) "malformed package manifests must fail dependency preflight closed"
     Assert-True ((Get-CicdAdapter -StepId "go-tests" -ProjectRoot $tempRoot).arguments -join " " -eq "test ./...") "Go test adapter must use canonical test command"
     Assert-True ((Get-CicdAdapter -StepId "rust-tests" -ProjectRoot $tempRoot).arguments -join " " -eq "test --workspace") "Rust test adapter must target workspace"

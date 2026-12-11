@@ -98,13 +98,18 @@ function Test-CicdAdapterDependencies {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$ProjectRoot,
-        [Parameter(Mandatory)][string]$Ecosystem
+        [Parameter(Mandatory)][string]$Ecosystem,
+        [Parameter(Mandatory)][string]$StepId
     )
 
-    # This is a read-only, conservative preflight. It never invokes a package manager
-    # or executes repository-controlled scripts.
+    # Preflight is explicitly scoped by adapter step. Never apply one ecosystem's
+    # manifest rules to unrelated commands (for example composer validate or Ruff).
+    # This is read-only: it never invokes a package manager or repository script.
     if ($Ecosystem -ne "javascript") {
         return [pscustomobject]@{ available=$true; reason=$null }
+    }
+    if ($StepId -notin @("js-lint", "js-tests", "js-build")) {
+        return [pscustomobject]@{ available=$false; reason="Etapa JavaScript sem política de preflight aprovada: '$StepId'." }
     }
 
     $manifestPath = Join-Path $ProjectRoot "package.json"
