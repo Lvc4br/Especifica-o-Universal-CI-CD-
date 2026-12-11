@@ -461,6 +461,28 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $javascriptAdapter = Get-CicdAdapter -StepId "js-tests" -ProjectRoot $tempRoot
     Assert-True ($javascriptAdapter.ecosystem -eq "javascript") "adapter must expose its declared ecosystem for dependency preflight"
 
+    $variantProject = Join-Path $tempRoot "adapter-variant-markers"
+    New-Item -ItemType Directory -Path $variantProject | Out-Null
+    Set-Content -LiteralPath (Join-Path $variantProject "pom.xml") -Value "<project />" -Encoding utf8
+    $mavenVariant = Get-CicdAdapterDefinition -StepId "java-check" -ProjectRoot $variantProject
+    Assert-True ($mavenVariant.tool -eq "mvn") "Java adapter must select Maven when a regular pom.xml marker exists"
+    Remove-Item -LiteralPath (Join-Path $variantProject "pom.xml") -Force
+    $gradleFallback = Get-CicdAdapterDefinition -StepId "java-check" -ProjectRoot $variantProject
+    Assert-True ($gradleFallback.tool -eq "gradle") "Java adapter must retain Gradle fallback when pom.xml is absent"
+    if (-not $IsWindows) {
+        $externalPom = Join-Path $tempRoot "external-pom.xml"
+        Set-Content -LiteralPath $externalPom -Value "<project />" -Encoding utf8
+        New-Item -ItemType SymbolicLink -Path (Join-Path $variantProject "pom.xml") -Target $externalPom | Out-Null
+        $linkedMarkerRejected = $false
+        try {
+            $null = Get-CicdAdapterDefinition -StepId "java-check" -ProjectRoot $variantProject
+        } catch {
+            $linkedMarkerRejected = $_.Exception.Message -match "symlink/junction"
+        }
+        Assert-True ($linkedMarkerRejected) "adapter variant selection must reject symlinked project markers"
+        Remove-Item -LiteralPath (Join-Path $variantProject "pom.xml") -Force
+    }
+
     $stepScopedProject = Join-Path $tempRoot "step-scoped-dependency-preflight"
     New-Item -ItemType Directory -Path $stepScopedProject | Out-Null
     Set-Content -LiteralPath (Join-Path $stepScopedProject "package.json") -Value "{ invalid json" -Encoding utf8
