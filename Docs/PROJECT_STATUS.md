@@ -215,3 +215,6 @@ Auditoria paginada completa: 120 PRs abertas; 118 Draft; 2 não Draft; 9 destina
 ## PRs destinadas à main
 
 Nove PRs abertas apontam diretamente para `main`: #129 e #128 (não Draft); #44, #38, #37, #34, #33, #2 e #1 (Draft). Nenhuma foi integrada nesta operação. Detalhes e recomendação de sequência: seção 18 do relatório.
+
+
+CI do snapshot `b9abfd562cd34c174fb3422c2ba0e450f751c486`: quatro checks concluídos com sucesso (testes VS Code Ubuntu/Windows, empacotamento VSIX e typecheck/build/testes de integração do monorepo). Isso não equivale a release V1.0.0 nem valida operação remota em produção. Relatório detalhado: `Docs/PROJECT_STATUS_2026-12-11.md`, seção 19.
