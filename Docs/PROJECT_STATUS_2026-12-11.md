@@ -192,3 +192,25 @@ A pilha de PRs é um bloqueador de integração e governança: validações isol
 5. Preservar a regra de não integrar em `main` sem aprovação explícita do mantenedor.
 
 Esta auditoria não autoriza merge, rebase em massa, fechamento de PRs ou alteração de `main`.
+
+
+## 11. Desenvolvimento continuado — endurecimento do catálogo de adaptadores
+
+Código adicionado na branch da PR #127:
+
+- O catálogo agora valida `fileExists` como caminho relativo portável, rejeitando caminhos absolutos, segmentos vazios/`.`/`..`, separadores Windows, sintaxe de drive/ADS, curingas e caracteres de controle.
+- A resolução de variantes verifica os componentes existentes e bloqueia marcadores ou diretórios ancestrais que sejam symlinks/junctions, sem seguir o destino.
+- A seleção normal continua coberta: `pom.xml` regular escolhe Maven; sem o marcador, permanece o fallback Gradle.
+- Smoke cobre seleção Maven, fallback Gradle e rejeição de marcador simbólico em sistemas Unix.
+- JSON Schema, `Docs/ADAPTERS.md` e `CHANGELOG.md` foram atualizados.
+- Limite: esta proteção evita seleção de ferramenta controlada por link; não é uma sandbox e não prova a segurança de execução do código do projeto.
+
+**Commit de código com testes adicionados:** `36c23d35110034cf100481c85421a9d0b97ceac5`.
+
+### CI do código atualizado
+
+No momento desta atualização, os workflows correspondentes ao commit de código estavam em execução:
+- [Monorepo CI](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48838935594) — em execução.
+- [VS Code Extension CI](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48838935791) — empacotamento e testes Windows concluídos com sucesso; job Ubuntu ainda em execução.
+
+Não considerar o commit validado integralmente até o Monorepo CI e todos os jobs da extensão terminarem. A V1.0.0 continua **NÃO APROVADA**.
