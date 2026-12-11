@@ -75,7 +75,7 @@ function Get-CicdAdapterCatalog {
                     $markerSegments = $marker.Split('/')
                     if ([string]::IsNullOrWhiteSpace($marker) -or
                         $marker.StartsWith('/') -or
-                        $marker.Contains('\\') -or
+                        $marker.Contains('\') -or
                         $marker.Contains(':') -or
                         $marker -match '[*?"<>|\x00-\x1f]' -or
                         @($markerSegments | Where-Object { $_ -in @('', '.', '..') }).Count -gt 0 -or
