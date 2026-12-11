@@ -336,3 +336,15 @@ A consulta específica `pulls?state=open&base=main` retornou nove PRs:
 | #1 | Fundação VS Code + GitHub App | Draft |
 
 Apenas #128 e #129 estão fora de Draft; isso não significa que foram aprovadas ou integradas. A PR #127 não está entre as nove porque sua base é uma branch intermediária. A integração deve começar por uma decisão explícita sobre a fundação #1/#2 e a política de CI #129, depois resolver os ramos dependentes. Nenhuma dessas PRs foi mesclada nesta operação.
+
+
+## 19. Validação CI do snapshot `b9abfd562cd34c174fb3422c2ba0e450f751c486`
+
+Após a atualização deste relatório, as quatro verificações do snapshot foram concluídas com sucesso:
+
+- VS Code tests (Ubuntu): success.
+- VS Code tests (Windows): success.
+- Validate and package VS Code extension: success.
+- Monorepo typecheck, build and integration tests: success.
+
+Execuções: [VS Code Extension CI](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48843492125) e [Monorepo CI](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48843492105). Esta validação cobre o SHA indicado, não constitui aprovação de release V1.0.0 nem comprova operação dos serviços remotos em produção.
