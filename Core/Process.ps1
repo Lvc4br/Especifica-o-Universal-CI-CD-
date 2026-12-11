@@ -2,7 +2,7 @@ function Invoke-CicdProcess {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$Executable,
-        [Parameter(Mandatory)][string[]]$Arguments,
+        [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$Arguments,
         [Parameter(Mandatory)][string]$WorkingDirectory,
         [ValidateRange(1, 86400)][int]$TimeoutSeconds = 600
     )
