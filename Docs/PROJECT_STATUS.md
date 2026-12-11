@@ -205,3 +205,8 @@ A resolução de variantes rejeita agora também uma raiz de projeto que seja sy
 ## Grafo de integração ampliado
 
 Auditoria da cadeia ancestral da PR #127: #30 → #31 → #32 → #36 → #39 → #40 → #41 → #42 → #43 → #45 → #52 → #54 → #55 → #56 → #57 → #58 → #59 → #60 → #69 → #71 → #72 → #74 → #75 → #77 → #79 → #80 → #83 → #88 → #90 → #91 → #95 → #99 → #127. Ramos paralelos: #46 e #51 sobre a base da #45; #53 sobre a base da #43; #61 sobre a base da #60. Todas observadas abertas/Draft. Nenhum merge autorizado ou executado. Ver seção 16 do relatório completo. Prioridade: integração ordenada por blocos, sem novas micro-PRs desnecessárias.
+
+
+## Inventário global de PRs (11/12/2026)
+
+Auditoria paginada completa: 120 PRs abertas; 118 Draft; 2 não Draft; 9 destinadas diretamente a `main`; 111 destinadas a branches intermediárias; 105 branches-base distintas. O backlog exige integração por subsistemas e bases comuns. Ver seção 17 do relatório completo.
