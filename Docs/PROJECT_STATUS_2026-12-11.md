@@ -227,7 +227,7 @@ A consulta aos Check Runs do HEAD atual `d14ca6421cb6665b31f52e2a7a464057bda99fd
 
 A cadeia direta de dependência observada por comparação entre `base.ref` e `head.ref` é:
 
-`#80 → #83 → #88 → #90 → #91 → #95 → #99 → #127`
+`#69 → #71 → #72 → #74 → #75 → #77 → #79 → #80 → #83 → #88 → #90 → #91 → #95 → #99 → #127`
 
 - #80: broker de aprovação de execução confiável.
 - #83: coordenador de execução isolada.
@@ -238,6 +238,19 @@ A cadeia direta de dependência observada por comparação entre `base.ref` e `h
 - #99: construção local da imagem Node.
 - #127: comando Lint e Quality Gate.
 
-Todas essas PRs foram observadas abertas e em Draft na consulta desta auditoria; a cadeia não está integrada à `main`. A sequência deve ser revisada e integrada em ordem de dependência, com revisão e CI por etapa. Não executar merge/rebase/fechamento sem autorização explícita.
+Esse é o segmento da cadeia de PRs identificado; a PR #69 ainda se baseia em uma branch anterior que deve ser rastreada no inventário completo. As PRs #69, #71, #72, #74, #75, #77, #79, #80, #83, #88, #90, #91, #95 e #99 foram observadas abertas/Draft, com os checks disponíveis concluídos com sucesso. A #127 também permanece aberta/Draft. A cadeia não está integrada à `main`. A sequência deve ser revisada e integrada em ordem de dependência, com revisão e CI por etapa. Não executar merge/rebase/fechamento sem autorização explícita.
 
 **Estado de release:** a aprovação de CI no HEAD não comprova instalação manual, imagem de runner publicada, GitHub App operacional, worker remoto provisionado ou E2E real. V1.0.0 permanece **NÃO APROVADA**.
+
+
+## 13. Regressão do JSON Schema e CI — 11/12/2026
+
+Foi adicionada cobertura no Smoke para validar a expressão `fileExists` do JSON Schema de adaptadores com exemplos seguros e inseguros (relativos, aninhados, absolutos, traversal, separadores Windows, ADS e curingas).
+
+- Commit de teste: `2b5dee7edee55d9f6e8726a4db9aa27cb02c3d6b`.
+- Changelog registra a nova cobertura.
+- HEAD atual consultado: `d94ee6c07ab3ce11d1d698e41f704686f7f7c086`.
+- [Monorepo CI no HEAD atual](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48839877766): sucesso.
+- [VS Code Extension CI no HEAD atual](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48839877911): sucesso (VSIX, Ubuntu e Windows).
+
+Resultado: **4/4 checks verdes no HEAD atual**. Isso valida automação, não implantação operacional nem E2E de produção. V1.0.0 segue **NÃO APROVADA**.
