@@ -298,6 +298,8 @@ function ConvertFrom-CicdStylelintDiagnostics {
     $diagnostics = [System.Collections.Generic.List[object]]::new()
     if ([string]::IsNullOrWhiteSpace($Json)) { return [pscustomobject]@{ valid=$false; diagnostics=@((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "O Stylelint não retornou JSON estruturado." -Tool "stylelint")) } }
     if ($Json.Length -gt 5MB) { return [pscustomobject]@{ valid=$false; diagnostics=@((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_TOO_LARGE" -Message "A saída JSON do Stylelint excedeu 5 MiB." -Tool "stylelint")) } }
+    $trimmedJson=$Json.Trim()
+    if(-not $trimmedJson.StartsWith("[",[System.StringComparison]::Ordinal) -or -not $trimmedJson.EndsWith("]",[System.StringComparison]::Ordinal)){return [pscustomobject]@{valid=$false;diagnostics=@((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "A saída JSON do Stylelint precisa ser uma lista de arquivos." -Tool "stylelint"))}}
     try { $document = @(ConvertFrom-Json -InputObject $Json -AsHashtable -ErrorAction Stop) }
     catch { return [pscustomobject]@{ valid=$false; diagnostics=@((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "A saída JSON do Stylelint é inválida." -Tool "stylelint")) } }
     if ($document.Count -gt 10000) { return [pscustomobject]@{ valid=$false; diagnostics=@((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_TOO_MANY" -Message "A saída do Stylelint excedeu 10000 arquivos." -Tool "stylelint")) } }
