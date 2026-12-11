@@ -1,5 +1,7 @@
 ## Unreleased — strict native lint severity normalization
 
+- Missing RuboCop `files`/`offenses` keys are now read through safe hashtable indexing, so malformed external JSON returns `LINT_OUTPUT_INVALID` instead of throwing under `Set-StrictMode -Version Latest`.
+
 - RuboCop offenses without the optional `location` object are now accepted safely under PowerShell StrictMode; available source positions are preserved when present.
 
 - RuboCop output now validates that every file has an `offenses` array and that every offense is an object; missing, null, wrong-type, or malformed collections/records invalidate the output with `LINT_OUTPUT_INVALID`. An empty `files` array and empty `offenses` arrays remain valid.
