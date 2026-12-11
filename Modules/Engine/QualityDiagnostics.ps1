@@ -194,7 +194,11 @@ function ConvertFrom-CicdRubocopDiagnostics {
     $valid = $true
     $count = 0
     foreach ($fileEntry in @($document.files)) {
-        if ($fileEntry -isnot [System.Collections.IDictionary]) { $valid = $false; continue }
+        if ($fileEntry -isnot [System.Collections.IDictionary] -or $fileEntry.offenses -isnot [System.Collections.IList]) {
+            $valid = $false
+            $diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "A saída do RuboCop contém um arquivo sem uma coleção offenses válida." -Tool "rubocop"))
+            continue
+        }
         $filename = [string]$fileEntry.path
         $relativePath = $null
         try {
@@ -221,7 +225,11 @@ function ConvertFrom-CicdRubocopDiagnostics {
                 $diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_TOO_MANY" -Message "A saída do RuboCop excedeu o limite de 10000 diagnósticos." -Tool "rubocop"))
                 break
             }
-            if ($offense -isnot [System.Collections.IDictionary]) { $valid = $false; continue }
+            if ($offense -isnot [System.Collections.IDictionary]) {
+                $valid = $false
+                $diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "A saída do RuboCop contém um offense malformado; o registro foi descartado." -Tool "rubocop"))
+                continue
+            }
             $cop = [string]$offense.cop_name
             if ($cop -notmatch '^[A-Za-z][A-Za-z0-9_/:.-]{0,127}$') { $cop = "Unknown" }
             $severity = switch ([string]$offense.severity) {
