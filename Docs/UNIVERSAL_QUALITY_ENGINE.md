@@ -92,7 +92,7 @@ Structure rules should be declarative and project-scoped. Initial rule families:
 5. Duplicate or conflicting project manifests.
 6. Documentation and test coverage expectations.
 
-Rules must support explicit exclusions, explain why each path matched, avoid following symlinks outside the project root, and enforce scan limits. The current read-only implementation supports exact required/forbidden paths plus `forbiddenPathPrefixes`, which matches a directory path and descendants using segment boundaries. It does not parse imports, infer dependency graphs, or claim semantic architecture validation.
+Rules must support explicit exclusions, explain why each path matched, avoid following symlinks outside the project root, and enforce scan limits. The current read-only implementation supports exact required/forbidden paths plus `forbiddenPathPrefixes`, which matches a directory path and descendants using segment boundaries. Symbolic links and junctions are never followed; their own path is still checked against forbidden exact paths and prefixes. It does not parse imports, infer dependency graphs, or claim semantic architecture validation.
 
 ## Integration sequence
 

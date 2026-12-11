@@ -171,6 +171,14 @@ exit 0
     Assert-True (@($structureAudit.findings | Where-Object { $_.path -eq ".cicd/runs/previous/quality/diagnostics.json" }).Count -eq 0) "prior run state must be excluded from structure policy findings"
     if (-not $IsWindows) {
         $linkedStateTarget = Join-Path $tempRoot "linked-state-target"
+        $safeLinkTarget = Join-Path $tempRoot "src/safe-target.py"
+        Set-Content -LiteralPath $safeLinkTarget -Value "print('safe target')" -Encoding utf8
+        $forbiddenLinkPath = Join-Path $tempRoot "src/internal/linked.py"
+        New-Item -ItemType SymbolicLink -Path $forbiddenLinkPath -Target $safeLinkTarget | Out-Null
+        $linkAudit = Get-CicdStructureAudit -ProjectRoot $tempRoot -RulesPath ".cicd/structure.rules.json"
+        Assert-True (@($linkAudit.findings | Where-Object { $_.ruleId -eq "STRUCTURE_SYMLINK_SKIPPED" -and $_.path -eq "src/internal/linked.py" }).Count -eq 1) "structure audit must report a symlink without following its target"
+        Assert-True (@($linkAudit.findings | Where-Object { $_.ruleId -eq "STRUCTURE_FORBIDDEN_PATH_PREFIX" -and $_.path -eq "src/internal/linked.py" }).Count -eq 1) "forbidden prefixes must still match the symlink entry itself"
+        Remove-Item -LiteralPath $forbiddenLinkPath -Force
         $managedRunsPath = Join-Path $tempRoot ".cicd/runs"
         Remove-Item -LiteralPath $managedRunsPath -Recurse -Force
         New-Item -ItemType Directory -Path $linkedStateTarget | Out-Null

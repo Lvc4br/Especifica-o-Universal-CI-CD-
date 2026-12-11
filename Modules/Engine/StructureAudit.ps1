@@ -72,6 +72,7 @@ function Get-CicdStructureAudit {
     $pathComparer = if ($IsWindows) { [System.StringComparer]::OrdinalIgnoreCase } else { [System.StringComparer]::Ordinal }
     $files = [System.Collections.Generic.HashSet[string]]::new($pathComparer)
     $directories = [System.Collections.Generic.HashSet[string]]::new($pathComparer)
+    $links = [System.Collections.Generic.HashSet[string]]::new($pathComparer)
     $findings = [System.Collections.Generic.List[object]]::new()
     $pending = [System.Collections.Generic.Stack[string]]::new()
     $pending.Push($root)
@@ -93,6 +94,7 @@ function Get-CicdStructureAudit {
             $relative = [System.IO.Path]::GetRelativePath($root, $entry.FullName).Replace('\', '/')
             if ($excludedStateDirectories.Contains($relative) -and (($entry.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0)) { continue }
             if ($entry.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+                [void]$links.Add($relative)
                 $findings.Add([pscustomobject]@{ capability="structure"; ruleId="STRUCTURE_SYMLINK_SKIPPED"; severity="warning"; path=$relative; message="Link simbólico/junction ignorado; o auditor não segue reparse points." })
                 continue
             }
@@ -113,12 +115,12 @@ function Get-CicdStructureAudit {
         if (-not $directories.Contains($path)) { $findings.Add([pscustomobject]@{ capability="structure"; ruleId="STRUCTURE_REQUIRED_DIRECTORY"; severity="error"; path=$path; message="Diretório obrigatório não encontrado." }) }
     }
     foreach ($path in $forbiddenPaths) {
-        if ($files.Contains($path) -or $directories.Contains($path)) { $findings.Add([pscustomobject]@{ capability="structure"; ruleId="STRUCTURE_FORBIDDEN_PATH"; severity="error"; path=$path; message="Caminho proibido encontrado." }) }
+        if ($files.Contains($path) -or $directories.Contains($path) -or $links.Contains($path)) { $findings.Add([pscustomobject]@{ capability="structure"; ruleId="STRUCTURE_FORBIDDEN_PATH"; severity="error"; path=$path; message="Caminho proibido encontrado." }) }
     }
     foreach ($prefix in $forbiddenPathPrefixes) {
         $prefixMatch = $prefix + "/"
         $comparison = if ($IsWindows) { [System.StringComparison]::OrdinalIgnoreCase } else { [System.StringComparison]::Ordinal }
-        foreach ($observedPath in (@($files) + @($directories))) {
+        foreach ($observedPath in (@($files) + @($directories) + @($links))) {
             if ($pathComparer.Equals($observedPath, $prefix) -or $observedPath.StartsWith($prefixMatch, $comparison)) {
                 $findings.Add([pscustomobject]@{ capability="structure"; ruleId="STRUCTURE_FORBIDDEN_PATH_PREFIX"; severity="error"; path=$observedPath; message="Caminho dentro do prefixo arquitetural proibido '$prefix'." })
             }

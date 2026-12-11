@@ -354,3 +354,7 @@
 ## Unreleased — arquitetura estrutural por prefixos
 - Adicionada a regra declarativa `forbiddenPathPrefixes` ao auditor estrutural para bloquear diretórios e todos os seus descendentes, com comparação sensível a limites de segmento e respeito ao sistema de arquivos.
 - Incluídos testes para descendentes, limites de segmento, compatibilidade com regras v1 existentes e rejeição de traversal; a auditoria continua somente leitura e não interpreta imports nem resolve dependências.
+
+## Unreleased — política de caminhos e links estruturais
+- O auditor registra entradas symlink/junction sem segui-las e agora também aplica regras de caminho proibido exato e por prefixo à própria entrada do link, evitando que links escapem das políticas por serem ignorados na varredura.
+- Adicionado teste Linux para comprovar que o destino não é seguido e que o caminho do link continua sujeito à regra arquitetural.
