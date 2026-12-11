@@ -161,3 +161,10 @@ A PR #45 corrige a ambiguidade histórica de nomenclatura:
 - PR #127 permanece aberta e Draft; nenhuma alteração foi integrada em `main`.
 - A aprovação de CI não significa instalação GUI manual, publicação Marketplace/GHCR, worker/sandbox provisionado ou fluxo E2E de produção.
 - **V1.0.0 continua não aprovada** até cumprir os bloqueadores operacionais e de segurança descritos no relatório.
+
+
+## Governança de integração — auditoria 11/12/2026
+
+A primeira página da API de PRs abertas retornou 100 registros (limite da página): 98 Draft e 93 com base em outra branch. A PR #127 está empilhada sobre a branch da PR #99. O total de PRs abertas pode ser maior que 100.
+
+Isso cria risco de integração: CI verde em uma PR não equivale à validação da cadeia completa. A release exige inventário das dependências, integração ordenada por blocos, revisão de conflitos e CI em cada etapa. Nenhum merge ou alteração em `main` foi autorizado por esta auditoria. Consulte a seção 10 de [PROJECT_STATUS_2026-12-11.md](./PROJECT_STATUS_2026-12-11.md).
