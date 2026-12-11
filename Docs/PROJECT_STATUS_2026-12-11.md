@@ -265,3 +265,8 @@ A suíte Smoke foi ampliada para verificar a proteção do marcador em ambos os 
 - A proteção continua fail-closed antes da seleção de ferramenta; não segue o destino do link.
 
 Commit de teste: `0e29964451d085622b94613a056ad5b1de027ffd`. O resultado depende da execução atual dos workflows no HEAD atualizado; não presumir sucesso até a conclusão dos jobs Ubuntu e Windows e do Smoke PowerShell.
+
+
+### Limitação da validação Windows
+
+A execução atual do `Tests/Smoke.ps1` ocorre somente no job `ubuntu-latest` do Monorepo CI. O job `windows-latest` existente executa os testes da extensão VS Code, não o Smoke PowerShell. Portanto, o teste de junction Windows foi adicionado, mas **ainda não foi executado automaticamente** nesta configuração. A validação efetiva do caso Windows requer execução PowerShell dedicada em Windows; não alterar workflows nesta etapa sem autorização explícita.
