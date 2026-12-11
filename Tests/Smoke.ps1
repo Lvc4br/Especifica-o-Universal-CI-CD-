@@ -792,3 +792,4 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Write-Host "Smoke tests: PASSED"
 } finally {
     if (Test-Path -LiteralPath $tempRoot) { Remove-Item -LiteralPath $tempRoot -Recurse -Force }
+}
