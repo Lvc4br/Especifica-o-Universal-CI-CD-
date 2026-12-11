@@ -210,3 +210,8 @@ Auditoria da cadeia ancestral da PR #127: #30 → #31 → #32 → #36 → #39 �
 ## Inventário global de PRs (11/12/2026)
 
 Auditoria paginada completa: 120 PRs abertas; 118 Draft; 2 não Draft; 9 destinadas diretamente a `main`; 111 destinadas a branches intermediárias; 105 branches-base distintas. O backlog exige integração por subsistemas e bases comuns. Ver seção 17 do relatório completo.
+
+
+## PRs destinadas à main
+
+Nove PRs abertas apontam diretamente para `main`: #129 e #128 (não Draft); #44, #38, #37, #34, #33, #2 e #1 (Draft). Nenhuma foi integrada nesta operação. Detalhes e recomendação de sequência: seção 18 do relatório.
