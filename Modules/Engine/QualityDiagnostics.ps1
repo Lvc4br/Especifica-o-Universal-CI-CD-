@@ -81,16 +81,16 @@ function ConvertFrom-CicdRuffDiagnostics {
             continue
         }
 
-        $code = [string]$item.code
+        $code = [string]$item["code"]
         if ($code -notmatch '^[A-Z][A-Z0-9]{0,31}$') {
             $code = "UNKNOWN"
         }
-        $message = [string]$item.message
+        $message = [string]$item["message"]
         if ([string]::IsNullOrWhiteSpace($message)) {
             $message = "Ruff reportou a regra $code."
         }
 
-        $filename = [string]$item.filename
+        $filename = [string]$item["filename"]
         $relativePath = $null
         if (-not [string]::IsNullOrWhiteSpace($filename)) {
             try {
@@ -136,7 +136,7 @@ function ConvertFrom-CicdRuffDiagnostics {
             $diagnostic.file = $relativePath
         }
 
-        $location = $item.location
+        $location = $item["location"]
         if ($null -ne $location -and $location -is [System.Collections.IDictionary] -and
             -not [string]::IsNullOrWhiteSpace($relativePath)) {
             foreach ($field in @("row", "column")) {
@@ -211,7 +211,7 @@ function ConvertFrom-CicdRubocopDiagnostics {
             $diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "A saída do RuboCop contém um arquivo sem uma coleção offenses válida." -Tool "rubocop"))
             continue
         }
-        $filename = [string]$fileEntry.path
+        $filename = [string]$fileEntry["path"]
         $relativePath = $null
         try {
             if ([string]::IsNullOrWhiteSpace($filename)) { throw "missing path" }
@@ -242,9 +242,9 @@ function ConvertFrom-CicdRubocopDiagnostics {
                 $diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "A saída do RuboCop contém um offense malformado; o registro foi descartado." -Tool "rubocop"))
                 continue
             }
-            $cop = [string]$offense.cop_name
+            $cop = [string]$offense["cop_name"]
             if ($cop -notmatch '^[A-Za-z][A-Za-z0-9_/:.-]{0,127}$') { $cop = "Unknown" }
-            $severity = switch ([string]$offense.severity) {
+            $severity = switch ([string]$offense["severity"]) {
                 "fatal" { "error" }
                 "error" { "error" }
                 "warning" { "warning" }
@@ -258,7 +258,7 @@ function ConvertFrom-CicdRubocopDiagnostics {
                 }
             }
             if ($null -eq $severity) { continue }
-            $message = [string]$offense.message
+            $message = [string]$offense["message"]
             if ([string]::IsNullOrWhiteSpace($message)) { $message = "RuboCop reportou $cop." }
             $normalizedCop = [regex]::Replace($cop, '[^A-Za-z0-9_]', '_').ToUpperInvariant()
             $diagnostic = [ordered]@{
@@ -303,8 +303,10 @@ function ConvertFrom-CicdStylelintDiagnostics {
     if ($document.Count -gt 10000) { return [pscustomobject]@{ valid=$false; diagnostics=@((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_TOO_MANY" -Message "A saída do Stylelint excedeu 10000 arquivos." -Tool "stylelint")) } }
     $root=[System.IO.Path]::GetFullPath($ProjectRoot); $valid=$true; $count=0
     foreach($fileEntry in $document) {
-        if($fileEntry -isnot [System.Collections.IDictionary] -or $fileEntry.warnings -isnot [System.Collections.IList]) { $valid=$false; $diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "A saída do Stylelint contém um arquivo sem warnings válidos." -Tool "stylelint")); continue }
-        $filename=[string]$fileEntry.source; $relativePath=$null
+        if($fileEntry -isnot [System.Collections.IDictionary]) { $valid=$false; $diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "A saída do Stylelint contém um arquivo sem warnings válidos." -Tool "stylelint")); continue }
+        $warnings=$fileEntry["warnings"]
+        if($warnings -isnot [System.Collections.IList]) { $valid=$false; $diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "A saída do Stylelint contém um arquivo sem warnings válidos." -Tool "stylelint")); continue }
+        $filename=[string]$fileEntry["source"]; $relativePath=$null
         try {
             if([string]::IsNullOrWhiteSpace($filename)){throw "missing path"}
             if([System.IO.Path]::IsPathRooted($filename)){$relativePath=[System.IO.Path]::GetRelativePath($root,[System.IO.Path]::GetFullPath($filename))}else{$relativePath=$filename}
@@ -313,11 +315,11 @@ function ConvertFrom-CicdStylelintDiagnostics {
             $segments=$relativePath -split "/"
             if([string]::IsNullOrWhiteSpace($relativePath) -or $relativePath.StartsWith("/") -or $relativePath -match '^[A-Za-z]:' -or $relativePath.Contains(":") -or @($segments|Where-Object{$_ -in @("",".","..")}).Count -gt 0){throw "unsafe path"}
         } catch { $valid=$false; $diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_DIAGNOSTIC_PATH_INVALID" -Message "Stylelint retornou um caminho fora do projeto; o caminho foi omitido." -Tool "stylelint")); continue }
-        foreach($warning in @($fileEntry.warnings)) {
+        foreach($warning in @($warnings)) {
             $count++; if($count -gt 10000){$valid=$false;$diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_TOO_MANY" -Message "A saída do Stylelint excedeu 10000 diagnósticos." -Tool "stylelint"));break}
             if($warning -isnot [System.Collections.IDictionary]){$valid=$false;$diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "A saída do Stylelint contém um aviso malformado." -Tool "stylelint"));continue}
-            $rule=[string]$warning.rule; if($rule -notmatch '^[a-z][a-z0-9-]{0,127}$'){$rule="unknown"}
-            $sourceSeverity=[string]$warning.severity
+            $rule=[string]$warning["rule"]; if($rule -notmatch '^[a-z][a-z0-9-]{0,127}$'){$rule="unknown"}
+            $sourceSeverity=[string]$warning["severity"]
             if ([string]::IsNullOrWhiteSpace($sourceSeverity)) {
                 $severity="warning"
             } elseif ($sourceSeverity -eq "error") {
@@ -329,7 +331,7 @@ function ConvertFrom-CicdStylelintDiagnostics {
                 $diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "O Stylelint retornou uma severidade desconhecida; o diagnóstico foi descartado." -Tool "stylelint"))
                 continue
             }
-            $message=[string]$warning.text; if([string]::IsNullOrWhiteSpace($message)){$message="Stylelint reportou a regra $rule."}
+            $message=[string]$warning["text"]; if([string]::IsNullOrWhiteSpace($message)){$message="Stylelint reportou a regra $rule."}
             $diagnostic=[ordered]@{schemaVersion="1.0";capability="lint";ruleId="STYLELINT_$($rule.Replace('-','_').ToUpperInvariant())";severity=$severity;message=$message;tool="stylelint";file=$relativePath}
             foreach($field in @("line","column")){$value=$warning[$field];if(($value -is [int] -or $value -is [long]) -and [long]$value -ge 1 -and [long]$value -le 10000000){$diagnostic[$field]=[long]$value}}
             $safeMessage=[string]$diagnostic.message; if(Get-Command Protect-CicdOutput -ErrorAction SilentlyContinue){$safeMessage=Protect-CicdOutput -Text $safeMessage}
