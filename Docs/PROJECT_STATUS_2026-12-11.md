@@ -301,3 +301,19 @@ As PRs listadas foram observadas abertas e em Draft na consulta de 11/12/2026. A
 ### Consequência para a entrega
 
 A prioridade deixa de ser abrir novas PRs pequenas e passa a ser reduzir o backlog por blocos coerentes: (1) dashboard/planejamento e arquitetura; (2) catálogo e contratos de execução; (3) protocolo de autorização e GitHub App; (4) leases e Check Runs; (5) integração VS Code/sandbox; (6) Quality Gate. Cada bloco requer CI verde no HEAD final, revisão de segurança e integração ordenada. Não marcar V1.0.0 como concluída antes do fluxo E2E operacional.
+
+
+## 17. Inventário completo das PRs abertas — 11/12/2026
+
+A paginação completa da API de Pull Requests foi consultada (páginas 1 e 2; página 3 vazia), corrigindo a limitação da amostra inicial de 100 itens.
+
+| Indicador | Resultado |
+|---|---:|
+| PRs abertas | 120 |
+| Em Draft | 118 |
+| Prontas para revisão (não Draft) | 2 |
+| Com destino direto a `main` | 9 |
+| Com destino a outras branches | 111 |
+| Branches-base distintas | 105 |
+
+A concentração de 111 PRs em branches intermediárias confirma que o bloqueio dominante é a integração do backlog, não simplesmente a quantidade de código pendente. A sequência ancestral da #127 documentada na seção 16 é apenas um dos caminhos desse grafo; há outras cadeias e ramos no inventário total. A estratégia precisa começar por agrupar as PRs por subsistema/base comum, verificar conflitos e dependências, e integrar blocos pequenos mas coerentes. Não executar merges em lote nem alterar a `main` sem autorização.
