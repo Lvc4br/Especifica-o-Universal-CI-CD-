@@ -2,7 +2,7 @@
 
 Orquestrador modular de CI/CD para projetos de diferentes linguagens. Núcleo PowerShell 7.2+, multiplataforma, com detecção, planejamento, execução aprovada, timeout, captura de saída e relatórios JSON.
 
-> Estado: 0.5.0-dev. Adaptadores iniciais para Python, JavaScript/TypeScript, Go, Rust, C#/.NET, Java (Maven/Gradle), PHP, Ruby, Lua, C/C++, Kotlin, Swift, Dart, HTML, CSS e SQL. A maturidade varia por ecossistema; consulte a matriz em Docs/ADAPTERS.md e as limitações.
+**Estado atual (11/12/2026):** desenvolvimento ativo; motor PowerShell `0.5.0-dev`, extensão VS Code `0.9.2` e integração GitHub App/worker em fase de fundação. Ainda não é uma release integrada V1.0.0 nem um executor remoto pronto para produção. Consulte o [relatório técnico de estado](Docs/PROJECT_STATUS_2026-12-11.md), o [roadmap](Docs/ROADMAP.md) e a matriz em `Docs/ADAPTERS.md`. A maturidade varia por ecossistema; adaptador implementado não significa suporte validado.
 
 ## Uso em qualquer diretório
 O script pode ficar em uma pasta central e operar em outro projeto:
@@ -62,7 +62,7 @@ Os modelos pressupõem PowerShell 7 e executam o pipeline com aprovação no pr�
 
 ## Distribuição e beta
 
-O projeto está em desenvolvimento e ainda não deve ser usado em produção. Consulte [DISTRIBUTION.md](DISTRIBUTION.md) para requisitos, instalação de avaliação, segurança, feedback e critérios para uma futura beta. Releases empacotadas são artefatos de avaliação, não uma declaração de estabilidade.
+O projeto está em desenvolvimento e ainda não deve ser usado em produção. A PR #127 permanece Draft; a CI da extensão deve terminar e o fluxo remoto ainda não foi implantado. Consulte o relatório de estado antes de interpretar artefatos de avaliação. Consulte [DISTRIBUTION.md](DISTRIBUTION.md) para requisitos, instalação de avaliação, segurança, feedback e critérios para uma futura beta. Releases empacotadas são artefatos de avaliação, não uma declaração de estabilidade.
 
 
 ## Pipeline formats
