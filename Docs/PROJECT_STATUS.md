@@ -181,4 +181,9 @@ CI do commit de código `36c23d3` ainda estava em execução na última consulta
 
 HEAD validado `d14ca6421cb6665b31f52e2a7a464057bda99fd7`: 4/4 checks verdes (Monorepo CI e VS Code Extension CI: Ubuntu, Windows e VSIX). Consulte [relatório técnico, seção 12](./PROJECT_STATUS_2026-12-11.md).
 
-Cadeia de dependência da PR #127: #80 → #83 → #88 → #90 → #91 → #95 → #99 → #127. Todas observadas abertas/Draft e ainda não integradas à `main`. A sequência exige revisão e integração ordenada, com CI em cada etapa. CI verde no HEAD não comprova implantação ou E2E operacional; V1.0.0 segue não aprovada.
+Cadeia de dependência da PR #127: #69 → #71 → #72 → #74 → #75 → #77 → #79 → #80 → #83 → #88 → #90 → #91 → #95 → #99 → #127. Todas observadas abertas/Draft e ainda não integradas à `main`. A sequência exige revisão e integração ordenada, com CI em cada etapa. CI verde no HEAD não comprova implantação ou E2E operacional; V1.0.0 segue não aprovada.
+
+
+## Testes do Schema e CI atual — 11/12/2026
+
+O Smoke agora valida a expressão de caminho do JSON Schema de adaptadores com exemplos seguros e maliciosos. Commit de implementação dos testes: `2b5dee7`. HEAD `d94ee6c`: Monorepo CI e VS Code Extension CI concluídos com sucesso (4/4 checks). Ver relatório técnico, seção 13. A cadeia de PRs continua não integrada; V1.0.0 não aprovada.
