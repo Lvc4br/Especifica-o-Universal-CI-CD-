@@ -466,7 +466,7 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     foreach ($safeMarker in @("pom.xml", "nested/pom.xml", "packages/module/build.gradle")) {
         Assert-True ([regex]::IsMatch($safeMarker, $markerPattern)) "adapter schema must accept safe relative marker '$safeMarker'"
     }
-    foreach ($unsafeMarker in @("../pom.xml", "/tmp/pom.xml", "nested\\pom.xml", "C:/pom.xml", "nested//pom.xml", "nested/./pom.xml", "nested/../pom.xml", "pom:stream", "pom*.xml")) {
+    foreach ($unsafeMarker in @("../pom.xml", "/tmp/pom.xml", "nested\pom.xml", "C:/pom.xml", "nested//pom.xml", "nested/./pom.xml", "nested/../pom.xml", "pom:stream", "pom*.xml")) {
         Assert-True (-not [regex]::IsMatch($unsafeMarker, $markerPattern)) "adapter schema must reject unsafe marker '$unsafeMarker'"
     }
     $variantProject = Join-Path $tempRoot "adapter-variant-markers"
