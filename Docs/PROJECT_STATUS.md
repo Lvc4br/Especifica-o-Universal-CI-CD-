@@ -192,3 +192,6 @@ O Smoke agora valida a expressão de caminho do JSON Schema de adaptadores com e
 ## Cobertura de links multiplataforma
 
 Smoke agora valida rejeição de symlink no Unix e directory junction no Windows para marcadores do catálogo de adaptadores. Commit `0e29964`; evidência/limitação na seção 14 do relatório técnico. CI do novo HEAD ainda precisa concluir para aprovação.
+
+
+Nota de validação: o Smoke PowerShell atual roda apenas em `ubuntu-latest`; o job Windows da extensão não executa `Tests/Smoke.ps1`. Assim, a regressão de junction Windows está escrita, mas ainda requer execução dedicada em Windows. Não foi alterado workflow nem permissão.
