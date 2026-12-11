@@ -328,7 +328,7 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True ($rubocopFindings.Count -eq 3) "RuboCop parser must return every offense"
     Assert-True ($rubocopFindings[0].ruleId -eq "RUBOCOP_STYLE_STRINGLITERALS" -and $rubocopFindings[0].severity -eq "warning") "RuboCop convention offense must map to a contract-compliant uppercase rule ID and warning"
     Assert-True ($rubocopFindings[1].severity -eq "error" -and $rubocopFindings[1].line -eq 8 -and $rubocopFindings[1].column -eq 2) "RuboCop errors and source positions must be preserved"
-    Assert-True ($rubocopFindings[2].severity -eq "info" -and $null -eq $rubocopFindings[2].line -and $null -eq $rubocopFindings[2].column) "RuboCop offenses without optional location must remain valid under StrictMode"
+    Assert-True ($rubocopFindings[2].severity -eq "info" -and $rubocopFindings[2].PSObject.Properties.Match("line").Count -eq 0 -and $rubocopFindings[2].PSObject.Properties.Match("column").Count -eq 0) "RuboCop offenses without optional location must remain valid under StrictMode"
     Assert-True ($rubocopFindings[1].ruleId -eq "RUBOCOP_LINT_SYNTAX" -and $rubocopFindings[1].ruleId -cmatch '^[A-Z][A-Z0-9_]*$') "RuboCop rule IDs must satisfy the normalized contract"
     $rubocopEmptyFiles = ConvertFrom-CicdRubocopDiagnostics -Json '{"files":[]}' -ProjectRoot $tempRoot
     Assert-True ($rubocopEmptyFiles.valid -and @($rubocopEmptyFiles.diagnostics).Count -eq 0) "empty RuboCop files collection must remain valid"
