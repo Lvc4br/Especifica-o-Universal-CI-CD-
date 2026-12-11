@@ -1,3 +1,7 @@
+## Unreleased — stricter JavaScript dependency manifest shape
+
+- JavaScript dependency preflight now validates package names and requires every declared dependency specification in dependencies, devDependencies, peerDependencies and optionalDependencies to be a non-empty string. Malformed objects, blank/numeric specifications and unsafe package names fail closed before execution. This validates manifest shape only; it does not interpret npm range syntax, resolve aliases/workspaces, verify transitive packages or establish lockfile integrity.
+
 ## Unreleased — capability-scoped PowerShell runner entrypoint
 
 - Added the PowerShell CLI command `execute-capability -Capability {lint,code-analysis,build,test,security}`. It is plan-only by default, requires `-Approve` to execute, enables only the selected pipeline stage, applies an exact capability filter, and always disables delivery and the standalone Quality Gate. Delivery is not a valid worker capability.

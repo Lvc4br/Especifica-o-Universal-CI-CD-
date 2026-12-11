@@ -156,18 +156,128 @@ function Test-CicdAdapterDependencies {
             return [pscustomobject]@{ available=$false; reason="Manifesto package.json possui estrutura inválida." }
         }
         $requiredPackages = [System.Collections.Generic.List[string]]::new()
-        foreach ($section in @("dependencies", "devDependencies", "peerDependencies")) {
-            if ($manifest.Contains($section)) {
-                if ($manifest[$section] -isnot [System.Collections.IDictionary]) {
-                    return [pscustomobject]@{ available=$false; reason="Seção '$section' inválida no package.json." }
+        foreach ($section in @("dependencies", "devDependencies", "peerDependencies", "optionalDependencies")) {
+            if (-not $manifest.Contains($section)) { continue }
+            if ($manifest[$section] -isnot [System.Collections.IDictionary]) {
+                return [pscustomobject]@{ available=$false; reason="Seção '$section' inválida no package.json." }
+            }
+            foreach ($packageName in $manifest[$section].Keys) {
+                if ($packageName -isnot [string] -or
+                    $packageName -notmatch '^(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*
+        if ($requiredPackages.Count -eq 0) {
+            return [pscustomobject]@{ available=$true; reason=$null }
+        }
+
+        $modulesPath = Join-Path $ProjectRoot "node_modules"
+        if (-not (Test-Path -LiteralPath $modulesPath)) {
+            return [pscustomobject]@{ available=$false; reason="Dependência obrigatória '$($requiredPackages[0])' não encontrada: node_modules não existe. O package.json declara $($requiredPackages.Count) dependência(s) obrigatória(s); instalação automática está desabilitada." }
+        }
+        $modulesItem = Get-Item -LiteralPath $modulesPath -Force -ErrorAction Stop
+        if (-not $modulesItem.PSIsContainer -or ($modulesItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            return [pscustomobject]@{ available=$false; reason="node_modules precisa ser um diretório local, não um symlink/junction." }
+        }
+
+        $modulesRoot = [System.IO.Path]::GetFullPath($modulesPath).TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
+        foreach ($packageName in $requiredPackages) {
+            if ($packageName -notmatch '^(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$') {
+                return [pscustomobject]@{ available=$false; reason="Nome de pacote não suportado na seção de dependências: '$packageName'." }
+            }
+            $relativeSegments = $packageName.Split('/')
+            $packagePath = $modulesPath
+            foreach ($segment in $relativeSegments) {
+                $packagePath = Join-Path $packagePath $segment
+                if (-not (Test-Path -LiteralPath $packagePath -PathType Container)) {
+                    return [pscustomobject]@{ available=$false; reason="Dependência obrigatória '$packageName' não encontrada em node_modules." }
                 }
-                foreach ($packageName in $manifest[$section].Keys) {
+                $segmentItem = Get-Item -LiteralPath $packagePath -Force -ErrorAction Stop
+                if (($segmentItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                    return [pscustomobject]@{ available=$false; reason="Caminho da dependência '$packageName' contém symlink/junction; resolução por links não é aceita nesta verificação conservadora." }
+                }
+            }
+            $packagePath = [System.IO.Path]::GetFullPath($packagePath)
+            if (-not $packagePath.StartsWith($modulesRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+                return [pscustomobject]@{ available=$false; reason="Caminho de pacote fora de node_modules: '$packageName'." }
+            }
+            $packageManifest = Join-Path $packagePath "package.json"
+            if (-not (Test-Path -LiteralPath $packageManifest -PathType Leaf)) {
+                return [pscustomobject]@{ available=$false; reason="Manifesto da dependência '$packageName' ausente em node_modules." }
+            }
+            $packageManifestItem = Get-Item -LiteralPath $packageManifest -Force -ErrorAction Stop
+            if (($packageManifestItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0 -or $packageManifestItem.Length -gt 1048576) {
+                return [pscustomobject]@{ available=$false; reason="Manifesto da dependência '$packageName' é link ou excede 1 MiB." }
+            }
+            $installedManifest = Get-Content -LiteralPath $packageManifest -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+            if ($installedManifest -isnot [System.Collections.IDictionary] -or
+                $installedManifest.name -isnot [string] -or
+                [string]::IsNullOrWhiteSpace([string]$installedManifest.name) -or
+                -not [string]::Equals([string]$installedManifest.name, $packageName, [System.StringComparison]::OrdinalIgnoreCase)) {
+                return [pscustomobject]@{ available=$false; reason="Manifesto instalado da dependência '$packageName' possui estrutura inválida." }
+            }
+        }
+        return [pscustomobject]@{ available=$true; reason=$null }
+    } catch {
+        return [pscustomobject]@{ available=$false; reason="Não foi possível validar package.json com segurança: $($_.Exception.Message)" }
+    }
+}
+
+function Get-CicdAdapterDefinition {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$StepId,[Parameter(Mandatory)][string]$ProjectRoot)
+
+    $catalog = Get-CicdAdapterCatalog
+    $definition = $catalog.adapters | Where-Object { $_.id -ceq $StepId } | Select-Object -First 1
+    if ($null -eq $definition) { return $null }
+
+    $selected = $definition
+    if ($definition.Contains("variants")) {
+        $selected = $null
+        $fallback = $null
+        foreach ($variant in $definition.variants) {
+            if ($variant.when.Contains("fileExists")) {
+                $markerPath = Join-Path $ProjectRoot ([string]$variant.when.fileExists)
+                if (Test-Path -LiteralPath $markerPath -PathType Leaf) {
+                    $selected = $variant
+                    break
+                }
+            } elseif ($variant.when.default -eq $true) {
+                $fallback = $variant
+            }
+        }
+        if ($null -eq $selected) { $selected = $fallback }
+    }
+
+    if ($null -eq $selected) { return $null }
+    $capability = if ($definition.Contains("capability")) {
+        [string]$definition.capability
+    } else {
+        switch ([string]$definition.category) {
+            "quality" { "code-analysis" }
+            "test" { "test" }
+            "build" { "build" }
+            "security" { "security" }
+            "delivery" { "delivery" }
+        }
+    }
+
+    return [pscustomobject]@{
+        tool = [string]$selected.tool
+        ecosystem = [string]$definition.ecosystem
+        arguments = @($selected.arguments)
+        capability = $capability
+        diagnosticsFormat = if ($definition.Contains("diagnosticsFormat")) { [string]$definition.diagnosticsFormat } else { $null }
+    }
+}
+) {
+                    return [pscustomobject]@{ available=$false; reason="Nome de pacote inválido ou não suportado na seção '$section': '$packageName'." }
+                }
+                $dependencySpec = $manifest[$section][$packageName]
+                if ($dependencySpec -isnot [string] -or [string]::IsNullOrWhiteSpace($dependencySpec)) {
+                    return [pscustomobject]@{ available=$false; reason="Especificação da dependência '$packageName' deve ser uma string não vazia na seção '$section'." }
+                }
+                if ($section -ne "optionalDependencies") {
                     $requiredPackages.Add([string]$packageName)
                 }
             }
-        }
-        if ($manifest.Contains("optionalDependencies") -and $manifest.optionalDependencies -isnot [System.Collections.IDictionary]) {
-            return [pscustomobject]@{ available=$false; reason="Seção 'optionalDependencies' inválida no package.json." }
         }
         if ($requiredPackages.Count -eq 0) {
             return [pscustomobject]@{ available=$true; reason=$null }

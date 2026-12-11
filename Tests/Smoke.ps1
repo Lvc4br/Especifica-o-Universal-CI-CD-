@@ -431,6 +431,18 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $noDependencyCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript" -StepId "js-tests"
     Assert-True ($noDependencyCheck.available) "JavaScript project without declared packages must not require node_modules"
 
+    foreach ($invalidManifest in @(
+        @{ name="object-spec"; dependencies=@{ "safe-package"=@{ version="1.0.0" } } },
+        @{ name="blank-spec"; devDependencies=@{ "safe-package"=" " } },
+        @{ name="numeric-optional-spec"; optionalDependencies=@{ "optional-package"=1 } },
+        @{ name="invalid-package-name"; dependencies=@{ "../outside"="1.0.0" } }
+    )) {
+        $invalidManifest | ConvertTo-Json -Depth 5 |
+            Set-Content -LiteralPath (Join-Path $dependencyProject "package.json") -Encoding utf8
+        $invalidManifestCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript" -StepId "js-tests"
+        Assert-True (-not $invalidManifestCheck.available) "malformed dependency names/specifications must fail preflight closed"
+    }
+
     @{ name="missing-dependencies"; dependencies=@{ "safe-package"="1.0.0"; "@types/node"="22.0.0" }; devDependencies=@{ "test-runner"="2.0.0" } } |
         ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $dependencyProject "package.json") -Encoding utf8
     $missingDependencyCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript" -StepId "js-tests"
