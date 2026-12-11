@@ -200,3 +200,8 @@ Nota de validação: o Smoke PowerShell atual roda apenas em `ubuntu-latest`; o 
 ## Raiz do projeto protegida na seleção de adaptadores
 
 A resolução de variantes rejeita agora também uma raiz de projeto que seja symlink/junction, além de rejeitar links nos componentes do marcador. Implementação `90bfe39`, teste multiplataforma `ff3e666`, changelog `258d437`, relatório técnico seção 15. CI dos novos commits pendente; o job Windows atual não executa Smoke PowerShell.
+
+
+## Grafo de integração ampliado
+
+Auditoria da cadeia ancestral da PR #127: #30 → #31 → #32 → #36 → #39 → #40 → #41 → #42 → #43 → #45 → #52 → #54 → #55 → #56 → #57 → #58 → #59 → #60 → #69 → #71 → #72 → #74 → #75 → #77 → #79 → #80 → #83 → #88 → #90 → #91 → #95 → #99 → #127. Ramos paralelos: #46 e #51 sobre a base da #45; #53 sobre a base da #43; #61 sobre a base da #60. Todas observadas abertas/Draft. Nenhum merge autorizado ou executado. Ver seção 16 do relatório completo. Prioridade: integração ordenada por blocos, sem novas micro-PRs desnecessárias.
