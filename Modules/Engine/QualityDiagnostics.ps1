@@ -230,8 +230,14 @@ function ConvertFrom-CicdRubocopDiagnostics {
                 "warning" { "warning" }
                 "convention" { "warning" }
                 "refactor" { "info" }
-                default { "warning" }
+                "info" { "info" }
+                default {
+                    $valid = $false
+                    $diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "O RuboCop retornou uma severidade desconhecida; o diagnóstico foi descartado." -Tool "rubocop"))
+                    $null
+                }
             }
+            if ($null -eq $severity) { continue }
             $message = [string]$offense.message
             if ([string]::IsNullOrWhiteSpace($message)) { $message = "RuboCop reportou $cop." }
             $normalizedCop = [regex]::Replace($cop, '[^A-Za-z0-9_]', '_').ToUpperInvariant()
@@ -290,7 +296,18 @@ function ConvertFrom-CicdStylelintDiagnostics {
             $count++; if($count -gt 10000){$valid=$false;$diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_TOO_MANY" -Message "A saída do Stylelint excedeu 10000 diagnósticos." -Tool "stylelint"));break}
             if($warning -isnot [System.Collections.IDictionary]){$valid=$false;$diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "A saída do Stylelint contém um aviso malformado." -Tool "stylelint"));continue}
             $rule=[string]$warning.rule; if($rule -notmatch '^[a-z][a-z0-9-]{0,127}$'){$rule="unknown"}
-            $severity=if([string]$warning.severity -eq "error"){"error"}else{"warning"}
+            $sourceSeverity=[string]$warning.severity
+            if ([string]::IsNullOrWhiteSpace($sourceSeverity)) {
+                $severity="warning"
+            } elseif ($sourceSeverity -eq "error") {
+                $severity="error"
+            } elseif ($sourceSeverity -eq "warning") {
+                $severity="warning"
+            } else {
+                $valid=$false
+                $diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "O Stylelint retornou uma severidade desconhecida; o diagnóstico foi descartado." -Tool "stylelint"))
+                continue
+            }
             $message=[string]$warning.text; if([string]::IsNullOrWhiteSpace($message)){$message="Stylelint reportou a regra $rule."}
             $diagnostic=[ordered]@{schemaVersion="1.0";capability="lint";ruleId="STYLELINT_$($rule.Replace('-','_').ToUpperInvariant())";severity=$severity;message=$message;tool="stylelint";file=$relativePath}
             foreach($field in @("line","column")){$value=$warning[$field];if(($value -is [int] -or $value -is [long]) -and [long]$value -ge 1 -and [long]$value -le 10000000){$diagnostic[$field]=[long]$value}}
