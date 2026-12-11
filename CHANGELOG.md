@@ -1,5 +1,7 @@
 ## Unreleased — strict native lint severity normalization
 
+- RuboCop offenses without the optional `location` object are now accepted safely under PowerShell StrictMode; available source positions are preserved when present.
+
 - RuboCop output now validates that every file has an `offenses` array and that every offense is an object; missing, null, wrong-type, or malformed collections/records invalidate the output with `LINT_OUTPUT_INVALID`. An empty `files` array and empty `offenses` arrays remain valid.
 
 - RuboCop diagnostics preserve `info` severity, map documented `refactor` offenses to `info`, and map `fatal`/`error` to `error` plus `warning`/`convention` to `warning`. Unknown severities now invalidate the structured output instead of being silently downgraded.
