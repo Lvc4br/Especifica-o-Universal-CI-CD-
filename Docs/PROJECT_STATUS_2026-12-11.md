@@ -254,3 +254,14 @@ Foi adicionada cobertura no Smoke para validar a expressão `fileExists` do JSON
 - [VS Code Extension CI no HEAD atual](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48839877911): sucesso (VSIX, Ubuntu e Windows).
 
 Resultado: **4/4 checks verdes no HEAD atual**. Isso valida automação, não implantação operacional nem E2E de produção. V1.0.0 segue **NÃO APROVADA**.
+
+
+## 14. Cobertura de symlink/junction multiplataforma
+
+A suíte Smoke foi ampliada para verificar a proteção do marcador em ambos os ambientes de CI:
+
+- Unix: marcador `pom.xml` como symlink para arquivo externo deve ser rejeitado.
+- Windows: marcador `pom.xml` como directory junction para diretório externo deve ser rejeitado.
+- A proteção continua fail-closed antes da seleção de ferramenta; não segue o destino do link.
+
+Commit de teste: `0e29964451d085622b94613a056ad5b1de027ffd`. O resultado depende da execução atual dos workflows no HEAD atualizado; não presumir sucesso até a conclusão dos jobs Ubuntu e Windows e do Smoke PowerShell.
