@@ -300,6 +300,8 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True ($ruffFixtureDiagnostics.Count -eq 1) "Ruff parser must return one normalized diagnostic"
     Assert-True ($ruffFixtureDiagnostics[0].capability -eq "lint" -and $ruffFixtureDiagnostics[0].ruleId -eq "RUFF_F401") "Ruff diagnostic must preserve lint capability and rule identity"
     Assert-True ($ruffFixtureDiagnostics[0].file -eq "src/sample.py" -and $ruffFixtureDiagnostics[0].line -eq 2 -and $ruffFixtureDiagnostics[0].column -eq 8) "Ruff diagnostic must preserve safe source location"
+    $ruffOptionalFields = ConvertFrom-CicdRuffDiagnostics -Json '[{}]' -ProjectRoot $tempRoot
+    Assert-True ($ruffOptionalFields.valid -and @($ruffOptionalFields.diagnostics).Count -eq 1 -and $ruffOptionalFields.diagnostics[0].ruleId -eq "RUFF_UNKNOWN") "Ruff optional fields must not throw under StrictMode"
     $rubocopFixtureJson = ConvertTo-Json -Depth 8 -InputObject @{
         metadata = @{ rubocop_version = "1.70.0" }
         files = @(@{
@@ -353,6 +355,10 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
         ); deprecations=@(); invalidOptionWarnings=@() }
     )
     $stylelintFixture = ConvertFrom-CicdStylelintDiagnostics -Json $stylelintFixtureJson -ProjectRoot $tempRoot
+    $stylelintOptionalFields = ConvertFrom-CicdStylelintDiagnostics -Json '[{"source":"styles/optional.css","warnings":[{}]}]' -ProjectRoot $tempRoot
+    Assert-True ($stylelintOptionalFields.valid -and @($stylelintOptionalFields.diagnostics).Count -eq 1 -and $stylelintOptionalFields.diagnostics[0].severity -eq "warning") "Stylelint documented optional fields must not throw under StrictMode"
+    $stylelintMissingWarnings = ConvertFrom-CicdStylelintDiagnostics -Json '[{"source":"styles/optional.css"}]' -ProjectRoot $tempRoot
+    Assert-True (-not $stylelintMissingWarnings.valid -and @($stylelintMissingWarnings.diagnostics | Where-Object { $_.ruleId -eq "LINT_OUTPUT_INVALID" }).Count -eq 1) "Stylelint missing warnings collection must fail closed without throwing"
     $stylelintFindings = @($stylelintFixture.diagnostics)
     Assert-True $stylelintFixture.valid "valid Stylelint JSON must parse"
     Assert-True ($stylelintFindings.Count -eq 2) "Stylelint parser must return every warning"
