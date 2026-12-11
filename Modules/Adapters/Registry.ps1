@@ -69,8 +69,17 @@ function Get-CicdAdapterCatalog {
                 }
                 if ($variant.when.Contains("fileExists")) {
                     $marker = [string]$variant.when.fileExists
-                    if ([string]::IsNullOrWhiteSpace($marker) -or [System.IO.Path]::IsPathRooted($marker) -or
-                        $marker -match '(^|[/\\])\.\.([/\\]|$)' -or $variant.when.Count -ne 1) {
+                    # Catalog markers are portable project-relative paths. Reject
+                    # platform-specific separators, drive/ADS syntax, wildcards and
+                    # dot segments before any filesystem lookup.
+                    $markerSegments = $marker.Split('/')
+                    if ([string]::IsNullOrWhiteSpace($marker) -or
+                        $marker.StartsWith('/') -or
+                        $marker.Contains('\\') -or
+                        $marker.Contains(':') -or
+                        $marker -match '[*?"<>|\x00-\x1f]' -or
+                        @($markerSegments | Where-Object { $_ -in @('', '.', '..') }).Count -gt 0 -or
+                        $variant.when.Count -ne 1) {
                         throw "Catálogo de adaptadores inválido: marcador de projeto inseguro em '$($adapter.id)'."
                     }
                 } elseif ($variant.when.Contains("default") -and $variant.when.default -eq $true -and $variant.when.Count -eq 1) {
@@ -255,8 +264,23 @@ function Get-CicdAdapterDefinition {
         $fallback = $null
         foreach ($variant in $definition.variants) {
             if ($variant.when.Contains("fileExists")) {
-                $markerPath = Join-Path $ProjectRoot ([string]$variant.when.fileExists)
-                if (Test-Path -LiteralPath $markerPath -PathType Leaf) {
+                $markerPath = $ProjectRoot
+                $markerSegments = ([string]$variant.when.fileExists).Split('/')
+                $unsafeMarker = $false
+                for ($segmentIndex = 0; $segmentIndex -lt $markerSegments.Count; $segmentIndex++) {
+                    $markerPath = Join-Path $markerPath $markerSegments[$segmentIndex]
+                    if (-not (Test-Path -LiteralPath $markerPath)) { break }
+                    $markerItem = Get-Item -LiteralPath $markerPath -Force -ErrorAction Stop
+                    if (($markerItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                        throw "Marcador de projeto '$($variant.when.fileExists)' contém symlink/junction; seleção de variante foi bloqueada."
+                    }
+                    if ($segmentIndex -lt ($markerSegments.Count - 1) -and -not $markerItem.PSIsContainer) {
+                        $unsafeMarker = $true
+                        break
+                    }
+                }
+                if ($unsafeMarker) { continue }
+                if ((Test-Path -LiteralPath $markerPath -PathType Leaf) -and $markerItem -and -not $markerItem.PSIsContainer) {
                     $selected = $variant
                     break
                 }
