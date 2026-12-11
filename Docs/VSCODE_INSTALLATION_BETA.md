@@ -6,7 +6,7 @@ Esta é uma instalação de avaliação por VSIX. Não é uma publicação no Ma
 
 1. Abra a execução **VS Code Extension CI** da PR [#32](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/pull/32).
 2. Na seção **Artifacts**, baixe `universal-cicd-vscode-0.9.1`.
-3. Extraia o ZIP baixado. Dentro dele estará `universal-cicd-0.9.1.vsix`.
+3. Extraia o ZIP baixado. Dentro dele estará `universal-cicd-0.9.2.vsix`.
 
 O artefato fica disponível por 14 dias no GitHub Actions. Uma nova execução substitui o artefato de avaliação anterior.
 
@@ -16,13 +16,13 @@ O artefato fica disponível por 14 dias no GitHub Actions. Uma nova execução s
 2. Abra **Extensions** (`Ctrl+Shift+X`).
 3. Abra o menu de três pontos no painel de extensões.
 4. Escolha **Install from VSIX...**.
-5. Selecione `universal-cicd-0.9.1.vsix`.
+5. Selecione `universal-cicd-0.9.2.vsix`.
 6. Quando solicitado, recarregue a janela.
 
 Alternativamente, pelo terminal:
 
 ```sh
-code --install-extension universal-cicd-0.9.1.vsix
+code --install-extension universal-cicd-0.9.2.vsix
 ```
 
 ## 3. Abrir a extensão
