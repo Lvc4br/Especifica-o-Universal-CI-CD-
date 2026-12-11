@@ -187,3 +187,8 @@ Cadeia de dependência da PR #127: #69 → #71 → #72 → #74 → #75 → #77 �
 ## Testes do Schema e CI atual — 11/12/2026
 
 O Smoke agora valida a expressão de caminho do JSON Schema de adaptadores com exemplos seguros e maliciosos. Commit de implementação dos testes: `2b5dee7`. HEAD `d94ee6c`: Monorepo CI e VS Code Extension CI concluídos com sucesso (4/4 checks). Ver relatório técnico, seção 13. A cadeia de PRs continua não integrada; V1.0.0 não aprovada.
+
+
+## Cobertura de links multiplataforma
+
+Smoke agora valida rejeição de symlink no Unix e directory junction no Windows para marcadores do catálogo de adaptadores. Commit `0e29964`; evidência/limitação na seção 14 do relatório técnico. CI do novo HEAD ainda precisa concluir para aprovação.
