@@ -34,6 +34,13 @@
       "items": {
         "$ref": "#/$defs/projectPath"
       }
+    },
+    "forbiddenPathPrefixes": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "$ref": "#/$defs/projectPath"
+      }
     }
   },
   "$defs": {

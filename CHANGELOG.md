@@ -350,3 +350,7 @@
 - Stops heartbeat renewal when the task completes and propagates executor failures after cleanup.
 - Added tests for successful completion, stale lease termination, external cancellation and executor errors.
 - Actual child-process/container termination remains the responsibility of the isolated runner host.
+
+## Unreleased — arquitetura estrutural por prefixos
+- Adicionada a regra declarativa `forbiddenPathPrefixes` ao auditor estrutural para bloquear diretórios e todos os seus descendentes, com comparação sensível a limites de segmento e respeito ao sistema de arquivos.
+- Incluídos testes para descendentes, limites de segmento, compatibilidade com regras v1 existentes e rejeição de traversal; a auditoria continua somente leitura e não interpreta imports nem resolve dependências.

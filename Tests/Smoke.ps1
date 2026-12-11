@@ -143,15 +143,21 @@ exit 0
     $structureRules = @{
         schemaVersion = "1.0"
         requiredFiles = @("sample.py", "README.md")
-        requiredDirectories = @("src")
+        requiredDirectories = @("src", "docs")
         forbiddenPaths = @("Cargo.toml", ".cicd/runs/previous/quality/diagnostics.json")
+        forbiddenPathPrefixes = @("src/internal")
     }
     $structureRules | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $structureRulesPath -Encoding utf8
+    $internalDirectory = Join-Path $tempRoot "src/internal"
+    New-Item -ItemType Directory -Path $internalDirectory -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $internalDirectory "secret-layer.py") -Value "print('forbidden layer')" -Encoding utf8
+    New-Item -ItemType File -Path (Join-Path $tempRoot "src/internal-other.py") -Force | Out-Null
     $structureOutput = & pwsh -NoProfile -File $scriptPath inspect-structure -ProjectPath $tempRoot 2>&1 | Out-String
     Assert-True ($LASTEXITCODE -eq 1) "structure audit must fail when required and forbidden paths violate rules; output: $structureOutput"
     Assert-True ($structureOutput -match "STRUCTURE_REQUIRED_FILE") "structure audit must report missing required files"
     Assert-True ($structureOutput -match "STRUCTURE_REQUIRED_DIRECTORY") "structure audit must report missing required directories"
     Assert-True ($structureOutput -match "STRUCTURE_FORBIDDEN_PATH") "structure audit must report forbidden paths"
+    Assert-True ($structureOutput -match "STRUCTURE_FORBIDDEN_PATH_PREFIX") "structure audit must report forbidden architecture path prefixes"
     Assert-True ($structureOutput -match "somente leitura") "structure audit must declare read-only behavior"
     $generatedDiagnosticsPath = Join-Path $tempRoot ".cicd/quality/diagnostics.json"
     Assert-True (Test-Path -LiteralPath $generatedDiagnosticsPath) "structure audit must persist normalized diagnostics for the quality gate"
@@ -174,6 +180,22 @@ exit 0
         Remove-Item -LiteralPath $managedRunsPath -Force
         New-Item -ItemType Directory -Path $managedRunsPath | Out-Null
     }
+    $prefixAudit = Get-CicdStructureAudit -ProjectRoot $tempRoot -RulesPath ".cicd/structure.rules.json"
+    Assert-True (@($prefixAudit.findings | Where-Object { $_.ruleId -eq "STRUCTURE_FORBIDDEN_PATH_PREFIX" -and $_.path -eq "src/internal/secret-layer.py" }).Count -eq 1) "forbidden path prefixes must match descendants, not only exact directory names"
+    Assert-True (@($prefixAudit.findings | Where-Object { $_.ruleId -eq "STRUCTURE_FORBIDDEN_PATH_PREFIX" -and $_.path -eq "src/internal-other.py" }).Count -eq 0) "forbidden path prefixes must respect path segment boundaries"
+    $structureRules.forbiddenPathPrefixes = @("../outside")
+    $structureRules | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $structureRulesPath -Encoding utf8
+    $prefixTraversalOutput = & pwsh -NoProfile -File $scriptPath inspect-structure -ProjectPath $tempRoot 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -ne 0) "structure audit must reject traversal in architecture path prefixes"
+    $legacyStructureRules = @{
+        schemaVersion = "1.0"
+        requiredFiles = @()
+        requiredDirectories = @()
+        forbiddenPaths = @()
+    }
+    $legacyStructureRules | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $structureRulesPath -Encoding utf8
+    $legacyStructureAudit = Get-CicdStructureAudit -ProjectRoot $tempRoot -RulesPath ".cicd/structure.rules.json"
+    Assert-True ($legacyStructureAudit.readOnly) "structure rules without forbiddenPathPrefixes must remain backward compatible"
     Assert-True ($structureAudit.diagnostics.Count -ge 3) "structure audit must expose normalized diagnostic findings"
     foreach ($diagnostic in $structureAudit.diagnostics) {
         Assert-True ($diagnostic.schemaVersion -eq "1.0") "structure diagnostic must use the shared schema version"

@@ -17,7 +17,7 @@
 - [x] Comando CLI `lint` independente, reutilizando adaptadores estáticos allowlisted.
 - [x] Planejamento de lint sem execução por padrão; execução exige `-Approve`.
 - [x] Separar semanticamente lint, análise de código, build, testes, segurança e auditoria estrutural em capabilities independentes no catálogo e no planejador.
-- [x] Auditor estrutural inicial somente leitura, com regras declarativas de arquivos/diretórios obrigatórios e caminhos proibidos, limite de varredura e rejeição de traversal.
+- [x] Auditor estrutural inicial somente leitura, com regras declarativas de arquivos/diretórios obrigatórios, caminhos proibidos e prefixos arquiteturais proibidos, limite de varredura e rejeição de traversal.
 - [x] Definir contrato tipado e JSON Schema versionado para diagnósticos normalizados, com validador estrito e proteção de caminhos.
 - [x] Fazer o auditor estrutural emitir achados no formato do contrato comum.
 - [x] Integrar os primeiros produtores nativos de diagnósticos normalizados de ponta a ponta: Ruff, RuboCop e Stylelint (Lint).

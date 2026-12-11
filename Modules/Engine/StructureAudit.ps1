@@ -24,7 +24,7 @@ function Get-CicdStructureAudit {
     $rootItem = Get-Item -LiteralPath $root -Force
     if ($rootItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { throw "A raiz do projeto não pode ser symlink/junction para auditoria estrutural." }
 
-    $rules = [pscustomobject]@{ schemaVersion="1.0"; requiredFiles=@(); requiredDirectories=@(); forbiddenPaths=@() }
+    $rules = [pscustomobject]@{ schemaVersion="1.0"; requiredFiles=@(); requiredDirectories=@(); forbiddenPaths=@(); forbiddenPathPrefixes=@() }
     $rulesFullPath = $null
     if (-not [string]::IsNullOrWhiteSpace($RulesPath)) {
         $rulesFullPath = if ([System.IO.Path]::IsPathRooted($RulesPath)) { [System.IO.Path]::GetFullPath($RulesPath) } else { [System.IO.Path]::GetFullPath((Join-Path $root $RulesPath)) }
@@ -48,11 +48,13 @@ function Get-CicdStructureAudit {
                 if ($rules.PSObject.Properties.Name -notcontains $property) { throw "Regras inválidas: propriedade obrigatória ausente '$property'." }
                 if ($rules.$property -isnot [System.Array]) { throw "Regras inválidas: '$property' deve ser uma lista." }
             }
-            foreach ($property in @("requiredFiles","requiredDirectories","forbiddenPaths")) {
+            foreach ($property in @("requiredFiles","requiredDirectories","forbiddenPaths","forbiddenPathPrefixes")) {
+                if ($rules.PSObject.Properties.Name -notcontains $property) { continue }
+                if ($rules.$property -isnot [System.Array]) { throw "Regras inválidas: propriedade '$property' deve ser uma lista." }
                 if ($rules.$property.Count -gt 500) { throw "Regras inválidas: '$property' excede 500 entradas." }
                 if (@($rules.$property | Where-Object { $_ -isnot [string] }).Count -gt 0) { throw "Regras inválidas: '$property' deve conter somente strings." }
             }
-            $allowed = @("schemaVersion","requiredFiles","requiredDirectories","forbiddenPaths")
+            $allowed = @("schemaVersion","requiredFiles","requiredDirectories","forbiddenPaths","forbiddenPathPrefixes")
             foreach ($property in $rules.PSObject.Properties.Name) { if ($property -notin $allowed) { throw "Propriedade de regra não permitida: '$property'." } }
         } else {
             $rules = [pscustomobject]@{ schemaVersion="1.0"; requiredFiles=@(); requiredDirectories=@(); forbiddenPaths=@() }
@@ -62,6 +64,10 @@ function Get-CicdStructureAudit {
     $requiredFiles = @($rules.requiredFiles | ForEach-Object { ConvertTo-CicdStructureRelativePath -Value ([string]$_) })
     $requiredDirectories = @($rules.requiredDirectories | ForEach-Object { ConvertTo-CicdStructureRelativePath -Value ([string]$_) })
     $forbiddenPaths = @($rules.forbiddenPaths | ForEach-Object { ConvertTo-CicdStructureRelativePath -Value ([string]$_) })
+    $forbiddenPathPrefixes = @()
+    if ($rules.PSObject.Properties.Name -contains "forbiddenPathPrefixes") {
+        $forbiddenPathPrefixes = @($rules.forbiddenPathPrefixes | ForEach-Object { ConvertTo-CicdStructureRelativePath -Value ([string]$_) })
+    }
 
     $pathComparer = if ($IsWindows) { [System.StringComparer]::OrdinalIgnoreCase } else { [System.StringComparer]::Ordinal }
     $files = [System.Collections.Generic.HashSet[string]]::new($pathComparer)
@@ -108,6 +114,15 @@ function Get-CicdStructureAudit {
     }
     foreach ($path in $forbiddenPaths) {
         if ($files.Contains($path) -or $directories.Contains($path)) { $findings.Add([pscustomobject]@{ capability="structure"; ruleId="STRUCTURE_FORBIDDEN_PATH"; severity="error"; path=$path; message="Caminho proibido encontrado." }) }
+    }
+    foreach ($prefix in $forbiddenPathPrefixes) {
+        $prefixMatch = $prefix + "/"
+        $comparison = if ($IsWindows) { [System.StringComparison]::OrdinalIgnoreCase } else { [System.StringComparison]::Ordinal }
+        foreach ($observedPath in (@($files) + @($directories))) {
+            if ($pathComparer.Equals($observedPath, $prefix) -or $observedPath.StartsWith($prefixMatch, $comparison)) {
+                $findings.Add([pscustomobject]@{ capability="structure"; ruleId="STRUCTURE_FORBIDDEN_PATH_PREFIX"; severity="error"; path=$observedPath; message="Caminho dentro do prefixo arquitetural proibido '$prefix'." })
+            }
+        }
     }
     $diagnostics = @($findings | ForEach-Object {
         $diagnostic = [ordered]@{
