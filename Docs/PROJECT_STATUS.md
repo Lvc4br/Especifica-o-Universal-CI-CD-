@@ -195,3 +195,8 @@ Smoke agora valida rejeição de symlink no Unix e directory junction no Windows
 
 
 Nota de validação: o Smoke PowerShell atual roda apenas em `ubuntu-latest`; o job Windows da extensão não executa `Tests/Smoke.ps1`. Assim, a regressão de junction Windows está escrita, mas ainda requer execução dedicada em Windows. Não foi alterado workflow nem permissão.
+
+
+## Raiz do projeto protegida na seleção de adaptadores
+
+A resolução de variantes rejeita agora também uma raiz de projeto que seja symlink/junction, além de rejeitar links nos componentes do marcador. Implementação `90bfe39`, teste multiplataforma `ff3e666`, changelog `258d437`, relatório técnico seção 15. CI dos novos commits pendente; o job Windows atual não executa Smoke PowerShell.
