@@ -1,6 +1,12 @@
 # Estado consolidado do projeto
 
-Atualizado em 29 de novembro de 2026. As linhas anteriores registram marcos históricos; a atualização de arquitetura e nomenclatura está na PR #45.
+> **Snapshot atualizado em 11 de dezembro de 2026.** Este arquivo contém histórico de marcos anteriores. Consulte primeiro o [relatório técnico consolidado de 11/12/2026](./PROJECT_STATUS_2026-12-11.md), que registra branch, PR, SHA, CI, maturidade dos componentes, bloqueios e critérios de V1.0.0.
+>
+> **Estado atual:** PR #127 aberta como Draft; commit avaliado `c124812eb266d1c3b8946d866c9144ffb408b988`. Monorepo CI concluída com sucesso; checks Ubuntu, Windows e empacotamento VSIX ainda estavam em execução na coleta. Nenhuma alteração foi integrada à `main`. Execução remota e release V1.0.0 não estão aprovadas.
+>
+> As seções abaixo são registros históricos e não substituem o snapshot atual.
+
+Histórico de marcos até 29 de novembro de 2026. A atualização arquitetural e de nomenclatura está registrada na PR #45.
 
 ## Cadeia de Pull Requests
 
@@ -87,7 +93,7 @@ Todas as PRs abaixo permanecem draft/abertas e não foram mescladas; preservar a
 - PR #19: VS Code Extension CI concluído com sucesso no run `45436884442`; VSIX 0.5.0 disponível como artefato ID `14940124804`.
 - PR #19: Monorepo CI concluído com sucesso no run `45436884497`, incluindo typecheck de todos os workspaces, testes de contratos, adaptador VS Code, GitHub App e build.
 
-## Segurança e limites atuais
+## Segurança e limites registrados no histórico anterior (não usar como snapshot atual)
 
 - Nenhum runner remoto executando código de PR está ativo.
 - Check Run builder ainda não cria Check Runs reais.
