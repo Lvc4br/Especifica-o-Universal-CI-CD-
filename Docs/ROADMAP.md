@@ -32,7 +32,8 @@
 - [x] Implementar autenticação HMAC de workers, assinatura do corpo bruto, janela temporal, limite de payload e consumo durável de nonce PostgreSQL.
 - [x] Implementar grants Ed25519 vinculados à lease, política e capabilities aprovadas.
 - [x] Persistir grants no PostgreSQL com emissão transacional, digest do token, consumo único e revogação durável.
-- [ ] Integrar a emissão/consumo ao dispatcher e ao worker real; implementar gestão/rotação de chaves.
+- [x] Implementar reserva atômica no dispatcher e emissão durável do Execution Grant vinculada à lease ativa.
+- [ ] Integrar consumo do grant ao ciclo de vida do worker implantado e implementar gestão/rotação operacional de chaves.
 - [ ] Provisionar implementação real de runner efêmero isolado e executar somente o plano aprovado sem expor tokens ao código do PR.
 - [ ] Fixtures reais de lint por linguagem e matriz Windows/Linux.
 
@@ -122,12 +123,13 @@ Uma linguagem só será considerada validada após execução real de fixture re
 - [x] Issue a short-lived Ed25519 Execution Grant bound to the exact repository, PR head, worker, job and lease generation.
 - [x] Persist the grant digest and lease claim in one transaction; roll back both on grant persistence failure.
 - [x] Implementar heartbeat HMAC com nonce durável e renovação transacional da lease (rota ainda precisa ser registrada no host).
-- [ ] Adicionar transporte autenticado do worker e registro/deploy da rota.
+- [x] Implementar cliente/assinador HMAC do worker, roteador HTTP Fetch API e contratos de heartbeat/artefato autenticados.
+- [ ] Registrar e implantar a rota no host de produção, com TLS, rate limits, segredos e pools.
 - [ ] Add cancellation, timeout handling, retry backoff and durable dispatch reconciliation.
 - [ ] Provision ephemeral isolated execution environments and run only granted capabilities.
 - [ ] Wire validated terminal artifacts to GitHub Check Runs after separate permission approval.
 
-The dispatcher remains an injectable PostgreSQL control-plane component; it is not yet registered in the Probot runtime and does not execute untrusted code.
+O dispatcher continua sendo um componente PostgreSQL injetável: a reserva/grant atômica está implementada, mas ele ainda não está registrado no runtime Probot de produção e não executa código não confiável.
 
 
 ### Worker lifecycle — HTTP integration layer
@@ -139,7 +141,8 @@ The dispatcher remains an injectable PostgreSQL control-plane component; it is n
 - [x] Implementar loop de heartbeat no worker com retry limitado, margem de segurança e cancelamento cooperativo.
 - [x] Ligar a perda de lease ao AbortSignal da tarefa e ao hook injetável de encerramento do host.
 - [ ] Implementar e validar o supervisor de processo/container no runner isolado.
-- [ ] Provisionar runner efêmero isolado e executar apenas capacidades autorizadas.
+- [x] Implementar contratos e adapters de provider/SDK Vercel Sandbox, resolver de fonte exact-SHA e executor de capabilities com entrypoint fixo.
+- [ ] Provisionar runner efêmero real, executar apenas capacidades autorizadas e comprovar isolamento em ambiente controlado.
 
 
 - [x] Criar assinador HMAC do heartbeat no lado do worker, compatível com o verificador do control plane.
