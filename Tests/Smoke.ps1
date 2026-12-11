@@ -408,6 +408,19 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True ($pythonLintPreflight.available) "Python Ruff lint must not be blocked by an unrelated malformed JavaScript manifest"
     $phpValidatePreflight = Test-CicdAdapterDependencies -ProjectRoot $stepScopedProject -Ecosystem "php" -StepId "php-build"
     Assert-True ($phpValidatePreflight.available) "Composer validate must not require vendor dependencies or parse unrelated manifests"
+    foreach ($blockedStep in @(
+        @{ ecosystem="python"; id="python-tests" },
+        @{ ecosystem="python"; id="python-build" },
+        @{ ecosystem="php"; id="php-lint" },
+        @{ ecosystem="php"; id="php-tests" }
+    )) {
+        $unverifiedPreflight = Test-CicdAdapterDependencies -ProjectRoot $stepScopedProject -Ecosystem $blockedStep.ecosystem -StepId $blockedStep.id
+        Assert-True (-not $unverifiedPreflight.available -and $unverifiedPreflight.reason -match "não são verificadas|não é verificada") "$($blockedStep.id) must be blocked until its ecosystem dependencies can be verified safely"
+    }
+    $unknownPythonStep = Test-CicdAdapterDependencies -ProjectRoot $stepScopedProject -Ecosystem "python" -StepId "python-custom"
+    Assert-True (-not $unknownPythonStep.available -and $unknownPythonStep.reason -match "sem política") "unknown Python steps must fail closed"
+    $unknownPhpStep = Test-CicdAdapterDependencies -ProjectRoot $stepScopedProject -Ecosystem "php" -StepId "php-custom"
+    Assert-True (-not $unknownPhpStep.available -and $unknownPhpStep.reason -match "sem política") "unknown PHP steps must fail closed"
     $unknownJavaScriptStep = Test-CicdAdapterDependencies -ProjectRoot $stepScopedProject -Ecosystem "javascript" -StepId "js-custom"
     Assert-True (-not $unknownJavaScriptStep.available -and $unknownJavaScriptStep.reason -match "sem política") "unknown JavaScript steps must fail closed instead of inheriting a generic dependency policy"
 

@@ -103,13 +103,42 @@ function Test-CicdAdapterDependencies {
     )
 
     # Preflight is explicitly scoped by adapter step. Never apply one ecosystem's
-    # manifest rules to unrelated commands (for example composer validate or Ruff).
-    # This is read-only: it never invokes a package manager or repository script.
-    if ($Ecosystem -ne "javascript") {
-        return [pscustomobject]@{ available=$true; reason=$null }
-    }
-    if ($StepId -notin @("js-lint", "js-tests", "js-build")) {
-        return [pscustomobject]@{ available=$false; reason="Etapa JavaScript sem política de preflight aprovada: '$StepId'." }
+    # manifest rules to unrelated commands. This is read-only: it never invokes a
+    # package manager, imports project modules, or executes repository scripts.
+    switch ($Ecosystem) {
+        "python" {
+            if ($StepId -eq "python-lint") {
+                # Ruff is a standalone trusted image tool; project packages are not
+                # required to parse and lint source files.
+                return [pscustomobject]@{ available=$true; reason=$null }
+            }
+            if ($StepId -in @("python-tests", "python-build")) {
+                return [pscustomobject]@{ available=$false; reason="Dependências Python do projeto ainda não são verificadas com segurança para '$StepId'; requirements e metadados PEP 508 não serão interpretados parcialmente nem instalados automaticamente." }
+            }
+            return [pscustomobject]@{ available=$false; reason="Etapa Python sem política de preflight aprovada: '$StepId'." }
+        }
+        "php" {
+            if ($StepId -eq "php-build") {
+                # composer validate inspects composer.json/lock metadata and does
+                # not require vendor/ or execute project lifecycle scripts.
+                return [pscustomobject]@{ available=$true; reason=$null }
+            }
+            if ($StepId -in @("php-lint", "php-tests")) {
+                return [pscustomobject]@{ available=$false; reason="Dependências PHP instaladas não são verificadas com segurança para '$StepId'; scripts Composer e vendor/bin não serão executados como preflight nem instalados automaticamente." }
+            }
+            return [pscustomobject]@{ available=$false; reason="Etapa PHP sem política de preflight aprovada: '$StepId'." }
+        }
+        "javascript" {
+            if ($StepId -notin @("js-lint", "js-tests", "js-build")) {
+                return [pscustomobject]@{ available=$false; reason="Etapa JavaScript sem política de preflight aprovada: '$StepId'." }
+            }
+        }
+        default {
+            # Preserve existing behavior for ecosystems whose preflight policy is
+            # outside this focused change; their dependency support remains documented
+            # as incomplete for remote execution.
+            return [pscustomobject]@{ available=$true; reason=$null }
+        }
     }
 
     $manifestPath = Join-Path $ProjectRoot "package.json"
