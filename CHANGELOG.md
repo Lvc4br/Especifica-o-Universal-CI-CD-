@@ -2,6 +2,7 @@
 
 - Missing RuboCop `files`/`offenses` keys are now read through safe hashtable indexing, so malformed external JSON returns `LINT_OUTPUT_INVALID` instead of throwing under `Set-StrictMode -Version Latest`.
 - Ruff, RuboCop and Stylelint parsers now use safe key access for optional fields and explicitly validate required collections, preventing malformed external JSON from escaping as StrictMode property-access exceptions; Smoke regressions cover omitted Ruff/Stylelint fields and missing Stylelint warnings.
+- Stylelint now also rejects a non-array JSON root before processing file entries; added a regression test for object-root output.
 
 - RuboCop offenses without the optional `location` object are now accepted safely under PowerShell StrictMode; available source positions are preserved when present.
 
