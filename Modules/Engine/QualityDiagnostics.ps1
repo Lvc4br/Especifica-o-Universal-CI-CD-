@@ -258,7 +258,8 @@ function ConvertFrom-CicdRubocopDiagnostics {
                 tool = "rubocop"
                 file = $relativePath
             }
-            $location = $offense.location
+            # RuboCop omits location for some offense records; hashtable indexing is safe under StrictMode.
+            $location = $offense["location"]
             if ($location -is [System.Collections.IDictionary]) {
                 foreach ($field in @("start_line", "start_column")) {
                     $value = $location[$field]
