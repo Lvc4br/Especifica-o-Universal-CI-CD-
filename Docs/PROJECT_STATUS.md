@@ -175,3 +175,10 @@ Isso cria risco de integração: CI verde em uma PR não equivale à validação
 A PR #127 adicionou validação estrita e resolução segura dos marcadores `fileExists` no catálogo de adaptadores. Caminhos não portáveis, traversal e marcadores em symlink/junction são rejeitados. Smoke cobre seleção Maven, fallback Gradle e symlink. Schema, `Docs/ADAPTERS.md` e changelog estão sincronizados. Evidência e limitações no [relatório técnico](./PROJECT_STATUS_2026-12-11.md), seção 11.
 
 CI do commit de código `36c23d3` ainda estava em execução na última consulta; não tratar como aprovado até concluir os dois workflows. PR #127 permanece Draft; V1.0.0 não aprovada.
+
+
+## Validação e dependências — atualização 11/12/2026
+
+HEAD validado `d14ca6421cb6665b31f52e2a7a464057bda99fd7`: 4/4 checks verdes (Monorepo CI e VS Code Extension CI: Ubuntu, Windows e VSIX). Consulte [relatório técnico, seção 12](./PROJECT_STATUS_2026-12-11.md).
+
+Cadeia de dependência da PR #127: #80 → #83 → #88 → #90 → #91 → #95 → #99 → #127. Todas observadas abertas/Draft e ainda não integradas à `main`. A sequência exige revisão e integração ordenada, com CI em cada etapa. CI verde no HEAD não comprova implantação ou E2E operacional; V1.0.0 segue não aprovada.
