@@ -1,3 +1,9 @@
+## Unreleased — strict native lint severity normalization
+
+- RuboCop diagnostics preserve `info` severity, map documented `refactor` offenses to `info`, and map `fatal`/`error` to `error` plus `warning`/`convention` to `warning`. Unknown severities now invalidate the structured output instead of being silently downgraded.
+- Stylelint accepts its documented `error` and `warning` severities (and the documented default when omitted); unknown explicit values invalidate the structured output. Invalid severity records are discarded and produce a normalized `LINT_OUTPUT_INVALID` diagnostic.
+- Added PowerShell smoke regressions for RuboCop `info` preservation and unknown severities from both tools.
+
 ## Unreleased — optional JavaScript dependencies
 
 - Added a regression test proving optionalDependencies are shape-validated but do not block a step when their packages are absent from node_modules; they remain optional at preflight time.
