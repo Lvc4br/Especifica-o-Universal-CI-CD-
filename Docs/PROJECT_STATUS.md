@@ -150,3 +150,14 @@ A PR #45 corrige a ambiguidade histórica de nomenclatura:
 - Os exemplos e schemas agora são separados. Não existe conversão implícita nem execução de `run.executable`.
 - CI da PR #45 passou no commit `6bcdacb1a85ba843c2fe94b56e9c8ba99a248cc0`: Monorepo CI run `46279112511` e VS Code Extension CI run `46279112496`. VSIX `universal-cicd-vscode-0.9.2`, artifact `15317103873`, SHA-256 `66faebf904a82d8a3693e3428c536955bf411f915a7de08966d11c4fad501ae1`. Testes manuais, Windows/macOS e auditoria de segurança continuam pendentes.
 - A PR #45 permanece draft e não foi mesclada. Nenhuma publicação no Marketplace ocorreu.
+
+
+## Estado atual consolidado — 11/12/2026 (PR #127)
+
+- Relatório técnico consolidado: [PROJECT_STATUS_2026-12-11.md](./PROJECT_STATUS_2026-12-11.md).
+- Commit validado: `df3e13746b6b38379ab99818d012c9f30556e90b`.
+- Monorepo CI run [48837644705](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48837644705): **success** — typecheck, testes de contratos/adaptadores/GitHub App, Smoke PowerShell e build.
+- VS Code Extension CI run [48837644688](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48837644688): **success** — testes Ubuntu/Windows e validação/empacotamento VSIX.
+- PR #127 permanece aberta e Draft; nenhuma alteração foi integrada em `main`.
+- A aprovação de CI não significa instalação GUI manual, publicação Marketplace/GHCR, worker/sandbox provisionado ou fluxo E2E de produção.
+- **V1.0.0 continua não aprovada** até cumprir os bloqueadores operacionais e de segurança descritos no relatório.
