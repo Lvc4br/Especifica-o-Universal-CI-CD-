@@ -1,0 +1,159 @@
+# Relatório técnico de estado — Universal CI/CD
+
+**Data da avaliação:** 11 de dezembro de 2026  
+**Repositório:** `Lvc4br/Especifica-o-Universal-CI-CD-`  
+**Branch avaliada:** `feat/universal-quality-engine-lint-command-v1`  
+**Pull request de integração:** [#127](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/pull/127)  
+**Commit avaliado:** `c124812eb266d1c3b8946d866c9144ffb408b988`  
+**Estado da PR:** aberta, Draft, não integrada à `main`.
+
+> Este relatório separa implementação no código, validação automatizada e operação implantada. Um componente com testes unitários ou contrato implementado não é considerado serviço operacional em produção.
+
+## 1. Resumo executivo
+
+O projeto já possui um motor local PowerShell multiplataforma, adaptadores para diversos ecossistemas, uma primeira camada do Universal Quality Engine, extensão VS Code e uma base substancial de integração GitHub App/worker. A arquitetura de segurança do worker avançou para autenticação HMAC com proteção contra replay, leases PostgreSQL com fencing, artefatos confiáveis e Execution Grants Ed25519 duráveis. Também existe uma fronteira de execução isolada com adaptador Vercel Sandbox e resolução de código-fonte por SHA exato.
+
+**O produto ainda não está pronto para V1.0.0 nem para produção.** O maior bloqueio deixou de ser a ausência de arquitetura ou contratos: agora é transformar as fundações do GitHub App e do runner em uma implantação real, construir e distribuir a imagem confiável, resolver dependências sem abrir a rede ao código não confiável, integrar o ciclo completo de execução e comprovar o fluxo ponta a ponta.
+
+### Situação no momento da coleta
+
+| Verificação no commit avaliado | Estado observado |
+|---|---|
+| Monorepo — typecheck, build e integração | **Concluído com sucesso** |
+| VS Code — testes Ubuntu | Em execução |
+| VS Code — testes Windows | Em execução |
+| VS Code — validação e empacotamento VSIX | Em execução |
+| PR #127 | Aberta / Draft |
+| Merge na main | Não realizado |
+
+Os estados de CI acima são uma fotografia da consulta ao GitHub Actions em 11/12/2026; devem ser reconsultados antes de declarar a matriz completa aprovada.
+
+## 2. Componentes e maturidade
+
+### 2.1 Motor PowerShell
+
+**Implementado no repositório:**
+- CLI com inicialização, detecção, validação, planejamento, execução aprovada, histórico, exportação, lint, auditoria estrutural e Quality Gate.
+- Execução local por allowlist, sem shell intermediário no executor de processos, com timeout, captura de saída e relatórios.
+- Suporte inicial a múltiplos ecossistemas e descoberta/execução de projetos em workspaces.
+- Capabilities separadas para lint, code-analysis, build, test e security.
+- Normalização de diagnósticos para Ruff, RuboCop e Stylelint; validação fail-closed de formatos inválidos.
+- Quality Gate tipado/versionado, política de severidade e supressões com validade.
+- Auditoria estrutural somente leitura e regras declarativas.
+
+**Limites:** os adaptadores não têm todos o mesmo nível de validação. A presença no catálogo não significa suporte completo. A execução local não é sandbox e pode executar scripts/plugins do projeto após aprovação.
+
+### 2.2 Extensão Visual Studio Code
+
+- Manifesto atual: versão **0.9.2**.
+- Dashboard, comandos, inspeção de Workflow Graph, integração local com o motor, histórico e visualização de Quality Gate.
+- A extensão e o motor PowerShell são componentes separados; a extensão não incorpora automaticamente o motor.
+- O pacote VSIX tem workflow de validação/empacotamento, mas o teste manual em VS Code Desktop e a instalação limpa em sistemas suportados ainda precisam ser registrados.
+- No commit avaliado, os checks Ubuntu, Windows e empacotamento estavam em execução; não declarar a matriz verde até a conclusão.
+
+### 2.3 GitHub App e control plane
+
+**Fundação implementada no código:**
+- Ingresso de webhooks/deduplicação e enfileiramento de trabalhos.
+- Leases PostgreSQL com geração de fencing, claim/renew/complete.
+- Autenticação HMAC-SHA256 sobre requisição/corpo bruto, timestamp e nonce durável.
+- Ingresso de artefatos com validação de proveniência e persistência transacional.
+- Execution Grants Ed25519 vinculados a worker, job, repositório, PR, SHA, lease, política, capabilities e expiração.
+- Serviço durável para emissão, consumo único e revogação de grants.
+- Dispatcher com reserva e emissão de grant na mesma transação.
+- Formatter e publisher idempotente de Check Run com salvaguardas de SHA/estado.
+
+**Ainda não operacional:** registro das rotas no host de produção, instalação/configuração real do GitHub App, gestão e rotação de chaves em ambiente implantado, publicação automática de Check Runs e reconciliação operacional. As permissões adicionais do GitHub, incluindo `Checks: write`, não foram autorizadas neste trabalho.
+
+### 2.4 Worker e sandbox remoto
+
+**Implementado como código/contratos e testes:**
+- Contrato de runner isolado e validação do grant antes do provisionamento.
+- Adaptador Vercel Sandbox com `persistent: false`, `networkPolicy: deny-all`, imagem por digest, limites de recursos/arquivos e limpeza.
+- Resolver de checkout confiável por SHA exato via GitHub API, com validação de PR/head, blobs, caminhos, symlinks, submódulos e limites.
+- Composição do resolver com o provider Vercel.
+- Executor de capabilities com entrypoint fixo, argumentos separados, timeout, cancelamento, fail-fast e limite de saída.
+- Script `uci-runner.ps1` para invocar o motor com ambiente reduzido e sem shell.
+
+**Bloqueios para operação real:**
+- Nenhuma imagem de runner foi construída/distribuída.
+- O SDK/provider não foi provisionado em sandbox Vercel real.
+- O worker ainda não está implantado nem conectado ao dispatcher de produção.
+- Não foi demonstrado um ciclo real de PR até execução isolada e Check Run.
+- O egress remoto permanece `deny-all`; a resolução segura de dependências de projetos ainda precisa de desenho e implementação verificáveis.
+- Não há evidência de teste adversarial de isolamento em ambiente real, nem de reconciliação/limpeza de sandboxes após crash.
+
+A criação de Dockerfile e workflow de publicação GHCR, bem como alterações de permissões/workflows de publicação, permanece bloqueada até autorização explícita do mantenedor. Nenhuma permissão ou segredo deve ser ampliado implicitamente.
+
+### 2.5 Banco e persistência
+
+As migrations e stores PostgreSQL estão no repositório, incluindo nonces, artefatos e grants. Isso comprova implementação de persistência no código e testes; **não comprova banco provisionado, migrações aplicadas em produção, backup, monitoramento ou operação real**.
+
+## 3. Versões e distribuição
+
+| Componente | Versão observada | Interpretação |
+|---|---:|---|
+| Motor PowerShell | `0.5.0-dev` | versão de desenvolvimento |
+| Extensão VS Code | `0.9.2` | versão do pacote da extensão |
+| Raiz do monorepo | `0.1.0` | metadado interno do workspace |
+
+As versões são atualmente independentes e não devem ser apresentadas como uma versão integrada do produto. A estratégia de release precisa definir versionamento coerente, changelog, artefatos, proveniência, instalação e compatibilidade antes de anunciar V1.0.0.
+
+Não há evidência nesta avaliação de release V1.0.0, publicação no Marketplace, beta pública validada ou distribuição de imagem do worker.
+
+## 4. Bloqueadores para V1.0.0
+
+1. Fechar a CI atual no SHA candidato e corrigir qualquer regressão.
+2. Executar campanha reproduzível do motor PowerShell em Windows e Linux e consolidar a matriz de suporte real por linguagem.
+3. Validar instalação limpa do VSIX e smoke test manual da extensão.
+4. Registrar as rotas e a composição real do GitHub App; configurar instalação, webhooks, chaves, banco e segredos com privilégio mínimo.
+5. Construir imagem imutável do runner com toolchain revisada, entrypoint e engine em caminhos fixos; publicar somente após autorização e revisão de permissões.
+6. Resolver dependências de forma segura, verificável e compatível com egress restrito.
+7. Implantar worker e sandbox descartável; validar limites, isolamento, cancelamento, timeout, retries, cleanup e recuperação após crash.
+8. Executar E2E real: PR → webhook → job/lease → grant → checkout SHA → sandbox → capability → artefato confiável → Quality Gate → Check Run.
+9. Auditar segurança, permissões GitHub, segredos, cadeia de suprimentos, logs, retenção, quotas, custos e rollback.
+10. Sincronizar estratégia de versão e documentação; gerar release reproduzível com matriz e limitações explícitas.
+
+## 5. Sequência recomendada de execução
+
+| Ordem | Entrega | Critério objetivo de saída |
+|---:|---|---|
+| 1 | Fechar CI da PR #127 | todos os checks do SHA atual concluídos com sucesso |
+| 2 | Estabilizar Quality Engine | Smoke e regressões aprovados; contratos de diagnósticos estáveis |
+| 3 | Consolidar versão VS Code | matriz Windows/Linux e VSIX verificados; smoke manual registrado |
+| 4 | Fechar runtime GitHub App | rotas, configuração e persistência reais em ambiente de teste |
+| 5 | Construir runner confiável | imagem por digest, toolchain e entrypoint verificados |
+| 6 | Resolver dependências | estratégia offline/isolada com integridade e testes |
+| 7 | Integrar execução remota | ciclo worker/sandbox/artifact funcional em ambiente controlado |
+| 8 | E2E e hardening | fluxo PR→Check Run e testes adversariais aprovados |
+| 9 | Release candidate | auditoria, documentação, rollback, versões e artefatos reproduzíveis |
+| 10 | V1.0.0 | critérios de release aprovados; não apenas bump de versão |
+
+## 6. Riscos e decisões que não podem ser mascarados
+
+- O executor local não é sandbox.
+- A imagem e o worker remoto ainda não existem como implantação validada.
+- O adapter Vercel testado por mocks não substitui provisionamento real.
+- Egress `deny-all` impede assumir que dependências do projeto estarão disponíveis.
+- Um relatório produzido pelo próprio checkout não é prova confiável da execução do runner.
+- Check Run formatter/publisher implementado não significa Check Runs publicados em produção.
+- O número de testes unitários, isoladamente, não demonstra segurança de execução hostil.
+- A autorização para GHCR/publicação e permissões não está concedida neste relatório.
+
+## 7. Decisão de release
+
+**V1.0.0: NÃO APROVADA neste estado.** O projeto possui fundações relevantes e componentes locais utilizáveis em avaliação controlada, mas ainda não satisfaz os critérios de execução remota segura, integração operacional ponta a ponta, matriz de suporte, distribuição e auditoria final.
+
+A PR #127 deve permanecer Draft enquanto a CI atual não estiver concluída e enquanto o escopo de revisão da cadeia de integração não estiver pronto. A branch `main` deve permanecer intacta até revisão e aprovação formal.
+
+## 8. Referências internas
+
+- [PR #127 — Universal Quality Engine / integração atual](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/pull/127)
+- [Monorepo CI — execução atual](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48836740538)
+- [VS Code Extension CI — execução atual](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48836740402)
+- [Roadmap](./ROADMAP.md)
+- [Visão do produto](./PRODUCT_OVERVIEW.md)
+- [Ingress do worker confiável](./GITHUB_APP_TRUSTED_WORKER_INGRESS.md)
+- [ADR do runner](../integrations/github-app/RUNNER_PROVIDER_ADR.md)
+- [Política de dependências remotas](../integrations/github-app/DEPENDENCY_RESOLUTION_POLICY.md)
+- [Quality & Release Gates](./QUALITY_AND_RELEASE_GATES.md)
