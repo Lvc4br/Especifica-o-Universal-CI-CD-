@@ -169,3 +169,26 @@ Após a consolidação deste relatório, os workflows foram concluídos no SHA `
 - **Estado do PR #127:** aberto, Draft e não mesclado. `main` permanece intacta.
 
 Esta atualização comprova a CI automatizada deste commit; não substitui smoke test manual da extensão, implantação real do worker/sandbox, publicação de imagem ou E2E operacional. A decisão de V1.0.0 permanece **NÃO APROVADA**.
+
+
+## 10. Auditoria de integração das Pull Requests — 11/12/2026
+
+Consulta à listagem de PRs abertas do GitHub (primeira página, até 100 registros):
+
+- Foram retornadas **100 PRs abertas**; a consulta atingiu o limite de página, portanto o total real pode ser maior.
+- **98** das 100 PRs retornadas estão em Draft.
+- **93** das 100 têm como base outra branch, em vez de `main` (cadeia de PRs empilhadas).
+- A PR #127 tem como base `feat/docker-node-sandbox-image-build-v1`, associada à PR #99.
+- Existem PRs independentes direcionadas à `main`, mas a maior parte da evolução recente está organizada como uma longa pilha.
+
+### Consequência para a release
+
+A pilha de PRs é um bloqueador de integração e governança: validações isoladas de uma branch não comprovam que a cadeia inteira esteja integrada, revisada e pronta para release. Antes da V1.0.0, é necessário:
+
+1. Inventariar a cadeia de dependências desde as branches-base até `main`.
+2. Agrupar PRs por subsistema e revisar conflitos/duplicações.
+3. Definir uma sequência de integração por blocos coerentes, com CI verde em cada etapa.
+4. Evitar manter uma PR por alteração mínima quando várias mudanças formam uma única unidade revisável.
+5. Preservar a regra de não integrar em `main` sem aprovação explícita do mantenedor.
+
+Esta auditoria não autoriza merge, rebase em massa, fechamento de PRs ou alteração de `main`.
