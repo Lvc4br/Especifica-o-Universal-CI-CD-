@@ -173,7 +173,9 @@
               "properties": {
                 "fileExists": {
                   "type": "string",
-                  "minLength": 1
+                  "minLength": 1,
+                  "maxLength": 240,
+                  "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*[\\\\:*?\\\"<>|\\u0000-\\u001F])[^\\\\:*?\\\"<>|\\u0000-\\u001F]+$"
                 }
               }
             },
