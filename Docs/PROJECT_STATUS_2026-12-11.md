@@ -103,7 +103,7 @@ Não há evidência nesta avaliação de release V1.0.0, publicação no Marketp
 
 ## 4. Bloqueadores para V1.0.0
 
-1. Fechar a CI atual no SHA candidato e corrigir qualquer regressão.
+1. CI do SHA `df3e13746b6b38379ab99818d012c9f30556e90b` concluída com sucesso em 11/12/2026; manter a evidência vinculada ao SHA e repetir a validação após qualquer alteração.
 2. Executar campanha reproduzível do motor PowerShell em Windows e Linux e consolidar a matriz de suporte real por linguagem.
 3. Validar instalação limpa do VSIX e smoke test manual da extensão.
 4. Registrar as rotas e a composição real do GitHub App; configurar instalação, webhooks, chaves, banco e segredos com privilégio mínimo.
@@ -149,11 +149,23 @@ A PR #127 deve permanecer Draft enquanto a CI atual não estiver concluída e en
 ## 8. Referências internas
 
 - [PR #127 — Universal Quality Engine / integração atual](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/pull/127)
-- [Monorepo CI — execução atual](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48836740538)
-- [VS Code Extension CI — execução atual](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48836740402)
+- [Monorepo CI — execução no SHA `df3e137`](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48837644705)
+- [VS Code Extension CI — execução no SHA `df3e137`](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48837644688)
 - [Roadmap](./ROADMAP.md)
 - [Visão do produto](./PRODUCT_OVERVIEW.md)
 - [Ingress do worker confiável](./GITHUB_APP_TRUSTED_WORKER_INGRESS.md)
 - [ADR do runner](../integrations/github-app/RUNNER_PROVIDER_ADR.md)
 - [Política de dependências remotas](../integrations/github-app/DEPENDENCY_RESOLUTION_POLICY.md)
 - [Quality & Release Gates](./QUALITY_AND_RELEASE_GATES.md)
+
+
+## 9. Atualização de validação — 11/12/2026
+
+Após a consolidação deste relatório, os workflows foram concluídos no SHA `df3e13746b6b38379ab99818d012c9f30556e90b`:
+
+- **Monorepo CI:** sucesso. Typecheck de todos os workspaces, testes de contratos, adaptador VS Code, GitHub App, Smoke do motor PowerShell e build concluídos.
+- **VS Code Extension CI:** sucesso. Testes em Ubuntu e Windows e validação/empacotamento do VSIX concluídos.
+- **Resultado:** 4 de 4 checks concluídos com sucesso no SHA consultado.
+- **Estado do PR #127:** aberto, Draft e não mesclado. `main` permanece intacta.
+
+Esta atualização comprova a CI automatizada deste commit; não substitui smoke test manual da extensão, implantação real do worker/sandbox, publicação de imagem ou E2E operacional. A decisão de V1.0.0 permanece **NÃO APROVADA**.
