@@ -2,6 +2,7 @@
 - Smoke now validates the JSON Schema marker-path expression against safe nested paths and unsafe absolute/traversal/Windows-separator/ADS/wildcard cases.
 - The Windows-separator schema fixture uses a single literal backslash, matching the actual path form the validator must reject.
 - Added platform-specific filesystem regression coverage: Unix symlink markers and Windows directory-junction markers must both fail closed.
+- Variant selection now also rejects a project root that is itself a symlink/junction, with cross-platform Smoke coverage.
 
 - Adapter catalog `fileExists` conditions now accept only portable project-relative paths and reject absolute paths, traversal/dot segments, Windows separators, drive/ADS syntax, wildcards, control characters and empty segments.
 - Variant resolution checks each existing path component and fails closed when a marker or parent component is a symlink/junction; it never follows linked project markers to select Maven/Gradle or another tool.
