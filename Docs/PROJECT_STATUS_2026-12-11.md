@@ -281,3 +281,23 @@ A seleção de variantes agora verifica também o próprio diretório raiz receb
 - Changelog: `258d437`.
 - O teste Windows permanece escrito, mas não é executado pelo workflow atual; a limitação registrada na seção 14 continua válida.
 - O resultado do CI para os novos commits deve ser confirmado separadamente.
+
+
+## 16. Auditoria ampliada do encadeamento de PRs
+
+A investigação da base da PR #69 revelou que o bloqueio de integração começa antes da camada GitHub App. A sequência ancestral observada por correspondência exata entre `head.ref` e `base.ref` é:
+
+`#30 → #31 → #32 → #36 → #39 → #40 → #41 → #42 → #43 → #45 → #52 → #54 → #55 → #56 → #57 → #58 → #59 → #60 → #69 → #71 → #72 → #74 → #75 → #77 → #79 → #80 → #83 → #88 → #90 → #91 → #95 → #99 → #127`
+
+### PRs paralelas identificadas
+
+- #46 — catálogo de adaptadores, baseada na mesma branch de documentação/arquitetura da #45.
+- #51 — Project Passport local, também baseada na branch da #45.
+- #53 — identidade visual VS Code, baseada na branch da #43.
+- #61 — provider de cliente API com escopo de instalação, baseada na branch da #60; é paralela à #69, não ancestral direta da #127.
+
+As PRs listadas foram observadas abertas e em Draft na consulta de 11/12/2026. A cadeia é um grafo com ramos paralelos, não uma fila linear simples. A ordem de integração deve respeitar as bases e dependências reais; ramos paralelos só podem ser integrados após a base comum estar disponível e conflitos revisados. Nenhum merge foi executado. A PR #127 segue Draft e a `main` permanece sem alterações desta operação.
+
+### Consequência para a entrega
+
+A prioridade deixa de ser abrir novas PRs pequenas e passa a ser reduzir o backlog por blocos coerentes: (1) dashboard/planejamento e arquitetura; (2) catálogo e contratos de execução; (3) protocolo de autorização e GitHub App; (4) leases e Check Runs; (5) integração VS Code/sandbox; (6) Quality Gate. Cada bloco requer CI verde no HEAD final, revisão de segurança e integração ordenada. Não marcar V1.0.0 como concluída antes do fluxo E2E operacional.
