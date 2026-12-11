@@ -234,10 +234,11 @@ function ConvertFrom-CicdRubocopDiagnostics {
             }
             $message = [string]$offense.message
             if ([string]::IsNullOrWhiteSpace($message)) { $message = "RuboCop reportou $cop." }
+            $normalizedCop = [regex]::Replace($cop, '[^A-Za-z0-9_]', '_').ToUpperInvariant()
             $diagnostic = [ordered]@{
                 schemaVersion = "1.0"
                 capability = "lint"
-                ruleId = "RUBOCOP_$($cop.Replace('/', '_').Replace(':', '_'))"
+                ruleId = "RUBOCOP_$normalizedCop"
                 severity = $severity
                 message = $message
                 tool = "rubocop"
