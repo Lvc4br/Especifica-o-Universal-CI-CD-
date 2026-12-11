@@ -260,6 +260,12 @@ function Get-CicdAdapterDefinition {
 
     $selected = $definition
     if ($definition.Contains("variants")) {
+        if (Test-Path -LiteralPath $ProjectRoot -PathType Container) {
+            $projectRootItem = Get-Item -LiteralPath $ProjectRoot -Force -ErrorAction Stop
+            if (($projectRootItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                throw "Raiz do projeto '$ProjectRoot' é symlink/junction; seleção de variante foi bloqueada."
+            }
+        }
         $selected = $null
         $fallback = $null
         foreach ($variant in $definition.variants) {
