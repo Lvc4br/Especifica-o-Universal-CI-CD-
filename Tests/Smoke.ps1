@@ -461,6 +461,14 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $javascriptAdapter = Get-CicdAdapter -StepId "js-tests" -ProjectRoot $tempRoot
     Assert-True ($javascriptAdapter.ecosystem -eq "javascript") "adapter must expose its declared ecosystem for dependency preflight"
 
+    $adapterSchema = Get-Content -LiteralPath (Join-Path $repoRoot "Schemas/adapter-catalog.schema.json") -Raw | ConvertFrom-Json -AsHashtable
+    $markerPattern = [string]$adapterSchema['$defs'].variant.properties.when.oneOf[0].properties.fileExists.pattern
+    foreach ($safeMarker in @("pom.xml", "nested/pom.xml", "packages/module/build.gradle")) {
+        Assert-True ([regex]::IsMatch($safeMarker, $markerPattern)) "adapter schema must accept safe relative marker '$safeMarker'"
+    }
+    foreach ($unsafeMarker in @("../pom.xml", "/tmp/pom.xml", "nested\\pom.xml", "C:/pom.xml", "nested//pom.xml", "nested/./pom.xml", "nested/../pom.xml", "pom:stream", "pom*.xml")) {
+        Assert-True (-not [regex]::IsMatch($unsafeMarker, $markerPattern)) "adapter schema must reject unsafe marker '$unsafeMarker'"
+    }
     $variantProject = Join-Path $tempRoot "adapter-variant-markers"
     New-Item -ItemType Directory -Path $variantProject | Out-Null
     Set-Content -LiteralPath (Join-Path $variantProject "pom.xml") -Value "<project />" -Encoding utf8
