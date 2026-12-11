@@ -186,15 +186,27 @@ function ConvertFrom-CicdRubocopDiagnostics {
     } catch {
         return [pscustomobject]@{ valid = $false; diagnostics = @((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "A saída JSON do RuboCop é inválida." -Tool "rubocop")) }
     }
-    if ($document -isnot [System.Collections.IDictionary] -or $document.files -isnot [System.Collections.IList]) {
+    if ($document -isnot [System.Collections.IDictionary]) {
+        return [pscustomobject]@{ valid = $false; diagnostics = @((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "A saída JSON do RuboCop não contém a coleção files esperada." -Tool "rubocop")) }
+    }
+    # Optional/missing JSON fields must be read by key so StrictMode cannot turn
+    # malformed external tool output into an unhandled property-access exception.
+    $files = $document["files"]
+    if ($files -isnot [System.Collections.IList]) {
         return [pscustomobject]@{ valid = $false; diagnostics = @((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "A saída JSON do RuboCop não contém a coleção files esperada." -Tool "rubocop")) }
     }
 
     $root = [System.IO.Path]::GetFullPath($ProjectRoot)
     $valid = $true
     $count = 0
-    foreach ($fileEntry in @($document.files)) {
-        if ($fileEntry -isnot [System.Collections.IDictionary] -or $fileEntry.offenses -isnot [System.Collections.IList]) {
+    foreach ($fileEntry in @($files)) {
+        if ($fileEntry -isnot [System.Collections.IDictionary]) {
+            $valid = $false
+            $diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "A saída do RuboCop contém um arquivo sem uma coleção offenses válida." -Tool "rubocop"))
+            continue
+        }
+        $offenses = $fileEntry["offenses"]
+        if ($offenses -isnot [System.Collections.IList]) {
             $valid = $false
             $diagnostics.Add((New-CicdLintOutputDiagnostic -RuleId "LINT_OUTPUT_INVALID" -Message "A saída do RuboCop contém um arquivo sem uma coleção offenses válida." -Tool "rubocop"))
             continue
@@ -218,7 +230,7 @@ function ConvertFrom-CicdRubocopDiagnostics {
             continue
         }
 
-        foreach ($offense in @($fileEntry.offenses)) {
+        foreach ($offense in @($offenses)) {
             $count++
             if ($count -gt 10000) {
                 $valid = $false
