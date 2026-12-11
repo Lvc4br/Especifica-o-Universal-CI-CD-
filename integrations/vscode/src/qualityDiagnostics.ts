@@ -36,8 +36,8 @@ export function parseLintReport(reportText: string, workspaceRoot: string): Pars
       const absolute = resolve(root, ...segments);
       const relativePath = relative(root, absolute);
       if (!relativePath || relativePath === ".." || relativePath.startsWith(".." + sep) || isAbsolute(relativePath)) continue;
-      const line = Number.isInteger(value.line) && Number(value.line) >= 1 ? Number(value.line) : 1;
-      const column = Number.isInteger(value.column) && Number(value.column) >= 1 ? Number(value.column) : 1;
+      const line = Number.isSafeInteger(value.line) && Number(value.line) >= 1 && Number(value.line) <= 10_000_000 ? Number(value.line) : 1;
+      const column = Number.isSafeInteger(value.column) && Number(value.column) >= 1 && Number(value.column) <= 10_000_000 ? Number(value.column) : 1;
       const severity = value.severity === "error" || value.severity === "warning" || value.severity === "info" || value.severity === "hint"
         ? value.severity : "warning";
       const message = typeof value.message === "string" ? value.message.slice(0, 2000) : "Diagnóstico sem mensagem.";

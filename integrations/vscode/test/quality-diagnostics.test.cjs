@@ -36,6 +36,22 @@ test("bounds diagnostic count", () => {
   assert.throws(() => parseLintReport(JSON.stringify({ results: [{ diagnostics }] }), root), /10000/);
 });
 
+test("bounds source locations to the shared diagnostic contract", () => {
+  const report = JSON.stringify({ results: [{ diagnostics: [
+    { file: "src/max.ts", line: 10_000_000, column: 10_000_000, message: "upper bound" },
+    { file: "src/too-large.ts", line: 10_000_001, column: 10_000_001, message: "out of range" },
+    { file: "src/unsafe.ts", line: Number.MAX_SAFE_INTEGER + 1, column: -1, message: "unsafe values" },
+    { file: "src/missing.ts", message: "missing location" }
+  ] }] });
+  const parsed = parseLintReport(report, root);
+  assert.deepEqual(parsed.map(item => [item.line, item.column]), [
+    [10_000_000, 10_000_000],
+    [1, 1],
+    [1, 1],
+    [1, 1]
+  ]);
+});
+
 test("extracts the report marker despite preceding and following output", () => {
   const stdout = "Universal CI/CD — Lint\nRelatório: .cicd/reports/run.json\n  [PASSED] Ruff\n";
   assert.equal(extractLintReportPath(stdout), ".cicd/reports/run.json");
