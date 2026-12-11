@@ -431,6 +431,14 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $noDependencyCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript" -StepId "js-tests"
     Assert-True ($noDependencyCheck.available) "JavaScript project without declared packages must not require node_modules"
 
+    @{ name="optional-only"; optionalDependencies=@{ "optional-package"="^1.0.0" } } |
+        ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $dependencyProject "package.json") -Encoding utf8
+    $optionalOnlyCheck = Test-CicdAdapterDependencies -ProjectRoot $dependencyProject -Ecosystem "javascript" -StepId "js-tests"
+    Assert-True ($optionalOnlyCheck.available) "optionalDependencies must be shape-validated but must not block when absent from node_modules"
+
+    @{ name="no-dependencies"; scripts=@{ test="node test.js" } } |
+        ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $dependencyProject "package.json") -Encoding utf8
+
     foreach ($invalidManifest in @(
         @{ name="object-spec"; dependencies=@{ "safe-package"=@{ version="1.0.0" } } },
         @{ name="blank-spec"; devDependencies=@{ "safe-package"=" " } },

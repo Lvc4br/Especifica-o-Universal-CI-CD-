@@ -1,3 +1,7 @@
+## Unreleased — optional JavaScript dependencies
+
+- Added a regression test proving optionalDependencies are shape-validated but do not block a step when their packages are absent from node_modules; they remain optional at preflight time.
+
 ## Unreleased — stricter JavaScript dependency manifest shape
 
 - JavaScript dependency preflight now validates package names and requires every declared dependency specification in dependencies, devDependencies, peerDependencies and optionalDependencies to be a non-empty string. Malformed objects, blank/numeric specifications and unsafe package names fail closed before execution. This validates manifest shape only; it does not interpret npm range syntax, resolve aliases/workspaces, verify transitive packages or establish lockfile integrity.
