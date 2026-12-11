@@ -1,5 +1,6 @@
 ## Unreleased — safe adapter variant markers
 - Smoke now validates the JSON Schema marker-path expression against safe nested paths and unsafe absolute/traversal/Windows-separator/ADS/wildcard cases.
+- Added platform-specific filesystem regression coverage: Unix symlink markers and Windows directory-junction markers must both fail closed.
 
 - Adapter catalog `fileExists` conditions now accept only portable project-relative paths and reject absolute paths, traversal/dot segments, Windows separators, drive/ADS syntax, wildcards, control characters and empty segments.
 - Variant resolution checks each existing path component and fails closed when a marker or parent component is a symlink/junction; it never follows linked project markers to select Maven/Gradle or another tool.
