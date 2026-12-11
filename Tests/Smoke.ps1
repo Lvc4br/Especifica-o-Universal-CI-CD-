@@ -504,6 +504,20 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
         Assert-True ($junctionMarkerRejected) "adapter variant selection must reject junctioned project markers on Windows"
         Remove-Item -LiteralPath (Join-Path $variantProject "pom.xml") -Force
     }
+    $linkedProjectRoot = Join-Path $tempRoot "adapter-linked-project-root"
+    if ($IsWindows) {
+        New-Item -ItemType Junction -Path $linkedProjectRoot -Target $variantProject | Out-Null
+    } else {
+        New-Item -ItemType SymbolicLink -Path $linkedProjectRoot -Target $variantProject | Out-Null
+    }
+    $linkedRootRejected = $false
+    try {
+        $null = Get-CicdAdapterDefinition -StepId "java-check" -ProjectRoot $linkedProjectRoot
+    } catch {
+        $linkedRootRejected = $_.Exception.Message -match "Raiz do projeto.*symlink/junction"
+    }
+    Assert-True ($linkedRootRejected) "adapter variant selection must reject a symlinked/junctioned project root"
+    Remove-Item -LiteralPath $linkedProjectRoot -Force
 
     $stepScopedProject = Join-Path $tempRoot "step-scoped-dependency-preflight"
     New-Item -ItemType Directory -Path $stepScopedProject | Out-Null
