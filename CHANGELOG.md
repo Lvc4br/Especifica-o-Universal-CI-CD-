@@ -1,4 +1,6 @@
 ## Unreleased — strict native lint severity normalization
+- Updated the beta VS Code installation guide to reference the current extension package version `0.9.2` instead of the stale `0.9.1` artifact name.
+
 
 - Missing RuboCop `files`/`offenses` keys are now read through safe hashtable indexing, so malformed external JSON returns `LINT_OUTPUT_INVALID` instead of throwing under `Set-StrictMode -Version Latest`.
 - Ruff, RuboCop and Stylelint parsers now use safe key access for optional fields and explicitly validate required collections, preventing malformed external JSON from escaping as StrictMode property-access exceptions; Smoke regressions cover omitted Ruff/Stylelint fields and missing Stylelint warnings.
