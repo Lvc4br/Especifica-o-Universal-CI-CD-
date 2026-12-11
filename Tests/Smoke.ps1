@@ -409,10 +409,7 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     if ($IsWindows) { $pwshName = "pwsh.exe" }
     $pwsh = Join-Path $PSHOME $pwshName
     $successScript = Join-Path $tempRoot "process-success.ps1"
-    $successScriptContent = @'
-Write-Output "runner-ok"
-exit 0
-'@
+    $successScriptContent = @('Write-Output "runner-ok"', 'exit 0') -join [Environment]::NewLine
     Set-Content -LiteralPath $successScript -Value $successScriptContent -Encoding utf8
     $processOk = Invoke-CicdProcess -Executable $pwsh -Arguments @("-NoProfile", "-File", $successScript) -WorkingDirectory $tempRoot -TimeoutSeconds 15
     Assert-True (-not $processOk.timedOut) "process runner must not time out a short process"
@@ -421,10 +418,7 @@ exit 0
     Assert-True ($processOk.durationMs -ge 0) "process runner must record duration"
 
     $failureScript = Join-Path $tempRoot "process-failure.ps1"
-    $failureScriptContent = @'
-Write-Error "expected-error"
-exit 7
-'@
+    $failureScriptContent = @('Write-Error "expected-error"', 'exit 7') -join [Environment]::NewLine
     Set-Content -LiteralPath $failureScript -Value $failureScriptContent -Encoding utf8
     $processFail = Invoke-CicdProcess -Executable $pwsh -Arguments @("-NoProfile", "-File", $failureScript) -WorkingDirectory $tempRoot -TimeoutSeconds 15
     Assert-True ($processFail.exitCode -ne 0) "process runner must preserve non-zero exit codes"
