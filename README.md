@@ -46,7 +46,7 @@ Scripts npm ausentes são marcados como `NOT_APPLICABLE`; eles nunca são tratad
 - Aprovar npm, Maven, Gradle, Cargo, Go ou dotnet pode executar scripts/plugins do projeto. Revise manifests e dependências.
 - O executor não é sandbox. Para código não confiável, use VM/contêiner descartável sem credenciais. O ZIP local exclui diretórios comuns de dependências, caches e nomes de arquivos de credenciais/segredos; revise o conteúdo antes de distribuir.
 - Mascaramento de segredos é heurístico.
-- Scanners Gitleaks, Trivy, Semgrep e OSV-Scanner estão disponíveis via `pipeline.security`. `pipeline.delivery` cria um pacote ZIP local do código-fonte; publicação remota e deploy ainda não estão implementados. Cobertura consolidada, banco de dados, cache, paralelismo e isolamento de recursos continuam pendentes.
+- Scanners Gitleaks, Trivy, Semgrep e OSV-Scanner estão disponíveis via `pipeline.security`. `pipeline.delivery` cria um pacote ZIP local do código-fonte; publicação remota e deploy ainda não estão implementados. Cobertura consolidada, cache, paralelismo e isolamento de recursos do executor local continuam pendentes. A integração GitHub App contém migrations e stores PostgreSQL, mas ainda não há banco provisionado e operado em produção.
 
 
 ## Integrações de CI externas
@@ -91,7 +91,8 @@ Este projeto é distribuído sob a licença [MIT](LICENSE). Consulte o arquivo `
 - [Matriz de linguagens e ecossistemas](Docs/LANGUAGE_SUPPORT.md)
 - [Diagramas de arquitetura](Docs/ARCHITECTURE_DIAGRAMS.md)
 - [Análise competitiva e mercado](Docs/COMPETITIVE_ANALYSIS.md)
-- [Estado do projeto](Docs/PROJECT_STATUS.md)
+- [Relatório técnico atual (11/12/2026)](Docs/PROJECT_STATUS_2026-12-11.md)
+- [Histórico de estado do projeto](Docs/PROJECT_STATUS.md)
 - [Roadmap](Docs/ROADMAP.md)
 - [Arquitetura do motor](Docs/ARCHITECTURE.md)
 
