@@ -1,4 +1,5 @@
 ## Unreleased — strict native lint severity normalization
+- Consolidado relatório técnico do estado em 11/12/2026, com maturidade por componente, CI observada, bloqueios e critérios objetivos de V1.0.0; atualizado README, índice de status, roadmap, gates de release e instruções do VSIX para refletir a diferença entre código implementado e operação implantada.
 - Updated the beta VS Code installation guide to reference the current extension package version `0.9.2` instead of the stale `0.9.1` artifact name.
 
 
