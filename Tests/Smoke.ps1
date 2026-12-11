@@ -359,6 +359,8 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True ($stylelintOptionalFields.valid -and @($stylelintOptionalFields.diagnostics).Count -eq 1 -and $stylelintOptionalFields.diagnostics[0].severity -eq "warning") "Stylelint documented optional fields must not throw under StrictMode"
     $stylelintMissingWarnings = ConvertFrom-CicdStylelintDiagnostics -Json '[{"source":"styles/optional.css"}]' -ProjectRoot $tempRoot
     Assert-True (-not $stylelintMissingWarnings.valid -and @($stylelintMissingWarnings.diagnostics | Where-Object { $_.ruleId -eq "LINT_OUTPUT_INVALID" }).Count -eq 1) "Stylelint missing warnings collection must fail closed without throwing"
+    $stylelintObjectRoot = ConvertFrom-CicdStylelintDiagnostics -Json '{"source":"styles/optional.css","warnings":[]}' -ProjectRoot $tempRoot
+    Assert-True (-not $stylelintObjectRoot.valid -and @($stylelintObjectRoot.diagnostics | Where-Object { $_.ruleId -eq "LINT_OUTPUT_INVALID" }).Count -eq 1) "Stylelint must reject a non-array JSON root"
     $stylelintFindings = @($stylelintFixture.diagnostics)
     Assert-True $stylelintFixture.valid "valid Stylelint JSON must parse"
     Assert-True ($stylelintFindings.Count -eq 2) "Stylelint parser must return every warning"
