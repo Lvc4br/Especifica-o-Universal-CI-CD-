@@ -1,6 +1,12 @@
 # Estado consolidado do projeto
 
-Atualizado em 29 de novembro de 2026. As linhas anteriores registram marcos históricos; a atualização de arquitetura e nomenclatura está na PR #45.
+> **Snapshot atualizado em 11 de dezembro de 2026.** Este arquivo contém histórico de marcos anteriores. Consulte primeiro o [relatório técnico consolidado de 11/12/2026](./PROJECT_STATUS_2026-12-11.md), que registra branch, PR, SHA, CI, maturidade dos componentes, bloqueios e critérios de V1.0.0.
+>
+> **Estado atual:** PR #127 aberta como Draft; commit avaliado `c124812eb266d1c3b8946d866c9144ffb408b988`. Monorepo CI concluída com sucesso; checks Ubuntu, Windows e empacotamento VSIX ainda estavam em execução na coleta. Nenhuma alteração foi integrada à `main`. Execução remota e release V1.0.0 não estão aprovadas.
+>
+> As seções abaixo são registros históricos e não substituem o snapshot atual.
+
+Histórico de marcos até 29 de novembro de 2026. A atualização arquitetural e de nomenclatura está registrada na PR #45.
 
 ## Cadeia de Pull Requests
 
@@ -87,7 +93,7 @@ Todas as PRs abaixo permanecem draft/abertas e não foram mescladas; preservar a
 - PR #19: VS Code Extension CI concluído com sucesso no run `45436884442`; VSIX 0.5.0 disponível como artefato ID `14940124804`.
 - PR #19: Monorepo CI concluído com sucesso no run `45436884497`, incluindo typecheck de todos os workspaces, testes de contratos, adaptador VS Code, GitHub App e build.
 
-## Segurança e limites atuais
+## Segurança e limites registrados no histórico anterior (não usar como snapshot atual)
 
 - Nenhum runner remoto executando código de PR está ativo.
 - Check Run builder ainda não cria Check Runs reais.
@@ -144,3 +150,71 @@ A PR #45 corrige a ambiguidade histórica de nomenclatura:
 - Os exemplos e schemas agora são separados. Não existe conversão implícita nem execução de `run.executable`.
 - CI da PR #45 passou no commit `6bcdacb1a85ba843c2fe94b56e9c8ba99a248cc0`: Monorepo CI run `46279112511` e VS Code Extension CI run `46279112496`. VSIX `universal-cicd-vscode-0.9.2`, artifact `15317103873`, SHA-256 `66faebf904a82d8a3693e3428c536955bf411f915a7de08966d11c4fad501ae1`. Testes manuais, Windows/macOS e auditoria de segurança continuam pendentes.
 - A PR #45 permanece draft e não foi mesclada. Nenhuma publicação no Marketplace ocorreu.
+
+
+## Estado atual consolidado — 11/12/2026 (PR #127)
+
+- Relatório técnico consolidado: [PROJECT_STATUS_2026-12-11.md](./PROJECT_STATUS_2026-12-11.md).
+- Commit validado: `df3e13746b6b38379ab99818d012c9f30556e90b`.
+- Monorepo CI run [48837644705](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48837644705): **success** — typecheck, testes de contratos/adaptadores/GitHub App, Smoke PowerShell e build.
+- VS Code Extension CI run [48837644688](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48837644688): **success** — testes Ubuntu/Windows e validação/empacotamento VSIX.
+- PR #127 permanece aberta e Draft; nenhuma alteração foi integrada em `main`.
+- A aprovação de CI não significa instalação GUI manual, publicação Marketplace/GHCR, worker/sandbox provisionado ou fluxo E2E de produção.
+- **V1.0.0 continua não aprovada** até cumprir os bloqueadores operacionais e de segurança descritos no relatório.
+
+
+## Governança de integração — auditoria 11/12/2026
+
+A primeira página da API de PRs abertas retornou 100 registros (limite da página): 98 Draft e 93 com base em outra branch. A PR #127 está empilhada sobre a branch da PR #99. O total de PRs abertas pode ser maior que 100.
+
+Isso cria risco de integração: CI verde em uma PR não equivale à validação da cadeia completa. A release exige inventário das dependências, integração ordenada por blocos, revisão de conflitos e CI em cada etapa. Nenhum merge ou alteração em `main` foi autorizado por esta auditoria. Consulte a seção 10 de [PROJECT_STATUS_2026-12-11.md](./PROJECT_STATUS_2026-12-11.md).
+
+
+## Desenvolvimento de adaptadores — 11/12/2026
+
+A PR #127 adicionou validação estrita e resolução segura dos marcadores `fileExists` no catálogo de adaptadores. Caminhos não portáveis, traversal e marcadores em symlink/junction são rejeitados. Smoke cobre seleção Maven, fallback Gradle e symlink. Schema, `Docs/ADAPTERS.md` e changelog estão sincronizados. Evidência e limitações no [relatório técnico](./PROJECT_STATUS_2026-12-11.md), seção 11.
+
+CI do commit de código `36c23d3` ainda estava em execução na última consulta; não tratar como aprovado até concluir os dois workflows. PR #127 permanece Draft; V1.0.0 não aprovada.
+
+
+## Validação e dependências — atualização 11/12/2026
+
+HEAD validado `d14ca6421cb6665b31f52e2a7a464057bda99fd7`: 4/4 checks verdes (Monorepo CI e VS Code Extension CI: Ubuntu, Windows e VSIX). Consulte [relatório técnico, seção 12](./PROJECT_STATUS_2026-12-11.md).
+
+Cadeia de dependência da PR #127: #69 → #71 → #72 → #74 → #75 → #77 → #79 → #80 → #83 → #88 → #90 → #91 → #95 → #99 → #127. Todas observadas abertas/Draft e ainda não integradas à `main`. A sequência exige revisão e integração ordenada, com CI em cada etapa. CI verde no HEAD não comprova implantação ou E2E operacional; V1.0.0 segue não aprovada.
+
+
+## Testes do Schema e CI atual — 11/12/2026
+
+O Smoke agora valida a expressão de caminho do JSON Schema de adaptadores com exemplos seguros e maliciosos. Commit de implementação dos testes: `2b5dee7`. HEAD `d94ee6c`: Monorepo CI e VS Code Extension CI concluídos com sucesso (4/4 checks). Ver relatório técnico, seção 13. A cadeia de PRs continua não integrada; V1.0.0 não aprovada.
+
+
+## Cobertura de links multiplataforma
+
+Smoke agora valida rejeição de symlink no Unix e directory junction no Windows para marcadores do catálogo de adaptadores. Commit `0e29964`; evidência/limitação na seção 14 do relatório técnico. CI do novo HEAD ainda precisa concluir para aprovação.
+
+
+Nota de validação: o Smoke PowerShell atual roda apenas em `ubuntu-latest`; o job Windows da extensão não executa `Tests/Smoke.ps1`. Assim, a regressão de junction Windows está escrita, mas ainda requer execução dedicada em Windows. Não foi alterado workflow nem permissão.
+
+
+## Raiz do projeto protegida na seleção de adaptadores
+
+A resolução de variantes rejeita agora também uma raiz de projeto que seja symlink/junction, além de rejeitar links nos componentes do marcador. Implementação `90bfe39`, teste multiplataforma `ff3e666`, changelog `258d437`, relatório técnico seção 15. CI dos novos commits pendente; o job Windows atual não executa Smoke PowerShell.
+
+
+## Grafo de integração ampliado
+
+Auditoria da cadeia ancestral da PR #127: #30 → #31 → #32 → #36 → #39 → #40 → #41 → #42 → #43 → #45 → #52 → #54 → #55 → #56 → #57 → #58 → #59 → #60 → #69 → #71 → #72 → #74 → #75 → #77 → #79 → #80 → #83 → #88 → #90 → #91 → #95 → #99 → #127. Ramos paralelos: #46 e #51 sobre a base da #45; #53 sobre a base da #43; #61 sobre a base da #60. Todas observadas abertas/Draft. Nenhum merge autorizado ou executado. Ver seção 16 do relatório completo. Prioridade: integração ordenada por blocos, sem novas micro-PRs desnecessárias.
+
+
+## Inventário global de PRs (11/12/2026)
+
+Auditoria paginada completa: 120 PRs abertas; 118 Draft; 2 não Draft; 9 destinadas diretamente a `main`; 111 destinadas a branches intermediárias; 105 branches-base distintas. O backlog exige integração por subsistemas e bases comuns. Ver seção 17 do relatório completo.
+
+
+## PRs destinadas à main
+
+Nove PRs abertas apontam diretamente para `main`: #129 e #128 (não Draft); #44, #38, #37, #34, #33, #2 e #1 (Draft). Nenhuma foi integrada nesta operação. Detalhes e recomendação de sequência: seção 18 do relatório.
+
+
+CI do snapshot `b9abfd562cd34c174fb3422c2ba0e450f751c486`: quatro checks concluídos com sucesso (testes VS Code Ubuntu/Windows, empacotamento VSIX e typecheck/build/testes de integração do monorepo). Isso não equivale a release V1.0.0 nem valida operação remota em produção. Relatório detalhado: `Docs/PROJECT_STATUS_2026-12-11.md`, seção 19.

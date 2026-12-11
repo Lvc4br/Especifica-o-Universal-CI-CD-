@@ -161,3 +161,99 @@ test("rejects a recovered Check Run whose SHA or correlation ID differs", async 
   await assert.rejects(() => publisher.publish(input()), /correlation does not match/);
   assert.equal(h.calls.some((call) => call[0] === "update"), false);
 });
+
+test("publishes trusted Quality Gate summary and annotations on a matching terminal result", async () => {
+  const h = harness();
+  const publisher = await h.publisher;
+  const qualityOutput = {
+    title: "Quality Gate aprovado",
+    summary: "No blocking findings.",
+    annotations: [{
+      path: "src/app.py",
+      start_line: 8,
+      end_line: 8,
+      annotation_level: "notice",
+      title: "STYLE001",
+      message: "Consider simplifying this expression."
+    }]
+  };
+  await publisher.publish({
+    ...input("success"),
+    qualityGate: { passed: true, output: qualityOutput }
+  });
+  const update = h.calls.find((call) => call[0] === "update");
+  assert.deepEqual(update[1].payload.output, qualityOutput);
+});
+
+test("rejects Quality Gate output that contradicts the terminal job result", async () => {
+  const h = harness();
+  const publisher = await h.publisher;
+  await assert.rejects(() => publisher.publish({
+    ...input("success"),
+    qualityGate: {
+      passed: false,
+      output: { title: "Quality Gate bloqueado", summary: "Blocking finding." }
+    }
+  }), /must match the current terminal job result/);
+  assert.equal(h.calls.some((call) => call[0] === "create"), false);
+});
+
+test("rejects Quality Gate output exceeding the GitHub annotation limit", async () => {
+  const h = harness();
+  const publisher = await h.publisher;
+  await assert.rejects(() => publisher.publish({
+    ...input("success"),
+    qualityGate: {
+      passed: true,
+      output: {
+        title: "Quality Gate aprovado",
+        summary: "Summary",
+        annotations: Array.from({ length: 51 }, () => ({
+          path: "src/app.py",
+          start_line: 1,
+          end_line: 1,
+          annotation_level: "notice",
+          title: "RULE",
+          message: "Finding"
+        }))
+      }
+    }
+  }), /exceeds GitHub limits/);
+});
+
+test("does not attach a Quality Gate result to a superseded pull request head", async () => {
+  const h = harness();
+  const publisher = await h.publisher;
+  await assert.rejects(() => publisher.publish({
+    ...input("success"),
+    currentHeadSha: "b".repeat(40),
+    qualityGate: {
+      passed: true,
+      output: { title: "Quality Gate aprovado", summary: "Passed." }
+    }
+  }), /must match the current terminal job result/);
+  assert.equal(h.calls.some((call) => call[0] === "create"), false);
+});
+
+test("rejects unsafe paths in publisher-supplied annotations", async () => {
+  const h = harness();
+  const publisher = await h.publisher;
+  await assert.rejects(() => publisher.publish({
+    ...input("success"),
+    qualityGate: {
+      passed: true,
+      output: {
+        title: "Quality Gate aprovado",
+        summary: "Summary",
+        annotations: [{
+          path: "../outside.py",
+          start_line: 1,
+          end_line: 1,
+          annotation_level: "failure",
+          title: "RULE",
+          message: "Finding"
+        }]
+      }
+    }
+  }), /annotation is malformed/);
+});

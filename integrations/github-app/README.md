@@ -162,3 +162,268 @@ This is persistence and coordination only. It does not start workers, execute pu
 ### Installation-authenticated Checks API facade (not wired)
 
 `src/installation-checks-api.ts` creates an Octokit-compatible Checks API facade that obtains an installation-scoped short-lived token from the injected `InstallationTokenProvider` for each API call, then asks the host factory to create a client bound to that installation. A 401 invalidates the cached token for the next call and is surfaced; this layer does not replay the failed operation, so a Check Run create POST is never repeated here. The host factory must enforce installation ownership, least-privilege permissions, bounded timeouts, and must not log tokens. No private key, token, permission change, network client, or live GitHub API call is included.
+
+
+### Quality Gate Check Run formatting (pure, not wired)
+
+`src/quality-gate-check-run.ts` converts a Quality Gate result plus its diagnostics into the GitHub Checks output shape. It includes the evaluation timestamp, severity totals, active suppressions, blocking count, and fail-closed validation counts. Source findings become GitHub annotations only when their project-relative path and one-based line are safe. Annotation levels map error → failure, warning → warning, and info/hint → notice. The formatter caps annotations at GitHub's 50-annotation request limit and reports truncation in the summary.
+
+This is a pure formatter and is not called by Probot or the Check Run publisher. It does not grant execution authority, add App permissions, or publish results. Wiring it requires a trusted producer of the final Quality Gate artifact, durable job/lease authorization, deployment configuration, and a reviewed `Checks: write` permission increase.
+
+The `CheckRunPublisher` also accepts an optional final `qualityGate` payload for a terminal job. It rejects output that contradicts the durable job's success/failure state, validates GitHub output/annotation bounds, and passes the formatted annotations through the existing idempotent publisher. The Probot webhook and worker still do not supply this payload; this is a tested publisher handoff, not end-to-end publication.
+
+
+### Bound Quality Gate artifact contract (validation only)
+
+The validator also revalidates each normalized diagnostic against the shared contract's field, severity, suppression and source-path constraints. It recomputes severity totals and invalid diagnostic indexes from the received diagnostic array rather than trusting those summary fields, correlates blocking findings to their exact source entries, and rejects impossible calendar timestamps. This remains shape/consistency validation only; authenticity comes exclusively from the future authenticated worker ingress.
+
+`src/quality-gate-artifact.ts` defines the versioned envelope for a final Quality Gate result. Its provenance binds the artifact to the exact durable job ID, repository, PR number, full head SHA, worker lease owner and fencing generation, plus a per-execution RunId and production timestamp. Validation rejects stale lease generations, cross-repository/PR/SHA artifacts, contradictory terminal decisions, malformed finding-to-diagnostic references, invalid indexes, oversized JSON (5 MiB) and more than 10,000 diagnostics.
+
+This is a validation contract, **not an authenticity mechanism or worker implementation**. The caller must obtain the envelope through an authenticated control-plane channel from a trusted worker and must never accept an artifact uploaded or modified by the pull request as proof of execution. The artifact is not yet produced by the PowerShell engine, persisted by the worker, or passed to the Check Run publisher. No Check Runs are published by this change.
+
+
+## Trusted worker ingress architecture
+
+The next integration boundary is documented in [Trusted GitHub App Worker Ingress](../../Docs/GITHUB_APP_TRUSTED_WORKER_INGRESS.md). It specifies per-worker HMAC authentication, durable nonce/replay protection, lease-generation fencing, trusted artifact acceptance and current-PR-head checks. This is an architecture decision record only: no worker endpoint, execution provider, trusted artifact persistence or automatic Check Run publication is implemented by that document. Do not execute pull-request code in the Probot process or a Vercel control-plane function; an isolated ephemeral runner remains a required, separately selected component.
+
+
+### Worker request authentication (first implementation slice)
+
+The GitHub App package exports \`verifyWorkerRequest\`, \`authenticateWorkerRequest\` and \`buildWorkerRequestCanonical\`. \`verifyWorkerRequest\` validates the per-worker HMAC-SHA256 over the exact raw body digest and canonical method/path/timestamp/nonce fields without consuming the nonce; it returns the server-receipt-based \`nonceExpiresAt\` for a later atomic transaction. \`authenticateWorkerRequest\` remains a convenience wrapper that verifies and consumes through the injected nonce store. Both reject malformed identities, ambiguous paths (including dot segments, percent-encoded paths, backslashes, query strings and fragments), stale timestamps, invalid signatures and oversized bodies.
+
+\`PostgresWorkerNonceStore\`, backed by migration \`003_worker_nonces.sql\`, provides standalone durable nonce consumption. For trusted artifact ingress, use \`PostgresJobLeaseStore.persistQualityGateArtifactAndCompleteWithNonce\`: after HMAC verification and artifact validation, it consumes the nonce, rechecks the fenced lease, persists the artifact and completes the job in one PostgreSQL transaction. A replay returns \`replay\`; a stale lease rolls back the nonce and returns \`stale\`; an identical artifact retry with a fresh nonce returns \`duplicate\`. This remains a storage/authentication primitive, not an HTTP endpoint or worker runner.
+
+
+### Durable trusted Quality Gate artifact persistence
+
+Apply `migrations/004_quality_gate_artifacts.sql` after migrations 001–003. It creates `uci_cd_quality_gate_artifacts`, keyed by job ID and lease generation, with a unique run ID per job, terminal decision, canonical JSON payload and SHA-256 digest.
+
+`PostgresJobLeaseStore.persistQualityGateArtifactAndComplete` is the atomic acceptance boundary for an artifact that has **already** passed `validateTrustedQualityGateArtifact` after authenticated worker ingress. It:
+- Rechecks the exact job, repository, PR, head SHA, worker ID, fencing generation and unexpired running lease in the terminal UPDATE.
+- Persists the artifact and terminal job transition in one PostgreSQL transaction; an insert failure rolls the job transition back.
+- Returns `stale` if the lease is no longer current, `accepted` after the transaction commits, and `duplicate` for an identical retry of the same fenced attempt.
+- Rejects a different digest for an already committed lease as an integrity conflict.
+
+The adapter calculates the digest from the serialized validated artifact. \`persistQualityGateArtifactAndComplete\` is the storage-only variant; \`persistQualityGateArtifactAndCompleteWithNonce\` additionally inserts the verified request nonce in the same transaction. Neither method authenticates the HTTP request or validates the artifact schema itself: callers must use \`verifyWorkerRequest\` over exact raw bytes and \`validateTrustedQualityGateArtifact\` before calling the combined method. No HTTP worker endpoint, isolated runner or Check Run publication is wired. The PostgreSQL integration suite covers storage-only persistence; unit tests cover the combined nonce/artifact transaction.
+
+
+### Framework-neutral trusted worker artifact ingress (not HTTP-wired)
+
+\`src/worker-artifact-ingress.ts\` exports \`acceptWorkerQualityGateArtifact\`. It requires the canonical POST route, verifies HMAC against exact raw bytes before parsing strict UTF-8 JSON, validates the versioned envelope, reloads the exact active worker lease, validates artifact provenance and Quality Gate consistency, and resolves the current PR head before calling the combined nonce/artifact/lease transaction. It returns accepted, duplicate, stale, replay or superseded outcomes. The database transaction rechecks the lease and remains authoritative if the lease changes after the lookup. A GitHub head can still move after preflight; publication must recheck it immediately before creating/updating a Check Run.
+
+This is a framework-neutral service only. It does not register an HTTP route, preserve raw bytes in a web framework, create a database pool, call GitHub itself, start a worker, or execute repository code. The host must provide the credential provider, lease store and current-head resolver.
+
+### Fetch API HTTP adapter (not registered)
+
+\`src/worker-artifact-http-adapter.ts\` exports \`handleWorkerArtifactHttpRequest\` for a Vercel/serverless host using the standard Fetch API. It requires HTTPS, the exact canonical route and JSON content type; checks declared and streamed body sizes before parsing; preserves the exact body bytes; reads the four \`x-uci-worker-*\` authentication headers; and maps accepted, duplicate, replay, stale, superseded and validation/authentication failures to bounded HTTP status responses with \`Cache-Control: no-store\`. Internal errors are returned generically without database/GitHub details.
+
+This adapter does not register a route, configure TLS, trust forwarded headers, create a database pool or enable the worker. The deployment host must terminate TLS, preserve the original path and pass the untouched Request body. Do not parse and reserialize JSON before calling the adapter.
+
+### Worker-side request signing helper
+
+\`signWorkerArtifactRequest\` in \`src/worker-artifact-client.ts\` signs already-serialized JSON bytes with the same canonical request format accepted by \`verifyWorkerRequest\`. It generates a cryptographically random nonce by default, enforces body/secret/nonce bounds and returns the exact bytes plus the required \`x-uci-worker-*\` headers. The isolated worker must retrieve its secret from a runtime secret provider; it must never commit or log that secret. The helper does not send network requests or execute project code.
+
+### Signed execution grants
+
+The GitHub App exports \`issueExecutionGrant\` and \`verifyExecutionGrant\`. Grants use Ed25519 so only the control plane holds the private signing key; workers receive public verification keys identified by \`keyId\`. Claims bind the worker, job, repository, PR, exact head SHA, lease generation, policy digest, allowlisted capabilities and short expiry. The initial capability allowlist excludes delivery and arbitrary commands. The low-level signing helper remains a contract primitive; the durable service described below revalidates and persists grants against active leases. Neither layer provisions a worker or executes project code.
+- Verification also requires the caller-supplied approved policy digest and exact capability set to match the signed claims; a valid signature cannot silently broaden the worker's approved plan.
+
+### Durable Execution Grant service
+
+The GitHub App now exports `PostgresExecutionGrantStore`, `issueDurableExecutionGrant`, `consumeDurableExecutionGrant` and `revokeDurableExecutionGrant`.
+
+- Migration `005_execution_grants.sql` stores grant identity, worker/job/PR/head/lease fencing, policy digest, capability set, issue/expiry times and revocation/consumption timestamps. It stores only a SHA-256 digest of the bearer token, never the token or private signing key.
+- Issuance signs the approved policy digest and exact capability allowlist, then inserts the grant only after a PostgreSQL transaction locks and rechecks the exact running job lease, worker, generation, repository, PR and head SHA using the database clock.
+- Consumption verifies the Ed25519 signature against the durable record, compares the exact token digest and atomically marks the grant consumed only while the same fenced lease remains active. A grant can be consumed once.
+- Revocation is durable and only affects an unused grant; optional worker scoping prevents accidental cross-worker revocation.
+- Delivery and arbitrary commands remain outside the capability allowlist.
+
+This is a storage/service boundary, not a worker runtime. It does not provision isolated compute, fetch private keys from a KMS, deliver grants to a worker, execute repository code, or publish Check Runs. Key management and worker transport must be provided by the deployment control plane. PostgreSQL integration tests require `DATABASE_URL`.
+
+
+## Atomic worker dispatch with durable grants
+
+`src/worker-dispatcher.ts` adds `PostgresWorkerDispatcher`. It claims the oldest queued (or expired, retryable) job with `FOR UPDATE SKIP LOCKED`, increments the lease fencing generation, signs a short-lived Ed25519 Execution Grant, and inserts only the grant digest and signed claims into `uci_cd_execution_grants` in the same PostgreSQL transaction. If grant persistence fails, the lease claim is rolled back. If no job is available, no grant is issued.
+
+The dispatcher is a control-plane primitive, not a production worker runtime: it does not execute PR code, transport the grant, renew leases, or publish GitHub Check Runs. Configure a dedicated worker identity, Ed25519 private key held outside the repository, a narrowly scoped policy/capability set, and bounded lease/retry settings. The grant's private signing key must never be sent to a worker. The current dispatcher does not add GitHub App permissions.
+
+
+The dispatcher also caps the default grant lifetime to the initial lease duration and rejects an explicitly configured grant TTL longer than that lease. Lease renewal and grant rotation/re-issuance remain a separate worker-lifecycle milestone.
+
+
+### Authenticated worker heartbeat
+
+`src/worker-heartbeat.ts` exports `renewWorkerHeartbeat` for the canonical `POST /api/uci/workers/heartbeat` route. It verifies the HMAC against the exact raw request bytes, validates a strict bounded payload, and renews only the currently active worker/job/lease-generation tuple. The nonce insert and lease renewal share one PostgreSQL transaction: replays do not extend a lease, and a stale lease rolls back nonce consumption. PostgreSQL `clock_timestamp()` is authoritative for lease expiry and renewal. The host still must register and expose the HTTPS route, preserve raw bytes, inject the credential provider and pool, and implement worker scheduling/shutdown. This does not execute repository code or publish Check Runs.
+
+
+### Unified worker HTTP router
+
+`src/worker-http-router.ts` exports `handleWorkerHttpRequest`, a Fetch API router that dispatches the canonical artifact-ingress and heartbeat paths to their independently injected adapters. Both endpoints require HTTPS and exact paths; heartbeat requests enforce JSON content type, bounded streaming body reads, content-length consistency and the existing HMAC/nonce checks. Responses are non-cacheable and intentionally generic. The router is a handler, not a deployment: the host must register it on the intended HTTPS route, compose credential providers and PostgreSQL pools, configure TLS/timeouts/rate limits, and keep worker credentials inaccessible to checked-out PR code. No Probot route, Vercel deployment or runner is automatically enabled by this module.
+
+
+### Worker heartbeat signing client
+
+`src/worker-heartbeat-client.ts` exports `signWorkerHeartbeatRequest`. It creates the strict `{jobId, leaseGeneration}` JSON body, generates a cryptographically random nonce by default, and signs the exact bytes for the canonical heartbeat route using the same HMAC canonicalization as the server. Tests verify direct compatibility with `verifyWorkerRequest`. The helper does not send network requests or retrieve credentials; the worker host must inject its secret from a runtime-only secret provider.
+
+
+### Worker heartbeat runtime loop (host-injected)
+
+`src/worker-runtime.ts` exports `runWorkerHeartbeatLoop`. It schedules heartbeat renewals before the lease safety margin, signs each request with the existing worker HMAC helper, and accepts renewals only for the same fencing generation. Transient transport failures are retried with a bounded retry interval only while the current lease has enough remaining time. Stale/replayed responses, generation mismatches and an exhausted safety window stop the loop fail-closed and report a lease-loss reason; an external `AbortSignal` provides cooperative shutdown.
+
+The clock/sleep and transport are injectable for deterministic tests. This is a lifecycle primitive, not a complete worker: it does not start job execution, create a child process, enforce OS/container isolation, terminate a running task, obtain secrets, or register/deploy the HTTP endpoint. The host must connect lease loss and abort to cancellation of the job process and must keep worker credentials outside the checked-out repository workspace.
+
+
+### Lease-bound task cancellation
+
+`src/leased-worker-task.ts` exports `runLeasedWorkerTask`, which couples an injected task callback to the heartbeat loop. The task receives an `AbortSignal`; normal task completion stops heartbeat renewal, and external cancellation stops both lifecycles. If the lease is stale, replayed, expired or fenced by a newer generation, the task signal is aborted and an optional host `terminate` hook is awaited.
+
+The host's `terminate` implementation must terminate the actual child process/container and confirm its shutdown. The callback is deliberately injected: this package does not launch processes, create containers, or claim that aborting an in-process promise can forcibly stop arbitrary code. Do not run pull-request code in the GitHub App process. The isolated runner must own execution and credentials separately.
+
+
+### Isolated runner provider boundary (not a sandbox implementation)
+
+`src/isolated-runner.ts` exports `runIsolatedWorkerJob` and the `IsolatedRunnerProvider` contract. The worker verifies the Ed25519 Execution Grant and its exact job/PR/head/lease/policy/capability binding before requesting compute. Only the verified, frozen, capability-scoped claims and bounded resource limits are passed to the provider; the bearer grant is not forwarded to the provider or repository process. Provisioning is abortable and bounded to 120 seconds; cancellation during startup is propagated, and any handle returned late is terminated and disposed. After startup, the lifecycle enforces the configured execution timeout, calls the provider's termination hook on external cancellation/timeout, and disposes the ephemeral handle.
+
+This is deliberately an adapter boundary, **not a security sandbox**. A production provider still must implement and demonstrate ephemeral VM/container isolation, exact-SHA checkout, CPU/memory/disk/network limits, credential separation, capability enforcement, process-tree termination and cleanup. The provider must never expose worker HMAC secrets, GitHub installation tokens, signing keys, database credentials or control-plane environment variables to repository-controlled code. No provider is selected or deployed by this package. See [RUNNER_PROVIDER_ADR.md](./RUNNER_PROVIDER_ADR.md) for the accepted isolation target, rejected deployment assumptions, and production acceptance tests. The local VS Code Docker sandbox is a separate trust domain and must not be reused as the remote PR worker; its workspace-secret exposure gates remain fail-closed.
+
+
+## Remote runner provider candidate — Vercel Sandbox
+
+The first concrete provider candidate is **Vercel Sandbox**, not Vercel
+Functions. Sandbox provisions a dedicated Firecracker microVM per sandbox and
+supports a host-enforced egress firewall. An injectable adapter and tested
+SDK binding are now present, but production execution is not wired or enabled.
+See [the runner provider ADR](RUNNER_PROVIDER_ADR.md).
+
+The future adapter must create non-persistent sandboxes with explicit
+`networkPolicy: "deny-all"`, use a controlled versioned image, transfer only
+a bounded source archive from a trusted exact-SHA checkout, and keep every
+GitHub/worker/database/signing credential outside the guest. It must enforce
+plan-aware time/resource/output limits and verify stop/cleanup on all paths.
+Vercel Sandbox defaults to permissive egress unless a policy is supplied.
+
+
+### Remote dependency resolution boundary
+
+The runner image's preinstalled language tools are not equivalent to installing each repository's project dependencies. The current Sandbox policy is `networkPolicy: "deny-all"`, and the source-transfer flow does not install npm, Python, Composer, Bundler, Maven/Gradle, Cargo, NuGet, or other project dependencies. Do not enable unrestricted egress or run package-manager bootstrap scripts to work around this.
+
+The local pipeline now includes a read-only JavaScript preflight: when `package.json` declares required dependencies, the selected adapter is marked `BLOCKED` before its command starts if `node_modules` or any direct required package directory/manifest is missing or malformed. It rejects linked path segments and validates installed package manifests as JSON. An end-to-end smoke test confirms that a real JavaScript lint stage is marked `BLOCKED` before npm is invoked when a declared package is missing. This does not verify transitive dependency completeness, lockfile integrity, or package provenance; it is not a remote dependency resolver. Other ecosystems still rely on their tool/runtime availability and fail closed when the command cannot run.
+
+The initial remote runner must fail closed when a capability requires unavailable dependencies. A verified offline cache or a separate, isolated dependency-fetch stage requires its own design, integrity/provenance checks, credential boundary, tests, and approval. See [DEPENDENCY_RESOLUTION_POLICY.md](./DEPENDENCY_RESOLUTION_POLICY.md). Remote execution remains disabled until this gap and the other production acceptance criteria are closed.
+
+### Vercel Sandbox adapter foundation
+
+`src/vercel-sandbox-provider.ts` adds an injectable provider adapter for the
+Vercel Sandbox SDK. It explicitly requests a non-persistent sandbox, a
+`deny-all` egress policy, a SHA-256-pinned image, bounded source-file transfer,
+and vCPU allocations supported by the platform. The SDK derives 2048 MiB
+of memory per vCPU, so the adapter rejects any request whose memory limit does
+not exactly match that allocation. It also enforces the configured session timeout and vCPU ceilings (4 vCPUs
+by default for the connected Hobby plan), validates a canonical absolute
+workspace root, rejects unsafe or duplicate paths, and retries cleanup once after a stop failure. Repeated cleanup failure is
+surfaced as an aggregate error instead of being hidden. Resource ceilings may be raised only after the
+operator verifies the Vercel plan and configures its actual limits.
+
+The adapter deliberately injects two trusted control-plane dependencies:
+an exact-SHA source resolver and an approved-capability executor. Neither may
+run PR-controlled scripts during checkout or accept arbitrary host commands.
+The concrete SDK binding now lives in `src/vercel-sandbox-sdk.ts` and exports
+`createVercelSandboxSdkAdapter(Sandbox)`. It maps the SDK's static
+`Sandbox.create()` API, `name`, `writeFiles`, object-form `runCommand`, and
+permanent `delete({ deleteOrphanSnapshots: true })` cleanup into the provider
+contract; it verifies `persistent === false` and passes cancellation to
+startup. `@vercel/sandbox` is an optional peer dependency so installations
+that do not enable remote execution do not load the SDK. To activate the
+adapter in a worker deployment, install the compatible SDK
+(`npm install @vercel/sandbox@5.2.0`) on Node.js 22.19.0 or later, then pass
+the imported `Sandbox` class to the factory. The SDK adapter and provider
+contract have unit tests, but no live Vercel provisioning or hostile-code
+acceptance test has been run. Trusted checkout, approved executor, production
+image, deployment credentials, quota/reconciliation, and provider-level
+adversarial tests remain pending. The adapter is not wired into Probot or
+production dispatch, and remote execution remains disabled.
+
+The connected Vercel team currently reports the Hobby plan. The adapter therefore defaults to a 45-minute maximum session and rejects longer requests before provisioning; operators may raise the configured ceiling only after verifying an upgraded plan. This is separate from the engine's generic two-hour execution ceiling.
+
+
+### Trusted exact-SHA source resolver
+
+`src/github-trusted-source-resolver.ts` adds
+`GitHubTrustedSourceResolver`, backed by the GitHub App installation-token
+provider. It verifies the PR's current head against the signed grant before
+reading source and checks the PR head again after all blobs are downloaded.
+It resolves the commit and recursive Git tree through the GitHub API, then
+fetches individual Git blobs without cloning the repository, extracting an
+archive, or running repository scripts.
+
+The resolver fails closed on truncated/unverified trees, symlinks, submodules,
+unsupported Git modes, unsafe or case-colliding paths, oversized responses,
+file-count/aggregate/per-file limits, blob metadata mismatches, and Git blob
+SHA-1 integrity mismatches. Defaults are at most 2,000 files, 25 MiB total,
+10 MiB per file, and four concurrent blob reads. API responses are streamed
+under explicit byte limits; redirects are rejected; a 401 invalidates the
+cached installation token. Cancellation is propagated to in-flight reads.
+
+This is a trusted source-transfer component, not a complete worker activation.
+`src/github-vercel-sandbox-provider.ts` exports
+`createGitHubVercelSandboxProvider`, which composes this resolver with the
+Vercel provider. The provider resolves and validates all source files before
+creating billable VM compute, so stale PR heads, symlinks, unsafe paths and
+size-limit failures do not provision a sandbox. The composition helper accepts
+the SDK adapter, installation-token provider, image and trusted approved-plan
+executor as explicit dependencies. Example:
+
+```ts
+const provider = createGitHubVercelSandboxProvider({
+  sdk: createVercelSandboxSdkAdapter(Sandbox),
+  installationId,
+  tokenProvider,
+  image: runnerImageDigest,
+  executeApprovedCapabilities: createVercelSandboxApprovedExecutor({
+    workspacePath: "/vercel/sandbox/workspace"
+  })
+});
+```
+
+The resolver and composition tests use a mocked GitHub API; private-repository
+credentials, live GitHub App installation access, source checkout under a real
+PR, and end-to-end VM provisioning remain unvalidated. The helper is not yet
+wired into the deployed worker dispatcher or production environment. No
+PR-controlled code is run during checkout, and remote execution remains
+disabled.
+
+For pull requests from forks, the resolver uses the PR's current
+`head.repo.full_name` as the source repository while keeping the PR lookup
+bound to the base repository and PR number. The source repository must be
+readable by the configured GitHub App installation token; unavailable or
+deleted fork repositories fail closed. Closed PRs are not checked out.
+
+
+### Approved capability executor adapter
+
+`src/vercel-sandbox-approved-executor.ts` exports
+`createVercelSandboxApprovedExecutor`. It invokes only the fixed,
+image-owned `/opt/uci/bin/uci-runner` entrypoint with the signed capability
+identifier and the configured workspace path as separate arguments. It does
+not invoke a shell, accept PR-supplied commands, or accept an executable path
+inside the untrusted workspace. It rejects `delivery` and unknown/duplicate
+capabilities, applies the remaining total execution deadline to each command,
+propagates cancellation, stops on the first nonzero exit code, and bounds
+combined stdout/stderr to 1 MiB per capability by default.
+
+This module is an invocation adapter. The corresponding PowerShell entrypoint
+source now lives at `integrations/github-app/runner/uci-runner.ps1`; it accepts
+only the fixed `execute` action, the five signed capabilities, a canonical
+workspace path and a bounded timeout. It launches the trusted engine with
+`ProcessStartInfo.ArgumentList` (no shell), strips the child environment to a
+small allowlist, rejects symlinked workspace/engine entrypoints, and kills the
+engine process tree when its deadline expires. The engine CLI now exposes
+`execute-capability`, plan-only by default and requiring `-Approve` for actual
+execution; `delivery` is not an accepted worker capability.
+
+The runner image must still place the script at `/opt/uci/bin/uci-runner`, the
+engine and its modules under `/opt/uci/engine`, and install a reviewed toolchain.
+No Dockerfile/image publication workflow was added: repository policy requires
+explicit maintainer authorization before changing publishing workflows or
+permissions. The image artifact, tool inventory, capability handlers and
+adversarial image tests remain pending. Remote execution must remain disabled.

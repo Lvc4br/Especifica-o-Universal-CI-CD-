@@ -1,0 +1,122 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { runWorkerHeartbeatLoop } = require("../dist/worker-runtime.js");
+
+const secret = "worker-runtime-test-secret".padEnd(40, "x");
+const start = Date.parse("2026-12-09T12:00:00.000Z");
+
+function clockHarness() {
+  let now = start;
+  const sleeps = [];
+  return {
+    sleeps,
+    clock: {
+      now: () => now,
+      sleep: async milliseconds => {
+        sleeps.push(milliseconds);
+        now += milliseconds;
+      }
+    },
+    advance: milliseconds => { now += milliseconds; }
+  };
+}
+
+function baseOptions(harness, controller, transport, extra = {}) {
+  return {
+    workerId: "worker-runtime-1",
+    secret,
+    jobId: "job-runtime-1",
+    leaseGeneration: 9,
+    initialLeaseExpiresAt: new Date(start + 10_000).toISOString(),
+    transport,
+    signal: controller.signal,
+    heartbeatIntervalMs: 2_000,
+    retryIntervalMs: 500,
+    safetyMarginMs: 1_000,
+    clock: harness.clock,
+    ...extra
+  };
+}
+
+test("renews the same fenced lease and stops on cooperative abort", async () => {
+  const harness = clockHarness();
+  const controller = new AbortController();
+  let calls = 0;
+  const result = await runWorkerHeartbeatLoop(baseOptions(harness, controller, {
+    async post(request) {
+      calls++;
+      assert.equal(request.headers["x-uci-worker-id"], "worker-runtime-1");
+      assert.deepEqual(JSON.parse(request.rawBody.toString("utf8")), {
+        jobId: "job-runtime-1", leaseGeneration: 9
+      });
+      controller.abort();
+      return {
+        status: "renewed",
+        leaseExpiresAt: new Date(harness.clock.now() + 10_000).toISOString(),
+        leaseGeneration: 9
+      };
+    }
+  }));
+  assert.deepEqual(result, { status: "cancelled" });
+  assert.equal(calls, 1);
+});
+
+test("fails closed on stale lease and invokes cancellation notification", async () => {
+  const harness = clockHarness();
+  const controller = new AbortController();
+  const reasons = [];
+  const result = await runWorkerHeartbeatLoop(baseOptions(harness, controller, {
+    async post() { return { status: "stale" }; }
+  }, { onLeaseLost: reason => reasons.push(reason) }));
+  assert.deepEqual(result, { status: "lease-lost", reason: "stale" });
+  assert.deepEqual(reasons, ["stale"]);
+});
+
+test("retries transient transport errors only while lease safety window remains", async () => {
+  const harness = clockHarness();
+  const controller = new AbortController();
+  let calls = 0;
+  const result = await runWorkerHeartbeatLoop(baseOptions(harness, controller, {
+    async post() {
+      calls++;
+      if (calls === 1) throw new Error("temporary network failure");
+      controller.abort();
+      return {
+        status: "renewed",
+        leaseExpiresAt: new Date(harness.clock.now() + 10_000).toISOString(),
+        leaseGeneration: 9
+      };
+    }
+  }));
+  assert.deepEqual(result, { status: "cancelled" });
+  assert.equal(calls, 2);
+  assert.ok(harness.sleeps.includes(500));
+});
+
+test("stops before sending when the lease is already inside the safety margin", async () => {
+  const harness = clockHarness();
+  const controller = new AbortController();
+  let calls = 0;
+  const result = await runWorkerHeartbeatLoop(baseOptions(harness, controller, {
+    async post() { calls++; return { status: "stale" }; }
+  }, {
+    initialLeaseExpiresAt: new Date(start + 500).toISOString()
+  }));
+  assert.deepEqual(result, { status: "lease-lost", reason: "lease-expired" });
+  assert.equal(calls, 0);
+});
+
+test("rejects a heartbeat response for a different fencing generation", async () => {
+  const harness = clockHarness();
+  const controller = new AbortController();
+  const result = await runWorkerHeartbeatLoop(baseOptions(harness, controller, {
+    async post() {
+      return {
+        status: "renewed",
+        leaseExpiresAt: new Date(harness.clock.now() + 10_000).toISOString(),
+        leaseGeneration: 10
+      };
+    }
+  }));
+  assert.deepEqual(result, { status: "lease-lost", reason: "generation-mismatch" });
+});

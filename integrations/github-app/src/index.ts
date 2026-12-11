@@ -62,3 +62,140 @@ export type { GitHubAppHandlerDependencies } from "./probot-runtime.js";
 
 export { createInstallationChecksApi } from "./installation-checks-api.js";
 export type { InstallationChecksApiOptions, InstallationChecksClientFactory, InstallationTokenAccess } from "./installation-checks-api.js";
+
+export { buildQualityGateCheckRunOutput } from "./quality-gate-check-run.js";
+export type { QualityGateCheckRunInput, CheckRunAnnotation } from "./quality-gate-check-run.js";
+
+export { validateTrustedQualityGateArtifact } from "./quality-gate-artifact.js";
+export type {
+  TrustedQualityGateArtifact,
+  QualityGateArtifactValidation
+} from "./quality-gate-artifact.js";
+
+export { authenticateWorkerRequest, verifyWorkerRequest, buildWorkerRequestCanonical, WorkerAuthenticationError } from "./worker-authentication.js";
+export type {
+  WorkerAuthenticationInput,
+  WorkerAuthenticationOptions,
+  WorkerCredentialProvider,
+  WorkerNonceStore,
+  VerifiedWorkerRequest
+} from "./worker-authentication.js";
+
+export { PostgresWorkerNonceStore } from "./postgres-worker-nonce-store.js";
+
+export {
+  acceptWorkerQualityGateArtifact,
+  WorkerArtifactIngressError,
+  WorkerArtifactAuthenticationError,
+  WORKER_ARTIFACT_INGRESS_PATH
+} from "./worker-artifact-ingress.js";
+export type {
+  WorkerArtifactIngressOptions,
+  WorkerArtifactIngressStatus,
+  WorkerCurrentHeadResolver
+} from "./worker-artifact-ingress.js";
+
+export { handleWorkerArtifactHttpRequest } from "./worker-artifact-http-adapter.js";
+
+export { PostgresJobLeaseStore } from "./lease-store.js";
+export type { JobLeaseStore, LeasedPipelineJob } from "./lease-store.js";
+
+export { signWorkerArtifactRequest } from "./worker-artifact-client.js";
+export type { SignWorkerArtifactRequestInput, SignedWorkerArtifactRequest } from "./worker-artifact-client.js";
+
+export {
+  issueExecutionGrant,
+  verifyExecutionGrant,
+  executionPolicyDigest,
+  EXECUTION_GRANT_SCHEMA_VERSION,
+  EXECUTION_GRANT_MIN_TTL_SECONDS,
+  EXECUTION_GRANT_MAX_TTL_SECONDS,
+  EXECUTION_CAPABILITIES
+} from "./execution-grant.js";
+export type {
+  ExecutionGrantClaims,
+  ExecutionGrantBinding,
+  IssueExecutionGrantInput,
+  VerifyExecutionGrantOptions,
+  ExecutionGrantValidation,
+  ExecutionCapability
+} from "./execution-grant.js";
+
+export {
+  issueDurableExecutionGrant,
+  consumeDurableExecutionGrant,
+  revokeDurableExecutionGrant,
+  PostgresExecutionGrantStore
+} from "./execution-grant-service.js";
+export type {
+  DurableExecutionGrantRecord,
+  ExecutionGrantPersistence,
+  IssueDurableExecutionGrantInput,
+  DurableExecutionGrantServiceOptions
+} from "./execution-grant-service.js";
+
+export { PostgresWorkerDispatcher } from "./worker-dispatcher.js";
+export type { WorkerDispatchOptions, DispatchedWorkerJob } from "./worker-dispatcher.js";
+
+export {
+  renewWorkerHeartbeat,
+  WORKER_HEARTBEAT_PATH
+} from "./worker-heartbeat.js";
+export type {
+  WorkerHeartbeatInput,
+  WorkerHeartbeatOptions,
+  WorkerHeartbeatResult
+} from "./worker-heartbeat.js";
+
+export { handleWorkerHttpRequest } from "./worker-http-router.js";
+export type { WorkerHttpRoutesOptions } from "./worker-http-router.js";
+
+export { signWorkerHeartbeatRequest } from "./worker-heartbeat-client.js";
+
+export { runWorkerHeartbeatLoop } from "./worker-runtime.js";
+
+export { runLeasedWorkerTask } from "./leased-worker-task.js";
+export type { LeasedWorkerTaskOptions, LeasedWorkerTaskResult } from "./leased-worker-task.js";
+export type {
+  WorkerHeartbeatTransport,
+  WorkerHeartbeatResponse,
+  WorkerRuntimeClock,
+  WorkerHeartbeatRuntimeOptions,
+  WorkerHeartbeatLoopResult
+} from "./worker-runtime.js";
+export type {
+  SignWorkerHeartbeatRequestInput,
+  SignedWorkerHeartbeatRequest
+} from "./worker-heartbeat-client.js";
+
+export { runIsolatedWorkerJob } from "./isolated-runner.js";
+export type {
+  IsolatedRunnerProvider,
+  IsolatedRunnerHandle,
+  IsolatedRunnerRequest,
+  IsolatedRunnerResult,
+  RunnerResourceLimits,
+  RunIsolatedWorkerJobOptions,
+  IsolatedRunnerOutcome
+} from "./isolated-runner.js";
+
+export { VercelSandboxProvider } from "./vercel-sandbox-provider.js";
+export type {
+  VercelSandboxFile,
+  VercelSandboxSession,
+  VercelSandboxSdk,
+  VercelSandboxCreateOptions,
+  VercelSandboxProviderOptions
+} from "./vercel-sandbox-provider.js";
+
+export { createVercelSandboxSdkAdapter } from "./vercel-sandbox-sdk.js";
+export type { VercelSandboxSdkApi, VercelSandboxSdkInstance } from "./vercel-sandbox-sdk.js";
+
+export { GitHubTrustedSourceResolver } from "./github-trusted-source-resolver.js";
+export type { GitHubTrustedSourceResolverOptions, GitHubApiFetch } from "./github-trusted-source-resolver.js";
+
+export { createGitHubVercelSandboxProvider } from "./github-vercel-sandbox-provider.js";
+export type { GitHubVercelSandboxProviderOptions } from "./github-vercel-sandbox-provider.js";
+
+export { createVercelSandboxApprovedExecutor } from "./vercel-sandbox-approved-executor.js";
+export type { VercelSandboxApprovedExecutorOptions } from "./vercel-sandbox-approved-executor.js";

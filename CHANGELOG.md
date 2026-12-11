@@ -1,6 +1,144 @@
+## Unreleased — safe adapter variant markers
+- Smoke now validates the JSON Schema marker-path expression against safe nested paths and unsafe absolute/traversal/Windows-separator/ADS/wildcard cases.
+- The Windows-separator schema fixture uses a single literal backslash, matching the actual path form the validator must reject.
+- Added platform-specific filesystem regression coverage: Unix symlink markers and Windows directory-junction markers must both fail closed.
+- Variant selection now also rejects a project root that is itself a symlink/junction, with cross-platform Smoke coverage.
+
+- Adapter catalog `fileExists` conditions now accept only portable project-relative paths and reject absolute paths, traversal/dot segments, Windows separators, drive/ADS syntax, wildcards, control characters and empty segments.
+- Variant resolution checks each existing path component and fails closed when a marker or parent component is a symlink/junction; it never follows linked project markers to select Maven/Gradle or another tool.
+- Added Smoke coverage for regular Maven marker selection, Gradle fallback and symlink-marker rejection; tightened the JSON Schema and documented the behavior in `Docs/ADAPTERS.md`.
+- This is a path-selection hardening measure, not a sandbox boundary or proof that project execution is safe.
+
+## Unreleased — strict native lint severity normalization
+- Consolidado relatório técnico do estado em 11/12/2026, com maturidade por componente, CI observada, bloqueios e critérios objetivos de V1.0.0; atualizado README, índice de status, roadmap, gates de release e instruções do VSIX para refletir a diferença entre código implementado e operação implantada.
+- Updated the beta VS Code installation guide to reference the current extension package version `0.9.2` instead of the stale `0.9.1` artifact name.
+
+
+- Missing RuboCop `files`/`offenses` keys are now read through safe hashtable indexing, so malformed external JSON returns `LINT_OUTPUT_INVALID` instead of throwing under `Set-StrictMode -Version Latest`.
+- Ruff, RuboCop and Stylelint parsers now use safe key access for optional fields and explicitly validate required collections, preventing malformed external JSON from escaping as StrictMode property-access exceptions; Smoke regressions cover omitted Ruff/Stylelint fields and missing Stylelint warnings.
+- Stylelint now also rejects a non-array JSON root before processing file entries; added a regression test for object-root output.
+
+- RuboCop offenses without the optional `location` object are now accepted safely under PowerShell StrictMode; available source positions are preserved when present.
+
+- RuboCop output now validates that every file has an `offenses` array and that every offense is an object; missing, null, wrong-type, or malformed collections/records invalidate the output with `LINT_OUTPUT_INVALID`. An empty `files` array and empty `offenses` arrays remain valid.
+
+- RuboCop diagnostics preserve `info` severity, map documented `refactor` offenses to `info`, and map `fatal`/`error` to `error` plus `warning`/`convention` to `warning`. Unknown severities now invalidate the structured output instead of being silently downgraded.
+- Stylelint accepts its documented `error` and `warning` severities (and the documented default when omitted); unknown explicit values invalidate the structured output. Invalid severity records are discarded and produce a normalized `LINT_OUTPUT_INVALID` diagnostic.
+- Added PowerShell smoke regressions for RuboCop `info` preservation and unknown severities from both tools.
+
+## Unreleased — optional JavaScript dependencies
+
+- Added a regression test proving optionalDependencies are shape-validated but do not block a step when their packages are absent from node_modules; they remain optional at preflight time.
+
+## Unreleased — stricter JavaScript dependency manifest shape
+
+- JavaScript dependency preflight now validates package names and requires every declared dependency specification in dependencies, devDependencies, peerDependencies and optionalDependencies to be a non-empty string. Malformed objects, blank/numeric specifications and unsafe package names fail closed before execution. This validates manifest shape only; it does not interpret npm range syntax, resolve aliases/workspaces, verify transitive packages or establish lockfile integrity.
+
+## Unreleased — capability-scoped PowerShell runner entrypoint
+
+- Added the PowerShell CLI command `execute-capability -Capability {lint,code-analysis,build,test,security}`. It is plan-only by default, requires `-Approve` to execute, enables only the selected pipeline stage, applies an exact capability filter, and always disables delivery and the standalone Quality Gate. Delivery is not a valid worker capability.
+- Added `integrations/github-app/runner/uci-runner.ps1`, a fixed image entrypoint that validates the action/capability/workspace/timeout, rejects unsafe or symlinked workspace/engine roots, invokes the trusted engine through `ProcessStartInfo.ArgumentList` without a shell, forwards only a small environment allowlist, and kills the engine process tree on timeout.
+- Extended PowerShell smoke coverage for capability-only planning, delivery rejection, runner argument mapping, credential environment stripping, workspace traversal rejection and timeout termination.
+- Boundary: the entrypoint source is not yet packaged into a runner image. The image build, preinstalled toolchain, image-level adversarial tests and publishing workflow remain pending. Per `AGENTS.md`, publishing workflow/permission changes require explicit maintainer authorization; remote execution remains disabled.
+
+## Unreleased — approved capability executor adapter
+
+- Added `createVercelSandboxApprovedExecutor`, which invokes only the fixed image-owned `/opt/uci/bin/uci-runner` entrypoint with signed capability IDs and a workspace path as separate arguments. It rejects delivery/unknown/duplicate capabilities, does not invoke a shell or accept PR-controlled commands/paths, applies the remaining total deadline, propagates cancellation, stops after the first nonzero exit code, and bounds combined stdout/stderr to 1 MiB per capability by default.
+- Added tests for fixed command/argument construction, capability allowlisting, fail-fast behavior, timeout budget, cancellation, output limits and trusted executable path validation.
+- Boundary: this is the control-plane invocation adapter only. The actual runner executable, capability handlers, preinstalled toolchain, immutable production image and adversarial acceptance tests remain pending; remote execution remains disabled.
+
+## Unreleased — trusted GitHub exact-SHA source resolver
+
+- Added `GitHubTrustedSourceResolver` using the GitHub App installation-token provider. It verifies the PR is open and its head SHA against the signed job before and after source retrieval, resolves fork-aware source from the PR's actual head repository, resolves the commit and recursive tree, fetches Git blobs without executing repository code, and verifies Git object SHA-1 integrity.
+- The resolver rejects truncated/unverified trees, symlinks, submodules, unsupported Git modes, unsafe/case-colliding paths, malformed metadata, invalid base64, oversized responses, and file-count/per-file/aggregate size violations. Defaults: 2,000 files, 25 MiB total, 10 MiB per file, four concurrent reads. It rejects redirects, propagates cancellation, and invalidates installation tokens on HTTP 401.
+- Added mocked-API tests for exact-head checks, head changes during transfer, symlink/submodule/path rejection, truncated trees, resource limits, blob integrity, authentication failure and pre-aborted cancellation. Added `createGitHubVercelSandboxProvider` to compose the trusted resolver with the Vercel provider. Source is resolved and validated before VM provisioning, so stale/closed PRs, symlinks, unsafe paths and limit violations do not create billable compute. Live GitHub App access, the deployed worker composition and remote execution remain pending.
+
+## Unreleased — Vercel Sandbox adapter foundation
+
+- Added an injectable Vercel Sandbox provider adapter with explicit non-persistent sessions, default-deny egress, SHA-256-pinned image validation, bounded source-file transfer, path traversal/duplicate rejection, platform-aligned vCPU allocation (the platform derives 2048 MiB per vCPU), exact memory-limit matching, Hobby-default 4-vCPU/45-minute ceilings, validated canonical workspace root, bounded source limits, and retryable cleanup that surfaces repeated stop failures.
+- Added adapter tests for security configuration, source path validation, image pinning, resource mismatch, Vercel's one-or-even vCPU allocation rules, plan CPU/session ceilings, source file/byte limits, workspace canonicalization, and cleanup retry/failure reporting. The Vercel provider now resolves and validates the trusted source tree before creating a sandbox; invalid or stale source does not provision compute. Added `createVercelSandboxSdkAdapter(Sandbox)` to bind the actual `@vercel/sandbox` v5 static API (`Sandbox.create`, `name`, `writeFiles`, object-form `runCommand`, and permanent `delete({ deleteOrphanSnapshots: true })` cleanup), passing the startup AbortSignal and rejecting persistent sessions. Declared the SDK as an optional peer dependency (`^5.2.0`) so non-runner installs do not load it. The binding is unit-tested but has not been exercised against live Vercel infrastructure; trusted exact-SHA checkout, approved-plan executor, production image, crash reconciliation, deployment configuration, and adversarial provider tests remain pending; production execution is still disabled.
+
+## Unreleased — Vercel Sandbox provider selection
+
+- Corrected the runner-provider decision: Vercel Sandbox is distinct from Vercel Functions and is the preferred first implementation candidate. Its documented Firecracker microVM per sandbox and host-enforced egress firewall align with the remote runner isolation target.
+- Recorded mandatory adapter safeguards: disposable sandboxes, explicit default-deny network policy, controlled image, trusted exact-SHA checkout and bounded source transfer, no reusable credentials in the guest, plan-aware limits, and verified cleanup.
+- No adapter or production execution is enabled yet. Vercel Functions remain control-plane hosting only; Vercel Sandbox must be integrated and adversarially validated before use.
+
+- GitHub App: adicionada fronteira injetável de runner efêmero; Execution Grant Ed25519 é validado antes do provisionamento, e somente vínculo de job/PR/SHA/lease, capabilities aprovadas e limites de recursos são encaminhados ao provider. Provisionamento tem timeout de 120 s, cancelamento, limpeza de handles tardios e descarte após execução. O contrato não é sandbox: provider real, isolamento VM/container e testes de encerramento continuam pendentes.
 # Changelog
 
+## Unreleased — Runner provider security boundary
+
+- Added `integrations/github-app/RUNNER_PROVIDER_ADR.md` defining one disposable single-tenant VM/microVM per remote job as the production isolation target, with exact-SHA checkout, credential separation, host-enforced resource/network controls, supervisor termination and acceptance tests.
+- Explicitly distinguished the GitHub App remote worker from the existing local VS Code Docker sandbox. The local provider's workspace-readable secret exposure remains fail-closed; its pending filtered-snapshot design is not a substitute for remote VM isolation.
+- No concrete remote provider is selected or deployed; no PR-controlled code is executed by the control plane. See [the runner provider ADR](integrations/github-app/RUNNER_PROVIDER_ADR.md) for the distinction between local VS Code Docker execution and the remote GitHub App worker.
+
 ## Unreleased
+
+- GitHub App: heartbeat de worker autenticado por HMAC, com nonce durável e renovação de lease na mesma transação PostgreSQL; replay e lease obsoleta não renovam a execução.
+- Testes unitários para renovação, replay, lease obsoleta e validação da rota.
+
+- Implementado ciclo de vida durável de Execution Grants: migration PostgreSQL 005, emissão Ed25519 condicionada à lease ativa e revalidada sob lock, persistência somente do SHA-256 do token, consumo único com nova checagem de lease/fencing e revogação de grants não consumidos. Adicionados testes de serviço e integração PostgreSQL; worker real, transporte, KMS/rotação de chaves e runner isolado continuam pendentes.
+- O digest da política do Execution Grant agora usa JSON canônico com chaves de objeto ordenadas, preservando a ordem dos arrays e rejeitando valores não JSON, referências circulares, propriedades acessoras e estruturas não simples; adicionados testes de estabilidade entre ordens de chave e rejeição de entradas inválidas.
+- O verificador de Execution Grant agora falha de forma fechada quando recebe opções ausentes/malformadas, resolvedor de chave inválido, relógio que lança exceção ou tolerância temporal fora do limite; adicionados testes de regressão para esses cenários.
+- Adicionada persistência PostgreSQL de artefatos confiáveis do Quality Gate, com unicidade por job/geração de lease e RunId, digest SHA-256 e JSONB.
+- Implementada conclusão atômica da lease: a transição terminal e a gravação do artefato ocorrem na mesma transação, revalidando worker, geração, repositório, PR, SHA e lease não expirada; retries idênticos são idempotentes e conflitos são rejeitados.
+- Adicionados testes unitários e de integração PostgreSQL para aceite, lease obsoleta, retry duplicado, conflito e rollback. O endpoint autenticado e a publicação de Checks continuam desativados.
+
+- Corrigida a sequência das migrations do GitHub App: a tabela de nonces do worker agora usa `003_worker_nonces.sql`, após `002_job_leases.sql`.
+- Adicionado teste de regressão para impedir prefixos numéricos duplicados nas migrations SQL.
+
+- O protocolo de autenticação do worker agora rejeita caminhos canônicos com segmentos `.`/`..`, barras invertidas, codificação percentual, query ou fragmento, evitando divergências de normalização entre proxy, roteador e assinatura HMAC.
+
+- Adicionado contrato versionado para artefatos finais do Quality Gate, com vínculo ao job, repositório, PR, SHA e lease fencing atual; valida decisão terminal, correlação dos achados, limites de tamanho/quantidade e timestamps. O contrato valida metadados, mas não substitui canal autenticado nem implementa worker/publicação.
+
+- O publisher agora também rejeita anotações com caminhos absolutos/traversal, colunas inválidas e resultados de Quality Gate associados a um SHA substituído; foram adicionadas regressões específicas para esses casos.
+
+- O publisher idempotente do GitHub App agora aceita saída final do Quality Gate apenas quando ela corresponde ao estado terminal do job, valida limites de título/resumo/anotações e preserva as anotações no Check Run. O runtime Probot/worker ainda não injeta esse resultado.
+
+- O contrato de saída de Check Runs agora tipa as anotações; o formatador correlaciona severidade e regra com o achado do Quality Gate e distingue achados omitidos por falta de vínculo seguro dos que excedem o limite de 50.
+
+- O GitHub App agora possui um formatador puro do resultado do Quality Gate para Check Runs: resumo com totais e estado fail-closed, anotações por arquivo/linha com níveis de severidade, validação de caminhos e limite de 50 anotações. A publicação continua desativada até integração com produtor confiável, autorização durável e revisão de `Checks: write`.
+
+
+- O histórico por capacidade agora apresenta o estado do Quality Gate em português e o código de saída de cada execução, facilitando a leitura do resultado geral junto dos estados individuais.
+
+- O leitor do histórico agora aceita somente relatórios com `approved: true` e `performed: true`, além do schema e das validações de integridade; testes cobrem registros não aprovados e não executados.
+
+- O dashboard VS Code agora exibe histórico das últimas 30 execuções por capacidade, lendo os resultados persistidos nos relatórios de pipeline. Estados são derivados de cada etapa (aprovado, falhou, bloqueado, ignorado ou não implementado), com prioridade para falhas/bloqueios quando há várias etapas da mesma capacidade; leitura limitada e protegida contra relatórios malformados, grandes ou symlinkados, com atualização automática ao mudar o relatório.
+
+- Cada resultado de uma execução aprovada agora persiste a `capability` de sua etapa no relatório JSON (incluindo estados passed/failed/blocked/skipped/not-implemented); o Quality Gate interno recebe a capability `quality-gate`. Isso prepara consumidores para histórico confiável por capacidade sem inferir execução pela ausência de diagnósticos.
+
+- O dashboard agora determina o resultado mais recente pela data real de avaliação (`evaluatedAt`) do relatório, usando a modificação do diretório apenas como desempate. Isso evita que cópias/restaurações ou alterações de timestamp do sistema de arquivos façam um Quality Gate antigo parecer o mais recente; teste cobre timestamps de diretório em ordem oposta.
+
+- Corrigida a seleção do último resultado do Quality Gate: o dashboard considera os diretórios de execução até um limite explícito de 10.000 e falha de forma fechada acima dele, evitando apresentar silenciosamente um resultado antigo. Teste de regressão cobre mais de 100 execuções.
+
+- A extensão VS Code agora lê o relatório estruturado da execução de Lint e publica diagnósticos por arquivo/linha no painel Problems, com limites de tamanho/quantidade e rejeição de caminhos inseguros; o caminho do relatório é emitido antes dos achados para suportar saídas extensas.
+
+- O dashboard VS Code agora apresenta o resultado real mais recente do Quality Gate (aprovado/bloqueado, data, contagem por severidade e bloqueios), lendo somente relatórios de execução válidos e rejeitando arquivos grandes, malformados ou caminhos com symlink. O painel lateral e a janela dedicada também atualizam automaticamente quando um relatório de Quality Gate é criado, alterado ou removido.
+
+- Adicionado suporte a diagnósticos JSON nativos do Stylelint no adaptador CSS: regras, severidade, mensagem e localização são normalizadas; JSON inválido e caminhos inseguros falham de forma fechada.
+
+- Adicionado suporte a diagnósticos JSON nativos do RuboCop no adaptador Ruby: severidade, cop, arquivo relativo e localização são normalizados; saída malformada e caminhos inseguros falham de forma fechada.
+### Quality
+- Integrado o Quality Gate ao CLI PowerShell: `init` cria política padrão fail-closed, `inspect-structure` exporta diagnósticos normalizados e `quality-gate` avalia política, supressões temporárias e diagnósticos inválidos, gerando relatório JSON e código de saída bloqueante.
+- Adicionado comando CLI `lint`, focado nas verificações estáticas allowlisted já suportadas pelo planejador. O comando é somente plano por padrão; executar ferramentas requer `-Approve` e não dispara testes, builds, security scans ou delivery.
+- Adicionado `inspect-structure`, auditor somente leitura com regras declarativas, rejeição de caminhos absolutos/traversal, ignorando symlinks e limitando a varredura; erros estruturais retornam código não-zero.
+- Criado contrato TypeScript e JSON Schema versionado para diagnósticos de qualidade, com validação de severidade, capability, provenance, localização segura e supressões auditáveis.
+- Adicionado avaliador Quality Gate determinístico e fail-closed, com política explícita por severidade, validação de diagnósticos e supressões temporárias.
+- Expostos no VS Code os comandos de Lint com aprovação modal explícita e auditoria estrutural somente leitura.
+- O auditor estrutural passou a emitir achados no formato do contrato comum de diagnósticos, omitindo caminhos que não atendem ao formato seguro.
+- A validação PowerShell de diagnósticos foi alinhada aos limites e formatos de metadados opcionais do contrato TypeScript (tool, toolVersion, helpUri, suggestion e suppression).
+- O executor `run` passou a avaliar o Quality Gate antes de delivery quando há regras estruturais configuradas, usando diagnósticos isolados por RunId e bloqueando a criação de artefatos em caso de bloqueio ou falha do gate.
+- Falhas, bloqueios e etapas não implementadas de check/test/build/security agora também são convertidos em diagnósticos normalizados da execução atual e avaliados pelo gate antes de delivery.
+- O catálogo e o planejador agora distinguem explicitamente lint, análise de código, build, testes e segurança; o comando `lint` executa somente adaptadores com capability `lint`.
+- O adaptador Ruff solicita JSON estruturado e converte regras, mensagens e localizações em diagnósticos de lint normalizados; o CLI exibe os achados e o gate os consome por execução.
+- Relatórios de execução distinguem o estado `SKIPPED` de uma avaliação real do Quality Gate e registram explicitamente `PASSED` ou `BLOCKED`.
+- Relatórios de execução passaram a apontar diretamente para os arquivos de diagnósticos e resultado do Quality Gate da mesma execução.
+- Diretórios `.cicd`, `artifacts` e `reports` agora rejeitam symlinks/junctions antes de gravar artefatos ou relatórios.
+- A auditoria estrutural ignora diretórios gerenciados de execuções anteriores (`runs`, `reports`, `artifacts`, `plans` e `quality`) para evitar que o próprio histórico altere futuras auditorias. Links simbólicos/junctions nesses caminhos continuam sendo reportados e nunca são seguidos.
+- Corrigida a gravação do caminho do artefato no resultado da entrega, reutilizando o campo `artifacts` já definido pelo contrato de resultado.
+
 
 ### Security
 - Catálogo de adapters 1.1: declaração explícita de entradas, glob restrito determinístico, exclusões globais, limites de varredura/arquivos/bytes e materialização host-side somente dos arquivos selecionados.
@@ -125,3 +263,126 @@
 - Mantém o inspetor visual legado separado e compatível.
 - Adiciona smoke tests do motor para documento UPS v1 válido e dependências cíclicas.
 - A inspeção continua estritamente somente leitura; nenhuma etapa é executada.
+
+
+- VS Code dashboard: add a findings-based breakdown by quality capability, including severity counts, active suppressions and blocking findings. The view reads the run-scoped diagnostics artifact with size/path guards and does not imply that a capability ran when no findings are present.
+
+
+- VS Code dashboard: add a bounded diagnostic detail view with rule, message, severity, capability, source location, tool, Quality Gate blocking state and active suppression state. Unsafe source paths are omitted, output is capped at 100 findings, and the diagnostics artifact is watched for live refresh.
+
+- VS Code dashboard: clear previous capability and diagnostic details when the latest Quality Gate report disappears, preventing stale findings from remaining visible after workspace/report changes.
+
+## Unreleased — Trusted Quality Gate artifact validation
+
+- Hardened the GitHub App Quality Gate artifact contract: strict RFC3339 calendar timestamps, per-diagnostic contract validation, recomputed severity totals and invalid indexes, and safe relative source paths.
+- Added regression coverage for impossible dates, severity/count mismatches, invalid diagnostic indexes and Windows path separators.
+- Validation remains separate from authenticity; artifacts still require a future authenticated worker-to-control-plane channel.
+
+
+### Worker authentication hardening
+
+- Added authenticated worker request verification using per-worker HMAC-SHA256 credentials, exact raw-body hashing, strict canonical request fields, bounded clock skew and request size.
+- Added PostgreSQL-backed nonce consumption with cross-instance uniqueness and transactional expired-key cleanup.
+- Retain replay nonces for a full clock-skew window from server receipt, including requests at the oldest accepted timestamp boundary.
+- Added unit coverage for signature tampering, unknown workers, timestamp skew, nonce replay, PostgreSQL duplicate handling and rollback behavior.
+- No HTTP ingress, runner execution or automatic Check Run publication is enabled by this change.
+
+
+## Unreleased — Atomic worker artifact ingress boundary
+
+- Split \`verifyWorkerRequest\` from nonce consumption so a control-plane ingress can authenticate the exact raw body and validate the artifact before opening the database transaction; retained \`authenticateWorkerRequest\` as a backwards-compatible verify-and-consume helper.
+- Added \`PostgresJobLeaseStore.persistQualityGateArtifactAndCompleteWithNonce\`: durable nonce insertion, replay detection, lease/fencing recheck, artifact persistence and terminal job transition now share one PostgreSQL transaction.
+- Duplicate nonce requests return \`replay\`; stale leases roll back nonce consumption; identical artifact retries with a fresh nonce return \`duplicate\`; persistence failures roll back all state changes.
+- Added regression coverage for verification without nonce consumption, atomic acceptance ordering, replay, stale-lease rollback, idempotent retry and nonce expiry validation.
+- This is still a framework-neutral primitive: no HTTP endpoint, isolated execution provider, current-PR-head resolver or automatic Check Run publication is wired.
+
+
+## Unreleased — Framework-neutral trusted worker artifact ingress
+
+- Added \`acceptWorkerQualityGateArtifact\`: verifies the canonical POST route and HMAC over exact raw bytes before strict UTF-8 JSON parsing; rejects unknown envelope fields.
+- Reloads the exact active worker lease, validates the artifact against job/repository/PR/head/worker/fencing generation, and checks the current PR head before persistence.
+- Delegates to the single PostgreSQL transaction that consumes the nonce, rechecks the lease using database time, persists the trusted artifact and completes the job.
+- Added regression tests for valid acceptance, invalid signatures, route mismatch, malformed JSON/UTF-8, unknown fields, stale leases, invalid provenance, superseded PR heads, replay and idempotent outcomes.
+- The service is not wired to an HTTP endpoint or Probot; the host must preserve raw request bytes and inject credentials, PostgreSQL stores and the current-head resolver. No isolated runner or automatic Check Run publication is enabled.
+
+
+## Unreleased — Bounded worker artifact HTTP adapter
+
+- Added \`handleWorkerArtifactHttpRequest\`, a Web Fetch API adapter suitable for a Vercel/serverless route without registering or enabling the route itself.
+- Requires HTTPS and the exact canonical path; rejects query/fragment and path normalization mismatches, unsupported content types, missing authentication headers and invalid content lengths.
+- Reads the request stream with a strict byte cap, preserves the exact body bytes for HMAC verification, checks declared length against actual bytes and returns generic non-cacheable JSON responses.
+- Maps authentication, malformed payload, invalid artifact, replay, stale lease and superseded-head outcomes to bounded HTTP statuses without leaking internal error details.
+- Added tests for successful acceptance, TLS/path enforcement, content type, missing headers, size limits, authentication failures, duplicate/replay/conflict results and generic internal errors.
+- The adapter is not registered with Probot or Vercel; TLS termination, route registration, raw-body preservation and dependency composition remain deployment work.
+
+
+## Unreleased — Worker-side artifact request signing
+
+- Added \`signWorkerArtifactRequest\` to generate the canonical HMAC-SHA256 request signature over the exact serialized body bytes.
+- Generates a cryptographically random 24-byte nonce by default, bounds secret/body/nonce inputs and returns the exact raw body with the required worker authentication headers.
+- Added compatibility tests that verify the client signature with the server verifier, reject byte tampering and weak secrets, and validate random nonce/body-size behavior.
+- The helper does not send requests, retrieve secrets or execute repository code. The isolated worker must obtain its credential from a dedicated runtime secret provider that is unavailable to untrusted PR code.
+
+
+## Unreleased — Ed25519 execution grants
+
+- Added a compact Ed25519-signed Execution Grant contract. The control plane signs with a private key; workers verify using a public-key resolver and key ID, enabling public-key rotation without sharing signing authority.
+- Binds grants to worker ID, job ID, repository, PR number, exact head SHA, lease generation, policy SHA-256 digest, allowlisted capabilities and expiry.
+- Limits initial capabilities to lint, code-analysis, build, test and security; delivery and arbitrary commands are not grantable.
+- Enforces a 30-second to one-hour lifetime (five-minute default), random 128-bit grant IDs, strict claim shape and signature/expiry/binding checks.
+- Added tests for valid issuance, tampering, unknown key IDs, stale lease/head mismatch, expired/future grants, overlong TTL, capability escalation, duplicate capabilities and invalid signing keys.
+- This is a signed contract primitive only. Durable grant issuance/revocation, active-lease/policy integration, isolated worker provisioning and automatic Check Run publication remain pending.
+
+
+- Hardened Execution Grant verification to compare the signed policy digest and exact sorted capability set against the independently supplied approved plan; added regression tests for policy mismatch and capability-set mismatch.
+
+
+### Added
+- PostgreSQL worker dispatcher that atomically claims a fenced job lease and persists its signed Execution Grant in one transaction.
+- Dispatcher tests covering successful grant issuance, empty queues, unsafe configuration, and rollback when grant persistence fails.
+
+
+- Bound dispatcher-issued Execution Grant lifetime to the initial lease duration; added a regression test rejecting a longer configured grant TTL.
+
+
+## Unreleased — Unified worker HTTP router
+
+- Added `handleWorkerHttpRequest` to route the exact artifact-ingress and heartbeat endpoints through the Fetch API.
+- Heartbeat routing enforces HTTPS, canonical path, JSON content type, bounded streaming body, content-length consistency and generic non-cacheable responses.
+- Preserves raw request bytes for HMAC verification; server-side lease duration remains controlled by the host.
+- Added route-boundary tests for unknown paths, HTTP rejection, missing authentication and query-string variants.
+- The handler is not deployed or registered with Probot/Vercel; production route composition, TLS, rate limiting, credential delivery and isolated worker runtime remain pending.
+
+
+## Unreleased — Worker heartbeat signing client
+
+- Added `signWorkerHeartbeatRequest` to create the strict heartbeat payload and HMAC-sign the exact raw bytes accepted by the worker heartbeat ingress.
+- Uses cryptographically random nonces by default and validates worker/job identity, fencing generation, secret strength and nonce format.
+- Added compatibility tests that verify the signed request through the server authentication verifier and reject malformed bindings.
+- The helper does not send network requests or load secrets; runtime credential delivery and the worker heartbeat loop remain host responsibilities.
+
+
+## Unreleased — Worker heartbeat runtime loop
+
+- Added an injectable worker heartbeat loop with bounded scheduling margin and HMAC request signing.
+- Retries transient transport failures only while the existing lease remains inside its safety window.
+- Stops fail-closed on stale/replayed heartbeat responses, fencing-generation mismatch or lease expiry; supports cooperative shutdown through `AbortSignal`.
+- Added deterministic tests for renewal, transient retry, stale lease, generation mismatch and expiry.
+- This remains a runtime primitive: process cancellation wiring, isolated runner provisioning and production route registration are not included.
+
+
+## Unreleased — Lease-bound worker task cancellation
+
+- Added `runLeasedWorkerTask` to coordinate task completion, heartbeat renewal and cooperative cancellation.
+- Aborts the task signal on stale/replayed/expired leases or fencing-generation mismatch and invokes an injected host termination hook.
+- Stops heartbeat renewal when the task completes and propagates executor failures after cleanup.
+- Added tests for successful completion, stale lease termination, external cancellation and executor errors.
+- Actual child-process/container termination remains the responsibility of the isolated runner host.
+
+## Unreleased — arquitetura estrutural por prefixos
+- Adicionada a regra declarativa `forbiddenPathPrefixes` ao auditor estrutural para bloquear diretórios e todos os seus descendentes, com comparação sensível a limites de segmento e respeito ao sistema de arquivos.
+- Incluídos testes para descendentes, limites de segmento, compatibilidade com regras v1 existentes e rejeição de traversal; a auditoria continua somente leitura e não interpreta imports nem resolve dependências.
+
+## Unreleased — política de caminhos e links estruturais
+- O auditor registra entradas symlink/junction sem segui-las e agora também aplica regras de caminho proibido exato e por prefixo à própria entrada do link, evitando que links escapem das políticas por serem ignorados na varredura.
+- Adicionado teste Linux para comprovar que o destino não é seguido e que o caminho do link continua sujeito à regra arquitetural.

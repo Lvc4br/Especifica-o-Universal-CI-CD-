@@ -1,13 +1,18 @@
  [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("version", "init", "detect", "status", "validate-config", "plan", "run", "discover-projects", "run-workspaces", "history", "export-report", "inspect-ups", "help")]
+    [ValidateSet("version", "init", "detect", "status", "validate-config", "plan", "run", "discover-projects", "run-workspaces", "history", "export-report", "inspect-ups", "lint", "execute-capability", "inspect-structure", "quality-gate", "help")]
     [string]$Command = "help",
     [switch]$Approve,
     [ValidateRange(1, 86400)][int]$TimeoutSeconds = 600,
     [string]$ProjectPath = ".",
+    [ValidateSet("lint", "code-analysis", "build", "test", "security")][string]$Capability,
     [string]$ReportPath,
     [string]$UpsPath = ".cicd/pipeline.ups.json",
+    [string]$StructureRulesPath = ".cicd/structure.rules.json",
+    [string]$QualityDiagnosticsPath = ".cicd/quality/diagnostics.json",
+    [string]$QualityGatePolicyPath = ".cicd/quality-gate-policy.json",
+    [string]$QualityGateReportPath = ".cicd/quality/quality-gate-result.json",
     [ValidateSet("html","markdown")][string]$ReportFormat = "html"
 )
 Set-StrictMode -Version Latest
@@ -32,6 +37,8 @@ $script:Version = "0.5.0-dev"
 . (Join-Path $script:ToolRoot "Modules/Engine/Executor.ps1")
 . (Join-Path $script:ToolRoot "Modules/Engine/Workspace.ps1")
 . (Join-Path $script:ToolRoot "Modules/Engine/Ups.ps1")
+. (Join-Path $script:ToolRoot "Modules/Engine/StructureAudit.ps1")
+. (Join-Path $script:ToolRoot "Modules/Engine/QualityGate.ps1")
 function Show-Help {
 @"
 Universal CI/CD $script:Version
@@ -42,11 +49,16 @@ Uso: pwsh ./cicd.ps1 <comando> [-ProjectPath <diretório>]
   validate-config  Valida a configuração local
   plan             Gera plano de pipeline sem executar comandos
   run              Executa etapas allowlisted (exige -Approve)
+  lint             Planeja/executa somente adaptadores com capability lint (exige -Approve para executar)
+  execute-capability Executa somente uma capability allowlisted (exige -Capability e -Approve para executar)
+  -Capability      lint, code-analysis, build, test ou security (nunca delivery)
   discover-projects Localiza projetos em um workspace/monorepo
   run-workspaces   Planeja ou executa projetos encontrados
   history          Lista o histórico de execuções
   export-report    Exporta relatório para HTML ou Markdown
   inspect-ups      Inspeciona UPS v1 sem executar etapas
+  inspect-structure Audita estrutura do projeto em modo somente leitura
+  quality-gate     Avalia diagnósticos normalizados contra política fail-closed
   -ProjectPath     Diretório do projeto-alvo (padrão: diretório atual)
   status           Exibe estado da configuração e relatórios
   help             Exibe esta ajuda
@@ -55,6 +67,12 @@ Uso: pwsh ./cicd.ps1 <comando> [-ProjectPath <diretório>]
 function Initialize-Project {
     $created = Initialize-CicdConfig -Path $script:ConfigPath -ProjectRoot $script:ProjectRoot
     if ($created) { Write-CicdLog -Level WARN -Message "Nenhum pipeline foi habilitado automaticamente." }
+    $qualityPolicyPath = Join-Path $script:CicdRoot "quality-gate-policy.json"
+    if (-not (Test-Path -LiteralPath $qualityPolicyPath)) {
+        $defaultPolicy = [ordered]@{ schemaVersion="1.0"; blockOn=@("error"); failOnInvalidDiagnostics=$true }
+        $defaultPolicy | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $qualityPolicyPath -Encoding utf8
+        Write-CicdLog -Level INFO -Message "Política Quality Gate padrão criada: $qualityPolicyPath"
+    }
 }
 function Invoke-Detection {
     $exclude = @(".git", ".cicd", "node_modules", ".venv", "venv", "bin", "obj", "dist", "build", "target")
@@ -109,9 +127,76 @@ function Invoke-Run {
     foreach ($result in $execution.results) {
         Write-Host ("  [{0}] {1} — {2}" -f $result.status, $result.name, $result.summary)
     }
+    if ($execution.exitCode -ne 0) { exit $execution.exitCode }
+}
+function Invoke-Lint {
+    $config = Get-CicdConfig -Path $script:ConfigPath
+    # The lint command is a focused view over the existing allowlisted check adapters.
+    # It deliberately disables tests, builds, security scans and delivery.
+    $config.pipeline.check = $true
+    $config.pipeline.test = $false
+    $config.pipeline.build = $false
+    $config.pipeline.security = $false
+    $config.pipeline.delivery = $false
+    $execution = Invoke-CicdPipeline -ProjectRoot $script:ProjectRoot -Config $config -Approve:$Approve -EnableQualityGate:$false -CapabilityFilter @("lint") -TimeoutSeconds $TimeoutSeconds
+    Write-Host "Universal CI/CD — Lint (capability: lint)"
+    if (-not $execution.approved) {
+        Write-CicdLog -Level WARN -Message "Plano somente leitura: nenhuma ferramenta foi executada. Revise e use -Approve para executar."
+        foreach ($step in $execution.plan.steps | Where-Object { $_.category -eq "check" }) {
+            Write-Host ("  [{0}] {1} — {2}" -f $step.status, $step.name, $step.reason)
+        }
+        Write-Host "Execução realizada: não"
+        return
+    }
+    if ($execution.reportPath) { Write-Host "Relatório: $($execution.reportPath)" }
+    foreach ($result in $execution.results | Where-Object { $_.id -notin @("security", "delivery-source-archive") }) {
+        Write-Host ("  [{0}] {1} — {2}" -f $result.status, $result.name, $result.summary)
+        $diagnosticsProperty = $result.PSObject.Properties["diagnostics"]
+        if ($null -ne $diagnosticsProperty) {
+            foreach ($diagnostic in @($diagnosticsProperty.Value)) {
+                $fileProperty = $diagnostic.PSObject.Properties["file"]
+                $lineProperty = $diagnostic.PSObject.Properties["line"]
+                $columnProperty = $diagnostic.PSObject.Properties["column"]
+                $location = if ($null -ne $fileProperty) { [string]$fileProperty.Value } else { "(sem arquivo)" }
+                if ($null -ne $lineProperty) { $location += ":" + [string]$lineProperty.Value }
+                if ($null -ne $columnProperty) { $location += ":" + [string]$columnProperty.Value }
+                Write-Host ("      [{0}] {1} {2} — {3}" -f $diagnostic.severity, $location, $diagnostic.ruleId, $diagnostic.message)
+            }
+        }
+    }
     Write-Host "Relatório: $($execution.reportPath)"
     if ($execution.exitCode -ne 0) { exit $execution.exitCode }
 }
+
+function Invoke-Capability {
+    if ([string]::IsNullOrWhiteSpace($Capability)) {
+        throw "O comando execute-capability exige -Capability."
+    }
+    $config = Get-CicdConfig -Path $script:ConfigPath
+    # Keep stage switches narrow; CapabilityFilter is the second, independent guard.
+    $config.pipeline.check = $Capability -in @("lint", "code-analysis")
+    $config.pipeline.test = $Capability -eq "test"
+    $config.pipeline.build = $Capability -eq "build"
+    $config.pipeline.security = $Capability -eq "security"
+    $config.pipeline.delivery = $false
+    $execution = Invoke-CicdPipeline -ProjectRoot $script:ProjectRoot -Config $config -Approve:$Approve -EnableQualityGate:$false -CapabilityFilter @($Capability) -TimeoutSeconds $TimeoutSeconds
+    Write-Host ("Universal CI/CD — capability: {0}" -f $Capability)
+    if (-not $execution.approved) {
+        Write-CicdLog -Level WARN -Message "Plano somente leitura: nenhuma ferramenta foi executada. Revise e use -Approve para executar."
+        foreach ($step in $execution.plan.steps | Where-Object { $_.capability -eq $Capability }) {
+            Write-Host ("  [{0}] {1} — {2}" -f $step.status, $step.name, $step.reason)
+        }
+        Write-Host "Execução realizada: não"
+        return
+    }
+    foreach ($result in $execution.results) {
+        Write-Host ("  [{0}] {1} — {2}" -f $result.status, $result.name, $result.summary)
+    }
+    if ($execution.reportPath) { Write-Host ("Relatório: {0}" -f $execution.reportPath) }
+    Write-Host "Execução realizada: sim"
+    if ($execution.exitCode -ne 0) { exit $execution.exitCode }
+}
+
 function Show-WorkspaceProjects {
     $config = Get-CicdConfig -Path $script:ConfigPath
     $projects = @(Get-CicdWorkspaceProjects -Root $script:ProjectRoot -ExcludeDirectories @($config.detection.excludeDirectories))
@@ -157,6 +242,44 @@ function Inspect-Ups {
     Write-Host "Execução realizada: não"
     Write-Host "Arquivos alterados: não"
 }
+function Invoke-StructureInspection {
+    $rulesPath = $StructureRulesPath
+    $audit = Get-CicdStructureAudit -ProjectRoot $script:ProjectRoot -RulesPath $rulesPath
+    Write-Host "Universal CI/CD — auditoria estrutural"
+    Write-Host "Arquivos: $($audit.fileCount); diretórios: $($audit.directoryCount); entradas verificadas: $($audit.scannedEntries)"
+    if (-not $audit.rulesConfigured) {
+        Write-Host "Regras: não configuradas (crie $rulesPath para aplicar regras do projeto)."
+    } else {
+        Write-Host "Regras: $($audit.rulesPath)"
+    }
+    $diagnosticsPath = if ([System.IO.Path]::IsPathRooted($QualityDiagnosticsPath)) { $QualityDiagnosticsPath } else { Join-Path $script:ProjectRoot $QualityDiagnosticsPath }
+    $diagnosticsDirectory = Split-Path -Parent $diagnosticsPath
+    if ($diagnosticsDirectory -and -not (Test-Path -LiteralPath $diagnosticsDirectory -PathType Container)) { New-Item -ItemType Directory -Path $diagnosticsDirectory -Force | Out-Null }
+    @($audit.diagnostics) | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $diagnosticsPath -Encoding utf8
+    Write-Host "Diagnósticos normalizados: $diagnosticsPath"
+    foreach ($finding in $audit.findings) {
+        Write-Host ("  [{0}] {1} — {2}: {3}" -f $finding.severity.ToUpperInvariant(), $finding.ruleId, $finding.path, $finding.message)
+    }
+    Write-Host "Erros: $($audit.errorCount); avisos: $($audit.warningCount)"
+    Write-Host "Modo: somente leitura; execução de código: não"
+    if ($audit.errorCount -gt 0) { exit 1 }
+}
+function Invoke-QualityGate {
+    $diagnosticsPath = if ([System.IO.Path]::IsPathRooted($QualityDiagnosticsPath)) { $QualityDiagnosticsPath } else { Join-Path $script:ProjectRoot $QualityDiagnosticsPath }
+    $policyPath = if ([System.IO.Path]::IsPathRooted($QualityGatePolicyPath)) { $QualityGatePolicyPath } else { Join-Path $script:ProjectRoot $QualityGatePolicyPath }
+    $outputPath = if ([System.IO.Path]::IsPathRooted($QualityGateReportPath)) { $QualityGateReportPath } else { Join-Path $script:ProjectRoot $QualityGateReportPath }
+    $gate = Invoke-CicdQualityGate -DiagnosticsPath $diagnosticsPath -PolicyPath $policyPath -OutputPath $outputPath
+    $state = if ($gate.passed) { "PASSED" } else { "BLOCKED" }
+    Write-Host "Universal CI/CD — Quality Gate"
+    Write-Host ("Resultado: {0}" -f $state)
+    Write-Host ("Diagnósticos: {0}; erros: {1}; avisos: {2}; info: {3}; hints: {4}" -f $gate.diagnosticsCount,$gate.counts.error,$gate.counts.warning,$gate.counts.info,$gate.counts.hint)
+    Write-Host ("Supressões válidas: {0}; diagnósticos inválidos: {1}" -f $gate.suppressedCount,$gate.invalidDiagnosticIndexes.Count)
+    foreach ($finding in $gate.blockingFindings) { Write-Host ("  [BLOCK] {0} ({1}) — {2}" -f $finding.ruleId,$finding.severity,$finding.message) }
+    if ($gate.invalidDiagnosticIndexes.Count -gt 0) { Write-Host ("  [INVALID] Índices: {0}" -f ($gate.invalidDiagnosticIndexes -join ", ")) }
+    Write-Host "Relatório: $outputPath"
+    Write-Host "Modo: avaliação somente; nenhuma ferramenta ou código do projeto foi executado."
+    if (-not $gate.passed) { exit 1 }
+}
 function Show-Status {
     Write-Host "Universal CI/CD - status local"
     Write-Host "Raiz: $script:ProjectRoot"
@@ -183,6 +306,10 @@ try {
         "validate-config" { Invoke-ConfigValidation }
         "plan" { Invoke-Plan }
         "run" { Invoke-Run }
+        "lint" { Invoke-Lint }
+        "execute-capability" { Invoke-Capability }
+        "inspect-structure" { Invoke-StructureInspection }
+        "quality-gate" { Invoke-QualityGate }
         "discover-projects" { Show-WorkspaceProjects }
         "run-workspaces" { Invoke-WorkspaceRun }
         "history" { Show-RunHistory }

@@ -12,6 +12,17 @@ export type CheckRunConclusion =
   | "timed_out"
   | "action_required";
 
+export interface CheckRunAnnotation {
+  path: string;
+  start_line: number;
+  end_line: number;
+  start_column?: number;
+  end_column?: number;
+  annotation_level: "notice" | "warning" | "failure";
+  title: string;
+  message: string;
+}
+
 export interface CheckRunLifecyclePayload {
   status: CheckRunStatus;
   conclusion?: CheckRunConclusion;
@@ -19,6 +30,7 @@ export interface CheckRunLifecyclePayload {
   output: {
     title: string;
     summary: string;
+    annotations?: CheckRunAnnotation[];
   };
 }
 

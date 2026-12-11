@@ -52,3 +52,8 @@ O catálogo versionado em `Schemas/adapter-catalog.json` é a fonte de verdade d
 - O CI verifica a paridade entre schema, catálogo e código PowerShell; o smoke test verifica resolução real no PowerShell.
 
 O catálogo é uma lista de comandos permitidos, não uma sandbox. O comando `inspect-ups` apenas valida e inspeciona documentos UPS; ele não executa o arquivo. O comando `run` executa um plano gerado separadamente pelo motor PowerShell e ainda exige aprovação explícita, verificação da ferramenta e os controles de processo existentes. Mudanças nos comandos ou variantes precisam de revisão e testes.
+
+
+### Seleção segura de variantes
+
+Marcadores `fileExists` do catálogo são caminhos relativos portáveis ao projeto: usam apenas `/`, não aceitam segmentos vazios, `.`/`..`, caminhos absolutos, separadores invertidos, sintaxe de drive/ADS, curingas ou caracteres de controle. A seleção verifica os componentes existentes sem seguir symlinks/junctions; um marcador ligado por reparse point bloqueia a resolução em vez de escolher silenciosamente outra variante. Isso evita que links externos controlem a seleção de ferramenta. A verificação não executa o arquivo marcador.
