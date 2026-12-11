@@ -325,6 +325,9 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True ($rubocopFindings[0].ruleId -eq "RUBOCOP_STYLE_STRINGLITERALS" -and $rubocopFindings[0].severity -eq "warning") "RuboCop convention offense must map to a contract-compliant uppercase rule ID and warning"
     Assert-True ($rubocopFindings[1].severity -eq "error" -and $rubocopFindings[1].line -eq 8 -and $rubocopFindings[1].column -eq 2) "RuboCop errors and source positions must be preserved"
     Assert-True ($rubocopFindings[1].ruleId -eq "RUBOCOP_LINT_SYNTAX" -and $rubocopFindings[1].ruleId -cmatch '^[A-Z][A-Z0-9_]*$') "RuboCop rule IDs must satisfy the shared Quality Diagnostic contract"
+    $rubocopUnknownSeverityJson = ConvertTo-Json -Depth 6 -InputObject @{ files = @(@{ path = "lib/sample.rb"; offenses = @(@{ severity="notice"; message="unknown severity"; cop_name="Lint/Syntax" }) }) }
+    $rubocopUnknownSeverity = ConvertFrom-CicdRubocopDiagnostics -Json $rubocopUnknownSeverityJson -ProjectRoot $tempRoot
+    Assert-True (-not $rubocopUnknownSeverity.valid -and @($rubocopUnknownSeverity.diagnostics | Where-Object { $_.ruleId -eq "LINT_OUTPUT_INVALID" }).Count -eq 1) "unknown RuboCop severities must invalidate structured output"
     $rubocopInvalid = ConvertFrom-CicdRubocopDiagnostics -Json "{invalid-json" -ProjectRoot $tempRoot
     Assert-True (-not $rubocopInvalid.valid) "malformed RuboCop output must fail closed"
     $rubocopUnsafeJson = ConvertTo-Json -Depth 6 -InputObject @{ files = @(@{ path = "../outside.rb"; offenses = @(@{ severity="error"; message="unsafe"; cop_name="Lint/Syntax" }) }) }
@@ -344,6 +347,9 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True ($stylelintFindings.Count -eq 2) "Stylelint parser must return every warning"
     Assert-True ($stylelintFindings[0].ruleId -eq "STYLELINT_COLOR_NO_INVALID_HEX" -and $stylelintFindings[0].severity -eq "error") "Stylelint must preserve rule identity and error severity"
     Assert-True ($stylelintFindings[0].file -eq "styles/main.css" -and $stylelintFindings[0].line -eq 4 -and $stylelintFindings[0].column -eq 3) "Stylelint must preserve safe source location"
+    $stylelintUnknownSeverityJson = ConvertTo-Json -Depth 6 -InputObject @(@{ source="styles/main.css"; warnings=@(@{rule="color-no-invalid-hex";severity="critical";text="unknown severity"}) })
+    $stylelintUnknownSeverity = ConvertFrom-CicdStylelintDiagnostics -Json $stylelintUnknownSeverityJson -ProjectRoot $tempRoot
+    Assert-True (-not $stylelintUnknownSeverity.valid -and @($stylelintUnknownSeverity.diagnostics | Where-Object { $_.ruleId -eq "LINT_OUTPUT_INVALID" }).Count -eq 1) "unknown Stylelint severities must invalidate structured output"
     $stylelintInvalid = ConvertFrom-CicdStylelintDiagnostics -Json "{invalid-json" -ProjectRoot $tempRoot
     Assert-True (-not $stylelintInvalid.valid) "malformed Stylelint output must fail closed"
     $stylelintUnsafeJson = ConvertTo-Json -Depth 6 -InputObject @(@{ source="../outside.css"; warnings=@(@{rule="color-no-invalid-hex";severity="error";text="unsafe"}) })
