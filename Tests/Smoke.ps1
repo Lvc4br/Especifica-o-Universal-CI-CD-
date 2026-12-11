@@ -328,7 +328,13 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     Assert-True ($rubocopFindings.Count -eq 3) "RuboCop parser must return every offense"
     Assert-True ($rubocopFindings[0].ruleId -eq "RUBOCOP_STYLE_STRINGLITERALS" -and $rubocopFindings[0].severity -eq "warning") "RuboCop convention offense must map to a contract-compliant uppercase rule ID and warning"
     Assert-True ($rubocopFindings[1].severity -eq "error" -and $rubocopFindings[1].line -eq 8 -and $rubocopFindings[1].column -eq 2) "RuboCop errors and source positions must be preserved"
-    Assert-True ($rubocopFindings[1].ruleId -eq "RUBOCOP_LINT_SYNTAX" -and $rubocopFindings[1].ruleId -cmatch '^[A-Z][A-Z0-9_]*
+    Assert-True ($rubocopFindings[1].ruleId -eq "RUBOCOP_LINT_SYNTAX" -and $rubocopFindings[1].ruleId -cmatch '^[A-Z][A-Z0-9_]*$') "RuboCop rule IDs must satisfy the normalized contract"
+    $rubocopEmptyFiles = ConvertFrom-CicdRubocopDiagnostics -Json '{"files":[]}' -ProjectRoot $tempRoot
+    Assert-True ($rubocopEmptyFiles.valid -and @($rubocopEmptyFiles.diagnostics).Count -eq 0) "empty RuboCop files collection must remain valid"
+    foreach ($malformedRubocopJson in @('{"files":[{"path":"lib/sample.rb"}]}', '{"files":[{"path":"lib/sample.rb","offenses":null}]}', '{"files":[{"path":"lib/sample.rb","offenses":"invalid"}]}', '{"files":[{"path":"lib/sample.rb","offenses":[null]}]}')) {
+        $malformedRubocop = ConvertFrom-CicdRubocopDiagnostics -Json $malformedRubocopJson -ProjectRoot $tempRoot
+        Assert-True (-not $malformedRubocop.valid -and @($malformedRubocop.diagnostics | Where-Object { $_.ruleId -eq "LINT_OUTPUT_INVALID" }).Count -ge 1) "malformed RuboCop file/offense structures must fail closed"
+    }
     $rubocopUnknownSeverityJson = ConvertTo-Json -Depth 6 -InputObject @{ files = @(@{ path = "lib/sample.rb"; offenses = @(@{ severity="notice"; message="unknown severity"; cop_name="Lint/Syntax" }) }) }
     $rubocopUnknownSeverity = ConvertFrom-CicdRubocopDiagnostics -Json $rubocopUnknownSeverityJson -ProjectRoot $tempRoot
     Assert-True (-not $rubocopUnknownSeverity.valid -and @($rubocopUnknownSeverity.diagnostics | Where-Object { $_.ruleId -eq "LINT_OUTPUT_INVALID" }).Count -eq 1) "unknown RuboCop severities must invalidate structured output"
