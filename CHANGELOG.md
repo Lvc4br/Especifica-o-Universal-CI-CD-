@@ -1,3 +1,10 @@
+## Unreleased — safe adapter variant markers
+
+- Adapter catalog `fileExists` conditions now accept only portable project-relative paths and reject absolute paths, traversal/dot segments, Windows separators, drive/ADS syntax, wildcards, control characters and empty segments.
+- Variant resolution checks each existing path component and fails closed when a marker or parent component is a symlink/junction; it never follows linked project markers to select Maven/Gradle or another tool.
+- Added Smoke coverage for regular Maven marker selection, Gradle fallback and symlink-marker rejection; tightened the JSON Schema and documented the behavior in `Docs/ADAPTERS.md`.
+- This is a path-selection hardening measure, not a sandbox boundary or proof that project execution is safe.
+
 ## Unreleased — strict native lint severity normalization
 - Consolidado relatório técnico do estado em 11/12/2026, com maturidade por componente, CI observada, bloqueios e critérios objetivos de V1.0.0; atualizado README, índice de status, roadmap, gates de release e instruções do VSIX para refletir a diferença entre código implementado e operação implantada.
 - Updated the beta VS Code installation guide to reference the current extension package version `0.9.2` instead of the stale `0.9.1` artifact name.
