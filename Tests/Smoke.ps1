@@ -490,6 +490,20 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
         Assert-True ($linkedMarkerRejected) "adapter variant selection must reject symlinked project markers"
         Remove-Item -LiteralPath (Join-Path $variantProject "pom.xml") -Force
     }
+    if ($IsWindows) {
+        $externalMarkerDirectory = Join-Path $tempRoot "external-marker-directory"
+        New-Item -ItemType Directory -Path $externalMarkerDirectory | Out-Null
+        Set-Content -LiteralPath (Join-Path $externalMarkerDirectory "pom.xml") -Value "<project />" -Encoding utf8
+        New-Item -ItemType Junction -Path (Join-Path $variantProject "pom.xml") -Target $externalMarkerDirectory | Out-Null
+        $junctionMarkerRejected = $false
+        try {
+            $null = Get-CicdAdapterDefinition -StepId "java-check" -ProjectRoot $variantProject
+        } catch {
+            $junctionMarkerRejected = $_.Exception.Message -match "symlink/junction"
+        }
+        Assert-True ($junctionMarkerRejected) "adapter variant selection must reject junctioned project markers on Windows"
+        Remove-Item -LiteralPath (Join-Path $variantProject "pom.xml") -Force
+    }
 
     $stepScopedProject = Join-Path $tempRoot "step-scoped-dependency-preflight"
     New-Item -ItemType Directory -Path $stepScopedProject | Out-Null
