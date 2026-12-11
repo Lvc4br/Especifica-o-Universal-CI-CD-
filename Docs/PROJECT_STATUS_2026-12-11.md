@@ -214,3 +214,30 @@ No momento desta atualização, os workflows correspondentes ao commit de códig
 - [VS Code Extension CI](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48838935791) — empacotamento e testes Windows concluídos com sucesso; job Ubuntu ainda em execução.
 
 Não considerar o commit validado integralmente até o Monorepo CI e todos os jobs da extensão terminarem. A V1.0.0 continua **NÃO APROVADA**.
+
+
+## 12. Revalidação e cadeia de dependências — HEAD `d14ca642`
+
+A consulta aos Check Runs do HEAD atual `d14ca6421cb6665b31f52e2a7a464057bda99fd7` confirmou **4/4 checks concluídos com sucesso**:
+
+- [Monorepo CI](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48839136125) — sucesso: typecheck, contratos, adaptador VS Code, GitHub App, Smoke PowerShell e build.
+- [VS Code Extension CI](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48839136165) — sucesso: empacotamento VSIX, Ubuntu e Windows.
+
+### Cadeia da PR #127 verificada
+
+A cadeia direta de dependência observada por comparação entre `base.ref` e `head.ref` é:
+
+`#80 → #83 → #88 → #90 → #91 → #95 → #99 → #127`
+
+- #80: broker de aprovação de execução confiável.
+- #83: coordenador de execução isolada.
+- #88: provider Docker endurecido.
+- #90: composição dos serviços de aprovação Docker.
+- #91: orquestrador de workflows.
+- #95: comando explícito de workflow Docker.
+- #99: construção local da imagem Node.
+- #127: comando Lint e Quality Gate.
+
+Todas essas PRs foram observadas abertas e em Draft na consulta desta auditoria; a cadeia não está integrada à `main`. A sequência deve ser revisada e integrada em ordem de dependência, com revisão e CI por etapa. Não executar merge/rebase/fechamento sem autorização explícita.
+
+**Estado de release:** a aprovação de CI no HEAD não comprova instalação manual, imagem de runner publicada, GitHub App operacional, worker remoto provisionado ou E2E real. V1.0.0 permanece **NÃO APROVADA**.
