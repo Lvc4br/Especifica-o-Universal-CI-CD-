@@ -317,3 +317,22 @@ A paginação completa da API de Pull Requests foi consultada (páginas 1 e 2; p
 | Branches-base distintas | 105 |
 
 A concentração de 111 PRs em branches intermediárias confirma que o bloqueio dominante é a integração do backlog, não simplesmente a quantidade de código pendente. A sequência ancestral da #127 documentada na seção 16 é apenas um dos caminhos desse grafo; há outras cadeias e ramos no inventário total. A estratégia precisa começar por agrupar as PRs por subsistema/base comum, verificar conflitos e dependências, e integrar blocos pequenos mas coerentes. Não executar merges em lote nem alterar a `main` sem autorização.
+
+
+## 18. PRs com destino direto à main
+
+A consulta específica `pulls?state=open&base=main` retornou nove PRs:
+
+| PR | Escopo | Estado |
+|---:|---|---|
+| #129 | Ativar validação automática em pull requests | Aberta, não Draft |
+| #128 | Formulários de Issues | Aberta, não Draft |
+| #44 | Modelo de negócio/licenciamento | Draft |
+| #38 | First-run sem configuração | Draft |
+| #37 | Onboarding e confiança de CI | Draft |
+| #34 | Contrato UPS v1 | Draft |
+| #33 | Correção de quoting PowerShell | Draft |
+| #2 | Arquitetura do produto/monorepo | Draft |
+| #1 | Fundação VS Code + GitHub App | Draft |
+
+Apenas #128 e #129 estão fora de Draft; isso não significa que foram aprovadas ou integradas. A PR #127 não está entre as nove porque sua base é uma branch intermediária. A integração deve começar por uma decisão explícita sobre a fundação #1/#2 e a política de CI #129, depois resolver os ramos dependentes. Nenhuma dessas PRs foi mesclada nesta operação.
