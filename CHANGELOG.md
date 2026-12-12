@@ -1,3 +1,8 @@
+## Unreleased — Quality Gate finalizer provenance binding
+- The Check Run finalizer now verifies that the stored result belongs to the exact requested job ID and that the artifact repository and pull-request number match the terminal job before any GitHub publication.
+- Added regression tests proving mismatched job IDs and mismatched PR provenance fail closed without invoking the publisher.
+- Remote CI was not run: GitHub CI/CD credentials remain unavailable until January 2027 per maintainer report.
+
 ## Unreleased — safe adapter variant markers
 - Smoke now validates the JSON Schema marker-path expression against safe nested paths and unsafe absolute/traversal/Windows-separator/ADS/wildcard cases.
 - The Windows-separator schema fixture uses a single literal backslash, matching the actual path form the validator must reject.
