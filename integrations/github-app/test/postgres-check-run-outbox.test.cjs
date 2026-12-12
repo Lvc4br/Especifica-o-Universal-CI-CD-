@@ -1,0 +1,141 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const modulePromise = import("../dist/postgres-check-run-outbox.js");
+
+const job = {
+  id: "owner/repo:7:" + "a".repeat(40),
+  repository: "owner/repo",
+  pullRequestNumber: 7,
+  headSha: "a".repeat(40),
+  state: "failure",
+  createdAt: "2026-12-12T12:00:00.000Z",
+  updatedAt: "2026-12-12T12:01:00.000Z"
+};
+const row = {
+  id: "9",
+  job_id: job.id,
+  event_type: "lease_expired",
+  attempts: 1,
+  claim_token: "11111111-1111-4111-8111-111111111111",
+  repository: job.repository,
+  pull_request_number: 7,
+  head_sha: job.headSha,
+  state: "failure",
+  created_at: new Date(job.createdAt),
+  updated_at: new Date(job.updatedAt)
+};
+
+function harness(options = {}) {
+  const statements = [];
+  const pool = {
+    async connect() {
+      return {
+        async query(sql, values = []) {
+          statements.push({ sql, values });
+          if (sql === "BEGIN" || sql === "COMMIT" || sql === "ROLLBACK") {
+            return { rows: [], rowCount: null };
+          }
+          if (sql.includes("WITH candidates AS")) {
+            return { rows: options.rows ?? [row], rowCount: (options.rows ?? [row]).length };
+          }
+          if (sql.includes("SET delivered_at")) {
+            return { rows: [], rowCount: options.ackRowCount ?? 1 };
+          }
+          if (sql.includes("SET available_at")) {
+            return { rows: [], rowCount: options.retryRowCount ?? 1 };
+          }
+          return { rows: [], rowCount: 0 };
+        },
+        release() { statements.push({ sql: "RELEASE", values: [] }); }
+      };
+    }
+  };
+  const published = [];
+  const publisher = {
+    async publish(input) {
+      published.push(input);
+      if (options.publishError) throw new Error("transport failure with secret-like detail");
+      return {};
+    }
+  };
+  const contextResolver = {
+    async resolve(record) {
+      assert.equal(record.job.id, job.id);
+      return options.noContext ? undefined : {
+        installationId: 11,
+        repositoryId: 22,
+        currentHeadSha: options.currentHeadSha ?? job.headSha,
+        now: "2026-12-12T12:02:00.000Z"
+      };
+    }
+  };
+  return { pool, statements, published, publisher, contextResolver };
+}
+
+test("claims with SKIP LOCKED, recovers expired locks and acknowledges only its claim token", async () => {
+  const { PostgresCheckRunOutbox } = await modulePromise;
+  const h = harness();
+  const consumer = new PostgresCheckRunOutbox({
+    ...h, batchSize: 4, now: () => new Date("2026-12-12T12:02:00Z")
+  });
+  const result = await consumer.processBatch();
+  const claim = h.statements.find(s => s.sql.includes("WITH candidates AS"));
+  assert.match(claim.sql, /FOR UPDATE OF outbox SKIP LOCKED/);
+  assert.match(claim.sql, /locked_until IS NULL OR outbox.locked_until <= clock_timestamp()/);
+  assert.match(claim.sql, /claim_token = gen_random_uuid()/);
+  assert.match(claim.sql, /attempts = outbox.attempts + 1/);
+  assert.deepEqual(claim.values, [4, 120]);
+  assert.equal(result.delivered, 1);
+  assert.equal(h.published[0].terminalReason, "lease_expired");
+  const ack = h.statements.find(s => s.sql.includes("SET delivered_at"));
+  assert.match(ack.sql, /claim_token = \$2/);
+  assert.deepEqual(ack.values, [9, row.claim_token]);
+});
+
+test("uses bounded exponential retry and never stores transport error text", async () => {
+  const { PostgresCheckRunOutbox } = await modulePromise;
+  const h = harness({ publishError: true });
+  const consumer = new PostgresCheckRunOutbox({
+    ...h, baseBackoffSeconds: 5, maxBackoffSeconds: 20
+  });
+  const result = await consumer.processBatch();
+  const retry = h.statements.find(s => s.sql.includes("SET available_at"));
+  assert.deepEqual(retry.values, [9, row.claim_token, 5, "check_run_publication_failed"]);
+  assert.equal(result.retried, 1);
+  assert.equal(JSON.stringify(retry.values).includes("secret-like"), false);
+  assert.match(retry.sql, /claim_token = \$2/);
+});
+
+test("caps exponential backoff and retries when trusted PR context is unavailable", async () => {
+  const { PostgresCheckRunOutbox } = await modulePromise;
+  const h = harness({ noContext: true, rows: [{ ...row, attempts: 8 }] });
+  const consumer = new PostgresCheckRunOutbox({
+    ...h, baseBackoffSeconds: 5, maxBackoffSeconds: 20
+  });
+  const result = await consumer.processBatch();
+  const retry = h.statements.find(s => s.sql.includes("SET available_at"));
+  assert.equal(retry.values[2], 20);
+  assert.equal(retry.values[3], "publication_context_unavailable");
+  assert.equal(result.retried, 1);
+  assert.equal(h.published.length, 0);
+});
+
+test("stale claim cannot acknowledge or reschedule a row owned by a newer claim", async () => {
+  const { PostgresCheckRunOutbox } = await modulePromise;
+  const h = harness({ ackRowCount: 0, retryRowCount: 0 });
+  const consumer = new PostgresCheckRunOutbox(h);
+  const result = await consumer.processBatch();
+  assert.equal(result.retried, 1);
+  const ack = h.statements.find(s => s.sql.includes("SET delivered_at"));
+  assert.match(ack.sql, /claim_token = \$2/);
+  const retry = h.statements.find(s => s.sql.includes("SET available_at"));
+  assert.match(retry.sql, /claim_token = \$2/);
+});
+
+test("rejects unsafe consumer configuration", async () => {
+  const { PostgresCheckRunOutbox } = await modulePromise;
+  const h = harness();
+  assert.throws(() => new PostgresCheckRunOutbox({ ...h, batchSize: 0 }), /outside its allowed bounds/);
+  assert.throws(() => new PostgresCheckRunOutbox({ ...h, maxBackoffSeconds: 2, baseBackoffSeconds: 5 }),
+    /outside its allowed bounds/);
+});
