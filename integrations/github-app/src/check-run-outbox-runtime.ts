@@ -66,7 +66,7 @@ export async function runCheckRunOutboxLoop(
 
 function abortableSleep(milliseconds: number, signal?: AbortSignal): Promise<void> {
   if (signal?.aborted) return Promise.resolve();
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
     const timer = setTimeout(finish, milliseconds);
     const onAbort = () => finish();
     function finish(): void {
