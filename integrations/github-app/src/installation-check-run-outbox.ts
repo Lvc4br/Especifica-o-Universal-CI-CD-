@@ -8,6 +8,8 @@ import { createPostgresCheckRunPublisher } from "./postgres-check-run-publisher.
 import { PostgresCheckRunOutbox } from "./postgres-check-run-outbox.js";
 import type { PgPoolLike } from "./postgres-store.js";
 import type { GitHubApiRetryOptions } from "./github-api-retry.js";
+import { runCheckRunOutboxLoop, type CheckRunOutboxRuntimeResult } from "./check-run-outbox-runtime.js";
+import type { CheckRunOutboxBatchResult } from "./postgres-check-run-outbox.js";
 
 export type InstallationCheckRunApiClient = GitHubChecksApi & GitHubPullRequestLookupApi;
 
@@ -70,15 +72,14 @@ export function createInstallationCheckRunOutbox(
 export interface RunInstallationCheckRunOutboxOptions extends InstallationCheckRunOutboxOptions {
   signal?: AbortSignal;
   pollIntervalMs?: number;
-  onBatch?: (result: import("./postgres-check-run-outbox.js").CheckRunOutboxBatchResult) => void | Promise<void>;
+  onBatch?: (result: CheckRunOutboxBatchResult) => void | Promise<void>;
   onError?: (error: unknown) => void | Promise<void>;
 }
 
 /** Construct and run the installation-scoped worker until its host signal aborts. */
 export async function runInstallationCheckRunOutboxWorker(
   options: RunInstallationCheckRunOutboxOptions
-): Promise<import("./check-run-outbox-runtime.js").CheckRunOutboxRuntimeResult> {
-  const { runCheckRunOutboxLoop } = await import("./check-run-outbox-runtime.js");
+): Promise<CheckRunOutboxRuntimeResult> {
   const { signal, pollIntervalMs, onBatch, onError, ...composition } = options;
   const processor = createInstallationCheckRunOutbox(composition);
   return runCheckRunOutboxLoop({
