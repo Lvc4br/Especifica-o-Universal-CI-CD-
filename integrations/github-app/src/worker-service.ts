@@ -25,7 +25,7 @@ export interface WorkerServiceOptions<T> {
   /** Must persist a fenced terminal transition; never trust a stale lease. */
   finalize(job: DispatchedWorkerJob, outcome: WorkerJobOutcome<T>): Promise<void>;
   /** Must terminate the actual VM/process when a lease is lost. */
-  terminate?: (reason: "stale" | "replay" | "lease-expired" | "generation-mismatch") => void | Promise<void>;
+  terminate?: (reason: "stale" | "replay" | "lease-expired" | "generation-mismatch" | "cancelled") => void | Promise<void>;
   signal: AbortSignal;
   pollIntervalMs?: number;
   heartbeatIntervalMs?: number;
