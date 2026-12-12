@@ -134,3 +134,9 @@ O mantenedor informou que o projeto está sem tokens/credenciais necessários pa
 `runPostgresWorkerService` agora compõe o dispatcher PostgreSQL, o store de grants duráveis/consumo de uso único e o cliente HTTPS de heartbeat com `runWorkerService`. A identidade é uma única configuração do host, reutilizada no dispatcher. O loop propaga cancelamento ao Fetch de heartbeat; o cliente de artefato também aceita AbortSignal.
 
 Isso fecha a composição local de dispatch → consumo do grant → heartbeat → callback de execução. Permanecem externos: provisionamento/migrations/TLS do PostgreSQL, secret manager, resolver de chave pública, callback de execução isolada, upload/finalização fenced do artefato, termination real de VM/processo, rotas HTTPS e deployment. Sem essas dependências, o worker não está operacional em produção.
+
+## Atualização incremental — 12/12/2026 (continuidade)
+- O finalizador de Check Run agora valida também a identidade do job solicitado (jobId) e a correspondência de repository e pullRequestNumber entre o artefato persistido e o job terminal.
+- Foram adicionados testes de regressão para ID de job divergente e proveniência de PR divergente; em ambos os cenários, a publicação deve falhar antes de chamar o publisher.
+- Esta alteração reduz o risco de publicar um resultado terminal sob contexto de job/PR incorreto. Não substitui a validação E2E com PostgreSQL e GitHub reais.
+- Validação remota: não executada. Não há workflow run associado ao HEAD consultado; a indisponibilidade temporária de credenciais/tokens de CI/CD continua registrada.
