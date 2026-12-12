@@ -66,3 +66,26 @@ export function createInstallationCheckRunOutbox(
     ...(options.maxBackoffSeconds !== undefined ? { maxBackoffSeconds: options.maxBackoffSeconds } : {})
   });
 }
+
+export interface RunInstallationCheckRunOutboxOptions extends InstallationCheckRunOutboxOptions {
+  signal?: AbortSignal;
+  pollIntervalMs?: number;
+  onBatch?: (result: import("./postgres-check-run-outbox.js").CheckRunOutboxBatchResult) => void | Promise<void>;
+  onError?: (error: unknown) => void | Promise<void>;
+}
+
+/** Construct and run the installation-scoped worker until its host signal aborts. */
+export async function runInstallationCheckRunOutboxWorker(
+  options: RunInstallationCheckRunOutboxOptions
+): Promise<import("./check-run-outbox-runtime.js").CheckRunOutboxRuntimeResult> {
+  const { runCheckRunOutboxLoop } = await import("./check-run-outbox-runtime.js");
+  const { signal, pollIntervalMs, onBatch, onError, ...composition } = options;
+  const processor = createInstallationCheckRunOutbox(composition);
+  return runCheckRunOutboxLoop({
+    processor,
+    ...(signal ? { signal } : {}),
+    ...(pollIntervalMs !== undefined ? { pollIntervalMs } : {}),
+    ...(onBatch ? { onBatch } : {}),
+    ...(onError ? { onError } : {})
+  });
+}
