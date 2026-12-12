@@ -239,3 +239,7 @@ export type {
   InstallationCheckRunApiClient,
   InstallationCheckRunOutboxOptions
 } from "./installation-check-run-outbox.js";
+
+export { PostgresInstallationRepositoryStore } from "./postgres-installation-repository-store.js";
+export type { InstallationRepositoryLink } from "./postgres-installation-repository-store.js";
+export type { InstallationRepositoryRegistry } from "./probot-runtime.js";
