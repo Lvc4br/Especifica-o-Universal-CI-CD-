@@ -15,11 +15,11 @@ A fundação de segurança e os adaptadores principais existem no código e poss
 | Engine PowerShell / CLI | Implementado; capability CLI e testes smoke existentes | Gerar/publicar o artefato Quality Gate versionado a partir de uma execução real e validar o consumo pelo worker |
 | VS Code | Extensão empacotada e checks Ubuntu/Windows aprovados no HEAD auditado | Teste de instalação/ativação em VS Code real e fluxo de execução local completo |
 | Contratos compartilhados | Pacote TypeScript e contratos iniciais presentes | Fechar compatibilidade versionada entre Engine, App, worker e relatório; testes de contrato ponta a ponta |
-| Webhook GitHub App | Probot registra handlers passivos no entrypoint padrão | O entrypoint `src/index.ts` continua somente observador; `createGitHubApp` em `probot-runtime.ts` é uma factory injetável, não a composição de produção |
+| Webhook GitHub App | `createPostgresGitHubApp` agora compõe handlers Probot verificados com `PostgresOrchestrationStore`; testes usam pool PostgreSQL fake e verificam transação atômica | O entrypoint padrão `src/index.ts` continua passivo; host ainda deve criar Probot, fornecer pool/TLS/segredos, aplicar migrations e monitorar saúde |
 | PostgreSQL / ingress | Store transacional, migrations e testes de integração PostgreSQL presentes | Host precisa provisionar pool/TLS/timeouts, aplicar migrations e injetar store; ainda não há configuração de produção verificada |
 | GitHub Checks | Formatter, lifecycle, publisher, transporte e store de publicação implementados | Publisher não está conectado ao webhook nem ao resultado do worker; exige revisão explícita de permissões antes de habilitar `checks: write` |
 | Dispatcher | Claim transacional com `SKIP LOCKED`, lease e grant durável | Falta processo/serviço de polling, configuração de chaves/política, entrega segura do grant e reconciliação do ciclo de vida |
-| Worker | Heartbeat, ingress autenticado, grants, cancelamento e adaptadores existem | Falta bootstrap executável do worker que receba job/grant, valide/consuma grant, execute, envie heartbeat e publique artefato |
+| Worker | `runWorkerService` agora faz polling sequencial, valida identidade do lease, acopla heartbeat e callback de execução/finalização; testes cobrem falha, shutdown e perda de lease | Ainda falta host concreto que consuma grant, execute sandbox, produza/upload artefato e finalize com store/publisher reais |
 | Sandbox remoto | Provider Vercel, SDK adapter, trusted source resolver e executor aprovado implementados/testados por mocks | Nenhuma execução real/hostil em VM foi comprovada; imagem confiável e toolchain não estão construídas/distribuídas |
 | Dependências remotas | Política `deny-all` e bloqueio JavaScript prévio para dependências ausentes | Resolver dependências de forma reproduzível e offline para os ecossistemas suportados; não abrir egress irrestrito |
 | Distribuição do runner | Script `uci-runner.ps1` existe e possui contrato de invocação | Falta imagem com layout, PowerShell, módulos e ferramentas fixadas; GHCR workflow/publicação depende de autorização |
@@ -75,3 +75,11 @@ A fundação de segurança e os adaptadores principais existem no código e poss
 ## Avaliação do prazo
 
 31/12/2026 continua sendo o prazo-alvo solicitado, mas o caminho restante envolve composição de serviços, infraestrutura/credenciais, imagem de execução, dependências, sandbox real e E2E. A data não pode ser prometida como garantida. A prioridade é fechar primeiro as fatias verticais P0 e registrar imediatamente qualquer gate externo que impeça a release.
+
+
+## Atualização incremental — composição Probot/PostgreSQL e worker loop
+
+- `createPostgresGitHubApp` foi adicionado como factory injetável: liga os eventos Probot já verificados ao `PostgresOrchestrationStore`, sem criar pool, ler secrets ou executar migrations implicitamente.
+- `runWorkerService` adiciona polling sequencial, heartbeat fenced, execução host-injetada e finalização host-injetada. Perda de lease, cancelamento e falha de terminação da VM nunca resultam em tentativa de finalização do job.
+- Testes adicionais cobrem a composição Probot → transação PostgreSQL e a regra de não finalizar depois de lease perdido.
+- Limite preservado: isso é composição de bibliotecas/adapters, não deployment. O host ainda precisa criar Probot, provisionar PostgreSQL/TLS, aplicar migrations, fornecer token provider e secrets, consumir o grant, provisionar VM real, persistir artefato e publicar Check Run sob permissão revisada.
