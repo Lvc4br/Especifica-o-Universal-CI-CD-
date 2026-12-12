@@ -140,3 +140,9 @@ Isso fecha a composição local de dispatch → consumo do grant → heartbeat �
 - Foram adicionados testes de regressão para ID de job divergente e proveniência de PR divergente; em ambos os cenários, a publicação deve falhar antes de chamar o publisher.
 - Esta alteração reduz o risco de publicar um resultado terminal sob contexto de job/PR incorreto. Não substitui a validação E2E com PostgreSQL e GitHub reais.
 - Validação remota: não executada. Não há workflow run associado ao HEAD consultado; a indisponibilidade temporária de credenciais/tokens de CI/CD continua registrada.
+
+## Atualização incremental — revalidação do artefato persistido
+- O finalizador agora executa novamente o validador estrito compartilhado sobre o artefato lido do PostgreSQL antes de formatar/publicar o Check Run. Isso inclui schema, proveniência do job/PR/SHA/lease, estrutura dos diagnósticos, contagens, findings e consistência com o estado terminal.
+- O contrato do validador foi reduzido para receber somente os campos de identidade durável que ele efetivamente utiliza, permitindo reutilização segura no ingress e no finalizador.
+- Teste de regressão incluído: contagem de severidade adulterada no artefato persistido deve bloquear publicação sem chamar o publisher.
+- O teste remoto continua pendente; nenhum CI verde é declarado enquanto não houver execução válida no HEAD atual.
