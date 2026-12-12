@@ -36,7 +36,6 @@ export interface PostgresCheckRunOutboxOptions {
   claimTtlSeconds?: number;
   baseBackoffSeconds?: number;
   maxBackoffSeconds?: number;
-  now?: () => Date;
 }
 
 export interface CheckRunOutboxBatchResult {
@@ -70,7 +69,6 @@ export class PostgresCheckRunOutbox {
   private readonly claimTtlSeconds: number;
   private readonly baseBackoffSeconds: number;
   private readonly maxBackoffSeconds: number;
-  private readonly now: () => Date;
 
   constructor(private readonly options: PostgresCheckRunOutboxOptions) {
     if (!options?.pool || typeof options.pool.connect !== "function" ||
@@ -82,7 +80,6 @@ export class PostgresCheckRunOutbox {
     this.claimTtlSeconds = bounded(options.claimTtlSeconds ?? 120, 15, 3600, "claimTtlSeconds");
     this.baseBackoffSeconds = bounded(options.baseBackoffSeconds ?? 5, 1, 3600, "baseBackoffSeconds");
     this.maxBackoffSeconds = bounded(options.maxBackoffSeconds ?? 900, this.baseBackoffSeconds, 86400, "maxBackoffSeconds");
-    this.now = options.now ?? (() => new Date());
   }
 
   async processBatch(): Promise<CheckRunOutboxBatchResult> {
@@ -113,6 +110,7 @@ export class PostgresCheckRunOutbox {
           });
           await this.acknowledge(record);
           result.delivered++;
+          result.stale++;
           continue;
         }
         await this.options.publisher.publish({
