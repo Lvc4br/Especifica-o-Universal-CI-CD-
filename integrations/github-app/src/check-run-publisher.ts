@@ -57,6 +57,7 @@ export interface CheckRunPublicationAuthorizer {
     intent: "queued" | "running" | "terminal";
     workerId?: string;
     leaseGeneration?: number;
+    terminalReason?: "lease_expired";
     now: string;
   }): Promise<boolean>;
 }
@@ -74,6 +75,8 @@ export interface PublishCheckRunInput {
     passed: boolean;
     output: CheckRunLifecyclePayload["output"];
   };
+  /** Operational terminal state written by the trusted dispatcher, without a Quality Gate artifact. */
+  terminalReason?: "lease_expired";
 }
 
 /**
@@ -95,6 +98,10 @@ export class CheckRunPublisher {
       currentHeadSha: input.currentHeadSha,
       now: input.now
     });
+    if (input.terminalReason !== undefined &&
+        (input.terminalReason !== "lease_expired" || job.state !== "failure" || input.qualityGate !== undefined)) {
+      throw new Error("Operational terminal reason must match a failed job without Quality Gate output");
+    }
     if (input.qualityGate) {
       const expectedConclusion = input.qualityGate.passed ? "success" : "failure";
       if (lifecycle.status !== "completed" ||
@@ -122,6 +129,7 @@ export class CheckRunPublisher {
         ...(input.leaseGeneration !== undefined
           ? { leaseGeneration: input.leaseGeneration }
           : {}),
+        ...(input.terminalReason ? { terminalReason: input.terminalReason } : {}),
         now: input.now
       });
       if (!authorized) throw new Error("Check Run publication is not authorized");
