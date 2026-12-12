@@ -273,3 +273,8 @@ Relatório completo atualizado: [PROJECT_STATUS_2026-12-12.md](PROJECT_STATUS_20
 ## Restrição de credenciais GitHub — 12/12/2026
 
 O mantenedor informou que o projeto está sem tokens/credenciais necessários para CI/CD e outras integrações/ações autenticadas no GitHub; a previsão é de retorno somente em janeiro de 2027. Até lá, priorizar desenvolvimento e validação local sem credenciais. Não considerar checks pendentes como aprovados nem tentar contornar a ausência de tokens. Na retomada, confirmar escopos/secrets e executar CI integral no HEAD atualizado antes de declarar validação. Data exata de retorno ainda não informada.
+
+
+## Worker HTTP transports — incremento de implementação
+
+Adicionados `createFetchWorkerHeartbeatTransport` e `createFetchWorkerArtifactTransport` em `integrations/github-app/src/worker-http-client.ts`, com HTTPS obrigatório, rotas fixas, envio dos bytes HMAC assinados, rejeição de redirects e respostas JSON limitadas/validadas. Testes foram adicionados, mas CI não foi executado por indisponibilidade temporária das credenciais GitHub. O host ainda precisa injetar secret manager, wiring, timeouts/cancelamento e deployment HTTPS.
