@@ -1,7 +1,6 @@
 import type { KeyObject } from "node:crypto";
 import type { PgPoolLike } from "./postgres-store.js";
 import { PostgresExecutionGrantStore } from "./execution-grant-service.js";
-import type { ExecutionCapability } from "./execution-grant.js";
 import { PostgresWorkerDispatcher } from "./worker-dispatcher.js";
 import type { WorkerDispatchOptions } from "./worker-dispatcher.js";
 import { createDurableWorkerGrantConsumer } from "./worker-grant-consumer.js";
