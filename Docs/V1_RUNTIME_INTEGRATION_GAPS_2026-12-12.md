@@ -115,3 +115,8 @@ A camada de publicação agora tem leitor PostgreSQL de artefato terminal, final
 A camada worker agora possui loop de polling/heartbeat, consumo obrigatório do grant e adaptador de consumo durável que vincula claims à reserva/lease. Ainda falta host operacional para executar o sandbox, fazer upload do artefato e finalizar em infraestrutura real.
 
 Restrições preservadas: sem merge, sem alteração de workflows/permissões/secrets, sem GHCR e sem ativar execução remota.
+
+
+## Restrição de credenciais GitHub — 12/12/2026
+
+O mantenedor informou que o projeto está sem tokens/credenciais necessários para CI/CD e outras integrações/ações autenticadas no GitHub; a previsão é de retorno somente em janeiro de 2027. Até lá, priorizar desenvolvimento e validação local sem credenciais. Não considerar checks pendentes como aprovados nem tentar contornar a ausência de tokens. Na retomada, confirmar escopos/secrets e executar CI integral no HEAD atualizado antes de declarar validação. Data exata de retorno ainda não informada.
