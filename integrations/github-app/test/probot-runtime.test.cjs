@@ -106,7 +106,7 @@ test("composes Probot PR ingress with the injected PostgreSQL orchestration stor
     async connect() {
       return {
         async query(sql, values = []) {
-          statements.push(sql.trim().split(/\\s+/).slice(0, 3).join(" "));
+          statements.push(sql.trim().split(/\s+/).slice(0, 3).join(" "));
           if (sql.includes("INSERT INTO uci_cd_deliveries")) {
             return { rows: [{ delivery_id: values[0] }], rowCount: 1 };
           }
