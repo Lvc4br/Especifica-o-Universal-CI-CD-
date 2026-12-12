@@ -120,3 +120,31 @@ test("rejects a heartbeat response for a different fencing generation", async ()
   }));
   assert.deepEqual(result, { status: "lease-lost", reason: "generation-mismatch" });
 });
+
+test("rejects non-canonical initial lease expiry before contacting transport", async () => {
+  const harness = clockHarness();
+  const controller = new AbortController();
+  let calls = 0;
+  await assert.rejects(() => runWorkerHeartbeatLoop(baseOptions(harness, controller, {
+    async post() { calls++; return { status: "stale" }; }
+  }, { initialLeaseExpiresAt: "2026-12-09T12:00:10Z" })), /canonical ISO-8601 UTC timestamp/);
+  assert.equal(calls, 0);
+});
+
+test("does not extend a lease from a non-canonical heartbeat response", async () => {
+  const harness = clockHarness();
+  const controller = new AbortController();
+  let calls = 0;
+  const result = await runWorkerHeartbeatLoop(baseOptions(harness, controller, {
+    async post() {
+      calls++;
+      return {
+        status: "renewed",
+        leaseExpiresAt: "2026-12-09T12:00:10Z",
+        leaseGeneration: 9
+      };
+    }
+  }));
+  assert.deepEqual(result, { status: "lease-lost", reason: "lease-expired" });
+  assert.equal(calls, 1);
+});
