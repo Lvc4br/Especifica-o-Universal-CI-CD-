@@ -348,3 +348,15 @@ Após a atualização deste relatório, as quatro verificações do snapshot for
 - Monorepo typecheck, build and integration tests: success.
 
 Execuções: [VS Code Extension CI](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48843492125) e [Monorepo CI](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48843492105). Esta validação cobre o SHA indicado, não constitui aprovação de release V1.0.0 nem comprova operação dos serviços remotos em produção.
+
+
+## 20. Validação atual das PRs #127 e #129 — 12/12/2026
+
+Consulta dos check-runs nos HEADs atuais:
+
+- PR #127, HEAD `db6c65797c332e365d977020dd3fd64c9e72376b`: **4/4 checks concluídos com sucesso** — testes VS Code Ubuntu, testes VS Code Windows, validação/empacotamento VSIX e typecheck/build/testes de integração do monorepo. [VS Code Extension CI](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48845399880) · [Monorepo CI](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48845399806).
+- PR #129, HEAD `9d1038259d3633f83d7b088186896c0e897ab149`: **8/8 checks concluídos com sucesso** — Smoke Tests PowerShell Ubuntu/Windows e integrações reais de .NET, Go, JavaScript, Maven, Python e Rust. [CI automática](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48845301118).
+- Ambas permanecem abertas. #127 está em Draft; #129 não está em Draft. Nenhuma foi mesclada nesta operação.
+- A aprovação dos checks não substitui revisão, integração ordenada das branches ancestrais, instalação manual, provisionamento remoto ou teste E2E de produção.
+
+A correção anterior da seção 14 sobre ausência de execução Windows do Smoke deve ser lida com este resultado: a PR #129 agora executou o Smoke PowerShell em Windows e Ubuntu no próprio HEAD `9d10382`. Isso valida o caminho de CI adicionado pela #129; não altera retroativamente o estado de execução de outros snapshots.
