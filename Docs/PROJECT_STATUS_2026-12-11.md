@@ -370,3 +370,14 @@ A correção anterior da seção 14 sobre ausência de execução Windows do Smo
 - PR #129 segue aberta e não Draft, com 8/8 checks verdes no HEAD `9d1038259d3633f83d7b088186896c0e897ab149`; ainda não mesclada.
 - A fundação #1 e arquitetura #2 continuam abertas/Draft e direcionadas a `main`. A integração precisa respeitar a cadeia de dependências; checks verdes em branches descendentes não integram automaticamente essas fundações.
 - O prazo de 31/12 é agressivo e depende de integração ordenada, credenciais e provisionamento reais, teste E2E, e autorização explícita para a imagem/workflow de publicação GHCR. Não é possível declarar a release garantida enquanto esses gates não forem fechados.
+
+
+## 22. Auditoria de sobreposição das PRs fundacionais — 12/12/2026
+
+- Comparação entre os HEADs de #1 (`ac5207f9775df44307b273e27c65be8edc2da20d`) e #2 (`5aa0ceb40a5c8264198b511cf0eb87b182682f0f`) confirma que #2 está **4 commits à frente, 0 atrás** de #1. A diferença contém `Docs/FREEMIUM-MODEL.md`, `Docs/PRODUCT-ARCHITECTURE.md`, `Docs/TECHNICAL-PLAN.md` e a atualização do `CHANGELOG.md`; a fundação monorepo compartilhada já está no histórico de #1.
+- Portanto, #2 é a evolução/superset documental de #1; não se deve planejar a integração como duas entregas independentes. Ambas continuam abertas/Draft e apontam para `main`, mas #2 já incorpora o conteúdo de #1 em sua ancestralidade.
+- Verificação direta no branch atual da PR #127 confirmou a presença de `Docs/PRODUCT-ARCHITECTURE.md`, `Docs/FREEMIUM-MODEL.md`, `Docs/TECHNICAL-PLAN.md`, `Docs/MONOREPO-ARCHITECTURE.md`, `integrations/vscode/src/extension.ts`, `integrations/github-app/src/index.ts` e `shared/contracts/src/index.ts`. Assim, a branch de trabalho já contém a fundação e a documentação estratégica; reimplementar ou copiar essas PRs geraria duplicação.
+- No HEAD atual de #127 (`33253a1e1c6f011a38dfe4d53d88893d6c47263e`), **4/4 checks concluídos com sucesso**: VSIX/package, VS Code Ubuntu, VS Code Windows e Monorepo typecheck/build/integration.
+- No HEAD atual de #129 (`9d1038259d3633f83d7b088186896c0e897ab149`), **8/8 checks concluídos com sucesso**: Smoke PowerShell Ubuntu/Windows e integrações .NET, Go, JavaScript, Maven, Python e Rust.
+- Estado de integração não mudou: #127 e #129 permanecem abertas; nenhuma PR foi mesclada. O branch descendente com checks verdes não substitui a decisão de integração/merge da cadeia base, nem prova a operação do serviço remoto em produção.
+- Próximo foco técnico: auditar os contratos efetivos Engine ↔ GitHub App ↔ dispatcher ↔ worker ↔ runner, identificar incompatibilidades entre as interfaces já implementadas e preparar testes de integração executáveis. A publicação da imagem GHCR e mudanças em workflows/permissões continuam condicionadas à autorização explícita do mantenedor.
