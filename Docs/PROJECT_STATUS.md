@@ -228,3 +228,14 @@ CI do snapshot `b9abfd562cd34c174fb3422c2ba0e450f751c486`: quatro checks conclu�
 - CI verde não equivale a V1.0.0: GitHub App/worker remotos, sandbox, imagem distribuída e E2E de produção ainda precisam ser operacionalizados e comprovados.
 
 Relatório detalhado: [PROJECT_STATUS_2026-12-11.md](PROJECT_STATUS_2026-12-11.md), seção 20.
+
+
+## Atualização de entrega — 12/12/2026
+
+- Plano de aceleração para 31/12/2026: `Docs/RELEASE_PLAN_2026-12-31.md`.
+- PR #127 HEAD `21303470d1fb15a57d98064dea7b77772edfb092`: 4/4 checks verdes; aberta/Draft, sem merge.
+- PR #129 HEAD `9d1038259d3633f83d7b088186896c0e897ab149`: 8/8 checks verdes; aberta, sem merge.
+- PRs fundacionais #1 e #2 continuam abertas/Draft. Integração ordenada, GitHub App/worker remotos, runner publicado, sandbox e E2E continuam bloqueando V1.0.0.
+- GHCR e workflow de publicação exigem autorização explícita. O prazo 31/12 é alvo agressivo, não garantia.
+
+Detalhes em `PROJECT_STATUS_2026-12-11.md`, seções 20–21.
