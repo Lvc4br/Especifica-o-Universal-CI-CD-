@@ -200,3 +200,10 @@ A resolução de instalação consulta o registry persistido e falha fechada se 
 Foram adicionados testes para upsert, desativação parcial/total, lookup ambíguo, validação de IDs, migration e handlers Probot.
 
 **Ainda pendente:** aplicar migration em PostgreSQL real, confirmar que os eventos de instalação estão habilitados na configuração do GitHub App e testar sincronização em instalação de teste. Isso não concede `Checks: write`, não habilita publicação e não cria secrets. Testes adicionados, ainda não executados; CI permanece sem aprovação neste HEAD.
+
+ 
+## Supervisor do outbox — avanço adicional
+
+Foi implementado `runCheckRunOutboxLoop` para execução sequencial e supervisionada do consumidor. Ele impede lotes sobrepostos, mantém métricas de entregas/retries/stale, aceita callbacks do host para lotes e erros e interrompe novos claims no shutdown. Foram adicionados testes para sequência, recuperação de erro transitório e AbortSignal.
+
+O runtime ainda é uma função de biblioteca: não foi iniciado no Probot, não há serviço hospedado/implantado, nem health check ou supervisor externo configurado. O encerramento aguarda a conclusão do lote atual, pois a camada publisher ainda não propaga AbortSignal às requisições GitHub.
