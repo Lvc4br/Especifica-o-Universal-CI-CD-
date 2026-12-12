@@ -1,7 +1,7 @@
 import { signWorkerHeartbeatRequest } from "./worker-heartbeat-client.js";
 
 export interface WorkerHeartbeatTransport {
-  post(request: ReturnType<typeof signWorkerHeartbeatRequest>): Promise<WorkerHeartbeatResponse>;
+  post(request: ReturnType<typeof signWorkerHeartbeatRequest>, signal?: AbortSignal): Promise<WorkerHeartbeatResponse>;
 }
 
 export type WorkerHeartbeatResponse =
@@ -76,7 +76,7 @@ export async function runWorkerHeartbeatLoop(
     });
 
     try {
-      const response = await options.transport.post(request);
+      const response = await options.transport.post(request, options.signal);
       if (response.status === "stale") return lose(options, "stale");
       if (response.status === "replay") return lose(options, "replay");
       if (response.leaseGeneration !== options.leaseGeneration) {
