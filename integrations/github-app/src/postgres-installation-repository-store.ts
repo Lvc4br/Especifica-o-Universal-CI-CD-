@@ -1,0 +1,110 @@
+import type { PgPoolLike } from "./postgres-store.js";
+
+export interface InstallationRepositoryLink {
+  installationId: number;
+  repositoryId: number;
+  repositoryFullName: string;
+  updatedAt: string;
+}
+
+/** Durable registry populated only from Probot-verified installation webhooks. */
+export class PostgresInstallationRepositoryStore {
+  constructor(private readonly pool: PgPoolLike) {
+    if (!pool || typeof pool.connect !== "function") {
+      throw new TypeError("PostgreSQL pool is required");
+    }
+  }
+
+  async activate(link: InstallationRepositoryLink): Promise<void> {
+    validateLink(link);
+    await this.query(
+      `INSERT INTO uci_cd_installation_repositories
+         (installation_id, repository_id, repository_full_name, active, updated_at)
+       VALUES ($1, $2, $3, TRUE, $4)
+       ON CONFLICT (installation_id, repository_id) DO UPDATE
+       SET repository_full_name = EXCLUDED.repository_full_name,
+           active = TRUE, updated_at = EXCLUDED.updated_at`,
+      [link.installationId, link.repositoryId, link.repositoryFullName, link.updatedAt]
+    );
+  }
+
+  async deactivate(installationId: number, repositoryIds?: readonly number[], updatedAt = new Date().toISOString()): Promise<void> {
+    assertPositiveId(installationId, "installationId");
+    if (!Number.isFinite(Date.parse(updatedAt))) throw new TypeError("updatedAt must be a valid timestamp");
+    if (repositoryIds !== undefined &&
+        (!Array.isArray(repositoryIds) || repositoryIds.length > 500 ||
+         repositoryIds.some(id => !Number.isSafeInteger(id) || id <= 0))) {
+      throw new TypeError("repositoryIds must contain at most 500 positive safe integers");
+    }
+    const client = await this.pool.connect();
+    try {
+      if (repositoryIds === undefined) {
+        await client.query(
+          `UPDATE uci_cd_installation_repositories
+           SET active = FALSE, updated_at = $2
+           WHERE installation_id = $1 AND active = TRUE`,
+          [installationId, updatedAt]
+        );
+      } else if (repositoryIds.length > 0) {
+        await client.query(
+          `UPDATE uci_cd_installation_repositories
+           SET active = FALSE, updated_at = $3
+           WHERE installation_id = $1 AND repository_id = ANY($2::bigint[]) AND active = TRUE`,
+          [installationId, repositoryIds, updatedAt]
+        );
+      }
+    } finally {
+      client.release();
+    }
+  }
+
+  async resolveInstallationId(repositoryFullName: string): Promise<number | undefined> {
+    if (typeof repositoryFullName !== "string" ||
+        !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repositoryFullName)) {
+      throw new TypeError("repositoryFullName must use owner/repository format");
+    }
+    const client = await this.pool.connect();
+    try {
+      const result = await client.query<{ installation_id: string | number }>(
+        `SELECT installation_id
+         FROM uci_cd_installation_repositories
+         WHERE lower(repository_full_name) = lower($1) AND active = TRUE
+         ORDER BY updated_at DESC
+         LIMIT 2`,
+        [repositoryFullName]
+      );
+      // Ambiguous or missing installation linkage fails closed.
+      if (result.rows.length !== 1) return undefined;
+      const id = Number(result.rows[0].installation_id);
+      return Number.isSafeInteger(id) && id > 0 ? id : undefined;
+    } finally {
+      client.release();
+    }
+  }
+
+  private async query(sql: string, values: readonly unknown[]): Promise<void> {
+    const client = await this.pool.connect();
+    try {
+      await client.query(sql, values);
+    } finally {
+      client.release();
+    }
+  }
+}
+
+function validateLink(link: InstallationRepositoryLink): void {
+  if (!link || typeof link !== "object") throw new TypeError("installation repository link is required");
+  assertPositiveId(link.installationId, "installationId");
+  assertPositiveId(link.repositoryId, "repositoryId");
+  if (typeof link.repositoryFullName !== "string" ||
+      !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(link.repositoryFullName)) {
+    throw new TypeError("repositoryFullName must use owner/repository format");
+  }
+  if (typeof link.updatedAt !== "string" || !Number.isFinite(Date.parse(link.updatedAt))) {
+    throw new TypeError("updatedAt must be a valid timestamp");
+  }
+}
+
+function assertPositiveId(value: number, field: string): void {
+  if (!Number.isSafeInteger(value) || value <= 0) throw new TypeError(field + " must be a positive safe integer");
+}
