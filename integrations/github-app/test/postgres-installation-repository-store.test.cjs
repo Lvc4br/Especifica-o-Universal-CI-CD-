@@ -1,0 +1,68 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const modulePromise = import("../dist/postgres-installation-repository-store.js");
+
+function harness(options = {}) {
+  const calls = [];
+  const pool = {
+    async connect() {
+      return {
+        async query(sql, values = []) {
+          calls.push({ sql, values });
+          if (sql.includes("SELECT installation_id")) return {
+            rows: options.rows ?? [{ installation_id: "11" }], rowCount: (options.rows ?? [{ installation_id: "11" }]).length
+          };
+          return { rows: [], rowCount: 1 };
+        },
+        release() { calls.push({ sql: "RELEASE", values: [] }); }
+      };
+    }
+  };
+  return { pool, calls };
+}
+
+test("activates trusted repository/install links with an upsert", async () => {
+  const { PostgresInstallationRepositoryStore } = await modulePromise;
+  const h = harness();
+  const store = new PostgresInstallationRepositoryStore(h.pool);
+  await store.activate({
+    installationId: 11, repositoryId: 22, repositoryFullName: "owner/repo",
+    updatedAt: "2026-12-12T12:00:00.000Z"
+  });
+  assert.match(h.calls[0].sql, /INSERT INTO uci_cd_installation_repositories/);
+  assert.match(h.calls[0].sql, /ON CONFLICT \(installation_id, repository_id\) DO UPDATE/);
+  assert.deepEqual(h.calls[0].values, [11, 22, "owner/repo", "2026-12-12T12:00:00.000Z"]);
+});
+
+test("deactivates one or all repositories for an installation", async () => {
+  const { PostgresInstallationRepositoryStore } = await modulePromise;
+  const h = harness();
+  const store = new PostgresInstallationRepositoryStore(h.pool);
+  await store.deactivate(11, [22, 23], "2026-12-12T12:00:00.000Z");
+  await store.deactivate(11, undefined, "2026-12-12T12:01:00.000Z");
+  assert.match(h.calls[0].sql, /repository_id = ANY\(\$2::bigint\[\]\)/);
+  assert.deepEqual(h.calls[0].values, [11, [22, 23], "2026-12-12T12:00:00.000Z"]);
+  assert.match(h.calls[2].sql, /installation_id = \$1 AND active = TRUE/);
+});
+
+test("resolves only one unambiguous active installation mapping", async () => {
+  const { PostgresInstallationRepositoryStore } = await modulePromise;
+  const unique = harness({ rows: [{ installation_id: "11" }] });
+  assert.equal(await new PostgresInstallationRepositoryStore(unique.pool).resolveInstallationId("owner/repo"), 11);
+  const ambiguous = harness({ rows: [{ installation_id: "11" }, { installation_id: "12" }] });
+  assert.equal(await new PostgresInstallationRepositoryStore(ambiguous.pool).resolveInstallationId("owner/repo"), undefined);
+  const missing = harness({ rows: [] });
+  assert.equal(await new PostgresInstallationRepositoryStore(missing.pool).resolveInstallationId("owner/repo"), undefined);
+});
+
+test("rejects malformed identifiers and repository names", async () => {
+  const { PostgresInstallationRepositoryStore } = await modulePromise;
+  const h = harness();
+  const store = new PostgresInstallationRepositoryStore(h.pool);
+  await assert.rejects(() => store.activate({
+    installationId: 0, repositoryId: 22, repositoryFullName: "owner/repo",
+    updatedAt: "2026-12-12T12:00:00.000Z"
+  }), /installationId/);
+  await assert.rejects(() => store.resolveInstallationId("../repo"), /owner\/repository/);
+  await assert.rejects(() => store.deactivate(11, [0]), /repositoryIds/);
+});
