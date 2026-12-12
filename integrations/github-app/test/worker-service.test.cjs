@@ -45,10 +45,9 @@ test("executes a dispatched job and persists successful terminal outcome", async
     execute: async (dispatched, signal) => {
       assert.equal(dispatched.grantToken, "signed-grant-token");
       assert.equal(signal.aborted, false);
-      controller.abort();
       return { passed: true };
     },
-    finalize: async (_dispatched, outcome) => { finalized = outcome; }
+    finalize: async (_dispatched, outcome) => { finalized = outcome; controller.abort(); }
   });
   const result = await runWorkerService(options);
   assert.deepEqual(finalized, { status: "success", result: { passed: true } });
