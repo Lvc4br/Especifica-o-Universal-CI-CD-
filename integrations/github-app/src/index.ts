@@ -64,6 +64,7 @@ export { createInstallationChecksApi } from "./installation-checks-api.js";
 export type { InstallationChecksApiOptions, InstallationChecksClientFactory, InstallationTokenAccess } from "./installation-checks-api.js";
 
 export { buildQualityGateCheckRunOutput } from "./quality-gate-check-run.js";
+export { PostgresCheckRunPublicationAuthorizer } from "./postgres-check-run-publication-authorizer.js";
 export { PostgresQualityGateResultReader, publishStoredQualityGateResult } from "./quality-gate-check-run-finalizer.js";
 export type { StoredQualityGateResult, QualityGateResultReader, QualityGateCheckRunFinalizerOptions, QualityGateCheckRunFinalization } from "./quality-gate-check-run-finalizer.js";
 export type { QualityGateCheckRunInput, CheckRunAnnotation } from "./quality-gate-check-run.js";
