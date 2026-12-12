@@ -1,3 +1,8 @@
+## Unreleased — worker HTTP JSON content-type parser fix
+- Corrected the JSON media-type regular expression in the worker heartbeat/artifact Fetch transports. The previous over-escaped expression caused TypeScript parser errors and blocked the Monorepo typecheck.
+- The change is limited to the response content-type check; HTTPS-origin enforcement, redirect rejection, bounded streaming reads and strict response validation remain unchanged.
+- The Monorepo CI failure on the preceding HEAD identified the syntax error. This correction has not yet been validated on a subsequent HEAD; the VS Code Extension CI result is tracked separately.
+
 ## Unreleased — PostgreSQL-backed installation outbox composition
 - Added `createPostgresInstallationCheckRunOutbox` and `runPostgresInstallationCheckRunOutboxWorker`, which bind the outbox worker to `PostgresInstallationRepositoryStore` rather than requiring the host to hand-roll the trusted repository-to-installation resolver.
 - Repository ownership continues to fail closed when the durable registry has no unique active installation. The fixed installation scope is still enforced by the existing worker composition.
