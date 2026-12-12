@@ -194,7 +194,7 @@ test("rejects a terminal artifact whose repository or pull-request provenance di
         repositoryId: 2
       }
     ),
-    /does not match the terminal fenced job/
+    /failed validation/
   );
   assert.equal(published, false);
 });
@@ -229,7 +229,44 @@ test("rejects a reader result for a different requested job ID", async () => {
         repositoryId: 2
       }
     ),
-    /does not match the terminal fenced job/
+    /failed validation/
+  );
+  assert.equal(published, false);
+});
+
+test("revalidates persisted artifact structure and gate counts before publishing", async () => {
+  const { publishStoredQualityGateResult } = await finalizerModule;
+  const row = storedRow();
+  const artifact = structuredClone(row.artifact);
+  artifact.gate.counts.error = 1;
+  let published = false;
+  await assert.rejects(
+    publishStoredQualityGateResult(
+      { jobId: row.id, workerId: "worker-1", leaseGeneration: 4 },
+      {
+        reader: { async getTerminalResult() {
+          return {
+            job: {
+              id: row.id,
+              repository: row.repository,
+              pullRequestNumber: row.pull_request_number,
+              headSha: row.head_sha,
+              state: row.state,
+              createdAt: row.created_at,
+              updatedAt: row.updated_at
+            },
+            leaseOwner: row.lease_owner,
+            leaseGeneration: row.lease_generation,
+            artifact
+          };
+        } },
+        publisher: { async publish() { published = true; } },
+        currentHead: { async getCurrentHeadSha() { return row.head_sha; } },
+        installationId: 1,
+        repositoryId: 2
+      }
+    ),
+    /severity counts do not match source diagnostics/
   );
   assert.equal(published, false);
 });
