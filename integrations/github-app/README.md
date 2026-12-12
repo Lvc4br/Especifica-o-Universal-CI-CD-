@@ -498,3 +498,10 @@ Migration `008_installation_repository_registry.sql` creates `uci_cd_installatio
 Use `store.resolveInstallationId(repositoryFullName)` as the `resolveInstallationId` dependency of `GitHubCheckRunOutboxContextResolver`. It returns an ID only for exactly one active mapping. Missing or ambiguous mappings fail closed. Apply migration 008 before enabling the handler composition, and ensure the GitHub App is subscribed to the corresponding installation webhook events.
 
 This registry stores metadata only. It does not mint tokens, query GitHub permissions, grant `Checks: write`, or enable Check Run publication. Tests are committed but have not been executed on this head.
+
+ 
+### Check Run outbox polling supervisor
+
+`runCheckRunOutboxLoop` provides a sequential host-owned polling loop for a configured outbox processor. It prevents overlapping batches, aggregates claimed/delivered/retried/stale counters, exposes optional batch/error callbacks and stops claiming after an `AbortSignal`; shutdown waits for the in-flight batch to settle. The polling interval is bounded.
+
+The runtime does not start itself, is not registered with Probot and is not deployed. The host must supervise the process, provide graceful shutdown, database lifecycle and the installation-scoped composition. In-flight GitHub API calls are not forcibly cancelled; the loop waits for the current batch to finish.
