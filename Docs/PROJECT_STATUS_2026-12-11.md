@@ -360,3 +360,13 @@ Consulta dos check-runs nos HEADs atuais:
 - A aprovação dos checks não substitui revisão, integração ordenada das branches ancestrais, instalação manual, provisionamento remoto ou teste E2E de produção.
 
 A correção anterior da seção 14 sobre ausência de execução Windows do Smoke deve ser lida com este resultado: a PR #129 agora executou o Smoke PowerShell em Windows e Ubuntu no próprio HEAD `9d10382`. Isso valida o caminho de CI adicionado pela #129; não altera retroativamente o estado de execução de outros snapshots.
+
+
+## 21. Plano de aceleração e CI do snapshot — 12/12/2026
+
+- O plano `Docs/RELEASE_PLAN_2026-12-31.md` foi criado no commit `21303470d1fb15a57d98064dea7b77772edfb092`, estabelecendo 31/12/2026 como prazo-alvo solicitado, com gates e dependências explícitos.
+- O HEAD atual consultado da PR #127 (`21303470d1fb15a57d98064dea7b77772edfb092`) tem **4/4 checks concluídos com sucesso**: VS Code Ubuntu, VS Code Windows, VSIX e Monorepo CI.
+- A PR #127 segue aberta/Draft e baseada em `feat/docker-node-sandbox-image-build-v1`; nenhum merge foi realizado.
+- PR #129 segue aberta e não Draft, com 8/8 checks verdes no HEAD `9d1038259d3633f83d7b088186896c0e897ab149`; ainda não mesclada.
+- A fundação #1 e arquitetura #2 continuam abertas/Draft e direcionadas a `main`. A integração precisa respeitar a cadeia de dependências; checks verdes em branches descendentes não integram automaticamente essas fundações.
+- O prazo de 31/12 é agressivo e depende de integração ordenada, credenciais e provisionamento reais, teste E2E, e autorização explícita para a imagem/workflow de publicação GHCR. Não é possível declarar a release garantida enquanto esses gates não forem fechados.
