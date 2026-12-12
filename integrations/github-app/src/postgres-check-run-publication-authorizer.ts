@@ -21,7 +21,9 @@ export class PostgresCheckRunPublicationAuthorizer implements CheckRunPublicatio
   }): Promise<boolean> {
     if (!input || !input.job || !/^[a-f0-9]{40}$/i.test(input.job.headSha) ||
         !Number.isFinite(Date.parse(input.now))) return false;
-    if (input.intent !== "queued" &&
+    const operationalLeaseExpiry =
+      input.intent === "terminal" && input.terminalReason === "lease_expired";
+    if (input.intent !== "queued" && !operationalLeaseExpiry &&
         (typeof input.workerId !== "string" || !input.workerId.trim() ||
          !Number.isSafeInteger(input.leaseGeneration) || Number(input.leaseGeneration) < 1)) {
       return false;
