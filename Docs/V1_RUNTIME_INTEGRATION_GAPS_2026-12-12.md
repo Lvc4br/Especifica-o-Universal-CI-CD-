@@ -1,4 +1,11 @@
 
+## Atualização incremental — outbox transacional de lease expirado
+- Criada a migration `006_check_run_outbox.sql`, com FK para job, evento `lease_expired`, payload JSON, disponibilidade, tentativas, lock, entrega e índice parcial para itens pendentes. A unicidade `(job_id, event_type)` protege contra duplicação da intenção terminal.
+- O dispatcher agora executa a transição para `failure` e a inserção da intenção no outbox dentro da mesma transação PostgreSQL. Assim, queda após o commit não perde a necessidade de publicar o Check Run; conflito de evento repetido não duplica a intenção.
+- Testes de contrato foram adicionados para migration, idempotência e ordenação transacional. Não executados localmente nesta etapa.
+- Pendente: consumidor do outbox com claim concorrente (`SKIP LOCKED`), backoff/retry, resolução segura dos dados de instalação/PR head, chamada ao `CheckRunPublisher` e marcação idempotente de entrega. Portanto, publicação ainda não é automática nem E2E.
+- Nenhuma nova execução de Actions foi iniciada deliberadamente.
+
 ## Atualização incremental — publicação operacional de lease expirado
 - Implementado no `CheckRunPublisher` o motivo operacional explícito `lease_expired`. Para jobs marcados como `failure` pelo dispatcher após esgotamento de tentativas, o Check Run pode ser concluído como falha operacional sem anexar um Quality Gate, findings ou artefato inexistente.
 - O `PostgresCheckRunPublicationAuthorizer` autoriza esse caminho somente quando o registro exato de repositório/PR/SHA está em `failure`, possui `last_error_code = 'lease_expired'`, não mantém `lease_owner` nem `lease_expires_at` e registra ao menos uma tentativa. A publicação normal de Quality Gate continua exigindo artefato terminal e identidade worker/lease correspondente.
