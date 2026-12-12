@@ -157,7 +157,6 @@ export { runWorkerHeartbeatLoop } from "./worker-runtime.js";
 export { runLeasedWorkerTask } from "./leased-worker-task.js";
 
 export { createDurableWorkerGrantConsumer } from "./worker-grant-consumer.js";
-export type { DurableExecutionGrantServiceOptions } from "./execution-grant-service.js";
 
 export { runWorkerService } from "./worker-service.js";
 export type { WorkerServiceOptions, WorkerServiceResult, WorkerServiceDispatcher, WorkerJobOutcome } from "./worker-service.js";
