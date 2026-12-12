@@ -82,8 +82,8 @@ export async function runWorkerHeartbeatLoop(
       if (response.leaseGeneration !== options.leaseGeneration) {
         return lose(options, "generation-mismatch");
       }
-      const nextExpiry = Date.parse(response.leaseExpiresAt);
-      if (!Number.isFinite(nextExpiry) || nextExpiry <= clock.now() + safetyMarginMs) {
+      const nextExpiry = parseCanonicalIsoTimestamp(response.leaseExpiresAt);
+      if (nextExpiry === undefined || nextExpiry <= clock.now() + safetyMarginMs) {
         return lose(options, "lease-expired");
       }
       leaseExpiresAt = nextExpiry;
@@ -125,8 +125,8 @@ function validateOptions(options: WorkerHeartbeatRuntimeOptions): void {
   if (!Number.isSafeInteger(options.leaseGeneration) || options.leaseGeneration < 1) {
     throw new TypeError("leaseGeneration must be a positive safe integer");
   }
-  if (!Number.isFinite(Date.parse(options.initialLeaseExpiresAt))) {
-    throw new TypeError("initialLeaseExpiresAt must be a valid timestamp");
+  if (parseCanonicalIsoTimestamp(options.initialLeaseExpiresAt) === undefined) {
+    throw new TypeError("initialLeaseExpiresAt must be a canonical ISO-8601 UTC timestamp");
   }
   if (!options.transport || typeof options.transport.post !== "function") {
     throw new TypeError("heartbeat transport is required");
@@ -144,6 +144,13 @@ function validateOptions(options: WorkerHeartbeatRuntimeOptions): void {
       throw new TypeError(name + " is outside its allowed bounds");
     }
   }
+}
+
+function parseCanonicalIsoTimestamp(value: unknown): number | undefined {
+  if (typeof value !== "string") return undefined;
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString() !== value) return undefined;
+  return timestamp;
 }
 
 const systemClock: WorkerRuntimeClock = {
