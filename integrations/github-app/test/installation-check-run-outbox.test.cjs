@@ -89,3 +89,36 @@ test("does not allow an outbox record to switch the worker to another installati
   assert.equal(result.retried, 1);
   assert.ok(statements.some(sql => sql.includes("SET available_at")));
 });
+
+test("runs the installation-scoped worker until host shutdown", async () => {
+  const { runInstallationCheckRunOutboxWorker } = await modulePromise;
+  const controller = new AbortController();
+  const statements = [];
+  const pool = {
+    async connect() {
+      return {
+        async query(sql) {
+          statements.push(sql);
+          if (sql === "BEGIN" || sql === "COMMIT" || sql === "ROLLBACK") return { rows: [], rowCount: null };
+          if (sql.includes("WITH candidates AS")) return { rows: [], rowCount: 0 };
+          return { rows: [], rowCount: 0 };
+        },
+        release() {}
+      };
+    }
+  };
+  const result = await runInstallationCheckRunOutboxWorker({
+    pool, installationId: 11,
+    tokenProvider: { async getToken() { throw new Error("empty queue must not request token"); }, invalidate() {} },
+    createClient() { throw new Error("empty queue must not create client"); },
+    async resolveInstallationId() { return 11; },
+    signal: controller.signal,
+    onBatch(batch) {
+      assert.equal(batch.claimed, 0);
+      controller.abort();
+    }
+  });
+  assert.equal(result.batches, 1);
+  assert.equal(result.errors, 0);
+  assert.ok(statements.some(sql => sql.includes("FOR UPDATE OF outbox SKIP LOCKED")));
+});
