@@ -16,3 +16,13 @@ test("GitHub App SQL migrations have unique, ordered numeric prefixes", () => {
   assert.equal(new Set(versions).size, versions.length, "migration version prefixes must be unique");
   assert.deepEqual(versions, [...versions].sort((a, b) => a - b));
 });
+
+test("lease-expiry Check Run outbox migration is durable and idempotent", () => {
+  const file = path.join(__dirname, "..", "migrations", "006_check_run_outbox.sql");
+  const sql = fs.readFileSync(file, "utf8");
+  assert.ok(sql.includes("CREATE TABLE IF NOT EXISTS uci_cd_check_run_outbox"));
+  assert.ok(sql.includes("REFERENCES uci_cd_jobs(id)"));
+  assert.ok(sql.includes("UNIQUE (job_id, event_type)"));
+  assert.ok(sql.includes("delivered_at IS NULL"));
+  assert.ok(sql.includes("attempts INTEGER NOT NULL DEFAULT 0"));
+});
