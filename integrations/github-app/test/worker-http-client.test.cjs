@@ -133,3 +133,20 @@ test("worker HTTP transports reject unexpected statuses and non-JSON bodies", as
   });
   await assert.rejects(() => nonJson.post(request), /non-JSON response/);
 });
+
+test("heartbeat transport rejects non-canonical or invalid lease expiry timestamps", async () => {
+  const [{ createFetchWorkerHeartbeatTransport }, { signWorkerHeartbeatRequest }] =
+    await Promise.all([clientModule, heartbeatModule]);
+  const request = signWorkerHeartbeatRequest({
+    workerId: "worker-a", secret: "s".repeat(48), jobId: "job-1", leaseGeneration: 2
+  });
+  for (const leaseExpiresAt of ["not-a-date", "2026-12-12", "2026-12-12T21:00:00Z", "2026-12-12T21:00:00.000+00:00"]) {
+    const transport = createFetchWorkerHeartbeatTransport({
+      baseUrl: "https://worker.example",
+      fetch: async () => response(200, {
+        status: "renewed", leaseExpiresAt, leaseGeneration: 2
+      })
+    });
+    await assert.rejects(() => transport.post(request), /unexpected HTTP response/);
+  }
+});
