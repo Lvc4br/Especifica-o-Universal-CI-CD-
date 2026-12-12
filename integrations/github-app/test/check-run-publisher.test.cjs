@@ -81,7 +81,7 @@ function harness(options = {}) {
   };
   const authorizer = {
     async canPublish(args) {
-      calls.push(["authorize", args.intent]);
+      calls.push(["authorize", args.intent, args]);
       return options.authorized !== false;
     }
   };
