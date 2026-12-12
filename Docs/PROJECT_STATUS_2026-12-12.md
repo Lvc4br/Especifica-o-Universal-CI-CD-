@@ -220,3 +220,11 @@ A auditoria encontrou uma corrida no `InstallationTokenProvider`: `invalidate(in
 A implementação agora trata invalidação/limpeza como fencing boundary: operações de mint iniciadas antes dela rejeitam com `InstallationTokenInvalidatedError` e não entregam o token. Uma nova solicitação após `invalidate` inicia um mint independente. Foram atualizados testes para invalidação por instalação, limpeza global e corrida concorrente; o erro foi exportado e documentado.
 
 **Validação:** testes adicionados, não executados; nenhum workflow foi iniciado intencionalmente e nenhum resultado verde é alegado. Nenhuma credencial, permissão, secret, configuração de webhook ou deployment foi alterado.
+
+## Composição do worker com registry PostgreSQL — 12/12/2026
+
+Foram adicionadas as factories `createPostgresInstallationCheckRunOutbox` e `runPostgresInstallationCheckRunOutboxWorker`. Elas conectam o worker ao `PostgresInstallationRepositoryStore` já alimentado pelos webhooks verificados, eliminando a necessidade de o host implementar manualmente o callback de resolução de instalação. O worker mantém escopo fixo por installation ID e o registry continua bloqueando ausência ou ambiguidade de vínculo.
+
+Foi adicionado teste de regressão que simula vínculo ausente e verifica que a operação é reagendada sem emitir token ou construir cliente GitHub.
+
+**Limites:** composição de biblioteca, não deployment; ainda requer pool/migrations PostgreSQL, token minter seguro, client factory autenticado e supervisor externo. Testes adicionados, não executados. Nenhuma permissão ou secret foi alterada.
