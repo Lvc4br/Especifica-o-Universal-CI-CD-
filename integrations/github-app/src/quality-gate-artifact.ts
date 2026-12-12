@@ -49,7 +49,7 @@ const severities = ["error", "warning", "info", "hint"] as const;
 export function validateTrustedQualityGateArtifact(
   value: unknown,
   expected: {
-    job: LeasedPipelineJob;
+    job: Pick<LeasedPipelineJob, "id" | "repository" | "pullRequestNumber" | "headSha" | "leaseOwner" | "leaseGeneration">;
     terminalState: "success" | "failure";
   }
 ): QualityGateArtifactValidation {
