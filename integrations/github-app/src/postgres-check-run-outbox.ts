@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import type { PipelineJob } from "./orchestration.js";
 import type { PgPoolLike } from "./postgres-store.js";
 import type { CheckRunPublisher } from "./check-run-publisher.js";
