@@ -50,3 +50,15 @@ Congelar novas funcionalidades não essenciais, IA, recursos de planos comerciai
 - PR #129: 8/8 checks verdes no HEAD consultado; permanece aberta/não Draft.
 - O relatório técnico registra que o GitHub App/worker remoto, a imagem publicada, sandbox provisionado e E2E de produção ainda não foram comprovados.
 - A atualização deste plano não integra PRs nem altera `main`.
+
+
+## Reavaliação do estado — 12/12/2026
+
+Relatório consolidado atualizado: [PROJECT_STATUS_2026-12-12.md](PROJECT_STATUS_2026-12-12.md). Auditoria operacional: [V1_RUNTIME_INTEGRATION_GAPS_2026-12-12.md](V1_RUNTIME_INTEGRATION_GAPS_2026-12-12.md).
+
+- PR #127 permanece aberta/Draft, sem merge, HEAD 94aed54e84a792cb54058897ee7bcb8eefebf8cb.
+- Monorepo CI run 49027798636 e VS Code Extension CI run 49027798523 estavam queued no momento da consulta. Quatro check-runs do HEAD ainda sem conclusão.
+- Avanços de código: loop de worker, consumo durável de grant vinculado à lease, leitor/finalizer de artefato Quality Gate e composição PostgreSQL do publisher com autorização durável.
+- O caminho restante continua extenso: composition roots hospedados, credenciais/transport GitHub, revisão e autorização Checks: write, imagem de runner, dependências reproduzíveis, sandbox real, cleanup e E2E.
+- A data 31/12 continua como alvo condicionado. O plano não autoriza reduzir segurança, isolamento ou gates de release para cumprir a data.
+- Nenhuma mudança em main, workflows, permissões, secrets ou publicação foi feita por esta atualização.
