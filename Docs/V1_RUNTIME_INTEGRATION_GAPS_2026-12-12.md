@@ -102,3 +102,16 @@ Foi adicionado `PostgresQualityGateResultReader` e `publishStoredQualityGateResu
 Foi adicionado `PostgresCheckRunPublicationAuthorizer`: publicação queued exige job ainda queued; publicação running exige lease vivo com owner/generation exatos; publicação terminal exige artefato Quality Gate committed para o mesmo worker/generation e estado terminal. `createPostgresCheckRunPublisher({ pool, transport })` compõe esse authorizer com o advisory-lock store e o transport GitHub injetado.
 
 **Ainda externo ao repositório/runtime:** provisionamento do pool e TLS, token de instalação e factory Octokit, aprovação explícita da permissão `Checks: write`, ligação da factory ao processo hospedado e teste real contra GitHub/PostgreSQL. Os handlers Probot permanecem sem publicação automática.
+
+
+## Auditoria consolidada — 12/12/2026
+
+Relatório geral: [PROJECT_STATUS_2026-12-12.md](PROJECT_STATUS_2026-12-12.md).
+
+Snapshot auditado: PR #127 aberta/Draft, não mesclada; HEAD 94aed54e84a792cb54058897ee7bcb8eefebf8cb. Os checks do HEAD estavam todos queued: Monorepo CI 49027798636 e VS Code Extension CI 49027798523, além dos quatro check-runs de Windows, Ubuntu, typecheck/build/integration e empacotamento. Não há aprovação de CI para esse HEAD nesta consulta.
+
+A camada de publicação agora tem leitor PostgreSQL de artefato terminal, finalizer com validação de proveniência e SHA atual, authorizer durável e factory que compõe store/lock/authorizer com transport injetado. Isso reduz o trabalho de integração, mas não prova operação: transport/token de instalação, composition root hospedado, autorização Checks: write e E2E real continuam pendentes.
+
+A camada worker agora possui loop de polling/heartbeat, consumo obrigatório do grant e adaptador de consumo durável que vincula claims à reserva/lease. Ainda falta host operacional para executar o sandbox, fazer upload do artefato e finalizar em infraestrutura real.
+
+Restrições preservadas: sem merge, sem alteração de workflows/permissões/secrets, sem GHCR e sem ativar execução remota.
