@@ -223,3 +223,47 @@ test("composes one complete operational delivery through trusted installation AP
   assert.ok(dbCalls.some(call => call.sql.includes("SET delivered_at")));
   assert.ok(dbCalls.some(call => call.sql.includes("pg_advisory_lock")));
 });
+
+test("PostgreSQL registry-backed composition fails closed when repository ownership is missing", async () => {
+  const { createPostgresInstallationCheckRunOutbox } = await modulePromise;
+  const headSha = "b".repeat(40);
+  const jobId = "owner/repo:8:" + headSha;
+  const statements = [];
+  const pool = {
+    async connect() {
+      return {
+        async query(sql) {
+          statements.push(sql);
+          if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return { rows: [], rowCount: null };
+          if (sql.includes("WITH candidates AS")) return { rows: [{
+            id: "19", job_id: jobId, event_type: "lease_expired", attempts: 1,
+            claim_token: "22222222-2222-4222-8222-222222222222",
+            repository: "owner/repo", pull_request_number: 8, head_sha: headSha,
+            state: "failure", created_at: new Date("2026-12-12T12:00:00Z"),
+            updated_at: new Date("2026-12-12T12:01:00Z")
+          }], rowCount: 1 };
+          if (sql.includes("SELECT installation_id")) return { rows: [], rowCount: 0 };
+          if (sql.includes("SET available_at")) return { rows: [], rowCount: 1 };
+          return { rows: [], rowCount: 0 };
+        },
+        release() {}
+      };
+    }
+  };
+  const worker = createPostgresInstallationCheckRunOutbox({
+    pool,
+    installationId: 11,
+    tokenProvider: {
+      async getToken() { throw new Error("must not mint without trusted repository ownership"); },
+      invalidate() {}
+    },
+    createClient() { throw new Error("must not create an API client without trusted ownership"); },
+    baseBackoffSeconds: 2
+  });
+  const result = await worker.processBatch();
+  assert.equal(result.claimed, 1);
+  assert.equal(result.retried, 1);
+  assert.ok(statements.some(sql => sql.includes("SELECT installation_id")));
+  assert.ok(statements.some(sql => sql.includes("SET available_at")));
+});
+
