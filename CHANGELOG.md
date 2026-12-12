@@ -439,3 +439,12 @@
 - The composition refuses records mapped to another installation; it does not derive installation identity from the outbox row.
 - Added tests for repository/PR identity checks, live SHA lookup, 401 token invalidation, installation scoping and empty-queue construction.
 - Boundary: host still supplies token minting (private-key/secret-manager integration), trusted repository-to-installation mapping, Octokit-compatible API client factory, PostgreSQL pool and scheduler. No process deployment, Probot wiring, permission change or `Checks: write` grant was made. Tests remain unexecuted on this head.
+
+ 
+## Unreleased — registro durável de instalações e repositórios
+
+- Added migration 008 and `PostgresInstallationRepositoryStore` to persist active GitHub App installation ↔ repository links.
+- The Probot runtime now updates the registry from verified `installation.created`, `installation.deleted`, `installation_repositories.added/removed`, and pull-request events.
+- The lookup returns an installation only when exactly one active mapping exists; missing or ambiguous mappings fail closed.
+- `createPostgresGitHubApp` now composes the registry with the existing PostgreSQL webhook ingress store.
+- Added registry, migration and Probot webhook tests. This is metadata synchronization only; it does not enable Check Runs or grant permissions. Tests remain unexecuted on this head.
