@@ -127,3 +127,10 @@ O mantenedor informou que o projeto está sem tokens/credenciais necessários pa
 `src/worker-http-client.ts` agora fornece transportes Fetch injetáveis para heartbeat e upload de artefato. Os clientes exigem origem HTTPS, usam paths canônicos, enviam bytes assinados inalterados, rejeitam redirects e validam respostas JSON limitadas. Isso fecha a ausência do adapter HTTP cliente básico entre o processo worker e os endpoints já implementados.
 
 **Ainda pendente:** obtenção do HMAC secret no secret manager do runtime, wiring no worker host, cancelamento/timeouts/retries do host, deployment HTTPS dos endpoints e integração real com PostgreSQL. Os testes foram adicionados; no HEAD `483f702f7ef437b399ba09c85ac12726f4180c17`, os quatro checks automáticos estavam enfileirados/em execução, sem conclusão disponível. A indisponibilidade de tokens externos comunicada pelo mantenedor continua sendo uma restrição para etapas que dependam dessas credenciais; não marcar CI como aprovado antes dos resultados.
+
+
+### Composition root do worker PostgreSQL — atualização
+
+`runPostgresWorkerService` agora compõe o dispatcher PostgreSQL, o store de grants duráveis/consumo de uso único e o cliente HTTPS de heartbeat com `runWorkerService`. A identidade é uma única configuração do host, reutilizada no dispatcher. O loop propaga cancelamento ao Fetch de heartbeat; o cliente de artefato também aceita AbortSignal.
+
+Isso fecha a composição local de dispatch → consumo do grant → heartbeat → callback de execução. Permanecem externos: provisionamento/migrations/TLS do PostgreSQL, secret manager, resolver de chave pública, callback de execução isolada, upload/finalização fenced do artefato, termination real de VM/processo, rotas HTTPS e deployment. Sem essas dependências, o worker não está operacional em produção.
