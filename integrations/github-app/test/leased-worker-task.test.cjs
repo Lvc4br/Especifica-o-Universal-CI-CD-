@@ -69,9 +69,11 @@ test("external cancellation stops both task and heartbeat", async () => {
   const h = harness();
   const controller = new AbortController();
   let taskAborted = false;
+  const terminated = [];
   const resultPromise = runLeasedWorkerTask({
     heartbeat: heartbeat(h, { async post() { return { status: "stale" }; } }),
     signal: controller.signal,
+    terminate: async reason => { terminated.push(reason); },
     async execute(signal) {
       return new Promise(resolve => {
         if (signal.aborted) { taskAborted = true; resolve("cancelled"); return; }
@@ -86,6 +88,7 @@ test("external cancellation stops both task and heartbeat", async () => {
   const result = await resultPromise;
   assert.deepEqual(result, { status: "cancelled" });
   assert.equal(taskAborted, true);
+  assert.deepEqual(terminated, ["cancelled"]);
 });
 
 test("propagates task errors after stopping the heartbeat", async () => {
