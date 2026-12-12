@@ -139,3 +139,15 @@ test("rejects unsafe consumer configuration", async () => {
   assert.throws(() => new PostgresCheckRunOutbox({ ...h, maxBackoffSeconds: 2, baseBackoffSeconds: 5 }),
     /outside its allowed bounds/);
 });
+
+test("publishes the old SHA as superseded and records a stale delivery", async () => {
+  const { PostgresCheckRunOutbox } = await modulePromise;
+  const h = harness({ currentHeadSha: "b".repeat(40) });
+  const result = await new PostgresCheckRunOutbox(h).processBatch();
+  assert.equal(h.published.length, 1);
+  assert.equal(h.published[0].currentHeadSha, "b".repeat(40));
+  assert.equal(h.published[0].job.headSha, "a".repeat(40));
+  assert.equal(h.published[0].terminalReason, "lease_expired");
+  assert.equal(result.delivered, 1);
+  assert.equal(result.stale, 1);
+});
