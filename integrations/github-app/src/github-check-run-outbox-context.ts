@@ -53,7 +53,7 @@ export class GitHubCheckRunOutboxContextResolver implements CheckRunOutboxContex
   async resolve(record: CheckRunOutboxRecord): Promise<CheckRunOutboxPublicationContext | undefined> {
     const parts = splitRepository(record.job.repository);
     const installationId = await this.options.resolveInstallationId(record.job.repository);
-    if (!Number.isSafeInteger(installationId) || Number(installationId) <= 0) return undefined;
+    if (typeof installationId !== "number" || !Number.isSafeInteger(installationId) || installationId <= 0) return undefined;
 
     const token = await this.options.tokenProvider.getToken(Number(installationId));
     const client = await this.options.createClient(token, Number(installationId));
