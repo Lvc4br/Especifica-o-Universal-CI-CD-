@@ -9,7 +9,7 @@ export interface LeasedWorkerTaskOptions<T> {
   execute(signal: AbortSignal): Promise<T>;
   signal?: AbortSignal;
   /** Host hook for terminating the actual child process/container on lease loss. */
-  terminate?: (reason: Extract<WorkerHeartbeatLoopResult, { status: "lease-lost" }>["reason"]) => void | Promise<void>;
+  terminate?: (reason: Extract<WorkerHeartbeatLoopResult, { status: "lease-lost" }>["reason"] | "cancelled") => void | Promise<void>;
   onLeaseLost?: (reason: Extract<WorkerHeartbeatLoopResult, { status: "lease-lost" }>["reason"]) => void;
 }
 
@@ -87,6 +87,7 @@ export async function runLeasedWorkerTask<T>(
     if (first.kind === "external-abort") {
       taskController.abort();
       heartbeatController.abort();
+      await options.terminate?.("cancelled");
       return { status: "cancelled" };
     }
 
