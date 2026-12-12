@@ -227,3 +227,15 @@ export type {
   PostgresCheckRunOutboxOptions,
   CheckRunOutboxBatchResult
 } from "./postgres-check-run-outbox.js";
+
+export { GitHubCheckRunOutboxContextResolver } from "./github-check-run-outbox-context.js";
+export type {
+  GitHubPullRequestLookupApi,
+  InstallationPullRequestClientFactory,
+  GitHubCheckRunOutboxContextResolverOptions
+} from "./github-check-run-outbox-context.js";
+export { createInstallationCheckRunOutbox } from "./installation-check-run-outbox.js";
+export type {
+  InstallationCheckRunApiClient,
+  InstallationCheckRunOutboxOptions
+} from "./installation-check-run-outbox.js";
