@@ -83,6 +83,7 @@ export async function runWorkerService<T>(
 
     let taskResult: LeasedWorkerTaskResult<T> | undefined;
     let executionError: unknown;
+    let leaseLossReason: "stale" | "replay" | "lease-expired" | "generation-mismatch" | undefined;
     try {
       taskResult = await runLeasedWorkerTask<T>({
         heartbeat: {
@@ -99,10 +100,19 @@ export async function runWorkerService<T>(
         signal: options.signal,
         execute: signal => options.execute(dispatched!, signal),
         terminate: options.terminate,
-        onLeaseLost: reason => options.onLeaseLost?.(dispatched!, reason)
+        onLeaseLost: reason => {
+          leaseLossReason = reason;
+          options.onLeaseLost?.(dispatched!, reason);
+        }
       });
     } catch (error) {
-      executionError = error;
+      if (leaseLossReason) {
+        // Even a failed VM termination must never turn a stale lease into a
+        // terminal job write. Keep the lease fenced and surface the error.
+        taskResult = { status: "lease-lost", reason: leaseLossReason };
+      } else {
+        executionError = error;
+      }
       options.onError?.(error, "execute");
     }
 
