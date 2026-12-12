@@ -1,3 +1,9 @@
+## Unreleased — PostgreSQL-backed installation outbox composition
+- Added `createPostgresInstallationCheckRunOutbox` and `runPostgresInstallationCheckRunOutboxWorker`, which bind the outbox worker to `PostgresInstallationRepositoryStore` rather than requiring the host to hand-roll the trusted repository-to-installation resolver.
+- Repository ownership continues to fail closed when the durable registry has no unique active installation. The fixed installation scope is still enforced by the existing worker composition.
+- Added regression coverage for missing registry ownership proving that token minting and GitHub client creation do not occur.
+- This is a library composition improvement, not a deployed worker or live GitHub integration. Tests were added but not executed; no CI workflow was intentionally triggered.
+
 ## Unreleased — installation token invalidation fencing
 - Fixed a stale-credential race: `invalidate(installationId)` and `clear()` now fence in-flight token mint operations, and callers awaiting an invalidated mint receive `InstallationTokenInvalidatedError` instead of a token minted before the invalidation boundary.
 - Added regression assertions for per-installation invalidation, global clear, and a concurrent request started after invalidation; exported the typed invalidation error.
