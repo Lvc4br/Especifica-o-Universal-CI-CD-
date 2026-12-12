@@ -30,7 +30,7 @@ export interface WorkerServiceOptions<T> {
   retryIntervalMs?: number;
   safetyMarginMs?: number;
   sleep?: (milliseconds: number, signal: AbortSignal) => Promise<void>;
-  onError?: (error: unknown, phase: "poll" | "execute" | "finalize") => void;
+  onError?: (error: unknown, phase: "poll" | "execute" | "terminate" | "finalize") => void;
   onLeaseLost?: (job: DispatchedWorkerJob, reason: "stale" | "replay" | "lease-expired" | "generation-mismatch") => void;
 }
 
@@ -113,7 +113,7 @@ export async function runWorkerService<T>(
       } else {
         executionError = error;
       }
-      options.onError?.(error, "execute");
+      options.onError?.(error, leaseLossReason ? "terminate" : "execute");
     }
 
     if (options.signal.aborted || taskResult?.status === "cancelled" ||
