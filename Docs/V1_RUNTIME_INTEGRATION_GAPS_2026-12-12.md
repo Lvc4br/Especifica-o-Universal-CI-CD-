@@ -188,3 +188,18 @@ Foi adicionado `PostgresCheckRunOutbox` para consumir os eventos `lease_expired`
 A migration 007 adiciona `claim_token` e `locked_until`. Os testes cobrem SKIP LOCKED, recuperação de lock expirado, backoff, ausência de contexto confiável e fencing de worker obsoleto.
 
 **Limite operacional:** ainda não existe scheduler/host implantado que execute o consumidor. O host precisa fornecer um resolver que consulte a instalação e o PR por API autenticada, o transport GitHub Checks de instalação e autorização revisada para `Checks: write`. O consumidor não é ligado aos handlers Probot nem executado automaticamente. Nenhum workflow, secret, permissão ou cobrança foi alterado. Os testes foram adicionados, mas não executados; CI não foi declarado verde.
+
+ 
+### Resolver GitHub autenticado e composição por instalação
+
+Foi implementado `GitHubCheckRunOutboxContextResolver`. Para cada evento ele:
+
+- consulta o vínculo confiável repositório → instalação, fornecido pelo host;
+- obtém token curto da instalação pelo `InstallationTokenAccess`;
+- consulta o repositório e o PR pela API autenticada;
+- valida ID/nome do repositório, número do PR e SHA atual antes de devolver o contexto de publicação;
+- invalida o token em resposta 401 e propaga a falha para retry, sem repetir automaticamente operações de escrita.
+
+Também foi criada `createInstallationCheckRunOutbox`, que compõe o consumer PostgreSQL, publisher, transport Checks e resolver autenticado em um processo escopado a uma instalação. O escopo impede que uma linha do outbox escolha outra instalação.
+
+**Limite:** a composição ainda é uma biblioteca. O host precisa fornecer minter de token baseado em chave privada/secret manager, mapeamento confiável de instalação, factory de cliente Octokit compatível, pool PostgreSQL e scheduler/supervisor. Ainda não há processo implantado, wiring Probot, concessão `Checks: write`, teste com PostgreSQL real nem E2E contra GitHub. Testes adicionados, não executados neste HEAD.
