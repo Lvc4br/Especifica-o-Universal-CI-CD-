@@ -95,3 +95,10 @@ O loop agora exige `consumeGrant` como dependência obrigatória. O callback dev
 Foi adicionado `PostgresQualityGateResultReader` e `publishStoredQualityGateResult`. O fluxo lê apenas artefato terminal persistido para job/worker/lease generation exatos, revalida a proveniência, consulta o SHA atual do PR, recusa revisão superseded, formata diagnósticos e delega a publicação ao `CheckRunPublisher` já existente (lock advisory, autorização e reconciliação remota).
 
 **Limite atual:** o helper ainda depende de composição pelo host. É necessário injetar um `CheckRunPublisher` real com transport da instalação GitHub e implementação de `CheckRunPublicationAuthorizer`; o módulo não cria credenciais nem altera permissões. Também falta testar integração de ponta a ponta com PostgreSQL e API Checks reais.
+
+
+### Autorização PostgreSQL e composição do publisher
+
+Foi adicionado `PostgresCheckRunPublicationAuthorizer`: publicação queued exige job ainda queued; publicação running exige lease vivo com owner/generation exatos; publicação terminal exige artefato Quality Gate committed para o mesmo worker/generation e estado terminal. `createPostgresCheckRunPublisher({ pool, transport })` compõe esse authorizer com o advisory-lock store e o transport GitHub injetado.
+
+**Ainda externo ao repositório/runtime:** provisionamento do pool e TLS, token de instalação e factory Octokit, aprovação explícita da permissão `Checks: write`, ligação da factory ao processo hospedado e teste real contra GitHub/PostgreSQL. Os handlers Probot permanecem sem publicação automática.
