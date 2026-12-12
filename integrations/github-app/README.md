@@ -505,3 +505,6 @@ This registry stores metadata only. It does not mint tokens, query GitHub permis
 `runCheckRunOutboxLoop` provides a sequential host-owned polling loop for a configured outbox processor. It prevents overlapping batches, aggregates claimed/delivered/retried/stale counters, exposes optional batch/error callbacks and stops claiming after an `AbortSignal`; shutdown waits for the in-flight batch to settle. The polling interval is bounded.
 
 The runtime does not start itself, is not registered with Probot and is not deployed. The host must supervise the process, provide graceful shutdown, database lifecycle and the installation-scoped composition. In-flight GitHub API calls are not forcibly cancelled; the loop waits for the current batch to finish.
+
+ 
+A composed fake-based test in `test/installation-check-run-outbox.test.cjs` exercises the complete in-process `lease_expired` path from outbox claim through installation/repository/PR lookup, durable publisher authorization, Check Run create/update and acknowledgement. It is contract-wiring coverage only; it does not replace real PostgreSQL concurrency tests or a GitHub API end-to-end run.
