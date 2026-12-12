@@ -448,3 +448,11 @@
 - The lookup returns an installation only when exactly one active mapping exists; missing or ambiguous mappings fail closed.
 - `createPostgresGitHubApp` now composes the registry with the existing PostgreSQL webhook ingress store.
 - Added registry, migration and Probot webhook tests. This is metadata synchronization only; it does not enable Check Runs or grant permissions. Tests remain unexecuted on this head.
+
+ 
+## Unreleased — runtime sequencial do Check Run outbox
+
+- Added `runCheckRunOutboxLoop` as a host-owned sequential poll supervisor with bounded interval, no overlapping batches, graceful stop after the in-flight batch and aggregated batch counters.
+- Transient batch failures are surfaced through an optional host callback and do not silently terminate polling; callback failures remain visible to the host.
+- Added deterministic tests for sequential execution, metrics, transient errors and abort behavior.
+- This is a runtime primitive only; it is not started by Probot or deployed by the repository. Host process supervision and migration rollout remain required.
