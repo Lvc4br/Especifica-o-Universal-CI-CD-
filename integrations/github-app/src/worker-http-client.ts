@@ -43,7 +43,7 @@ export function createFetchWorkerHeartbeatTransport(
       });
       const payload = await readJsonResponse(response, config.maxResponseBytes);
       if (response.status === 200 && isRecord(payload) && payload.status === "renewed" &&
-          typeof payload.leaseExpiresAt === "string" &&
+          isCanonicalIsoTimestamp(payload.leaseExpiresAt) &&
           Number.isSafeInteger(payload.leaseGeneration) && Number(payload.leaseGeneration) > 0) {
         return {
           status: "renewed",
@@ -159,6 +159,12 @@ async function readJsonResponse(response: Response, limit: number): Promise<unkn
   } catch {
     throw new Error("Worker endpoint returned malformed JSON");
   }
+}
+
+function isCanonicalIsoTimestamp(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString() === value;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
