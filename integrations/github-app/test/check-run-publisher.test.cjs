@@ -257,3 +257,29 @@ test("rejects unsafe paths in publisher-supplied annotations", async () => {
     }
   }), /annotation is malformed/);
 });
+
+test("publishes an operational lease-expiry failure without Quality Gate output", async () => {
+  const h = harness();
+  const publisher = await h.publisher;
+  const result = await publisher.publish({
+    ...input("failure"),
+    terminalReason: "lease_expired"
+  });
+  assert.equal(result.status, "completed");
+  assert.equal(result.conclusion, "failure");
+  const authorization = h.calls.find(call => call[0] === "authorize");
+  assert.equal(authorization[1], "terminal");
+  assert.equal(authorization[2].terminalReason, "lease_expired");
+  const update = h.calls.find(call => call[0] === "update");
+  assert.match(update[1].payload.output.summary, /orchestration job ended in failure/i);
+});
+
+test("rejects operational lease-expiry reason on a success or with Quality Gate output", async () => {
+  const h = harness();
+  const publisher = await h.publisher;
+  await assert.rejects(() => publisher.publish({
+    ...input("success"),
+    terminalReason: "lease_expired"
+  }), /Operational terminal reason/);
+  assert.equal(h.calls.some(call => call[0] === "create"), false);
+});
