@@ -161,3 +161,75 @@ test("publishes the stored Quality Gate with fenced identity and formatted outpu
   assert.equal(input.qualityGate.passed, true);
   assert.equal(input.qualityGate.output.title, "Quality Gate aprovado");
 });
+
+test("rejects a terminal artifact whose repository or pull-request provenance differs from its job", async () => {
+  const { publishStoredQualityGateResult } = await finalizerModule;
+  const row = storedRow();
+  const artifact = structuredClone(row.artifact);
+  artifact.provenance.pullRequestNumber = 99;
+  let published = false;
+  await assert.rejects(
+    publishStoredQualityGateResult(
+      { jobId: row.id, workerId: "worker-1", leaseGeneration: 4 },
+      {
+        reader: { async getTerminalResult() {
+          return {
+            job: {
+              id: row.id,
+              repository: row.repository,
+              pullRequestNumber: row.pull_request_number,
+              headSha: row.head_sha,
+              state: row.state,
+              createdAt: row.created_at,
+              updatedAt: row.updated_at
+            },
+            leaseOwner: row.lease_owner,
+            leaseGeneration: row.lease_generation,
+            artifact
+          };
+        } },
+        publisher: { async publish() { published = true; } },
+        currentHead: { async getCurrentHeadSha() { return row.head_sha; } },
+        installationId: 1,
+        repositoryId: 2
+      }
+    ),
+    /does not match the terminal fenced job/
+  );
+  assert.equal(published, false);
+});
+
+test("rejects a reader result for a different requested job ID", async () => {
+  const { publishStoredQualityGateResult } = await finalizerModule;
+  const row = storedRow();
+  let published = false;
+  await assert.rejects(
+    publishStoredQualityGateResult(
+      { jobId: "different-job", workerId: "worker-1", leaseGeneration: 4 },
+      {
+        reader: { async getTerminalResult() {
+          return {
+            job: {
+              id: row.id,
+              repository: row.repository,
+              pullRequestNumber: row.pull_request_number,
+              headSha: row.head_sha,
+              state: row.state,
+              createdAt: row.created_at,
+              updatedAt: row.updated_at
+            },
+            leaseOwner: row.lease_owner,
+            leaseGeneration: row.lease_generation,
+            artifact: row.artifact
+          };
+        } },
+        publisher: { async publish() { published = true; } },
+        currentHead: { async getCurrentHeadSha() { return row.head_sha; } },
+        installationId: 1,
+        repositoryId: 2
+      }
+    ),
+    /does not match the terminal fenced job/
+  );
+  assert.equal(published, false);
+});
