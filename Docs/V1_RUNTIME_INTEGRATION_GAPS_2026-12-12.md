@@ -217,3 +217,10 @@ Foi adicionada a migration 008 e `PostgresInstallationRepositoryStore`. A compos
 O lookup só devolve um installation ID quando há exatamente um vínculo ativo para o nome do repositório; ausência ou ambiguidade retorna indefinido e bloqueia a publicação. `createPostgresGitHubApp` já compõe esse registry com o ingresso PostgreSQL.
 
 **Limites:** ainda depende de migrations aplicadas e entrega real desses eventos à App. O registry não cria token, não consulta nem altera permissões e não ativa Check Runs. Testes adicionados, mas não executados neste HEAD.
+
+ 
+### Supervisor sequencial do outbox
+
+Foi criado `runCheckRunOutboxLoop`, que executa lotes sequenciais, impede sobreposição de claims, agrega contadores, reporta falhas ao callback do host e encerra novas consultas após `AbortSignal`, aguardando o lote em andamento terminar. O intervalo de polling possui limites validados.
+
+**Limite:** o loop não é iniciado automaticamente pelo Probot e não constitui deployment. O host deve iniciar e supervisionar o processo, fornecer shutdown signal, pool, token minter e composição de instalação. O cancelamento não interrompe uma chamada GitHub já em andamento; o shutdown aguarda o lote atual. Testes adicionados, não executados neste HEAD.
