@@ -1,3 +1,8 @@
+## Unreleased — worker retry-budget regression coverage
+- Added dispatcher regression coverage for the durable retry boundary: expired leases at `maxAttempts` are terminalized before another claim, while claim selection excludes jobs already at the attempt limit.
+- The test verifies the configured retry limit is bound into both SQL statements and preserves the terminalization-before-claim ordering.
+- This is source-level regression coverage against the query contract; PostgreSQL integration execution remains pending, and remote CI is still queued/unavailable under the maintainer-reported credential interruption.
+
 ## Unreleased — worker shutdown sandbox termination
 - External worker cancellation now invokes and awaits the host sandbox/process termination hook before returning a cancelled task result.
 - The termination contract accepts the explicit `cancelled` reason; worker shutdown still avoids writing a terminal job result, leaving durable lease recovery to the control plane.
