@@ -115,3 +115,39 @@ test("rejects invalid worker identity and weak secret", async () => {
     /at least 32 characters/
   );
 });
+
+test("never finalizes a lease-lost job even when VM termination fails", async () => {
+  const { runWorkerService } = await workerModule;
+  const controller = new AbortController();
+  let dispatches = 0;
+  let finalized = false;
+  let leaseLoss;
+  let terminationError = false;
+  const result = await runWorkerService(baseOptions({
+    signal: controller.signal,
+    heartbeatIntervalMs: 100,
+    dispatcher: {
+      async dispatchNext() {
+        dispatches += 1;
+        return dispatches === 1 ? job() : undefined;
+      }
+    },
+    heartbeatTransport: {
+      async post() { return { status: "stale" }; }
+    },
+    execute: async (_dispatched, signal) => new Promise(resolve => {
+      if (signal.aborted) return resolve("aborted");
+      signal.addEventListener("abort", () => resolve("aborted"), { once: true });
+    }),
+    terminate: async () => { throw new Error("VM termination failed"); },
+    finalize: async () => { finalized = true; },
+    onLeaseLost: (_dispatched, reason) => { leaseLoss = reason; },
+    onError: error => { if (error.message === "VM termination failed") terminationError = true; },
+    sleep: async () => controller.abort()
+  }));
+  assert.equal(leaseLoss, "stale");
+  assert.equal(terminationError, true);
+  assert.equal(finalized, false);
+  assert.equal(result.leasesLost, 1);
+  assert.equal(result.jobsFailed, 0);
+});
