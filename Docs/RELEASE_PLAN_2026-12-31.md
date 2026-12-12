@@ -1,0 +1,52 @@
+# Plano de entrega V1.0.0 — prazo 31/12/2026
+
+**Data de referência:** 12/12/2026  
+**Prazo solicitado:** até 31/12/2026  
+**Estado:** plano de aceleração; a release não está aprovada.
+
+## Regra de conclusão
+
+V1.0.0 só será considerada entregue quando o fluxo suportado estiver reproduzível e validado de ponta a ponta, com segurança, documentação, distribuição e recuperação de falhas. CI verde isolada ou um pacote VSIX não equivalem a release.
+
+## Caminho crítico
+
+| Janela | Prioridade | Critério de saída |
+|---|---|---|
+| 12–14 dez | Fechar CI, inventário de PRs e decisões de integração | HEADs estáveis, checks verdes, grafo de dependências confirmado |
+| 15–18 dez | Integrar fundações em ordem e consolidar contratos | Engine, contratos, VS Code e GitHub App compilam/testam no mesmo snapshot integrado |
+| 19–22 dez | Composição operacional GitHub App + dispatcher + worker | Eventos reais aceitos, job/lease/grant e Check Run exercitados em ambiente controlado |
+| 23–26 dez | Runner image e sandbox remoto | Imagem reproduzível, digest fixado, sandbox isolado, limpeza e timeout comprovados |
+| 27–29 dez | E2E e endurecimento | PR de teste percorre webhook → grant → worker → sandbox → Quality Gate → Check Run |
+| 30 dez | Documentação, pacote e auditoria final | Instalação limpa, testes de regressão e artefatos de release verificáveis |
+| 31 dez | Decisão de release | Publicar V1.0.0 somente se todos os gates forem aprovados; caso contrário, declarar bloqueios sem rotular release incompleta |
+
+## Gates obrigatórios
+
+- [ ] Todas as PRs necessárias integradas em ordem de dependência, com revisão e CI verde.
+- [ ] PowerShell 7.2+ validado em Windows e Linux.
+- [ ] VS Code VSIX instalado e smoke-tested em instalação limpa.
+- [ ] GitHub App instalada em repositório de teste; webhook validado e Check Run publicado.
+- [ ] Worker remoto provisionado, autenticado e com lease/heartbeat/cancelamento.
+- [ ] Runner image reproduzível, não-root, digest-pinned e publicada no registry aprovado.
+- [ ] Sandbox remoto descartável com rede deny-all, limites, timeout e limpeza verificados.
+- [ ] E2E real, incluindo PR sincronizada, falha de execução, cancelamento e publicação do resultado.
+- [ ] Documentação, changelog, versões, licenças e instruções de instalação alinhadas.
+
+## Restrições e decisões
+
+- Não fazer merge em lote; respeitar bases e dependências reais.
+- Não alterar permissões, secrets, workflows de publicação ou publicar imagens sem autorização explícita do mantenedor.
+- A autorização para criar/publicar a imagem no GHCR ainda é necessária. Sem ela, o gate de distribuição do runner não pode ser fechado.
+- Credenciais, instalação da GitHub App, domínio/webhook e infraestrutura remota precisam estar disponíveis e ser testáveis. Código existente não prova provisionamento.
+- O cronograma é agressivo e condicionado a acesso, custos, decisões e ausência de bloqueios externos. Não é garantia de conclusão.
+
+## Corte de escopo para proteger o prazo
+
+Congelar novas funcionalidades não essenciais, IA, recursos de planos comerciais e integrações fora do conjunto necessário para o caminho crítico. Corrigir apenas defeitos que bloqueiem segurança, instalação, execução, observabilidade ou release. Não reduzir isolamento, validação, autorização ou testes para antecipar a data.
+
+## Situação conhecida em 12/12
+
+- PR #127: 4/4 checks verdes no HEAD consultado; permanece aberta/Draft.
+- PR #129: 8/8 checks verdes no HEAD consultado; permanece aberta/não Draft.
+- O relatório técnico registra que o GitHub App/worker remoto, a imagem publicada, sandbox provisionado e E2E de produção ainda não foram comprovados.
+- A atualização deste plano não integra PRs nem altera `main`.
