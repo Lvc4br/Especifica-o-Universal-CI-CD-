@@ -218,3 +218,12 @@ export type { WorkerHttpClientOptions, WorkerArtifactTransport } from "./worker-
 
 export { runPostgresWorkerService } from "./postgres-worker-service.js";
 export type { PostgresWorkerServiceOptions } from "./postgres-worker-service.js";
+
+export { PostgresCheckRunOutbox } from "./postgres-check-run-outbox.js";
+export type {
+  CheckRunOutboxRecord,
+  CheckRunOutboxPublicationContext,
+  CheckRunOutboxContextResolver,
+  PostgresCheckRunOutboxOptions,
+  CheckRunOutboxBatchResult
+} from "./postgres-check-run-outbox.js";
