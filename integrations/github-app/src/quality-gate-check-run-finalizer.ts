@@ -111,9 +111,12 @@ export async function publishStoredQualityGateResult(
   }
   const stored = await options.reader.getTerminalResult(input);
   if (!stored) return { status: "not-ready" };
-  if (stored.leaseOwner !== input.workerId ||
+  if (stored.job.id !== input.jobId ||
+      stored.leaseOwner !== input.workerId ||
       stored.leaseGeneration !== input.leaseGeneration ||
       stored.artifact.provenance.jobId !== stored.job.id ||
+      stored.artifact.provenance.repository !== stored.job.repository ||
+      stored.artifact.provenance.pullRequestNumber !== stored.job.pullRequestNumber ||
       stored.artifact.provenance.leaseOwner !== stored.leaseOwner ||
       stored.artifact.provenance.leaseGeneration !== stored.leaseGeneration ||
       stored.artifact.provenance.headSha.toLowerCase() !== stored.job.headSha.toLowerCase() ||
