@@ -46,7 +46,7 @@ export { PostgresCheckRunPublicationStore } from "./check-run-publication-store.
 export { createPostgresCheckRunPublisher } from "./postgres-check-run-publisher.js";
 export type { PostgresCheckRunPublisherOptions } from "./postgres-check-run-publisher.js";
 
-export { InstallationTokenProvider } from "./installation-token-provider.js";
+export { InstallationTokenProvider, InstallationTokenInvalidatedError } from "./installation-token-provider.js";
 export type {
   InstallationTokenGrant,
   InstallationTokenMinter,
