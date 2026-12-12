@@ -215,3 +215,6 @@ export type { VercelSandboxApprovedExecutorOptions } from "./vercel-sandbox-appr
 
 export { createFetchWorkerHeartbeatTransport, createFetchWorkerArtifactTransport } from "./worker-http-client.js";
 export type { WorkerHttpClientOptions, WorkerArtifactTransport } from "./worker-http-client.js";
+
+export { runPostgresWorkerService } from "./postgres-worker-service.js";
+export type { PostgresWorkerServiceOptions } from "./postgres-worker-service.js";
