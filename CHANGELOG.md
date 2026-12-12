@@ -1,3 +1,8 @@
+## Unreleased — canonical heartbeat lease-expiry validation
+- The worker HTTP heartbeat transport now accepts a renewed lease expiry only when it is a valid canonical ISO-8601 UTC timestamp, matching the server's toISOString() response contract.
+- Added regression coverage for invalid dates, date-only values and non-canonical timezone representations. Malformed responses fail closed before they reach the worker runtime.
+- No worker credentials, routes, deployment settings or GitHub permissions were changed.
+
 ## Unreleased — GitHub repository identifier path hardening
 - Hardened the authenticated Check Run outbox context resolver to reject dot/dot-dot path segments and overlong owner/repository identifiers before invoking the GitHub API client.
 - Added regression coverage proving malformed identifiers fail before token minting or API access.
