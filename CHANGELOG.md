@@ -430,3 +430,12 @@
 - The consumer invokes the existing `CheckRunPublisher` with the explicit `lease_expired` terminal reason and requires a host-injected trusted context resolver for installation ID, repository ID and current PR head.
 - Added migration 007, consumer tests and migration assertions.
 - Boundary: the consumer is a library component, not a scheduled/deployed process. The host must run it, supply the resolver and installation-scoped Checks transport, and approve `Checks: write`. No Probot handler, workflow, secret or permission was changed. Tests are committed but have not been executed locally or in CI.
+
+ 
+## Unreleased — resolver GitHub autenticado e composição do outbox por instalação
+
+- Added `GitHubCheckRunOutboxContextResolver`: resolves the installation through trusted host linkage, obtains its short-lived installation token, and re-reads repository identity and live PR head through the authenticated GitHub API before publication.
+- Added `createInstallationCheckRunOutbox`, composing the PostgreSQL publisher, installation-token-backed Checks API facade, GitHub Check Run HTTP transport, trusted context resolver and durable outbox consumer for one installation per process instance.
+- The composition refuses records mapped to another installation; it does not derive installation identity from the outbox row.
+- Added tests for repository/PR identity checks, live SHA lookup, 401 token invalidation, installation scoping and empty-queue construction.
+- Boundary: host still supplies token minting (private-key/secret-manager integration), trusted repository-to-installation mapping, Octokit-compatible API client factory, PostgreSQL pool and scheduler. No process deployment, Probot wiring, permission change or `Checks: write` grant was made. Tests remain unexecuted on this head.
