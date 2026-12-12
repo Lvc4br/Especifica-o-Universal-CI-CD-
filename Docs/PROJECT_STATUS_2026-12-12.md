@@ -212,3 +212,11 @@ O runtime ainda é uma função de biblioteca: não foi iniciado no Probot, não
 ## Teste integrado do caminho operacional
 
 Foi acrescentado um teste de composição que percorre o evento `lease_expired` por todo o pipeline in-process: claim, registry de instalação, leitura de PR/SHA, publisher PostgreSQL, transport Checks e acknowledgement. A API GitHub e o banco são fakes determinísticos. Isso reduz o risco de incompatibilidade de interfaces, mas não é validação de infraestrutura real. PostgreSQL concorrente, GitHub App de teste, token real, permissões e E2E continuam pendentes; o teste não foi executado.
+
+## Hardening do cache de tokens de instalação — 12/12/2026
+
+A auditoria encontrou uma corrida no `InstallationTokenProvider`: `invalidate(installationId)` e `clear()` impediam que um mint em andamento repovoasse o cache, mas ainda permitiam que os chamadores que aguardavam aquele mint recebessem o token antigo. Isso poderia manter uma chamada concorrente usando uma credencial já invalidada após HTTP 401.
+
+A implementação agora trata invalidação/limpeza como fencing boundary: operações de mint iniciadas antes dela rejeitam com `InstallationTokenInvalidatedError` e não entregam o token. Uma nova solicitação após `invalidate` inicia um mint independente. Foram atualizados testes para invalidação por instalação, limpeza global e corrida concorrente; o erro foi exportado e documentado.
+
+**Validação:** testes adicionados, não executados; nenhum workflow foi iniciado intencionalmente e nenhum resultado verde é alegado. Nenhuma credencial, permissão, secret, configuração de webhook ou deployment foi alterado.
