@@ -146,3 +146,10 @@ Isso fecha a composição local de dispatch → consumo do grant → heartbeat �
 - O contrato do validador foi reduzido para receber somente os campos de identidade durável que ele efetivamente utiliza, permitindo reutilização segura no ingress e no finalizador.
 - Teste de regressão incluído: contagem de severidade adulterada no artefato persistido deve bloquear publicação sem chamar o publisher.
 - O teste remoto continua pendente; nenhum CI verde é declarado enquanto não houver execução válida no HEAD atual.
+
+## Atualização incremental — encerramento seguro do worker
+- Corrigida uma lacuna no cancelamento externo: `runLeasedWorkerTask` agora aborta a tarefa e o heartbeat e aguarda o hook de terminação do sandbox/processo com motivo `cancelled` antes de retornar.
+- O contrato de terminação do `WorkerService` foi ampliado para propagar esse motivo ao supervisor do ambiente de execução.
+- Testes de regressão adicionados ao nível de tarefa e serviço: exigem a chamada de terminação e confirmam que cancelamento externo não grava resultado terminal do job.
+- A recuperação continua sendo responsabilidade do lease durável/dispatcher; o worker cancelado não tenta finalizar um job possivelmente interrompido.
+- Execução de testes e CI remoto ainda pendentes; não há validação verde declarada para o HEAD atual.
