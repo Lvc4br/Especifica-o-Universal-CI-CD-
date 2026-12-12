@@ -231,3 +231,9 @@ Foi criado `runCheckRunOutboxLoop`, que executa lotes sequenciais, impede sobrep
 Foi adicionado um teste de composição com fakes determinísticos que percorre claim do outbox → lookup da instalação → leitura autenticada de repositório/PR → autorização durável → advisory lock PostgreSQL (simulado) → criação/atualização do Check Run → acknowledgement. Ele valida a ligação entre os componentes em processo.
 
 Esse teste **não** substitui PostgreSQL real, concorrência entre processos, credenciais reais, GitHub API E2E nem prova de deployment. Ainda não foi executado neste ambiente.
+
+### Token de instalação — fencing de invalidação
+
+O cache agora impede que uma operação de mint iniciada antes de `invalidate` ou `clear` entregue seu token aos chamadores após a fronteira de invalidação. A operação antiga rejeita com `InstallationTokenInvalidatedError`; uma chamada posterior pode iniciar novo mint. Isso fecha uma corrida de credencial concorrente, mas não implementa o minter de produção nem substitui a integração com secret manager/Octokit.
+
+Testes de regressão adicionados, não executados. Sem credenciais reais, chamadas GitHub, alterações de permissões ou deployment.
