@@ -57,8 +57,8 @@ export type { GitHubWebhookIngressInput, GitHubWebhookIngressResult } from "./gi
 export { ingestProbotVerifiedWebhook } from "./probot-webhook-ingress.js";
 export type { ProbotIngressOptions, ProbotIngressResult, ProbotVerifiedWebhook } from "./probot-webhook-ingress.js";
 
-export { createGitHubApp, registerGitHubAppHandlers } from "./probot-runtime.js";
-export type { GitHubAppHandlerDependencies } from "./probot-runtime.js";
+export { createGitHubApp, createPostgresGitHubApp, registerGitHubAppHandlers } from "./probot-runtime.js";
+export type { GitHubAppHandlerDependencies, PostgresGitHubAppDependencies } from "./probot-runtime.js";
 
 export { createInstallationChecksApi } from "./installation-checks-api.js";
 export type { InstallationChecksApiOptions, InstallationChecksClientFactory, InstallationTokenAccess } from "./installation-checks-api.js";
