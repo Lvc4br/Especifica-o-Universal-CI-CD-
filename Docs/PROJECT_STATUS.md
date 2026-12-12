@@ -218,3 +218,13 @@ Nove PRs abertas apontam diretamente para `main`: #129 e #128 (não Draft); #44,
 
 
 CI do snapshot `b9abfd562cd34c174fb3422c2ba0e450f751c486`: quatro checks concluídos com sucesso (testes VS Code Ubuntu/Windows, empacotamento VSIX e typecheck/build/testes de integração do monorepo). Isso não equivale a release V1.0.0 nem valida operação remota em produção. Relatório detalhado: `Docs/PROJECT_STATUS_2026-12-11.md`, seção 19.
+
+
+## Atualização de CI — 12/12/2026
+
+- PR #127, HEAD `db6c65797c332e365d977020dd3fd64c9e72376b`: 4/4 checks verdes (VS Code Ubuntu/Windows, pacote VSIX, monorepo typecheck/build/integration).
+- PR #129, HEAD `9d1038259d3633f83d7b088186896c0e897ab149`: 8/8 checks verdes (PowerShell Smoke Ubuntu/Windows e seis integrações de pipeline).
+- Ambas continuam abertas; #127 Draft, #129 não Draft. Nenhuma mesclada.
+- CI verde não equivale a V1.0.0: GitHub App/worker remotos, sandbox, imagem distribuída e E2E de produção ainda precisam ser operacionalizados e comprovados.
+
+Relatório detalhado: [PROJECT_STATUS_2026-12-11.md](PROJECT_STATUS_2026-12-11.md), seção 20.
