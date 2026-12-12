@@ -1,4 +1,5 @@
 import type { Probot } from "probot";
+import { PostgresOrchestrationStore, type PgPoolLike } from "./postgres-store.js";
 import type { OrchestrationStore } from "./orchestration.js";
 import { ingestProbotVerifiedWebhook } from "./probot-webhook-ingress.js";
 
@@ -79,4 +80,27 @@ export function createGitHubApp(
   dependencies: GitHubAppHandlerDependencies
 ): (app: Probot) => void {
   return (app) => registerGitHubAppHandlers(app, dependencies);
+}
+
+
+export interface PostgresGitHubAppDependencies {
+  /** Host-configured PostgreSQL pool; TLS, credentials and lifecycle stay host-owned. */
+  pool: PgPoolLike;
+  now?: () => Date;
+}
+
+/**
+ * Compose verified Probot PR handlers with the durable PostgreSQL ingress store.
+ * The host must apply the repository migrations before accepting webhook traffic.
+ */
+export function createPostgresGitHubApp(
+  dependencies: PostgresGitHubAppDependencies
+): (app: Probot) => void {
+  if (!dependencies || !dependencies.pool || typeof dependencies.pool.connect !== "function") {
+    throw new TypeError("A configured PostgreSQL pool is required");
+  }
+  return createGitHubApp({
+    orchestrationStore: new PostgresOrchestrationStore(dependencies.pool),
+    now: dependencies.now
+  });
 }
