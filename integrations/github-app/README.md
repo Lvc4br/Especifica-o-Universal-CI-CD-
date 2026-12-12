@@ -427,3 +427,18 @@ No Dockerfile/image publication workflow was added: repository policy requires
 explicit maintainer authorization before changing publishing workflows or
 permissions. The image artifact, tool inventory, capability handlers and
 adversarial image tests remain pending. Remote execution must remain disabled.
+
+
+## Worker service loop (host-composed)
+
+`runWorkerService` provides the sequential control loop for a worker host. It polls the durable dispatcher, binds each job to the configured worker identity, runs the task under the fenced heartbeat lifecycle, and calls a host-supplied finalizer only when execution completes or fails while the lease remains valid.
+
+The host must provide:
+
+- a PostgreSQL-backed `PostgresWorkerDispatcher`;
+- a heartbeat transport and worker HMAC secret from the deployment secret manager;
+- an `execute` callback that consumes the durable grant before provisioning or executing untrusted code;
+- a `finalize` callback that validates and atomically persists the Quality Gate artifact against the active lease, then coordinates Check Run publication under the approved GitHub permission model;
+- a termination callback that destroys the actual VM/process when the lease is lost.
+
+The loop deliberately does not create a database pool, load credentials, start a sandbox, upload artifacts, or call GitHub APIs itself. Those are deployment-owned adapters and remain explicit integration gates. A lease lost or external shutdown never invokes the terminal finalizer.
