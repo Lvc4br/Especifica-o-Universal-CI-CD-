@@ -174,3 +174,18 @@ A migration 007 adiciona `claim_token` e `locked_until`. Testes adicionados cobr
 **Estado de validação:** testes adicionados, ainda não executados localmente nem aprovados por CI neste HEAD. Não declarar verde. O consumidor não possui scheduler/host implantado e não foi ligado aos handlers Probot. Continuam pendentes transport de instalação, resolver autenticado real, aprovação `Checks: write`, integração PostgreSQL concorrente e E2E GitHub real.
 
 **Governança:** PR #127 permanece Draft e não mesclada; nenhuma alteração em `main`, workflows, secrets, permissões ou billing. A indisponibilidade temporária de tokens/credenciais comunicada pelo mantenedor continua registrada; não iniciar novas execuções de Actions deliberadamente.
+
+ 
+## Resolver autenticado e composição por instalação — incremento seguinte
+
+Foram criados `github-check-run-outbox-context.ts` e `installation-check-run-outbox.ts`:
+
+- o resolver recebe o ID de instalação por uma função do host baseada em vínculo confiável, nunca pelo payload do outbox;
+- obtém token curto e consulta Repository API + Pull Requests API para verificar nome/ID do repositório, número do PR e SHA corrente;
+- invalida cache do token em 401 e deixa a falha ser reagendada pelo outbox;
+- a composição cria facade Checks autenticada, transport HTTP GitHub, publisher PostgreSQL, resolver e consumidor em escopo de uma instalação por instância;
+- instâncias não aceitam processar evento associado a outra instalação.
+
+Foram adicionados testes unitários para identidade do repositório/PR, SHA vivo, instalação ausente ou divergente, 401, composição vazia e escopo por instalação.
+
+**Ainda não concluído:** token minter real baseado na chave privada da App/secret manager, lookup confiável de instalação no host, factory real do Octokit, scheduler implantado, PostgreSQL concorrente real, autorização `Checks: write` e E2E GitHub. Nenhuma permissão, secret, workflow ou deployment foi alterado. Testes adicionados, não executados; CI não declarado verde.
