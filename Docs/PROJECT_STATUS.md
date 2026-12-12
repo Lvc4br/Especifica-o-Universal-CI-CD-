@@ -239,3 +239,12 @@ Relatório detalhado: [PROJECT_STATUS_2026-12-11.md](PROJECT_STATUS_2026-12-11.m
 - GHCR e workflow de publicação exigem autorização explícita. O prazo 31/12 é alvo agressivo, não garantia.
 
 Detalhes em `PROJECT_STATUS_2026-12-11.md`, seções 20–21.
+
+
+## Auditoria de integração — 12/12/2026 (atualização)
+
+- PR #2 é evolução direta da #1 (4 commits à frente, 0 atrás); contém a fundação monorepo e acrescenta arquitetura de produto, modelo Freemium e plano técnico. Não integrar as duas como entregas independentes.
+- O branch da PR #127 já contém os arquivos da fundação, VS Code, GitHub App, contratos compartilhados e documentação estratégica; evitar duplicação.
+- CI confirmado no HEAD atual: #127 **4/4 checks verdes**; #129 **8/8 checks verdes**. Ambas permanecem abertas; sem merge.
+- Próxima prioridade: auditoria de contratos e testes de integração do fluxo GitHub App → dispatcher → worker → runner. GHCR/workflow de publicação segue bloqueado até autorização explícita.
+- Relatório detalhado: [PROJECT_STATUS_2026-12-11.md](PROJECT_STATUS_2026-12-11.md), seção 22.
