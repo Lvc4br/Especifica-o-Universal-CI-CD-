@@ -7,6 +7,7 @@ import {
 import { createPostgresCheckRunPublisher } from "./postgres-check-run-publisher.js";
 import { PostgresCheckRunOutbox } from "./postgres-check-run-outbox.js";
 import type { PgPoolLike } from "./postgres-store.js";
+import { PostgresInstallationRepositoryStore } from "./postgres-installation-repository-store.js";
 import type { GitHubApiRetryOptions } from "./github-api-retry.js";
 import { runCheckRunOutboxLoop, type CheckRunOutboxRuntimeResult } from "./check-run-outbox-runtime.js";
 import type { CheckRunOutboxBatchResult } from "./postgres-check-run-outbox.js";
@@ -97,3 +98,40 @@ export async function runInstallationCheckRunOutboxWorker(
     ...(onError ? { onError } : {})
   });
 }
+
+export interface PostgresInstallationCheckRunOutboxOptions
+  extends Omit<InstallationCheckRunOutboxOptions, "resolveInstallationId"> {}
+
+/**
+ * Compose an installation-scoped outbox worker using the durable repository
+ * registry populated by verified Probot installation webhooks. Missing or
+ * ambiguous repository ownership remains fail-closed in the registry store.
+ */
+export function createPostgresInstallationCheckRunOutbox(
+  options: PostgresInstallationCheckRunOutboxOptions
+): PostgresCheckRunOutbox {
+  const registry = new PostgresInstallationRepositoryStore(options.pool);
+  return createInstallationCheckRunOutbox({
+    ...options,
+    resolveInstallationId: repository => registry.resolveInstallationId(repository)
+  });
+}
+
+export interface RunPostgresInstallationCheckRunOutboxOptions
+  extends Omit<RunInstallationCheckRunOutboxOptions, "resolveInstallationId"> {}
+
+/** Run the registry-backed installation worker until the host aborts it. */
+export async function runPostgresInstallationCheckRunOutboxWorker(
+  options: RunPostgresInstallationCheckRunOutboxOptions
+): Promise<CheckRunOutboxRuntimeResult> {
+  const { signal, pollIntervalMs, onBatch, onError, ...composition } = options;
+  const processor = createPostgresInstallationCheckRunOutbox(composition);
+  return runCheckRunOutboxLoop({
+    processor,
+    ...(signal ? { signal } : {}),
+    ...(pollIntervalMs !== undefined ? { pollIntervalMs } : {}),
+    ...(onBatch ? { onBatch } : {}),
+    ...(onError ? { onError } : {})
+  });
+}
+
