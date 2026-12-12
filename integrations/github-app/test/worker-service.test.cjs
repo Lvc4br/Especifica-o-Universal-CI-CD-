@@ -29,6 +29,7 @@ function baseOptions(overrides = {}) {
     workerSecret: "w".repeat(48),
     dispatcher: { async dispatchNext() { return job(); } },
     heartbeatTransport: { async post() { return { status: "renewed", leaseExpiresAt: new Date(Date.now() + 120_000).toISOString(), leaseGeneration: 3 }; } },
+    consumeGrant: async () => true,
     execute: async () => ({ passed: true }),
     finalize: async () => {},
     signal: new AbortController().signal,
@@ -150,4 +151,29 @@ test("never finalizes a lease-lost job even when VM termination fails", async ()
   assert.equal(finalized, false);
   assert.equal(result.leasesLost, 1);
   assert.equal(result.jobsFailed, 0);
+});
+
+test("never executes untrusted work when the durable grant is rejected", async () => {
+  const { runWorkerService } = await workerModule;
+  const controller = new AbortController();
+  let executed = false;
+  let finalized;
+  const result = await runWorkerService(baseOptions({
+    signal: controller.signal,
+    consumeGrant: async dispatched => {
+      assert.equal(dispatched.grantToken, "signed-grant-token");
+      return false;
+    },
+    execute: async () => { executed = true; },
+    finalize: async (_dispatched, outcome) => {
+      finalized = outcome;
+      controller.abort();
+    }
+  }));
+  assert.equal(executed, false);
+  assert.deepEqual(finalized, {
+    status: "failure",
+    error: { name: "Error", message: "Execution grant was rejected or already consumed" }
+  });
+  assert.equal(result.jobsFailed, 1);
 });
