@@ -142,7 +142,7 @@ test("never finalizes a lease-lost job even when VM termination fails", async ()
     terminate: async () => { throw new Error("VM termination failed"); },
     finalize: async () => { finalized = true; },
     onLeaseLost: (_dispatched, reason) => { leaseLoss = reason; },
-    onError: error => { if (error.message === "VM termination failed") terminationError = true; },
+    onError: (error, phase) => { if (error.message === "VM termination failed" && phase === "terminate") terminationError = true; },
     sleep: async () => controller.abort()
   }));
   assert.equal(leaseLoss, "stale");
