@@ -124,7 +124,10 @@ test("composes Probot PR ingress with the injected PostgreSQL orchestration stor
     pool,
     now: () => new Date("2026-12-12T20:00:00.000Z")
   })(app);
-  await app.handlers.get("pull_request.opened")(context("opened", "postgres-delivery"));
+  const postgresContext = context("opened", "postgres-delivery");
+  postgresContext.payload.installation = { id: 11 };
+  postgresContext.payload.repository.id = 22;
+  await app.handlers.get("pull_request.opened")(postgresContext);
   assert.deepEqual(statements, [
     "BEGIN",
     "INSERT INTO uci_cd_deliveries",
