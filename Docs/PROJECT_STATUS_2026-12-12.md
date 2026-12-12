@@ -189,3 +189,14 @@ Foram criados `github-check-run-outbox-context.ts` e `installation-check-run-out
 Foram adicionados testes unitários para identidade do repositório/PR, SHA vivo, instalação ausente ou divergente, 401, composição vazia e escopo por instalação.
 
 **Ainda não concluído:** token minter real baseado na chave privada da App/secret manager, lookup confiável de instalação no host, factory real do Octokit, scheduler implantado, PostgreSQL concorrente real, autorização `Checks: write` e E2E GitHub. Nenhuma permissão, secret, workflow ou deployment foi alterado. Testes adicionados, não executados; CI não declarado verde.
+
+ 
+## Registro de instalação GitHub App — avanço adicional
+
+Foi criada a migration 008 (`uci_cd_installation_repositories`) e o `PostgresInstallationRepositoryStore`. A composição PostgreSQL do Probot atualiza a associação instalação/repositório a partir de eventos verificados de criação, remoção e alteração de repositórios da instalação, além dos eventos de PR.
+
+A resolução de instalação consulta o registry persistido e falha fechada se houver zero ou mais de um vínculo ativo para o repositório. O resolver autenticado criado na etapa anterior pode usar diretamente esse método como `resolveInstallationId`.
+
+Foram adicionados testes para upsert, desativação parcial/total, lookup ambíguo, validação de IDs, migration e handlers Probot.
+
+**Ainda pendente:** aplicar migration em PostgreSQL real, confirmar que os eventos de instalação estão habilitados na configuração do GitHub App e testar sincronização em instalação de teste. Isso não concede `Checks: write`, não habilita publicação e não cria secrets. Testes adicionados, ainda não executados; CI permanece sem aprovação neste HEAD.
