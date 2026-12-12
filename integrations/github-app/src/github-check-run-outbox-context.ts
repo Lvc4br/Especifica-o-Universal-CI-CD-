@@ -96,10 +96,16 @@ export class GitHubCheckRunOutboxContextResolver implements CheckRunOutboxContex
 }
 
 function splitRepository(value: string): { owner: string; repo: string } {
-  if (typeof value !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(value)) {
+  if (typeof value !== "string" || value.length > 140 ||
+      !/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(value)) {
     throw new TypeError("repository must use the owner/repository format");
   }
   const [owner, repo] = value.split("/");
+  // Reject path-navigation segments before they reach an API client.
+  if (!owner || !repo || owner === "." || owner === ".." || repo === "." || repo === ".." ||
+      owner.length > 39 || repo.length > 100) {
+    throw new TypeError("repository contains an invalid owner or repository segment");
+  }
   return { owner, repo };
 }
 
