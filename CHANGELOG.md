@@ -1,3 +1,8 @@
+## Unreleased — GitHub repository identifier path hardening
+- Hardened the authenticated Check Run outbox context resolver to reject dot/dot-dot path segments and overlong owner/repository identifiers before invoking the GitHub API client.
+- Added regression coverage proving malformed identifiers fail before token minting or API access.
+- This is input validation only; it does not enable publication, grant Checks permissions, or replace trusted installation/repository ownership checks.
+
 ## Unreleased — worker HTTP JSON content-type parser fix
 - Corrected the JSON media-type regular expression in the worker heartbeat/artifact Fetch transports. The previous over-escaped expression caused TypeScript parser errors and blocked the Monorepo typecheck.
 - The change is limited to the response content-type check; HTTPS-origin enforcement, redirect rejection, bounded streaming reads and strict response validation remain unchanged.
