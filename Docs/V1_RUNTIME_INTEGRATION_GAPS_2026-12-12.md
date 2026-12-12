@@ -153,3 +153,9 @@ Isso fecha a composição local de dispatch → consumo do grant → heartbeat �
 - Testes de regressão adicionados ao nível de tarefa e serviço: exigem a chamada de terminação e confirmam que cancelamento externo não grava resultado terminal do job.
 - A recuperação continua sendo responsabilidade do lease durável/dispatcher; o worker cancelado não tenta finalizar um job possivelmente interrompido.
 - Execução de testes e CI remoto ainda pendentes; não há validação verde declarada para o HEAD atual.
+
+## Atualização incremental — limite de tentativas e recuperação de lease
+- Revisado o fluxo transacional de `PostgresWorkerDispatcher`: leases expirados com `attempt_count >= maxAttempts` são marcados como `failure` antes da seleção de novo trabalho; a consulta de claim só seleciona jobs abaixo do limite e permite reapropriar leases expirados ainda elegíveis.
+- Adicionado teste de regressão que verifica o limite configurado nos parâmetros SQL, as condições de elegibilidade e a ordem terminalização → claim. O teste complementa os casos existentes de concessão durável, fila vazia e rollback se a persistência do grant falhar.
+- Limitação ainda aberta: a terminalização por esgotamento de tentativas grava `last_error_code = 'lease_expired'`, mas a publicação/atualização automática do Check Run para esse caminho ainda não está integrada ao ciclo real do worker. O finalizador de Quality Gate exige artefato terminal confiável; um job que nunca produziu artefato não deve receber um resultado de Quality Gate inventado. É necessário um caminho explícito de finalização operacional para timeout/abandono.
+- Testes não foram executados neste ambiente; CI remoto não validado. Nenhum workflow, segredo ou permissão foi alterado.
