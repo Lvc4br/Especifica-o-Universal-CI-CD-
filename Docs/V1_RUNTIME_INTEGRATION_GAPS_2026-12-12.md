@@ -88,3 +88,10 @@ A fundação de segurança e os adaptadores principais existem no código e poss
 ### Reforço de autorização do worker
 
 O loop agora exige `consumeGrant` como dependência obrigatória. O callback deve consumir atomicamente o grant durável e retornar `true`; qualquer outro resultado bloqueia a execução e produz falha controlada, sem chamar `execute`. Isso reduz o risco de executar duas vezes um grant replayado, mas o adaptador de produção que liga essa callback ao `PostgresExecutionGrantStore` ainda precisa ser composto e testado com PostgreSQL real.
+
+
+### Publicação do resultado Quality Gate — avanço
+
+Foi adicionado `PostgresQualityGateResultReader` e `publishStoredQualityGateResult`. O fluxo lê apenas artefato terminal persistido para job/worker/lease generation exatos, revalida a proveniência, consulta o SHA atual do PR, recusa revisão superseded, formata diagnósticos e delega a publicação ao `CheckRunPublisher` já existente (lock advisory, autorização e reconciliação remota).
+
+**Limite atual:** o helper ainda depende de composição pelo host. É necessário injetar um `CheckRunPublisher` real com transport da instalação GitHub e implementação de `CheckRunPublicationAuthorizer`; o módulo não cria credenciais nem altera permissões. Também falta testar integração de ponta a ponta com PostgreSQL e API Checks reais.
