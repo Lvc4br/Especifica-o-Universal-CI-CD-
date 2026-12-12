@@ -30,7 +30,8 @@ test("heartbeat transport posts the exact signed bytes to the fixed HTTPS route"
       });
     }
   });
-  assert.deepEqual(await transport.post(request), {
+  const controller = new AbortController();
+  assert.deepEqual(await transport.post(request, controller.signal), {
     status: "renewed",
     leaseExpiresAt: "2026-12-12T21:00:00.000Z",
     leaseGeneration: 2
@@ -39,6 +40,7 @@ test("heartbeat transport posts the exact signed bytes to the fixed HTTPS route"
   assert.equal(called.init.method, "POST");
   assert.equal(called.init.redirect, "error");
   assert.equal(called.init.cache, "no-store");
+  assert.equal(called.init.signal, controller.signal);
   assert.deepEqual(Buffer.from(called.init.body), request.rawBody);
   assert.equal(called.init.headers["x-uci-worker-signature"], request.signature);
 });
@@ -65,18 +67,20 @@ test("artifact transport returns accepted/duplicate and fenced conflict statuses
     rawBody: Buffer.from(JSON.stringify({ schemaVersion: "1.0" }))
   });
   let status = 202;
+  const controller = new AbortController();
   const transport = createFetchWorkerArtifactTransport({
     baseUrl: "https://worker.example",
     fetch: async (url, init) => {
       assert.equal(String(url), "https://worker.example/api/v1/worker/artifacts");
       assert.equal(init.redirect, "error");
+      assert.equal(init.signal, controller.signal);
       assert.deepEqual(Buffer.from(init.body), request.rawBody);
       return response(status, { status: status === 202 ? "accepted" : "superseded" });
     }
   });
-  assert.equal(await transport.submit(request), "accepted");
+  assert.equal(await transport.submit(request, controller.signal), "accepted");
   status = 409;
-  assert.equal(await transport.submit(request), "superseded");
+  assert.equal(await transport.submit(request, controller.signal), "superseded");
 });
 
 test("worker HTTP transports reject insecure or path-bearing base URLs", async () => {
