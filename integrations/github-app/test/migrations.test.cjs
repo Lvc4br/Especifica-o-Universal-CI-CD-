@@ -26,3 +26,12 @@ test("lease-expiry Check Run outbox migration is durable and idempotent", () => 
   assert.ok(sql.includes("delivered_at IS NULL"));
   assert.ok(sql.includes("attempts INTEGER NOT NULL DEFAULT 0"));
 });
+
+test("outbox claim migration fences stale workers and permits abandoned-claim recovery", () => {
+  const file = path.join(__dirname, "..", "migrations", "007_check_run_outbox_claim_fencing.sql");
+  const sql = fs.readFileSync(file, "utf8");
+  assert.ok(sql.includes("ADD COLUMN IF NOT EXISTS claim_token UUID"));
+  assert.ok(sql.includes("ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ"));
+  assert.ok(sql.includes("uci_cd_check_run_outbox_reclaim_idx"));
+  assert.ok(sql.includes("WHERE delivered_at IS NULL"));
+});
