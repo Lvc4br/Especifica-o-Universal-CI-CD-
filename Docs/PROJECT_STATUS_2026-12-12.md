@@ -146,3 +146,12 @@ Foi adicionado `integrations/github-app/src/worker-http-client.ts`, com `createF
 Foram adicionados testes automatizados para rota e bytes exatos, respostas de sucesso/conflito, base URL insegura, resposta excessiva/malformada e status/content-type inesperados. Os adapters foram exportados pelo pacote e documentados no README.
 
 **Validação:** os testes foram adicionados ao conjunto do pacote. Na consulta ao HEAD `483f702f7ef437b399ba09c85ac12726f4180c17`, os quatro checks automáticos do GitHub estavam enfileirados/em execução (Ubuntu, Windows, VSIX e Monorepo); ainda não havia conclusões. O mantenedor informou indisponibilidade de tokens para CI/CD e integrações externas até janeiro de 2027; portanto, acompanhar os checks existentes, mas não presumir que credenciais externas estejam disponíveis nem considerar validação aprovada antes dos resultados finais. A implementação não cria credenciais, não registra rotas, não provisiona infraestrutura e não habilita execução remota.
+
+
+## Composition root do worker PostgreSQL — avanço adicional
+
+Foi criado `runPostgresWorkerService` em `integrations/github-app/src/postgres-worker-service.ts`. A composição instancia o dispatcher PostgreSQL, o `PostgresExecutionGrantStore` com consumidor de grant de uso único e o transporte HTTP de heartbeat, aplicando a identidade do worker ao dispatcher a partir da identidade principal do host. Execução, finalização/artefato, terminação da VM, pool, chaves, secret HMAC, public-key resolver e origem HTTPS continuam explicitamente injetados pelo host.
+
+O transporte de heartbeat agora recebe o `AbortSignal` do loop para cancelar uma requisição Fetch em andamento durante shutdown; o transporte de artefato também aceita sinal de cancelamento para o host chamador. Foram adicionados testes para composição sem tocar o banco em shutdown prévio, rejeição de origem HTTP e configuração inválida de pool/chave.
+
+**Limite:** esta é uma composition root de biblioteca, não deployment. Não executa migrations, não carrega secrets, não registra endpoints, não provisiona sandbox nem implementa o callback de execução/finalização. Os testes ainda aguardam conclusão dos checks automáticos do GitHub; nenhum resultado verde foi presumido.
