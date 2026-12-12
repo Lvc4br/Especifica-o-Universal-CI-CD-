@@ -268,3 +268,8 @@ Relatório completo atualizado: [PROJECT_STATUS_2026-12-12.md](PROJECT_STATUS_20
 - Ainda faltam composition roots/deployment, credenciais e transport real GitHub, aprovação Checks: write, imagem do runner, dependências reproduzíveis, sandbox real e E2E completo.
 - Nenhum merge, mudança de workflow/permissão/secret, publicação GHCR ou ativação de execução remota nesta atualização.
 - 31/12/2026 permanece alvo condicionado, não garantia.
+
+
+## Restrição de credenciais GitHub — 12/12/2026
+
+O mantenedor informou que o projeto está sem tokens/credenciais necessários para CI/CD e outras integrações/ações autenticadas no GitHub; a previsão é de retorno somente em janeiro de 2027. Até lá, priorizar desenvolvimento e validação local sem credenciais. Não considerar checks pendentes como aprovados nem tentar contornar a ausência de tokens. Na retomada, confirmar escopos/secrets e executar CI integral no HEAD atualizado antes de declarar validação. Data exata de retorno ainda não informada.
