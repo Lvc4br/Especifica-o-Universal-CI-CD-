@@ -234,10 +234,11 @@ export type {
   InstallationPullRequestClientFactory,
   GitHubCheckRunOutboxContextResolverOptions
 } from "./github-check-run-outbox-context.js";
-export { createInstallationCheckRunOutbox } from "./installation-check-run-outbox.js";
+export { createInstallationCheckRunOutbox, runInstallationCheckRunOutboxWorker } from "./installation-check-run-outbox.js";
 export type {
   InstallationCheckRunApiClient,
-  InstallationCheckRunOutboxOptions
+  InstallationCheckRunOutboxOptions,
+  RunInstallationCheckRunOutboxOptions
 } from "./installation-check-run-outbox.js";
 
 export { PostgresInstallationRepositoryStore } from "./postgres-installation-repository-store.js";
