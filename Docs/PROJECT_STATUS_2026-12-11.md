@@ -381,3 +381,12 @@ A correção anterior da seção 14 sobre ausência de execução Windows do Smo
 - No HEAD atual de #129 (`9d1038259d3633f83d7b088186896c0e897ab149`), **8/8 checks concluídos com sucesso**: Smoke PowerShell Ubuntu/Windows e integrações .NET, Go, JavaScript, Maven, Python e Rust.
 - Estado de integração não mudou: #127 e #129 permanecem abertas; nenhuma PR foi mesclada. O branch descendente com checks verdes não substitui a decisão de integração/merge da cadeia base, nem prova a operação do serviço remoto em produção.
 - Próximo foco técnico: auditar os contratos efetivos Engine ↔ GitHub App ↔ dispatcher ↔ worker ↔ runner, identificar incompatibilidades entre as interfaces já implementadas e preparar testes de integração executáveis. A publicação da imagem GHCR e mudanças em workflows/permissões continuam condicionadas à autorização explícita do mantenedor.
+
+
+## 23. Auditoria operacional da V1.0.0 — 12/12/2026
+
+- Criada a matriz de prontidão `Docs/V1_RUNTIME_INTEGRATION_GAPS_2026-12-12.md` no commit `65aa283ba7ab1a9256eba2bff765edaba23e0d10`.
+- A auditoria confirma que vários componentes estão implementados e testados isoladamente, mas não há composição de produção completa: entrypoint Probot permanece passivo; store/DB, Check Run publisher, dispatcher, worker e sandbox dependem de recursos injetados e não estão ligados em um fluxo operacional.
+- O worker runtime atual mantém heartbeat e associa callback a lease; não é um serviço de polling/execução autônomo. O provider Vercel é uma integração adapterizada, mas imagem, credenciais reais, dependências offline, VM real e limpeza hostil ainda não foram validadas.
+- Esta é a principal lacuna da V1.0.0: composição e E2E, não apenas adicionar mais módulos isolados. A matriz define sequência P0 e critérios verificáveis de aceite.
+- Nenhuma permissão, workflow, segredo ou publicação foi alterado; nenhuma PR foi mesclada.
