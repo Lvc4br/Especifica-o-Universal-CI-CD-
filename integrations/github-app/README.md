@@ -443,3 +443,6 @@ The host must provide:
 - a termination callback that destroys the actual VM/process when the lease is lost.
 
 The loop deliberately does not create a database pool, load credentials, start a sandbox, upload artifacts, or call GitHub APIs itself. Those are deployment-owned adapters and remain explicit integration gates. A lease lost or external shutdown never invokes the terminal finalizer.
+
+
+A production host can use `createDurableWorkerGrantConsumer({ persistence, resolvePublicKey, now })` as the mandatory `consumeGrant` callback. It verifies the Ed25519 token against the persisted token digest and key registry, atomically consumes the one-time grant, then binds the verified claims to the dispatched job ID, repository, PR number, head SHA, worker identity and lease generation. A rejected, replayed, expired or mismatched grant prevents the worker service from invoking the execution callback.
