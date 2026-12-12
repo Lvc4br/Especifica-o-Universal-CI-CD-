@@ -44,3 +44,12 @@ test("installation repository registry migration stores active trusted links", (
   assert.ok(sql.includes("repository_full_name"));
   assert.ok(sql.includes("WHERE active = TRUE"));
 });
+
+test("installation repository registry migration enforces durable installation and repository identity", () => {
+  const file = path.join(__dirname, "..", "migrations", "008_installation_repository_registry.sql");
+  const sql = fs.readFileSync(file, "utf8");
+  assert.ok(sql.includes("installation_id BIGINT NOT NULL"));
+  assert.ok(sql.includes("repository_id BIGINT NOT NULL"));
+  assert.ok(sql.includes("CHECK (repository_full_name"));
+  assert.ok(sql.includes("PRIMARY KEY (installation_id, repository_id)"));
+});
