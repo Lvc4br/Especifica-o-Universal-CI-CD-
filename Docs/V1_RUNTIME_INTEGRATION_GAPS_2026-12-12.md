@@ -120,3 +120,10 @@ Restrições preservadas: sem merge, sem alteração de workflows/permissões/se
 ## Restrição de credenciais GitHub — 12/12/2026
 
 O mantenedor informou que o projeto está sem tokens/credenciais necessários para CI/CD e outras integrações/ações autenticadas no GitHub; a previsão é de retorno somente em janeiro de 2027. Até lá, priorizar desenvolvimento e validação local sem credenciais. Não considerar checks pendentes como aprovados nem tentar contornar a ausência de tokens. Na retomada, confirmar escopos/secrets e executar CI integral no HEAD atualizado antes de declarar validação. Data exata de retorno ainda não informada.
+
+
+### Transportes HTTP do worker — avanço de código
+
+`src/worker-http-client.ts` agora fornece transportes Fetch injetáveis para heartbeat e upload de artefato. Os clientes exigem origem HTTPS, usam paths canônicos, enviam bytes assinados inalterados, rejeitam redirects e validam respostas JSON limitadas. Isso fecha a ausência do adapter HTTP cliente básico entre o processo worker e os endpoints já implementados.
+
+**Ainda pendente:** obtenção do HMAC secret no secret manager do runtime, wiring no worker host, cancelamento/timeouts/retries do host, deployment HTTPS dos endpoints e integração real com PostgreSQL. CI não foi executado devido à indisponibilidade de tokens GitHub comunicada pelo mantenedor; testes adicionados ainda precisam ser executados localmente ou na retomada das credenciais.
