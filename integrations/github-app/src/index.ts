@@ -243,3 +243,10 @@ export type {
 export { PostgresInstallationRepositoryStore } from "./postgres-installation-repository-store.js";
 export type { InstallationRepositoryLink } from "./postgres-installation-repository-store.js";
 export type { InstallationRepositoryRegistry } from "./probot-runtime.js";
+
+export { runCheckRunOutboxLoop } from "./check-run-outbox-runtime.js";
+export type {
+  CheckRunOutboxProcessor,
+  CheckRunOutboxRuntimeOptions,
+  CheckRunOutboxRuntimeResult
+} from "./check-run-outbox-runtime.js";
