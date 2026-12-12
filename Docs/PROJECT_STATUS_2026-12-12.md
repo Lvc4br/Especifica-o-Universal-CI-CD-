@@ -155,3 +155,22 @@ Foi criado `runPostgresWorkerService` em `integrations/github-app/src/postgres-w
 O transporte de heartbeat agora recebe o `AbortSignal` do loop para cancelar uma requisição Fetch em andamento durante shutdown; o transporte de artefato também aceita sinal de cancelamento para o host chamador. Foram adicionados testes para composição sem tocar o banco em shutdown prévio, rejeição de origem HTTP e configuração inválida de pool/chave.
 
 **Limite:** esta é uma composition root de biblioteca, não deployment. Não executa migrations, não carrega secrets, não registra endpoints, não provisiona sandbox nem implementa o callback de execução/finalização. Os testes ainda aguardam conclusão dos checks automáticos do GitHub; nenhum resultado verde foi presumido.
+
+
+## Consumidor durável do Check Run outbox — 12/12/2026
+
+A camada de publicação operacional avançou além da gravação da intenção. Foi implementado `PostgresCheckRunOutbox` (`src/postgres-check-run-outbox.ts`) com:
+
+- claim transacional em lote usando `FOR UPDATE SKIP LOCKED`;
+- claim UUID e `locked_until` para recuperação de worker abandonado e fencing contra confirmação/reagendamento por worker obsoleto;
+- chamada ao `CheckRunPublisher` somente depois do commit do claim;
+- publicação operacional `lease_expired`, sem artefato Quality Gate inventado;
+- backoff exponencial limitado e códigos de erro sanitizados;
+- resolução injetada de installation ID, repository ID e SHA atual do PR por fonte GitHub autenticada;
+- reconhecimento de PR superseded sem atribuir resultado ao SHA atual.
+
+A migration 007 adiciona `claim_token` e `locked_until`. Testes adicionados cobrem SQL de claim, lock expirado, backoff, contexto indisponível, fencing stale e PR superseded.
+
+**Estado de validação:** testes adicionados, ainda não executados localmente nem aprovados por CI neste HEAD. Não declarar verde. O consumidor não possui scheduler/host implantado e não foi ligado aos handlers Probot. Continuam pendentes transport de instalação, resolver autenticado real, aprovação `Checks: write`, integração PostgreSQL concorrente e E2E GitHub real.
+
+**Governança:** PR #127 permanece Draft e não mesclada; nenhuma alteração em `main`, workflows, secrets, permissões ou billing. A indisponibilidade temporária de tokens/credenciais comunicada pelo mantenedor continua registrada; não iniciar novas execuções de Actions deliberadamente.
