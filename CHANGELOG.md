@@ -1,3 +1,8 @@
+## Unreleased — worker runtime lease timestamp validation
+- The heartbeat runtime now independently enforces canonical ISO-8601 UTC timestamps for the initial lease expiry and every renewed lease response, including when a host injects a custom transport.
+- Non-canonical timestamps cannot extend the worker lease; regression tests cover both the initial dispatch value and a malformed renewal response.
+- This hardens the runtime boundary without changing worker credentials, API routes, deployment or GitHub permissions.
+
 ## Unreleased — canonical heartbeat lease-expiry validation
 - The worker HTTP heartbeat transport now accepts a renewed lease expiry only when it is a valid canonical ISO-8601 UTC timestamp, matching the server's toISOString() response contract.
 - Added regression coverage for invalid dates, date-only values and non-canonical timezone representations. Malformed responses fail closed before they reach the worker runtime.
