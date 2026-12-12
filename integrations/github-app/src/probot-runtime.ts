@@ -2,10 +2,18 @@ import type { Probot } from "probot";
 import { PostgresOrchestrationStore, type PgPoolLike } from "./postgres-store.js";
 import type { OrchestrationStore } from "./orchestration.js";
 import { ingestProbotVerifiedWebhook } from "./probot-webhook-ingress.js";
+import { PostgresInstallationRepositoryStore } from "./postgres-installation-repository-store.js";
+
+export interface InstallationRepositoryRegistry {
+  activate(link: { installationId: number; repositoryId: number; repositoryFullName: string; updatedAt: string }): Promise<void>;
+  deactivate(installationId: number, repositoryIds?: readonly number[], updatedAt?: string): Promise<void>;
+}
 
 export interface GitHubAppHandlerDependencies {
   /** Inject a durable PostgreSQL-backed store to enable webhook enqueueing. */
   orchestrationStore?: OrchestrationStore;
+  /** Records repository/install links from Probot-verified webhook payloads. */
+  installationRepositoryStore?: InstallationRepositoryRegistry;
   now?: () => Date;
 }
 
@@ -15,6 +23,13 @@ interface ProbotPullRequestContext {
   log: {
     info(data: Record<string, unknown>, message: string): void;
   };
+}
+
+interface InstallationWebhookPayload {
+  installation?: { id?: unknown };
+  repository?: { id?: unknown; full_name?: unknown };
+  repositories_added?: Array<{ id?: unknown; full_name?: unknown }>;
+  repositories_removed?: Array<{ id?: unknown; full_name?: unknown }>;
 }
 
 /**
@@ -44,6 +59,11 @@ export function registerGitHubAppHandlers(
       return;
     }
 
+    if (dependencies.installationRepositoryStore) {
+      await recordPullRequestInstallation(context.payload, dependencies.installationRepositoryStore,
+        (dependencies.now ?? (() => new Date()))());
+    }
+
     const result = await ingestProbotVerifiedWebhook({
       deliveryId: context.id,
       eventName: "pull_request",
@@ -68,10 +88,41 @@ export function registerGitHubAppHandlers(
   });
 
   app.on("installation.created", async (context) => {
+    if (dependencies.installationRepositoryStore) {
+      await recordInstallationRepositories(context.payload, dependencies.installationRepositoryStore,
+        (dependencies.now ?? (() => new Date()))(), "added");
+    }
     context.log.info(
       { installationId: context.payload.installation.id },
       "Universal CI/CD installation created"
     );
+  });
+
+  app.on("installation.deleted", async (context) => {
+    if (dependencies.installationRepositoryStore) {
+      const payload = context.payload as InstallationWebhookPayload;
+      const installationId = payload?.installation?.id;
+      if (typeof installationId !== "number" || !Number.isSafeInteger(installationId) || installationId <= 0) {
+        throw new TypeError("Probot installation.deleted payload has an invalid installation ID");
+      }
+      await dependencies.installationRepositoryStore.deactivate(
+        installationId, undefined, (dependencies.now ?? (() => new Date()))().toISOString()
+      );
+    }
+  });
+
+  app.on("installation_repositories.added", async (context) => {
+    if (dependencies.installationRepositoryStore) {
+      await recordInstallationRepositories(context.payload, dependencies.installationRepositoryStore,
+        (dependencies.now ?? (() => new Date()))(), "added");
+    }
+  });
+
+  app.on("installation_repositories.removed", async (context) => {
+    if (dependencies.installationRepositoryStore) {
+      await recordInstallationRepositories(context.payload, dependencies.installationRepositoryStore,
+        (dependencies.now ?? (() => new Date()))(), "removed");
+    }
   });
 }
 
@@ -101,6 +152,72 @@ export function createPostgresGitHubApp(
   }
   return createGitHubApp({
     orchestrationStore: new PostgresOrchestrationStore(dependencies.pool),
+    installationRepositoryStore: new PostgresInstallationRepositoryStore(dependencies.pool),
     now: dependencies.now
   });
 }
+
+async function recordPullRequestInstallation(
+  raw: unknown,
+  store: InstallationRepositoryRegistry,
+  now: Date
+): Promise<void> {
+  const payload = raw as InstallationWebhookPayload;
+  const installationId = payload?.installation?.id;
+  const repositoryId = payload?.repository?.id;
+  const repositoryFullName = payload?.repository?.full_name;
+  if (!Number.isSafeInteger(installationId) || Number(installationId) <= 0 ||
+      !Number.isSafeInteger(repositoryId) || Number(repositoryId) <= 0 ||
+      typeof repositoryFullName !== "string" ||
+      !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repositoryFullName) ||
+      !(now instanceof Date) || !Number.isFinite(now.getTime())) {
+    throw new TypeError("verified pull_request payload has invalid installation/repository identity");
+  }
+  await store.activate({
+    installationId: Number(installationId),
+    repositoryId: Number(repositoryId),
+    repositoryFullName,
+    updatedAt: now.toISOString()
+  });
+}
+
+async function recordInstallationRepositories(
+  raw: unknown,
+  store: InstallationRepositoryRegistry,
+  now: Date,
+  action: "added" | "removed"
+): Promise<void> {
+  const payload = raw as InstallationWebhookPayload;
+  const installationId = payload?.installation?.id;
+  if (!Number.isSafeInteger(installationId) || Number(installationId) <= 0 ||
+      !(now instanceof Date) || !Number.isFinite(now.getTime())) {
+    throw new TypeError("verified installation webhook has an invalid installation identity");
+  }
+  const repositories = action === "added" ? payload.repositories_added : payload.repositories_removed;
+  if (!Array.isArray(repositories) || repositories.length > 500) {
+    throw new TypeError("verified installation webhook repository list is malformed");
+  }
+  const links = repositories.map(repository => {
+    if (!Number.isSafeInteger(repository?.id) || Number(repository.id) <= 0 ||
+        typeof repository?.full_name !== "string" ||
+        !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository.full_name)) {
+      throw new TypeError("verified installation webhook contains malformed repository metadata");
+    }
+    return {
+      repositoryId: Number(repository.id),
+      repositoryFullName: repository.full_name
+    };
+  });
+  if (action === "added") {
+    for (const link of links) {
+      await store.activate({
+        installationId: Number(installationId),
+        ...link,
+        updatedAt: now.toISOString()
+      });
+    }
+  } else {
+    await store.deactivate(Number(installationId), links.map(link => link.repositoryId), now.toISOString());
+  }
+}
+
