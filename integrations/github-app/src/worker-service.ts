@@ -77,6 +77,7 @@ export async function runWorkerService<T>(
     if (dispatched.job.leaseOwner !== options.workerId) {
       const error = new Error("Dispatched job lease owner does not match this worker");
       options.onError?.(error, "poll");
+      await sleep(options.pollIntervalMs ?? 5_000, options.signal);
       continue;
     }
 
