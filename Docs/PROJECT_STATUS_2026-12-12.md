@@ -207,3 +207,8 @@ Foram adicionados testes para upsert, desativação parcial/total, lookup ambíg
 Foi implementado `runCheckRunOutboxLoop` para execução sequencial e supervisionada do consumidor. Ele impede lotes sobrepostos, mantém métricas de entregas/retries/stale, aceita callbacks do host para lotes e erros e interrompe novos claims no shutdown. Foram adicionados testes para sequência, recuperação de erro transitório e AbortSignal.
 
 O runtime ainda é uma função de biblioteca: não foi iniciado no Probot, não há serviço hospedado/implantado, nem health check ou supervisor externo configurado. O encerramento aguarda a conclusão do lote atual, pois a camada publisher ainda não propaga AbortSignal às requisições GitHub.
+
+ 
+## Teste integrado do caminho operacional
+
+Foi acrescentado um teste de composição que percorre o evento `lease_expired` por todo o pipeline in-process: claim, registry de instalação, leitura de PR/SHA, publisher PostgreSQL, transport Checks e acknowledgement. A API GitHub e o banco são fakes determinísticos. Isso reduz o risco de incompatibilidade de interfaces, mas não é validação de infraestrutura real. PostgreSQL concorrente, GitHub App de teste, token real, permissões e E2E continuam pendentes; o teste não foi executado.
