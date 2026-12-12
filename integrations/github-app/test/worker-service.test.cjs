@@ -177,3 +177,24 @@ test("never executes untrusted work when the durable grant is rejected", async (
   });
   assert.equal(result.jobsFailed, 1);
 });
+
+test("terminates the active sandbox on external worker shutdown without finalizing", async () => {
+  const { runWorkerService } = await workerModule;
+  const controller = new AbortController();
+  const terminated = [];
+  let finalized = false;
+  const abortTimer = setTimeout(() => controller.abort(), 10);
+  const result = await runWorkerService(baseOptions({
+    signal: controller.signal,
+    execute: async (_dispatched, signal) => new Promise(resolve => {
+      if (signal.aborted) return resolve("aborted");
+      signal.addEventListener("abort", () => resolve("aborted"), { once: true });
+    }),
+    terminate: async reason => { terminated.push(reason); },
+    finalize: async () => { finalized = true; }
+  }));
+  clearTimeout(abortTimer);
+  assert.deepEqual(terminated, ["cancelled"]);
+  assert.equal(finalized, false);
+  assert.deepEqual(result, { status: "stopped", jobsCompleted: 0, jobsFailed: 0, leasesLost: 0 });
+});
