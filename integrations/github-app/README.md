@@ -437,7 +437,8 @@ The host must provide:
 
 - a PostgreSQL-backed `PostgresWorkerDispatcher`;
 - a heartbeat transport and worker HMAC secret from the deployment secret manager;
-- an `execute` callback that consumes the durable grant before provisioning or executing untrusted code;
+- a mandatory `consumeGrant` callback that atomically consumes the one-time durable grant; `runWorkerService` refuses to call `execute` unless this callback returns exactly `true`;
+- an `execute` callback that provisions or executes untrusted code only after grant consumption succeeds;
 - a `finalize` callback that validates and atomically persists the Quality Gate artifact against the active lease, then coordinates Check Run publication under the approved GitHub permission model;
 - a termination callback that destroys the actual VM/process when the lease is lost.
 
