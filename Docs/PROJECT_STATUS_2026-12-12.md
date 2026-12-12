@@ -126,3 +126,14 @@ Essas dependências não podem ser resolvidas apenas por commits no repositório
 ## 9. Critério de encerramento
 
 A V1.0.0 só poderá ser declarada quando o fluxo suportado estiver instalado, reproduzível e comprovado de ponta a ponta, com CI verde no snapshot final, GitHub App e worker operacionais, sandbox real, artefatos confiáveis, Check Run terminal, cleanup validado, documentação e distribuição. Caso algum gate permaneça externo ou sem evidência, registrar a release como bloqueada/incompleta em vez de declarar conclusão.
+
+
+## Restrição operacional informada pelo mantenedor — credenciais GitHub
+
+**Informação fornecida pelo mantenedor em 12/12/2026:** o projeto está temporariamente sem tokens/credenciais necessários para CI/CD e demais integrações/ações autenticadas no GitHub. A previsão informada é que o acesso volte somente no próximo mês (janeiro de 2027).
+
+**Impacto no plano:** até a restauração, não considerar workflows dependentes desses tokens como operacionalmente validados; não interpretar checks enfileirados/em execução como aprovação. Priorizar trabalho local e alterações de código/documentação que não dependam das credenciais, testes locais reproduzíveis, revisão estática e preparação dos passos de retomada. Não tentar contornar a ausência de credenciais, reutilizar tokens antigos ou enfraquecer autenticação/permissões.
+
+**Retomada em janeiro:** confirmar disponibilidade e escopo mínimo dos tokens/secrets com o mantenedor; verificar configurações e validade; executar CI integral no HEAD atualizado; inspecionar falhas; só então marcar validações como aprovadas. A data exata de retorno não foi especificada.
+
+Esta restrição foi comunicada pelo mantenedor e não foi inferida a partir do estado dos workflows. Ela deve ser tratada como dependência externa temporária no cronograma V1.0.0.
