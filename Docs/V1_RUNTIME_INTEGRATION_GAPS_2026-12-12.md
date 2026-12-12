@@ -1,0 +1,77 @@
+# V1.0.0 — auditoria de integração operacional
+
+**Data:** 12/12/2026  
+**Branch de auditoria:** `feat/universal-quality-engine-lint-command-v1`  
+**Objetivo:** separar componentes implementados/testados isoladamente do produto que ainda precisa operar como um fluxo único.
+
+## Resultado executivo
+
+A fundação de segurança e os adaptadores principais existem no código e possuem cobertura automatizada relevante. Entretanto, o repositório ainda não contém a composição operacional completa que transforma os módulos em um serviço utilizável de ponta a ponta. A V1.0.0 não pode ser declarada concluída com base apenas nos checks de CI.
+
+## Matriz de prontidão
+
+| Camada | Estado verificado | Lacuna que impede V1.0.0 |
+|---|---|---|
+| Engine PowerShell / CLI | Implementado; capability CLI e testes smoke existentes | Gerar/publicar o artefato Quality Gate versionado a partir de uma execução real e validar o consumo pelo worker |
+| VS Code | Extensão empacotada e checks Ubuntu/Windows aprovados no HEAD auditado | Teste de instalação/ativação em VS Code real e fluxo de execução local completo |
+| Contratos compartilhados | Pacote TypeScript e contratos iniciais presentes | Fechar compatibilidade versionada entre Engine, App, worker e relatório; testes de contrato ponta a ponta |
+| Webhook GitHub App | Probot registra handlers passivos no entrypoint padrão | O entrypoint `src/index.ts` continua somente observador; `createGitHubApp` em `probot-runtime.ts` é uma factory injetável, não a composição de produção |
+| PostgreSQL / ingress | Store transacional, migrations e testes de integração PostgreSQL presentes | Host precisa provisionar pool/TLS/timeouts, aplicar migrations e injetar store; ainda não há configuração de produção verificada |
+| GitHub Checks | Formatter, lifecycle, publisher, transporte e store de publicação implementados | Publisher não está conectado ao webhook nem ao resultado do worker; exige revisão explícita de permissões antes de habilitar `checks: write` |
+| Dispatcher | Claim transacional com `SKIP LOCKED`, lease e grant durável | Falta processo/serviço de polling, configuração de chaves/política, entrega segura do grant e reconciliação do ciclo de vida |
+| Worker | Heartbeat, ingress autenticado, grants, cancelamento e adaptadores existem | Falta bootstrap executável do worker que receba job/grant, valide/consuma grant, execute, envie heartbeat e publique artefato |
+| Sandbox remoto | Provider Vercel, SDK adapter, trusted source resolver e executor aprovado implementados/testados por mocks | Nenhuma execução real/hostil em VM foi comprovada; imagem confiável e toolchain não estão construídas/distribuídas |
+| Dependências remotas | Política `deny-all` e bloqueio JavaScript prévio para dependências ausentes | Resolver dependências de forma reproduzível e offline para os ecossistemas suportados; não abrir egress irrestrito |
+| Distribuição do runner | Script `uci-runner.ps1` existe e possui contrato de invocação | Falta imagem com layout, PowerShell, módulos e ferramentas fixadas; GHCR workflow/publicação depende de autorização |
+| E2E / release | Testes unitários e integração PostgreSQL no CI | Falta fluxo real PR → webhook → job → dispatcher → grant → worker → VM → Quality Gate → Check Run, com cleanup e evidências |
+
+## Evidências observadas no código
+
+1. `integrations/github-app/src/index.ts` registra handlers passivos que apenas registram metadados.
+2. `integrations/github-app/src/probot-runtime.ts` oferece `createGitHubApp` com store opcional. Com store ausente, continua em modo passivo; o host deve injetar os recursos.
+3. `integrations/github-app/src/postgres-store.ts` implementa a transação de delivery + job, mas recebe um pool injetado.
+4. `integrations/github-app/src/check-run-publisher.ts` exige transport, store e authorizer injetados e declara explicitamente que nenhum webhook/worker está conectado a ele.
+5. `integrations/github-app/src/worker-dispatcher.ts` implementa a reserva de job e a emissão/persistência atômica do grant; é um primitivo de control plane, não um worker runtime.
+6. `integrations/github-app/src/worker-runtime.ts` mantém heartbeat, e `leased-worker-task.ts` acopla uma callback cooperativa ao lease. Nenhum dos dois provisiona processo ou container por conta própria.
+7. `integrations/github-app/src/worker-http-router.ts` é um handler Fetch; não registra rota, TLS, deployment, pool ou credenciais.
+8. `integrations/github-app/src/github-vercel-sandbox-provider.ts` compõe checkout confiável e provider, mas ainda recebe SDK, token provider, imagem e executor confiável de fora.
+9. `integrations/github-app/runner/uci-runner.ps1` é código-fonte; o layout da imagem e o conjunto de ferramentas continuam pendentes.
+10. O README do GitHub App documenta explicitamente as composições não conectadas e a ausência de chamadas reais à API/VM.
+
+## Ordem de execução obrigatória
+
+### P0 — composição e contratos
+
+- [ ] Criar composition root do GitHub App que injete pool PostgreSQL, migrations/health check, Probot handlers e token provider sem carregar segredos do repositório.
+- [ ] Criar composition root do worker que faça polling controlado, claim/dispatch, transporte seguro do grant, consumo único, heartbeat e cancelamento.
+- [ ] Definir o contrato único do artefato Quality Gate entre saída real do Engine, worker ingress e publisher.
+- [ ] Conectar publicação de Check Run apenas depois de revisão de permissões e aprovação explícita; sem permissões adicionais por padrão.
+- [ ] Adicionar testes de integração do composition root com Postgres real e transportes fake, incluindo reinício, retries, duplicidade e PR head superseded.
+
+### P0 — execução remota confiável
+
+- [ ] Construir imagem imutável com digest, runner, Engine, módulos PowerShell e toolchains aprovadas.
+- [ ] Fechar estratégia de dependências offline/reprodutíveis; capability deve falhar antes da execução quando não houver dependências confiáveis.
+- [ ] Provisionar Sandbox real com `persistent: false`, `networkPolicy: deny-all`, limites de recursos e identidade de serviço mínima.
+- [ ] Validar checkout privado/fork com GitHub App real, sem executar scripts durante checkout.
+- [ ] Provar terminação do processo e exclusão permanente da VM/snapshots em sucesso, falha, timeout, perda de lease e cancelamento.
+
+### P0 — E2E e release
+
+- [ ] Executar uma PR de teste real desde webhook até Check Run terminal, correlacionando delivery ID, job ID, SHA, lease generation, grant ID, execution ID e artifact.
+- [ ] Testar PR sincronizada durante execução, duplicidade de webhook, worker morto, lease expirado, falha de banco, falha de sandbox e falha de cleanup.
+- [ ] Validar instalação limpa da extensão e do Engine em Windows e Linux.
+- [ ] Gerar inventário de dependências, auditoria de segurança, SBOM quando disponível, notas de release e evidência reproduzível.
+- [ ] Só marcar V1.0.0 quando todos os gates acima tiverem evidência; caso contrário, publicar status honesto de release bloqueada.
+
+## Restrições e autorizações
+
+- Não fazer merge em `main` sem instrução explícita.
+- Não alterar workflows, permissões, secrets ou configuração de publicação sem autorização explícita.
+- Não conceder `checks: write` antes da revisão específica e aprovação do mantenedor.
+- A imagem GHCR e seu workflow de publicação permanecem bloqueados até autorização explícita.
+- Não habilitar execução remota enquanto imagem, dependências, isolamento, credenciais, cleanup e E2E não forem comprovados.
+
+## Avaliação do prazo
+
+31/12/2026 continua sendo o prazo-alvo solicitado, mas o caminho restante envolve composição de serviços, infraestrutura/credenciais, imagem de execução, dependências, sandbox real e E2E. A data não pode ser prometida como garantida. A prioridade é fechar primeiro as fatias verticais P0 e registrar imediatamente qualquer gate externo que impeça a release.
