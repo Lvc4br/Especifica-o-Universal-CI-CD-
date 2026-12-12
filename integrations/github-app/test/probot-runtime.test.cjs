@@ -96,3 +96,40 @@ test("synchronize events enqueue a distinct head revision", async () => {
   await app.handlers.get("pull_request.synchronize")(next);
   assert.equal(store.jobs.size, 2);
 });
+
+
+test("composes Probot PR ingress with the injected PostgreSQL orchestration store", async () => {
+  const { createPostgresGitHubApp } = await runtimeModule;
+  const statements = [];
+  let released = false;
+  const pool = {
+    async connect() {
+      return {
+        async query(sql, values = []) {
+          statements.push(sql.trim().split(/\\s+/).slice(0, 3).join(" "));
+          if (sql.includes("INSERT INTO uci_cd_deliveries")) {
+            return { rows: [{ delivery_id: values[0] }], rowCount: 1 };
+          }
+          if (sql.includes("INSERT INTO uci_cd_jobs")) {
+            return { rows: [{ id: values[0] }], rowCount: 1 };
+          }
+          return { rows: [], rowCount: 0 };
+        },
+        release() { released = true; }
+      };
+    }
+  };
+  const app = fakeApp();
+  createPostgresGitHubApp({
+    pool,
+    now: () => new Date("2026-12-12T20:00:00.000Z")
+  })(app);
+  await app.handlers.get("pull_request.opened")(context("opened", "postgres-delivery"));
+  assert.deepEqual(statements, [
+    "BEGIN",
+    "INSERT INTO uci_cd_deliveries",
+    "INSERT INTO uci_cd_jobs",
+    "COMMIT"
+  ]);
+  assert.equal(released, true);
+});
