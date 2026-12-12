@@ -1,0 +1,79 @@
+import type { CheckRunOutboxBatchResult } from "./postgres-check-run-outbox.js";
+
+export interface CheckRunOutboxProcessor {
+  processBatch(): Promise<CheckRunOutboxBatchResult>;
+}
+
+export interface CheckRunOutboxRuntimeOptions {
+  processor: CheckRunOutboxProcessor;
+  pollIntervalMs?: number;
+  signal?: AbortSignal;
+  onBatch?: (result: CheckRunOutboxBatchResult) => void | Promise<void>;
+  onError?: (error: unknown) => void | Promise<void>;
+  sleep?: (milliseconds: number, signal?: AbortSignal) => Promise<void>;
+}
+
+export interface CheckRunOutboxRuntimeResult {
+  batches: number;
+  claimed: number;
+  delivered: number;
+  retried: number;
+  stale: number;
+  errors: number;
+}
+
+/**
+ * Sequential host-owned poll loop. It never overlaps batches; shutdown stops
+ * future claims and waits for the in-flight batch to settle.
+ */
+export async function runCheckRunOutboxLoop(
+  options: CheckRunOutboxRuntimeOptions
+): Promise<CheckRunOutboxRuntimeResult> {
+  if (!options?.processor || typeof options.processor.processBatch !== "function") {
+    throw new TypeError("outbox processor is required");
+  }
+  const pollIntervalMs = options.pollIntervalMs ?? 5_000;
+  if (!Number.isSafeInteger(pollIntervalMs) || pollIntervalMs < 100 || pollIntervalMs > 300_000) {
+    throw new TypeError("pollIntervalMs must be between 100 and 300000 milliseconds");
+  }
+  const sleep = options.sleep ?? abortableSleep;
+  const result: CheckRunOutboxRuntimeResult = {
+    batches: 0, claimed: 0, delivered: 0, retried: 0, stale: 0, errors: 0
+  };
+
+  while (!options.signal?.aborted) {
+    try {
+      const batch = await options.processor.processBatch();
+      result.batches++;
+      result.claimed += batch.claimed;
+      result.delivered += batch.delivered;
+      result.retried += batch.retried;
+      result.stale += batch.stale;
+      await options.onBatch?.(batch);
+    } catch (error) {
+      result.errors++;
+      await options.onError?.(error);
+    }
+    if (options.signal?.aborted) break;
+    try {
+      await sleep(pollIntervalMs, options.signal);
+    } catch (error) {
+      if (!options.signal?.aborted) throw error;
+    }
+  }
+  return result;
+}
+
+function abortableSleep(milliseconds: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(finish, milliseconds);
+    const onAbort = () => finish();
+    function finish(): void {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
