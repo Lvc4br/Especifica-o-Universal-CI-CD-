@@ -77,3 +77,31 @@ test("rejects terminal publication without worker lease identity", async () => {
   }), false);
   assert.equal(h.calls.length, 0);
 });
+
+test("authorizes lease-expiry operational failure without fabricating a Quality Gate artifact", async () => {
+  const { PostgresCheckRunPublicationAuthorizer } = await authorizerModule;
+  const h = harness([{ id: job.id }]);
+  const authorizer = new PostgresCheckRunPublicationAuthorizer(h.pool);
+  assert.equal(await authorizer.canPublish({
+    job: { ...job, state: "failure" },
+    intent: "terminal",
+    terminalReason: "lease_expired",
+    now: "2026-12-12T20:02:00.000Z"
+  }), true);
+  assert.match(h.calls[0].sql, /last_error_code = 'lease_expired'/);
+  assert.match(h.calls[0].sql, /lease_owner IS NULL AND lease_expires_at IS NULL/);
+  assert.doesNotMatch(h.calls[0].sql, /uci_cd_quality_gate_artifacts/);
+});
+
+test("rejects lease-expiry publication for non-failure jobs", async () => {
+  const { PostgresCheckRunPublicationAuthorizer } = await authorizerModule;
+  const h = harness([{ id: job.id }]);
+  const authorizer = new PostgresCheckRunPublicationAuthorizer(h.pool);
+  assert.equal(await authorizer.canPublish({
+    job,
+    intent: "terminal",
+    terminalReason: "lease_expired",
+    now: "2026-12-12T20:02:00.000Z"
+  }), false);
+  assert.equal(h.calls.length, 0);
+});
