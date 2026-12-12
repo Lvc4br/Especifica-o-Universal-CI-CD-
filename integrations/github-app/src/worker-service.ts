@@ -18,7 +18,9 @@ export interface WorkerServiceOptions<T> {
   workerSecret: string;
   dispatcher: WorkerServiceDispatcher;
   heartbeatTransport: WorkerHeartbeatTransport;
-  /** Must consume the durable grant before starting any untrusted execution. */
+  /** Atomically consumes the durable one-time grant; execution is forbidden unless true. */
+  consumeGrant(job: DispatchedWorkerJob): Promise<boolean>;
+  /** Runs only after consumeGrant has succeeded. */
   execute(job: DispatchedWorkerJob, signal: AbortSignal): Promise<T>;
   /** Must persist a fenced terminal transition; never trust a stale lease. */
   finalize(job: DispatchedWorkerJob, outcome: WorkerJobOutcome<T>): Promise<void>;
@@ -98,7 +100,11 @@ export async function runWorkerService<T>(
           ...(options.safetyMarginMs === undefined ? {} : { safetyMarginMs: options.safetyMarginMs })
         },
         signal: options.signal,
-        execute: signal => options.execute(dispatched!, signal),
+        execute: async signal => {
+          const consumed = await options.consumeGrant(dispatched!);
+          if (consumed !== true) throw new Error("Execution grant was rejected or already consumed");
+          return options.execute(dispatched!, signal);
+        },
         terminate: options.terminate,
         onLeaseLost: reason => {
           leaseLossReason = reason;
@@ -157,7 +163,7 @@ function validateOptions<T>(options: WorkerServiceOptions<T>): void {
   if (!options.heartbeatTransport || typeof options.heartbeatTransport.post !== "function") {
     throw new TypeError("heartbeat transport is required");
   }
-  if (typeof options.execute !== "function" || typeof options.finalize !== "function") {
+  if (typeof options.consumeGrant !== "function" || typeof options.execute !== "function" || typeof options.finalize !== "function") {
     throw new TypeError("worker execute and finalize callbacks are required");
   }
   if (!options.signal || typeof options.signal.aborted !== "boolean") {
