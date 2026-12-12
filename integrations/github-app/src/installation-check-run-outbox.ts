@@ -1,0 +1,68 @@
+import { createInstallationChecksApi, type InstallationTokenAccess } from "./installation-checks-api.js";
+import { GitHubCheckRunHttpTransport, type GitHubChecksApi } from "./github-check-run-http-transport.js";
+import {
+  GitHubCheckRunOutboxContextResolver,
+  type GitHubPullRequestLookupApi
+} from "./github-check-run-outbox-context.js";
+import { createPostgresCheckRunPublisher } from "./postgres-check-run-publisher.js";
+import { PostgresCheckRunOutbox } from "./postgres-check-run-outbox.js";
+import type { PgPoolLike } from "./postgres-store.js";
+import type { GitHubApiRetryOptions } from "./github-api-retry.js";
+
+export type InstallationCheckRunApiClient = GitHubChecksApi & GitHubPullRequestLookupApi;
+
+export interface InstallationCheckRunOutboxOptions {
+  pool: PgPoolLike;
+  /** One process instance is scoped to one GitHub App installation. */
+  installationId: number;
+  tokenProvider: InstallationTokenAccess;
+  createClient(token: string, installationId: number): InstallationCheckRunApiClient | Promise<InstallationCheckRunApiClient>;
+  /** Must verify that the target repository is linked to this installation in trusted host state. */
+  resolveInstallationId(repository: string): Promise<number | undefined>;
+  retry?: GitHubApiRetryOptions;
+  batchSize?: number;
+  claimTtlSeconds?: number;
+  baseBackoffSeconds?: number;
+  maxBackoffSeconds?: number;
+  now?: () => Date;
+}
+
+/**
+ * Compose a single-installation outbox worker. The host still owns scheduling,
+ * database lifecycle, secret-backed token minting and shutdown.
+ */
+export function createInstallationCheckRunOutbox(
+  options: InstallationCheckRunOutboxOptions
+): PostgresCheckRunOutbox {
+  if (!options || !Number.isSafeInteger(options.installationId) || options.installationId <= 0) {
+    throw new TypeError("a positive installationId is required");
+  }
+  const checksApi = createInstallationChecksApi({
+    installationId: options.installationId,
+    tokenProvider: options.tokenProvider,
+    createClient: options.createClient
+  });
+  const publisher = createPostgresCheckRunPublisher({
+    pool: options.pool,
+    transport: new GitHubCheckRunHttpTransport(checksApi, options.retry)
+  });
+  const contextResolver = new GitHubCheckRunOutboxContextResolver({
+    tokenProvider: options.tokenProvider,
+    resolveInstallationId: async repository => {
+      const resolved = await options.resolveInstallationId(repository);
+      if (resolved !== options.installationId) return undefined;
+      return resolved;
+    },
+    createClient: options.createClient,
+    now: options.now
+  });
+  return new PostgresCheckRunOutbox({
+    pool: options.pool,
+    publisher,
+    contextResolver,
+    ...(options.batchSize !== undefined ? { batchSize: options.batchSize } : {}),
+    ...(options.claimTtlSeconds !== undefined ? { claimTtlSeconds: options.claimTtlSeconds } : {}),
+    ...(options.baseBackoffSeconds !== undefined ? { baseBackoffSeconds: options.baseBackoffSeconds } : {}),
+    ...(options.maxBackoffSeconds !== undefined ? { maxBackoffSeconds: options.maxBackoffSeconds } : {})
+  });
+}
