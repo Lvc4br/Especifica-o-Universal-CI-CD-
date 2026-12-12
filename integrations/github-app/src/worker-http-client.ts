@@ -15,7 +15,7 @@ export interface WorkerHttpClientOptions {
 }
 
 export interface WorkerArtifactTransport {
-  submit(request: SignedWorkerArtifactRequest): Promise<WorkerArtifactIngressStatus>;
+  submit(request: SignedWorkerArtifactRequest, signal?: AbortSignal): Promise<WorkerArtifactIngressStatus>;
 }
 
 /**
@@ -28,7 +28,7 @@ export function createFetchWorkerHeartbeatTransport(
 ): WorkerHeartbeatTransport {
   const config = validateOptions(options);
   return {
-    async post(request): Promise<WorkerHeartbeatResponse> {
+    async post(request, signal): Promise<WorkerHeartbeatResponse> {
       if (!request || request.method !== "POST" || request.path !== WORKER_HEARTBEAT_PATH ||
           !(request.rawBody instanceof Uint8Array)) {
         throw new TypeError("signed heartbeat request is invalid");
@@ -38,7 +38,8 @@ export function createFetchWorkerHeartbeatTransport(
         headers: request.headers,
         body: request.rawBody,
         redirect: "error",
-        cache: "no-store"
+        cache: "no-store",
+        ...(signal ? { signal } : {})
       });
       const payload = await readJsonResponse(response, config.maxResponseBytes);
       if (response.status === 200 && isRecord(payload) && payload.status === "renewed" &&
@@ -69,7 +70,7 @@ export function createFetchWorkerArtifactTransport(
 ): WorkerArtifactTransport {
   const config = validateOptions(options);
   return {
-    async submit(request): Promise<WorkerArtifactIngressStatus> {
+    async submit(request, signal): Promise<WorkerArtifactIngressStatus> {
       if (!request || request.method !== "POST" || request.path !== WORKER_ARTIFACT_INGRESS_PATH ||
           !(request.rawBody instanceof Uint8Array)) {
         throw new TypeError("signed artifact request is invalid");
@@ -79,7 +80,8 @@ export function createFetchWorkerArtifactTransport(
         headers: request.headers,
         body: request.rawBody,
         redirect: "error",
-        cache: "no-store"
+        cache: "no-store",
+        ...(signal ? { signal } : {})
       });
       const payload = await readJsonResponse(response, config.maxResponseBytes);
       if ((response.status === 202 || response.status === 200) && isRecord(payload) &&
