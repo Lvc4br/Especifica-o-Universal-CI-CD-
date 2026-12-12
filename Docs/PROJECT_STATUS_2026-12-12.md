@@ -137,3 +137,12 @@ A V1.0.0 só poderá ser declarada quando o fluxo suportado estiver instalado, r
 **Retomada em janeiro:** confirmar disponibilidade e escopo mínimo dos tokens/secrets com o mantenedor; verificar configurações e validade; executar CI integral no HEAD atualizado; inspecionar falhas; só então marcar validações como aprovadas. A data exata de retorno não foi especificada.
 
 Esta restrição foi comunicada pelo mantenedor e não foi inferida a partir do estado dos workflows. Ela deve ser tratada como dependência externa temporária no cronograma V1.0.0.
+
+
+## Incremento de implementação — transportes HTTP autenticados do worker
+
+Foi adicionado `integrations/github-app/src/worker-http-client.ts`, com `createFetchWorkerHeartbeatTransport` e `createFetchWorkerArtifactTransport`. Os adapters aceitam somente uma origem HTTPS sem credenciais/caminho/query/fragmento, usam rotas fixas, enviam os bytes e cabeçalhos assinados sem reserialização, rejeitam redirects, desabilitam cache e limitam/validam as respostas JSON. O transporte de heartbeat reconhece somente `renewed`, `stale` e `replay`; o de artefato reconhece somente `accepted`, `duplicate`, `stale`, `replay` e `superseded`, com códigos HTTP esperados.
+
+Foram adicionados testes automatizados para rota e bytes exatos, respostas de sucesso/conflito, base URL insegura, resposta excessiva/malformada e status/content-type inesperados. Os adapters foram exportados pelo pacote e documentados no README.
+
+**Validação:** não foi executado CI do GitHub, devido à indisponibilidade temporária de tokens/credenciais informada pelo mantenedor. Os testes foram adicionados ao conjunto do pacote, mas permanecem sem resultado de execução neste snapshot. A implementação não cria credenciais, não registra rotas, não provisiona infraestrutura e não habilita execução remota.
