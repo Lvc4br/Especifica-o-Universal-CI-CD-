@@ -43,6 +43,8 @@ export { GitHubCheckRunHttpTransport } from "./github-check-run-http-transport.j
 export { CheckRunPublisher } from "./check-run-publisher.js";
 export type { CheckRunTransport, CheckRunPublicationStore, CheckRunPublicationAuthorizer, PublishCheckRunInput, RemoteCheckRun } from "./check-run-publisher.js";
 export { PostgresCheckRunPublicationStore } from "./check-run-publication-store.js";
+export { createPostgresCheckRunPublisher } from "./postgres-check-run-publisher.js";
+export type { PostgresCheckRunPublisherOptions } from "./postgres-check-run-publisher.js";
 
 export { InstallationTokenProvider } from "./installation-token-provider.js";
 export type {
