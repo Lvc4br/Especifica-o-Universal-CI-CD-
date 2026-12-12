@@ -127,7 +127,7 @@ function buildEndpoint(baseUrl: URL, path: string): string {
 }
 
 async function readJsonResponse(response: Response, limit: number): Promise<unknown> {
-  if (!/^application\\/json(?:\\s*;\\s*charset=utf-8)?$/i.test(response.headers.get("content-type") ?? "")) {
+  if (!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(response.headers.get("content-type") ?? "")) {
     throw new Error("Worker endpoint returned a non-JSON response");
   }
   const reader = response.body?.getReader();
