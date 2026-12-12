@@ -35,3 +35,12 @@ test("outbox claim migration fences stale workers and permits abandoned-claim re
   assert.ok(sql.includes("uci_cd_check_run_outbox_reclaim_idx"));
   assert.ok(sql.includes("WHERE delivered_at IS NULL"));
 });
+
+test("installation repository registry migration stores active trusted links", () => {
+  const file = path.join(__dirname, "..", "migrations", "008_installation_repository_registry.sql");
+  const sql = fs.readFileSync(file, "utf8");
+  assert.ok(sql.includes("uci_cd_installation_repositories"));
+  assert.ok(sql.includes("PRIMARY KEY (installation_id, repository_id)"));
+  assert.ok(sql.includes("repository_full_name"));
+  assert.ok(sql.includes("WHERE active = TRUE"));
+});
