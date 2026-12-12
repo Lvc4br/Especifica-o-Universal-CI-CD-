@@ -173,3 +173,18 @@ Isso fecha a composição local de dispatch → consumo do grant → heartbeat �
 - Adicionado teste de regressão que verifica o limite configurado nos parâmetros SQL, as condições de elegibilidade e a ordem terminalização → claim. O teste complementa os casos existentes de concessão durável, fila vazia e rollback se a persistência do grant falhar.
 - Limitação ainda aberta: a terminalização por esgotamento de tentativas grava `last_error_code = 'lease_expired'`, mas a publicação/atualização automática do Check Run para esse caminho ainda não está integrada ao ciclo real do worker. O finalizador de Quality Gate exige artefato terminal confiável; um job que nunca produziu artefato não deve receber um resultado de Quality Gate inventado. É necessário um caminho explícito de finalização operacional para timeout/abandono.
 - Testes não foram executados neste ambiente; CI remoto não validado. Nenhum workflow, segredo ou permissão foi alterado.
+
+ 
+### Consumidor durável do Check Run outbox — avanço incremental
+
+Foi adicionado `PostgresCheckRunOutbox` para consumir os eventos `lease_expired` gravados atomicamente pelo dispatcher:
+
+- claim em transação curta com `FOR UPDATE SKIP LOCKED`;
+- fencing por UUID exclusivo do claim e `locked_until`, permitindo recuperar claims abandonados sem permitir que worker antigo confirme/reagende claim novo;
+- publicação fora da transação via `CheckRunPublisher`, com `terminalReason: "lease_expired"` e sem fabricar artefato Quality Gate;
+- retry exponencial limitado e persistência somente de códigos de erro sanitizados;
+- resolver de contexto explicitamente injetado para instalação, repositório e SHA atual do PR.
+
+A migration 007 adiciona `claim_token` e `locked_until`. Os testes cobrem SKIP LOCKED, recuperação de lock expirado, backoff, ausência de contexto confiável e fencing de worker obsoleto.
+
+**Limite operacional:** ainda não existe scheduler/host implantado que execute o consumidor. O host precisa fornecer um resolver que consulte a instalação e o PR por API autenticada, o transport GitHub Checks de instalação e autorização revisada para `Checks: write`. O consumidor não é ligado aos handlers Probot nem executado automaticamente. Nenhum workflow, secret, permissão ou cobrança foi alterado. Os testes foram adicionados, mas não executados; CI não foi declarado verde.
