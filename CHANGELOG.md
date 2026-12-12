@@ -456,3 +456,9 @@
 - Transient batch failures are surfaced through an optional host callback and do not silently terminate polling; callback failures remain visible to the host.
 - Added deterministic tests for sequential execution, metrics, transient errors and abort behavior.
 - This is a runtime primitive only; it is not started by Probot or deployed by the repository. Host process supervision and migration rollout remain required.
+
+ 
+## Unreleased — teste integrado da entrega operacional
+
+- Added a composed test that drives a claimed `lease_expired` outbox event through installation lookup, live repository/PR API reads, durable publication authorization, PostgreSQL publication lock, GitHub Check Run create/update and outbox acknowledgement using deterministic fakes.
+- This validates the in-process contract wiring only; it is not a real PostgreSQL concurrency test or GitHub API E2E.
