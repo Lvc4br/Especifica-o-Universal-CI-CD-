@@ -451,3 +451,6 @@ A production host can use `createDurableWorkerGrantConsumer({ persistence, resol
 ### Persisted Quality Gate → GitHub Checks finalizer
 
 `PostgresQualityGateResultReader` loads only an artifact committed for the exact terminal job, worker identity and lease generation. `publishStoredQualityGateResult` checks the artifact/job provenance again, resolves the current PR head, refuses superseded revisions, formats the trusted diagnostics with `buildQualityGateCheckRunOutput`, and delegates publication to `CheckRunPublisher`. The publisher remains responsible for its PostgreSQL advisory lock, authorization callback, Check Run correlation/recovery and remote update. The host must inject the installation/repository IDs, current-head resolver, publisher transport and publication authorizer; this module does not grant GitHub permissions or create credentials.
+
+
+`PostgresCheckRunPublicationAuthorizer` supplies the publisher authorization contract from durable state: queued checks require the exact job to remain queued; running checks require the live worker + lease generation; terminal checks require a matching committed Quality Gate artifact for that worker and generation. Inject this authorizer into `CheckRunPublisher` alongside `PostgresCheckRunPublicationStore`. The host still owns the installation-scoped Checks API transport and permission approval.
