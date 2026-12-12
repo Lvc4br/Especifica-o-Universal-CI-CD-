@@ -122,3 +122,104 @@ test("runs the installation-scoped worker until host shutdown", async () => {
   assert.equal(result.errors, 0);
   assert.ok(statements.some(sql => sql.includes("FOR UPDATE OF outbox SKIP LOCKED")));
 });
+
+test("composes one complete operational delivery through trusted installation APIs and Check Runs", async () => {
+  const { createInstallationCheckRunOutbox } = await modulePromise;
+  const headSha = "a".repeat(40);
+  const jobId = "owner/repo:7:" + headSha;
+  const claimRow = {
+    id: "9", job_id: jobId, event_type: "lease_expired", attempts: 1,
+    claim_token: "11111111-1111-4111-8111-111111111111",
+    repository: "owner/repo", pull_request_number: 7, head_sha: headSha,
+    state: "failure", created_at: new Date("2026-12-12T12:00:00Z"),
+    updated_at: new Date("2026-12-12T12:01:00Z")
+  };
+  const dbCalls = [];
+  const pool = {
+    async connect() {
+      return {
+        async query(sql, values = []) {
+          dbCalls.push({ sql, values });
+          if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return { rows: [], rowCount: null };
+          if (sql.includes("WITH candidates AS")) return { rows: [claimRow], rowCount: 1 };
+          if (sql.includes("SELECT id FROM uci_cd_jobs")) return { rows: [{ id: jobId }], rowCount: 1 };
+          if (sql.includes("pg_advisory_lock") || sql.includes("pg_advisory_unlock")) return { rows: [], rowCount: 1 };
+          if (sql.includes("SELECT check_run_id")) return { rows: [{ check_run_id: null }], rowCount: 1 };
+          if (sql.includes("SET check_run_id")) return { rows: [], rowCount: 1 };
+          if (sql.includes("SET delivered_at")) return { rows: [], rowCount: 1 };
+          return { rows: [], rowCount: 0 };
+        },
+        release() {}
+      };
+    }
+  };
+  const apiCalls = [];
+  let checkRun = {
+    id: 444, name: "Universal CI/CD", head_sha: headSha,
+    external_id: "universal-cicd:11:22:7:" + headSha,
+    status: "queued", output: { title: "Queued", summary: "Waiting" }
+  };
+  const tokenProvider = {
+    async getToken(id) { assert.equal(id, 11); return "installation-token"; },
+    invalidate() {}
+  };
+  const worker = createInstallationCheckRunOutbox({
+    pool, installationId: 11, tokenProvider,
+    async resolveInstallationId(repository) {
+      assert.equal(repository, "owner/repo");
+      return 11;
+    },
+    createClient(token, installationId) {
+      assert.equal(token, "installation-token");
+      assert.equal(installationId, 11);
+      return {
+        rest: {
+          repos: {
+            async get(input) {
+              apiCalls.push(["repo", input]);
+              return { data: { id: 22, full_name: "owner/repo" } };
+            }
+          },
+          pulls: {
+            async get(input) {
+              apiCalls.push(["pull", input]);
+              return { data: { number: 7, head: { sha: headSha } } };
+            }
+          },
+          checks: {
+            async listForRef(input) {
+              apiCalls.push(["list", input]);
+              return { data: { check_runs: [] } };
+            },
+            async create(input) {
+              apiCalls.push(["create", input]);
+              checkRun = { ...checkRun, ...input, status: "queued" };
+              return { data: checkRun };
+            },
+            async get(input) {
+              apiCalls.push(["get", input]);
+              return { data: checkRun };
+            },
+            async update(input) {
+              apiCalls.push(["update", input]);
+              checkRun = { ...checkRun, ...input };
+              return { data: checkRun };
+            }
+          }
+        }
+      };
+    }
+  });
+  const result = await worker.processBatch();
+  assert.equal(result.claimed, 1);
+  assert.equal(result.delivered, 1);
+  assert.equal(result.retried, 0);
+  assert.equal(checkRun.status, "completed");
+  assert.equal(checkRun.conclusion, "failure");
+  assert.ok(apiCalls.some(call => call[0] === "repo"));
+  assert.ok(apiCalls.some(call => call[0] === "pull"));
+  assert.ok(apiCalls.some(call => call[0] === "create"));
+  assert.ok(apiCalls.some(call => call[0] === "update"));
+  assert.ok(dbCalls.some(call => call.sql.includes("SET delivered_at")));
+  assert.ok(dbCalls.some(call => call.sql.includes("pg_advisory_lock")));
+});
