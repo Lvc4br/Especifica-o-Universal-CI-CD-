@@ -121,3 +121,30 @@ test("rejects unsafe dispatcher configuration", async () => {
     ...config(privateKey), leaseDurationSeconds: 60, grantTtlSeconds: 120
   }), /must not exceed the initial lease duration/);
 });
+
+test("enforces the retry budget before reclaiming expired leases", async () => {
+  const { privateKey } = generateKeyPairSync("ed25519");
+  const { PostgresWorkerDispatcher } = await dispatcherPromise;
+  const { pool, statements } = fakePool({ noJob: true });
+  const dispatcher = new PostgresWorkerDispatcher(pool, {
+    ...config(privateKey),
+    maxAttempts: 4
+  });
+
+  await dispatcher.dispatchNext();
+
+  const exhaustion = statements.find(x =>
+    x.sql.includes("SET state = 'failure'") &&
+    x.sql.includes("lease_expires_at <= clock_timestamp()")
+  );
+  const claim = statements.find(x => x.sql.includes("WITH candidate AS"));
+  assert.ok(exhaustion, "expired jobs at the retry limit are terminalized");
+  assert.deepEqual(exhaustion.values, [4]);
+  assert.ok(claim, "dispatcher attempts to claim only eligible work");
+  assert.match(claim.sql, /attempt_count < \$3/);
+  assert.match(claim.sql, /state = 'queued'/);
+  assert.match(claim.sql, /state = 'running' AND lease_expires_at <= clock_timestamp\(\)/);
+  assert.deepEqual(claim.values, ["worker-1", 120, 4]);
+  assert.ok(statements.findIndex(x => x.sql.includes("SET state = 'failure'")) <
+    statements.findIndex(x => x.sql.includes("WITH candidate AS")));
+});
