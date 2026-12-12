@@ -514,3 +514,10 @@ The runtime does not start itself, is not registered with Probot and is not depl
 
  
 A composed fake-based test in `test/installation-check-run-outbox.test.cjs` exercises the complete in-process `lease_expired` path from outbox claim through installation/repository/PR lookup, durable publisher authorization, Check Run create/update and acknowledgement. It is contract-wiring coverage only; it does not replace real PostgreSQL concurrency tests or a GitHub API end-to-end run.
+
+
+### PostgreSQL registry-backed outbox worker (composable, not deployed)
+
+The package now exports `createPostgresInstallationCheckRunOutbox` and `runPostgresInstallationCheckRunOutboxWorker`. These factories compose the outbox consumer with `PostgresInstallationRepositoryStore`, using only repository/install links recorded from Probot-verified installation webhooks. The host no longer needs to provide a custom `resolveInstallationId` callback for this path. Missing or ambiguous active ownership remains fail-closed; the fixed installation scope is still checked before publication.
+
+The host must still provide the PostgreSQL pool, installation-scoped token provider, authenticated API-client factory, and lifecycle/supervision. These exports do not start automatically from Probot, create credentials, enable Checks permissions, or deploy a worker. Regression tests have been added but not executed in this environment.
