@@ -139,12 +139,19 @@ test("enforces the retry budget before reclaiming expired leases", async () => {
   );
   const claim = statements.find(x => x.sql.includes("WITH candidate AS"));
   assert.ok(exhaustion, "expired jobs at the retry limit are terminalized");
+  assert.ok(exhaustion.sql.includes("INSERT INTO uci_cd_check_run_outbox"));
+  assert.ok(exhaustion.sql.includes("ON CONFLICT (job_id, event_type) DO NOTHING"));
+  assert.ok(exhaustion.sql.includes("'lease_expired'"));
   assert.deepEqual(exhaustion.values, [4]);
   assert.ok(claim, "dispatcher attempts to claim only eligible work");
   assert.match(claim.sql, /attempt_count < \$3/);
   assert.match(claim.sql, /state = 'queued'/);
   assert.match(claim.sql, /state = 'running' AND lease_expires_at <= clock_timestamp\(\)/);
   assert.deepEqual(claim.values, ["worker-1", 120, 4]);
-  assert.ok(statements.findIndex(x => x.sql.includes("SET state = 'failure'")) <
-    statements.findIndex(x => x.sql.includes("WITH candidate AS")));
+  const beginIndex = statements.findIndex(x => x.sql === "BEGIN");
+  const exhaustionIndex = statements.findIndex(x => x.sql.includes("SET state = 'failure'"));
+  const claimIndex = statements.findIndex(x => x.sql.includes("WITH candidate AS"));
+  const commitIndex = statements.findIndex(x => x.sql === "COMMIT");
+  assert.ok(beginIndex < exhaustionIndex && exhaustionIndex < claimIndex && claimIndex < commitIndex,
+    "terminal state and publication outbox intent commit atomically before claiming more work");
 });
