@@ -1,3 +1,9 @@
+## Unreleased — worker shutdown sandbox termination
+- External worker cancellation now invokes and awaits the host sandbox/process termination hook before returning a cancelled task result.
+- The termination contract accepts the explicit `cancelled` reason; worker shutdown still avoids writing a terminal job result, leaving durable lease recovery to the control plane.
+- Added regression coverage at leased-task and worker-service levels for termination invocation and the no-finalize-on-cancellation invariant.
+- Remote CI remains unavailable pending maintainer-reported credential restoration in January 2027; tests are committed but not claimed as executed.
+
 ## Unreleased — persisted Quality Gate artifact revalidation
 - The Check Run finalizer now reuses the strict shared artifact validator before formatting or publishing database-loaded artifacts, checking schema, provenance, diagnostic structure, gate counts and terminal-state consistency.
 - Narrowed the validator context type to the durable job/lease identity fields actually required, allowing safe validation at both worker ingress and finalization.
