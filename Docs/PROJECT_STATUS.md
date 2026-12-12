@@ -283,3 +283,12 @@ Adicionados `createFetchWorkerHeartbeatTransport` e `createFetchWorkerArtifactTr
 ## Composition root PostgreSQL do worker
 
 Adicionado `runPostgresWorkerService`, que compõe dispatcher PostgreSQL, consumo durável do grant e transporte HTTPS de heartbeat. Cancelamento agora é propagado ao Fetch. Execução, artefato/finalização, secrets, sandbox, migrations e deployment continuam sendo dependências do host; CI ainda está em validação no GitHub.
+
+
+## Check Run outbox — composição por instalação
+
+- Implementados consumer PostgreSQL com claim fencing/backoff, resolver de instalação/repositório/PR via API autenticada, registry PostgreSQL alimentado por webhooks Probot verificados e runtime sequencial de polling.
+- A composição `runInstallationCheckRunOutboxWorker` executa uma instância por instalação e pode usar `PostgresInstallationRepositoryStore.resolveInstallationId` como lookup confiável.
+- Testes adicionados para o pipeline integrado com fakes, webhooks de instalação, migrações e shutdown. Não foram executados neste ambiente.
+- HEAD atual da PR #127: consultar o GitHub antes de validar; PR segue Draft e não mesclada. Nenhum workflow foi iniciado deliberadamente, nenhum resultado CI foi presumido.
+- Pendências: minter real baseado em App private key/secret manager, factory Octokit de produção, migrações aplicadas em banco real, scheduler/deployment, aprovação `Checks: write`, testes PostgreSQL concorrentes e E2E real.
