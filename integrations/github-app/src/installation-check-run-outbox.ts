@@ -39,6 +39,13 @@ export function createInstallationCheckRunOutbox(
   if (!options || !Number.isSafeInteger(options.installationId) || options.installationId <= 0) {
     throw new TypeError("a positive installationId is required");
   }
+  if (!options.pool || typeof options.pool.connect !== "function" ||
+      !options.tokenProvider || typeof options.tokenProvider.getToken !== "function" ||
+      typeof options.tokenProvider.invalidate !== "function" ||
+      typeof options.createClient !== "function" ||
+      typeof options.resolveInstallationId !== "function") {
+    throw new TypeError("pool, installation token provider, client factory and trusted installation resolver are required");
+  }
   const checksApi = createInstallationChecksApi({
     installationId: options.installationId,
     tokenProvider: options.tokenProvider,
