@@ -457,3 +457,10 @@ A production host can use `createDurableWorkerGrantConsumer({ persistence, resol
 
 
 `createPostgresCheckRunPublisher({ pool, transport })` now composes the PostgreSQL advisory-lock store and `PostgresCheckRunPublicationAuthorizer` around the injected Checks transport. The same host pool is used for publication serialization and durable authorization. Supply an installation-scoped `GitHubCheckRunHttpTransport` whose client factory obtains a short-lived installation token. This factory does not grant `checks: write`, create tokens, or enable publication in the Probot webhook handlers.
+
+
+### Worker HTTP client transports
+
+`src/worker-http-client.ts` now provides `createFetchWorkerHeartbeatTransport` and `createFetchWorkerArtifactTransport` for a worker host that needs to call the authenticated HTTPS endpoints. Both accept an HTTPS origin only (no embedded credentials, path, query or fragment), use the package's fixed route paths, send the exact signed raw bytes and authentication headers, disable redirects/cache, and bound/validate JSON response bodies. The heartbeat transport accepts only the documented `renewed`, `stale` and `replay` shapes; the artifact transport accepts only `accepted`, `duplicate`, `stale`, `replay` and `superseded` statuses with their expected HTTP codes. Unexpected statuses, redirects, malformed JSON, oversized responses and non-JSON responses fail closed.
+
+The Fetch implementation is injectable for deterministic tests. These adapters do not retrieve secrets, add GitHub credentials, provision infrastructure or register server routes. The host must still obtain the HMAC secret from its runtime secret manager, construct signed requests with `signWorkerHeartbeatRequest` / `signWorkerArtifactRequest`, and provide cancellation, retries and operational supervision appropriate to its deployment. The new adapters have automated unit tests; CI execution remains pending while the maintainer-reported GitHub token outage is in effect.
