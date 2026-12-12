@@ -1,3 +1,10 @@
+## Unreleased — durable lease-expiry publication intent
+- Added migration `006_check_run_outbox.sql` for durable, retryable Check Run publication intents, with unique `(job_id, event_type)` idempotency and pending-delivery indexing.
+- Changed dispatcher lease-exhaustion SQL to transition the job and insert its `lease_expired` publication intent in the same PostgreSQL transaction. Duplicate terminal events are ignored by the unique constraint.
+- Added migration and dispatcher regression coverage for the durable outbox contract and transaction ordering.
+- A publisher/consumer that claims, retries, and marks outbox records delivered is still required; this change prevents the terminal publication intent from being lost, but does not yet make GitHub publication automatic.
+- Tests not executed; no new workflow run was intentionally triggered.
+
 ## Unreleased — operational Check Run finalization for expired leases
 - Added an explicit `lease_expired` terminal publication path for dispatcher-exhausted jobs. It publishes the orchestration failure state without fabricating a Quality Gate artifact or diagnostics.
 - PostgreSQL authorization requires the exact repository/PR/head job to be failed with `last_error_code = 'lease_expired'`, no active lease owner/expiry, and a recorded attempt. Quality Gate terminal publication remains fenced to its committed artifact and worker lease.
