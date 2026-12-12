@@ -28,6 +28,7 @@ interface ProbotPullRequestContext {
 interface InstallationWebhookPayload {
   installation?: { id?: unknown };
   repository?: { id?: unknown; full_name?: unknown };
+  repositories?: Array<{ id?: unknown; full_name?: unknown }>;
   repositories_added?: Array<{ id?: unknown; full_name?: unknown }>;
   repositories_removed?: Array<{ id?: unknown; full_name?: unknown }>;
 }
@@ -166,8 +167,8 @@ async function recordPullRequestInstallation(
   const installationId = payload?.installation?.id;
   const repositoryId = payload?.repository?.id;
   const repositoryFullName = payload?.repository?.full_name;
-  if (!Number.isSafeInteger(installationId) || Number(installationId) <= 0 ||
-      !Number.isSafeInteger(repositoryId) || Number(repositoryId) <= 0 ||
+  if (typeof installationId !== "number" || !Number.isSafeInteger(installationId) || installationId <= 0 ||
+      typeof repositoryId !== "number" || !Number.isSafeInteger(repositoryId) || repositoryId <= 0 ||
       typeof repositoryFullName !== "string" ||
       !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repositoryFullName) ||
       !(now instanceof Date) || !Number.isFinite(now.getTime())) {
@@ -185,20 +186,21 @@ async function recordInstallationRepositories(
   raw: unknown,
   store: InstallationRepositoryRegistry,
   now: Date,
-  action: "added" | "removed"
+  action: "created" | "added" | "removed"
 ): Promise<void> {
   const payload = raw as InstallationWebhookPayload;
   const installationId = payload?.installation?.id;
-  if (!Number.isSafeInteger(installationId) || Number(installationId) <= 0 ||
+  if (typeof installationId !== "number" || !Number.isSafeInteger(installationId) || installationId <= 0 ||
       !(now instanceof Date) || !Number.isFinite(now.getTime())) {
     throw new TypeError("verified installation webhook has an invalid installation identity");
   }
-  const repositories = action === "added" ? payload.repositories_added : payload.repositories_removed;
+  const repositories = action === "created" ? (payload.repositories ?? []) :
+    action === "added" ? payload.repositories_added : payload.repositories_removed;
   if (!Array.isArray(repositories) || repositories.length > 500) {
     throw new TypeError("verified installation webhook repository list is malformed");
   }
   const links = repositories.map(repository => {
-    if (!Number.isSafeInteger(repository?.id) || Number(repository.id) <= 0 ||
+    if (typeof repository?.id !== "number" || !Number.isSafeInteger(repository.id) || repository.id <= 0 ||
         typeof repository?.full_name !== "string" ||
         !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository.full_name)) {
       throw new TypeError("verified installation webhook contains malformed repository metadata");
@@ -208,7 +210,7 @@ async function recordInstallationRepositories(
       repositoryFullName: repository.full_name
     };
   });
-  if (action === "added") {
+  if (action === "added" || action === "created") {
     for (const link of links) {
       await store.activate({
         installationId: Number(installationId),
