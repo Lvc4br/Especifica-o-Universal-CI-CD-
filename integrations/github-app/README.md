@@ -454,3 +454,6 @@ A production host can use `createDurableWorkerGrantConsumer({ persistence, resol
 
 
 `PostgresCheckRunPublicationAuthorizer` supplies the publisher authorization contract from durable state: queued checks require the exact job to remain queued; running checks require the live worker + lease generation; terminal checks require a matching committed Quality Gate artifact for that worker and generation. Inject this authorizer into `CheckRunPublisher` alongside `PostgresCheckRunPublicationStore`. The host still owns the installation-scoped Checks API transport and permission approval.
+
+
+`createPostgresCheckRunPublisher({ pool, transport })` now composes the PostgreSQL advisory-lock store and `PostgresCheckRunPublicationAuthorizer` around the injected Checks transport. The same host pool is used for publication serialization and durable authorization. Supply an installation-scoped `GitHubCheckRunHttpTransport` whose client factory obtains a short-lived installation token. This factory does not grant `checks: write`, create tokens, or enable publication in the Probot webhook handlers.
