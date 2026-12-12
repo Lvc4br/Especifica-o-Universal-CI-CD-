@@ -133,3 +133,69 @@ test("composes Probot PR ingress with the injected PostgreSQL orchestration stor
   ]);
   assert.equal(released, true);
 });
+
+test("records installation and repository identity from verified pull request events", async () => {
+  const { createGitHubApp } = await runtimeModule;
+  const store = fakeStore();
+  const links = [];
+  const app = fakeApp();
+  createGitHubApp({
+    orchestrationStore: store,
+    installationRepositoryStore: {
+      async activate(link) { links.push(["activate", link]); },
+      async deactivate(...args) { links.push(["deactivate", ...args]); }
+    },
+    now: () => new Date("2026-12-12T20:00:00.000Z")
+  })(app);
+  const ctx = context("opened", "link-delivery");
+  ctx.payload.installation = { id: 11 };
+  ctx.payload.repository.id = 22;
+  await app.handlers.get("pull_request.opened")(ctx);
+  assert.deepEqual(links, [["activate", {
+    installationId: 11, repositoryId: 22, repositoryFullName: "owner/repo",
+    updatedAt: "2026-12-12T20:00:00.000Z"
+  }]]);
+});
+
+test("tracks installation repository additions, removals and deletion", async () => {
+  const { createGitHubApp } = await runtimeModule;
+  const calls = [];
+  const app = fakeApp();
+  createGitHubApp({
+    installationRepositoryStore: {
+      async activate(link) { calls.push(["activate", link]); },
+      async deactivate(...args) { calls.push(["deactivate", ...args]); }
+    },
+    now: () => new Date("2026-12-12T20:00:00.000Z")
+  })(app);
+  await app.handlers.get("installation.created")({
+    payload: { installation: { id: 11 }, repositories: [{ id: 22, full_name: "owner/repo" }] },
+    log: { info() {} }
+  });
+  await app.handlers.get("installation_repositories.added")({
+    payload: { installation: { id: 11 }, repositories_added: [{ id: 23, full_name: "owner/other" }] }
+  });
+  await app.handlers.get("installation_repositories.removed")({
+    payload: { installation: { id: 11 }, repositories_removed: [{ id: 23, full_name: "owner/other" }] }
+  });
+  await app.handlers.get("installation.deleted")({
+    payload: { installation: { id: 11 } }
+  });
+  assert.equal(calls.filter(call => call[0] === "activate").length, 2);
+  assert.deepEqual(calls[2], ["deactivate", 11, [23], "2026-12-12T20:00:00.000Z"]);
+  assert.deepEqual(calls[3], ["deactivate", 11, undefined, "2026-12-12T20:00:00.000Z"]);
+});
+
+test("fails closed when verified installation webhook identity is malformed", async () => {
+  const { createGitHubApp } = await runtimeModule;
+  const app = fakeApp();
+  createGitHubApp({
+    installationRepositoryStore: {
+      async activate() {},
+      async deactivate() {}
+    }
+  })(app);
+  await assert.rejects(() => app.handlers.get("installation_repositories.added")({
+    payload: { installation: { id: 11 }, repositories_added: [{ id: 0, full_name: "owner/repo" }] }
+  }), /malformed repository metadata/);
+});
