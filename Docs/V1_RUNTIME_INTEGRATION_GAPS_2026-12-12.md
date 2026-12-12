@@ -237,3 +237,9 @@ Esse teste **não** substitui PostgreSQL real, concorrência entre processos, cr
 O cache agora impede que uma operação de mint iniciada antes de `invalidate` ou `clear` entregue seu token aos chamadores após a fronteira de invalidação. A operação antiga rejeita com `InstallationTokenInvalidatedError`; uma chamada posterior pode iniciar novo mint. Isso fecha uma corrida de credencial concorrente, mas não implementa o minter de produção nem substitui a integração com secret manager/Octokit.
 
 Testes de regressão adicionados, não executados. Sem credenciais reais, chamadas GitHub, alterações de permissões ou deployment.
+
+### Factory de worker ligada ao registry PostgreSQL
+
+Foram adicionadas factories públicas que compõem o consumidor do outbox diretamente com `PostgresInstallationRepositoryStore`. Isso reduz a possibilidade de o host fornecer acidentalmente um resolver não confiável: a identidade da instalação vem do registry persistido, com bloqueio fail-closed para vínculo ausente/ambíguo e verificação do escopo fixo da instância.
+
+A factory ainda recebe token provider e client factory autenticado do host; não implementa a emissão real do token nem cria/recupera segredos. Não inicia automaticamente pelo Probot e não é deployment. Teste de ausência de vínculo adicionado, não executado.
