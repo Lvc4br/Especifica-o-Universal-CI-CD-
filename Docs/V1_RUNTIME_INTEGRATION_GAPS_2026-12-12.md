@@ -203,3 +203,17 @@ Foi implementado `GitHubCheckRunOutboxContextResolver`. Para cada evento ele:
 Também foi criada `createInstallationCheckRunOutbox`, que compõe o consumer PostgreSQL, publisher, transport Checks e resolver autenticado em um processo escopado a uma instalação. O escopo impede que uma linha do outbox escolha outra instalação.
 
 **Limite:** a composição ainda é uma biblioteca. O host precisa fornecer minter de token baseado em chave privada/secret manager, mapeamento confiável de instalação, factory de cliente Octokit compatível, pool PostgreSQL e scheduler/supervisor. Ainda não há processo implantado, wiring Probot, concessão `Checks: write`, teste com PostgreSQL real nem E2E contra GitHub. Testes adicionados, não executados neste HEAD.
+
+ 
+### Registro durável de instalação ↔ repositório
+
+Foi adicionada a migration 008 e `PostgresInstallationRepositoryStore`. A composição PostgreSQL do Probot agora mantém vínculos a partir de webhooks verificados:
+
+- `installation.created`: registra os repositórios fornecidos no evento;
+- `installation_repositories.added/removed`: ativa ou desativa os repositórios alterados;
+- `installation.deleted`: desativa todos os vínculos da instalação;
+- `pull_request.opened/synchronize`: atualiza o vínculo usando installation ID e repository ID do evento verificado.
+
+O lookup só devolve um installation ID quando há exatamente um vínculo ativo para o nome do repositório; ausência ou ambiguidade retorna indefinido e bloqueia a publicação. `createPostgresGitHubApp` já compõe esse registry com o ingresso PostgreSQL.
+
+**Limites:** ainda depende de migrations aplicadas e entrega real desses eventos à App. O registry não cria token, não consulta nem altera permissões e não ativa Check Runs. Testes adicionados, mas não executados neste HEAD.
