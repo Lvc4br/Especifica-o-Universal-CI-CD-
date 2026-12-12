@@ -1,3 +1,8 @@
+## Unreleased — installation token invalidation fencing
+- Fixed a stale-credential race: `invalidate(installationId)` and `clear()` now fence in-flight token mint operations, and callers awaiting an invalidated mint receive `InstallationTokenInvalidatedError` instead of a token minted before the invalidation boundary.
+- Added regression assertions for per-installation invalidation, global clear, and a concurrent request started after invalidation; exported the typed invalidation error.
+- This is a local credential-cache correctness fix. No credentials, App permissions, webhook configuration, or remote API calls were added. Tests are committed but have not been executed in this environment; do not treat them as passing.
+
 ## Unreleased — durable lease-expiry publication intent
 - Added migration `006_check_run_outbox.sql` for durable, retryable Check Run publication intents, with unique `(job_id, event_type)` idempotency and pending-delivery indexing.
 - Changed dispatcher lease-exhaustion SQL to transition the job and insert its `lease_expired` publication intent in the same PostgreSQL transaction. Duplicate terminal events are ignored by the unique constraint.
