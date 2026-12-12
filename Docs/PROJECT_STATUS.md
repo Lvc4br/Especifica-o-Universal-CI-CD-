@@ -248,3 +248,11 @@ Detalhes em `PROJECT_STATUS_2026-12-11.md`, seções 20–21.
 - CI confirmado no HEAD atual: #127 **4/4 checks verdes**; #129 **8/8 checks verdes**. Ambas permanecem abertas; sem merge.
 - Próxima prioridade: auditoria de contratos e testes de integração do fluxo GitHub App → dispatcher → worker → runner. GHCR/workflow de publicação segue bloqueado até autorização explícita.
 - Relatório detalhado: [PROJECT_STATUS_2026-12-11.md](PROJECT_STATUS_2026-12-11.md), seção 22.
+
+
+## Prontidão operacional V1.0.0 — 12/12/2026
+
+- Auditoria detalhada: [V1_RUNTIME_INTEGRATION_GAPS_2026-12-12.md](V1_RUNTIME_INTEGRATION_GAPS_2026-12-12.md).
+- Principal bloqueio: composição de produção ainda não conecta Probot + PostgreSQL + publisher + dispatcher + worker + sandbox + artefato Quality Gate em um fluxo E2E. Os módulos existem, mas são majoritariamente adapters/contratos injetáveis.
+- Runner remoto ainda depende de imagem, toolchain/dependências reproduzíveis, credenciais reais e validação de VM/cleanup. Execução remota permanece desabilitada.
+- Nenhuma permissão/workflow/secret/publicação alterada; sem merge.
