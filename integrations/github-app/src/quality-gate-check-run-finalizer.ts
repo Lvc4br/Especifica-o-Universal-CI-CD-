@@ -1,5 +1,6 @@
 import type { PgPoolLike } from "./postgres-store.js";
 import type { PipelineJob } from "./orchestration.js";
+import { validateTrustedQualityGateArtifact } from "./quality-gate-artifact.js";
 import type { TrustedQualityGateArtifact } from "./quality-gate-artifact.js";
 import { buildQualityGateCheckRunOutput } from "./quality-gate-check-run.js";
 import type { CheckRunPublisher, RemoteCheckRun } from "./check-run-publisher.js";
@@ -113,15 +114,22 @@ export async function publishStoredQualityGateResult(
   if (!stored) return { status: "not-ready" };
   if (stored.job.id !== input.jobId ||
       stored.leaseOwner !== input.workerId ||
-      stored.leaseGeneration !== input.leaseGeneration ||
-      stored.artifact.provenance.jobId !== stored.job.id ||
-      stored.artifact.provenance.repository !== stored.job.repository ||
-      stored.artifact.provenance.pullRequestNumber !== stored.job.pullRequestNumber ||
-      stored.artifact.provenance.leaseOwner !== stored.leaseOwner ||
-      stored.artifact.provenance.leaseGeneration !== stored.leaseGeneration ||
-      stored.artifact.provenance.headSha.toLowerCase() !== stored.job.headSha.toLowerCase() ||
-      stored.artifact.gate.passed !== (stored.job.state === "success")) {
+      stored.leaseGeneration !== input.leaseGeneration) {
     throw new Error("Persisted Quality Gate artifact does not match the terminal fenced job");
+  }
+  const validation = validateTrustedQualityGateArtifact(stored.artifact, {
+    job: {
+      id: stored.job.id,
+      repository: stored.job.repository,
+      pullRequestNumber: stored.job.pullRequestNumber,
+      headSha: stored.job.headSha,
+      leaseOwner: stored.leaseOwner,
+      leaseGeneration: stored.leaseGeneration
+    },
+    terminalState: stored.job.state
+  });
+  if (!validation.valid || !validation.artifact) {
+    throw new Error("Persisted Quality Gate artifact failed validation: " + validation.issues.join("; "));
   }
 
   const currentHeadSha = await options.currentHead.getCurrentHeadSha({
@@ -137,8 +145,8 @@ export async function publishStoredQualityGateResult(
     throw new TypeError("finalizer clock must return a valid Date");
   }
   const output = buildQualityGateCheckRunOutput({
-    gate: stored.artifact.gate,
-    diagnostics: stored.artifact.diagnostics
+    gate: validation.artifact.gate,
+    diagnostics: validation.artifact.diagnostics
   });
   const checkRun = await options.publisher.publish({
     job: stored.job,
@@ -149,7 +157,7 @@ export async function publishStoredQualityGateResult(
     workerId: stored.leaseOwner,
     leaseGeneration: stored.leaseGeneration,
     qualityGate: {
-      passed: stored.artifact.gate.passed,
+      passed: validation.artifact.gate.passed,
       output
     }
   });
