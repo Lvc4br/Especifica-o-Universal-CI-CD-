@@ -1,0 +1,128 @@
+# Relatório de estado do projeto — Universal CI/CD
+
+**Data da auditoria:** 12/12/2026  
+**Repositório:** `Lvc4br/Especifica-o-Universal-CI-CD-`  
+**Branch de referência:** `feat/universal-quality-engine-lint-command-v1`  
+**PR principal acompanhada:** [#127 — feat(quality): add focused lint command](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/pull/127)  
+**HEAD observado:** `94aed54e84a792cb54058897ee7bcb8eefebf8cb`  
+**Estado da PR:** aberta, Draft, não mesclada.  
+**Estado de main:** nenhuma alteração/merge executado nesta atualização.
+
+---
+
+## 1. Resumo executivo
+
+O projeto possui uma base funcional extensa para o Quality Engine, extensão VS Code, GitHub App, orquestração PostgreSQL, autenticação de worker, Execution Grants, execução isolada e publicação de Check Runs. Nos últimos incrementos da PR #127 foram adicionados um loop de worker, composição Probot/PostgreSQL, consumo durável e vinculado do grant e composição do publisher de Check Runs com autorização baseada em estado PostgreSQL.
+
+**Conclusão desta auditoria:** o projeto avançou significativamente na implementação dos componentes, mas ainda não está operacional como produto completo V1.0.0. O principal bloqueio deixou de ser apenas a ausência de módulos individuais e passou a ser a composição e validação de uma implantação real, com credenciais, infraestrutura, imagem de runner, sandbox e fluxo E2E.
+
+Não declarar V1.0.0, não ativar execução remota e não tratar os módulos injetáveis como deployment pronto.
+
+## 2. Estado verificável do GitHub
+
+| Item | Estado observado |
+|---|---|
+| PR #127 | Aberta, Draft, não mesclada |
+| Branch | `feat/universal-quality-engine-lint-command-v1` |
+| HEAD | `94aed54e84a792cb54058897ee7bcb8eefebf8cb` |
+| Checks no HEAD | 4/4 enfileirados |
+| Monorepo CI | Run [49027798636](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/49027798636), queued |
+| VS Code Extension CI | Run [49027798523](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/49027798523), queued |
+| Merge em main | Não realizado |
+| Release V1.0.0 | Não aprovada |
+
+Os quatro checks reportados pelo GitHub no HEAD consultado são: testes VS Code Windows, testes VS Code Ubuntu, typecheck/build/testes de integração e validação/empacotamento da extensão. Como todos estavam queued na consulta, o resultado é **pendente**, não sucesso.
+
+## 3. O que está implementado
+
+### 3.1 Engine e Quality Gate
+- CLI PowerShell com execução por capability e aprovação explícita.
+- Planejamento e filtros de capability para lint, code-analysis, build, test e security; delivery permanece separado.
+- Diagnósticos normalizados, validação de contrato e Quality Gate fail-closed.
+- Integração de resultados por execução, bloqueio de delivery quando o gate reprova e relatórios auditáveis.
+- Adaptadores nativos de diagnóstico para Ruff, RuboCop e Stylelint.
+- Extensão VS Code com comandos Lint/Structure Audit, integração de diagnósticos no Problems panel e dashboards de Quality Gate/histórico.
+
+**Limite:** cobertura nativa de ferramentas ainda é parcial; não assumir suporte universal a todos os linters, testes ou scanners.
+
+### 3.2 GitHub App e PostgreSQL
+- Handlers Probot e factory `createPostgresGitHubApp` que compõe eventos com `PostgresOrchestrationStore`.
+- Store transacional e migrations para deliveries/jobs, grants, nonces, leases e artefatos.
+- Dispatcher durável com reserva transacional e lease.
+- Publisher de Check Runs, transporte HTTP, store de publicação e correlação/idempotência.
+- `PostgresCheckRunPublicationAuthorizer` para autorizar estados queued, running e terminal a partir do estado persistido.
+- `createPostgresCheckRunPublisher({ pool, transport })` para compor store, autorização e transport injetado.
+- `PostgresQualityGateResultReader` e `publishStoredQualityGateResult` para recuperar artefato terminal fenced, conferir proveniência, validar o SHA atual do PR e delegar publicação ao publisher.
+
+**Limite:** o host ainda precisa fornecer pool/TLS, migrations, cliente/token de instalação, transport real e composição com o runtime hospedado. A publicação não está ativada automaticamente nos handlers Probot.
+
+### 3.3 Worker e grants
+- `runWorkerService` com polling sequencial, identidade do worker, heartbeat e execução/finalização injetadas.
+- Consumo atômico obrigatório do grant antes de executar código não confiável.
+- `createDurableWorkerGrantConsumer` verifica token/assinatura, digest persistido, uso único e vínculo com worker, job, repositório, PR, SHA e geração do lease.
+- Cancelamento e perda de lease impedem finalização indevida.
+
+**Limite:** falta o host de produção que conecte polling, transporte seguro, banco real, execução em sandbox, upload do artefato e finalização real.
+
+### 3.4 Sandbox e runner
+- Provider Vercel Sandbox, adaptador SDK, resolução de fonte confiável do GitHub e executor aprovado estão implementados como componentes injetáveis.
+- Política pretendida inclui VM descartável, rede `deny-all`, limites e limpeza.
+- Runner PowerShell `uci-runner.ps1` com allowlist de capabilities e invocação sem shell.
+
+**Limite:** não há evidência de imagem final reproduzível/publicada, toolchain completa, sandbox remoto real executado, dependências offline/reprodutíveis ou limpeza validada em produção. Não habilitar execução remota até esses pontos passarem.
+
+## 4. Lacunas que impedem V1.0.0
+
+| Prioridade | Lacuna | Critério para considerar concluída |
+|---|---|---|
+| P0 | Composition root de produção | Serviço hospedado cria Probot, pool PostgreSQL, migrations, health checks e dependências com configuração segura |
+| P0 | Transport real do GitHub App | Token de instalação e cliente autenticado operacionais em ambiente de teste |
+| P0 | Permissão Checks | Revisão e autorização explícita de `Checks: write`; sem alterar permissões antes disso |
+| P0 | Composition root do worker | Serviço real faz polling, consome grant, heartbeat, cancelamento e recuperação após restart |
+| P0 | Artefato Quality Gate | Engine gera artefato versionado; worker ingress persiste e publisher lê exatamente o mesmo contrato |
+| P0 | Imagem do runner | Imagem imutável, não-root, digest fixado, PowerShell/Engine/módulos/toolchains e SBOM |
+| P0 | Dependências | Estratégia offline/reprodutível para cada capability; falhar fechado quando faltarem dependências |
+| P0 | Sandbox real | VM descartável real, rede deny-all, recursos/timeout, sem execução de scripts durante checkout |
+| P0 | Cleanup | Provar exclusão de VM/snapshots em sucesso, falha, timeout, cancelamento e lease perdido |
+| P0 | E2E | PR real percorre webhook → job → dispatcher → grant → worker → VM → artefato → Check Run |
+| P1 | Instalação limpa | Instalar Engine e VSIX em Windows/Linux e validar ativação/uso |
+| P1 | Release | Versões, changelog, documentação, licenças, SBOM e instruções reproduzíveis |
+
+## 5. Dependências externas e autorizações
+
+1. Credenciais e instalação real da GitHub App em repositório de teste.
+2. PostgreSQL provisionado com TLS, migrations, backups e observabilidade.
+3. Infraestrutura/conta Vercel Sandbox e imagem confiável.
+4. Aprovação do mantenedor para `Checks: write`.
+5. Autorização explícita para criar/publicar imagem no GHCR e configurar workflow de publicação.
+
+Essas dependências não podem ser resolvidas apenas por commits no repositório.
+
+## 6. Plano de execução priorizado
+
+1. Aguardar e corrigir o CI do HEAD atual; não empilhar alterações sobre falhas sem diagnóstico.
+2. Adicionar testes de integração da composição PostgreSQL/publisher com PostgreSQL real e transport fake, incluindo retry, duplicidade e reinício.
+3. Construir o composition root hospedado do GitHub App e worker, com configuração externa e health checks.
+4. Fechar o contrato do artefato desde a saída real do Engine até o ingress e publisher.
+5. Resolver e aprovar as permissões GitHub necessárias; somente então conectar publicação automática.
+6. Construir imagem de runner reproduzível e estratégia de dependências confiáveis/offline.
+7. Provisionar e testar sandbox descartável real, isolamento, timeout e cleanup.
+8. Executar E2E em PR de teste e guardar evidências.
+9. Fazer auditoria final e decidir a release apenas com todos os gates comprovados.
+
+## 7. Restrições preservadas nesta atualização
+
+- Nenhum merge ou alteração em `main`.
+- Nenhuma mudança em workflows, permissões, secrets ou publicação.
+- Nenhuma concessão de `Checks: write`.
+- Nenhuma imagem GHCR criada/publicada.
+- Nenhuma execução remota ativada.
+- PR #127 permanece Draft.
+
+## 8. Prazo
+
+31/12/2026 continua sendo o prazo-alvo solicitado, mas a conclusão depende de infraestrutura, credenciais, aprovações e testes reais ainda pendentes. Não é uma garantia. Segurança, isolamento e evidência E2E não devem ser reduzidos para cumprir a data.
+
+## 9. Critério de encerramento
+
+A V1.0.0 só poderá ser declarada quando o fluxo suportado estiver instalado, reproduzível e comprovado de ponta a ponta, com CI verde no snapshot final, GitHub App e worker operacionais, sandbox real, artefatos confiáveis, Check Run terminal, cleanup validado, documentação e distribuição. Caso algum gate permaneça externo ou sem evidência, registrar a release como bloqueada/incompleta em vez de declarar conclusão.
