@@ -421,3 +421,12 @@
 ## Unreleased — política de caminhos e links estruturais
 - O auditor registra entradas symlink/junction sem segui-las e agora também aplica regras de caminho proibido exato e por prefixo à própria entrada do link, evitando que links escapem das políticas por serem ignorados na varredura.
 - Adicionado teste Linux para comprovar que o destino não é seguido e que o caminho do link continua sujeito à regra arquitetural.
+ 
+## Unreleased — consumidor PostgreSQL do Check Run outbox
+
+- Added `PostgresCheckRunOutbox`, which claims pending operational publication events in short transactions using `FOR UPDATE SKIP LOCKED`, then performs GitHub publication outside the transaction.
+- Added claim fencing with a per-claim UUID and expiry. Abandoned claims become eligible after `locked_until`; stale workers cannot acknowledge or reschedule a newer claim.
+- Added bounded exponential retry backoff and sanitized error codes; raw transport exception text is never persisted.
+- The consumer invokes the existing `CheckRunPublisher` with the explicit `lease_expired` terminal reason and requires a host-injected trusted context resolver for installation ID, repository ID and current PR head.
+- Added migration 007, consumer tests and migration assertions.
+- Boundary: the consumer is a library component, not a scheduled/deployed process. The host must run it, supply the resolver and installation-scoped Checks transport, and approve `Checks: write`. No Probot handler, workflow, secret or permission was changed. Tests are committed but have not been executed locally or in CI.
