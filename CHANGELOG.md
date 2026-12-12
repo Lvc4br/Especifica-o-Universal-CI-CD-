@@ -1,3 +1,9 @@
+## Unreleased — operational Check Run finalization for expired leases
+- Added an explicit `lease_expired` terminal publication path for dispatcher-exhausted jobs. It publishes the orchestration failure state without fabricating a Quality Gate artifact or diagnostics.
+- PostgreSQL authorization requires the exact repository/PR/head job to be failed with `last_error_code = 'lease_expired'`, no active lease owner/expiry, and a recorded attempt. Quality Gate terminal publication remains fenced to its committed artifact and worker lease.
+- Added publisher and authorizer regression cases, including rejection when the operational reason is attached to a non-failure job.
+- Tests and remote CI have not been executed/validated on this head.
+
 ## Unreleased — worker retry-budget regression coverage
 - Added dispatcher regression coverage for the durable retry boundary: expired leases at `maxAttempts` are terminalized before another claim, while claim selection excludes jobs already at the attempt limit.
 - The test verifies the configured retry limit is bound into both SQL statements and preserves the terminalization-before-claim ordering.
