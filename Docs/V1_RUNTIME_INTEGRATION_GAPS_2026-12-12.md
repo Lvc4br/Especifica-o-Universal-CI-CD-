@@ -224,3 +224,10 @@ O lookup só devolve um installation ID quando há exatamente um vínculo ativo 
 Foi criado `runCheckRunOutboxLoop`, que executa lotes sequenciais, impede sobreposição de claims, agrega contadores, reporta falhas ao callback do host e encerra novas consultas após `AbortSignal`, aguardando o lote em andamento terminar. O intervalo de polling possui limites validados.
 
 **Limite:** o loop não é iniciado automaticamente pelo Probot e não constitui deployment. O host deve iniciar e supervisionar o processo, fornecer shutdown signal, pool, token minter e composição de instalação. O cancelamento não interrompe uma chamada GitHub já em andamento; o shutdown aguarda o lote atual. Testes adicionados, não executados neste HEAD.
+
+ 
+### Teste integrado da composição do outbox
+
+Foi adicionado um teste de composição com fakes determinísticos que percorre claim do outbox → lookup da instalação → leitura autenticada de repositório/PR → autorização durável → advisory lock PostgreSQL (simulado) → criação/atualização do Check Run → acknowledgement. Ele valida a ligação entre os componentes em processo.
+
+Esse teste **não** substitui PostgreSQL real, concorrência entre processos, credenciais reais, GitHub API E2E nem prova de deployment. Ainda não foi executado neste ambiente.
