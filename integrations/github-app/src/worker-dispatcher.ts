@@ -56,12 +56,27 @@ export class PostgresWorkerDispatcher {
       transactionOpen = true;
 
       await client.query(
-        `UPDATE uci_cd_jobs
-         SET state = 'failure', lease_owner = NULL, lease_expires_at = NULL,
-             last_error_code = 'lease_expired', updated_at = clock_timestamp()
-         WHERE state = 'running'
-           AND lease_expires_at <= clock_timestamp()
-           AND attempt_count >= $1`,
+        `WITH exhausted AS (
+           UPDATE uci_cd_jobs
+           SET state = 'failure', lease_owner = NULL, lease_expires_at = NULL,
+               last_error_code = 'lease_expired', updated_at = clock_timestamp()
+           WHERE state = 'running'
+             AND lease_expires_at <= clock_timestamp()
+             AND attempt_count >= $1
+           RETURNING id, repository, pull_request_number, head_sha
+         )
+         INSERT INTO uci_cd_check_run_outbox
+           (job_id, event_type, payload, created_at, available_at)
+         SELECT id, 'lease_expired',
+           jsonb_build_object(
+             'repository', repository,
+             'pullRequestNumber', pull_request_number,
+             'headSha', head_sha,
+             'reason', 'lease_expired'
+           ),
+           clock_timestamp(), clock_timestamp()
+         FROM exhausted
+         ON CONFLICT (job_id, event_type) DO NOTHING`,
         [maxAttempts]
       );
 
