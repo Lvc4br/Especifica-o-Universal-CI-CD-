@@ -1,3 +1,10 @@
+
+## Atualização incremental — publicação operacional de lease expirado
+- Implementado no `CheckRunPublisher` o motivo operacional explícito `lease_expired`. Para jobs marcados como `failure` pelo dispatcher após esgotamento de tentativas, o Check Run pode ser concluído como falha operacional sem anexar um Quality Gate, findings ou artefato inexistente.
+- O `PostgresCheckRunPublicationAuthorizer` autoriza esse caminho somente quando o registro exato de repositório/PR/SHA está em `failure`, possui `last_error_code = 'lease_expired'`, não mantém `lease_owner` nem `lease_expires_at` e registra ao menos uma tentativa. A publicação normal de Quality Gate continua exigindo artefato terminal e identidade worker/lease correspondente.
+- Foram adicionados testes para publisher e authorizer, incluindo rejeição de motivo operacional em job que não esteja em falha.
+- Limitação restante: o dispatcher ainda não chama automaticamente o publisher após marcar o job como falha; a composição webhook/worker/dispatcher/Check Run segue pendente. A nova rota é um contrato seguro e testável, não integração E2E ativa.
+- Testes não executados e CI remoto não validado neste HEAD; credenciais/tokens permanecem indisponíveis conforme informado pelo mantenedor.
 # V1.0.0 — auditoria de integração operacional
 
 **Data:** 12/12/2026  
