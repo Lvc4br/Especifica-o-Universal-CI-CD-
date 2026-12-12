@@ -155,6 +155,9 @@ export { signWorkerHeartbeatRequest } from "./worker-heartbeat-client.js";
 export { runWorkerHeartbeatLoop } from "./worker-runtime.js";
 
 export { runLeasedWorkerTask } from "./leased-worker-task.js";
+
+export { runWorkerService } from "./worker-service.js";
+export type { WorkerServiceOptions, WorkerServiceResult, WorkerServiceDispatcher, WorkerJobOutcome } from "./worker-service.js";
 export type { LeasedWorkerTaskOptions, LeasedWorkerTaskResult } from "./leased-worker-task.js";
 export type {
   WorkerHeartbeatTransport,
