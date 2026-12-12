@@ -278,3 +278,8 @@ O mantenedor informou que o projeto está sem tokens/credenciais necessários pa
 ## Worker HTTP transports — incremento de implementação
 
 Adicionados `createFetchWorkerHeartbeatTransport` e `createFetchWorkerArtifactTransport` em `integrations/github-app/src/worker-http-client.ts`, com HTTPS obrigatório, rotas fixas, envio dos bytes HMAC assinados, rejeição de redirects e respostas JSON limitadas/validadas. Testes foram adicionados. No HEAD `483f702f7ef437b399ba09c85ac12726f4180c17`, os quatro checks automáticos estavam enfileirados/em execução, ainda sem conclusão. A indisponibilidade temporária de tokens externos continua limitando integrações autenticadas; não considerar validação aprovada antes dos resultados. O host ainda precisa injetar secret manager, wiring, timeouts/cancelamento e deployment HTTPS.
+
+
+## Composition root PostgreSQL do worker
+
+Adicionado `runPostgresWorkerService`, que compõe dispatcher PostgreSQL, consumo durável do grant e transporte HTTPS de heartbeat. Cancelamento agora é propagado ao Fetch. Execução, artefato/finalização, secrets, sandbox, migrations e deployment continuam sendo dependências do host; CI ainda está em validação no GitHub.
