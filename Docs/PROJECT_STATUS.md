@@ -256,3 +256,15 @@ Detalhes em `PROJECT_STATUS_2026-12-11.md`, seções 20–21.
 - Principal bloqueio: composição de produção ainda não conecta Probot + PostgreSQL + publisher + dispatcher + worker + sandbox + artefato Quality Gate em um fluxo E2E. Os módulos existem, mas são majoritariamente adapters/contratos injetáveis.
 - Runner remoto ainda depende de imagem, toolchain/dependências reproduzíveis, credenciais reais e validação de VM/cleanup. Execução remota permanece desabilitada.
 - Nenhuma permissão/workflow/secret/publicação alterada; sem merge.
+
+
+## Relatório consolidado — 12/12/2026
+
+Relatório completo atualizado: [PROJECT_STATUS_2026-12-12.md](PROJECT_STATUS_2026-12-12.md).
+
+- PR #127 permanece aberta/Draft e sem merge; HEAD auditado 94aed54e84a792cb54058897ee7bcb8eefebf8cb.
+- Os quatro checks do HEAD estavam queued na consulta (Monorepo CI 49027798636; VS Code Extension CI 49027798523). Não registrar como aprovados.
+- Implementados desde a auditoria anterior: worker service com consumo obrigatório de grant, consumidor durável vinculado à lease, leitor de artefato terminal, finalizer que recusa PR head superseded, authorizer PostgreSQL e factory de publisher PostgreSQL.
+- Ainda faltam composition roots/deployment, credenciais e transport real GitHub, aprovação Checks: write, imagem do runner, dependências reproduzíveis, sandbox real e E2E completo.
+- Nenhum merge, mudança de workflow/permissão/secret, publicação GHCR ou ativação de execução remota nesta atualização.
+- 31/12/2026 permanece alvo condicionado, não garantia.
