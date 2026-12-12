@@ -1,0 +1,131 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const clientModule = import("../dist/worker-http-client.js");
+const heartbeatModule = import("../dist/worker-heartbeat-client.js");
+const artifactModule = import("../dist/worker-artifact-client.js");
+
+function response(status, payload, headers = { "content-type": "application/json; charset=utf-8" }) {
+  return new Response(JSON.stringify(payload), { status, headers });
+}
+
+test("heartbeat transport posts the exact signed bytes to the fixed HTTPS route", async () => {
+  const [{ createFetchWorkerHeartbeatTransport }, { signWorkerHeartbeatRequest }] =
+    await Promise.all([clientModule, heartbeatModule]);
+  const request = signWorkerHeartbeatRequest({
+    workerId: "worker-a",
+    secret: "s".repeat(48),
+    jobId: "job-1",
+    leaseGeneration: 2,
+    now: () => 1_800_000_000_000
+  });
+  let called;
+  const transport = createFetchWorkerHeartbeatTransport({
+    baseUrl: "https://worker.example",
+    fetch: async (url, init) => {
+      called = { url: String(url), init };
+      return response(200, {
+        status: "renewed",
+        leaseExpiresAt: "2026-12-12T21:00:00.000Z",
+        leaseGeneration: 2
+      });
+    }
+  });
+  assert.deepEqual(await transport.post(request), {
+    status: "renewed",
+    leaseExpiresAt: "2026-12-12T21:00:00.000Z",
+    leaseGeneration: 2
+  });
+  assert.equal(called.url, "https://worker.example/api/uci/workers/heartbeat");
+  assert.equal(called.init.method, "POST");
+  assert.equal(called.init.redirect, "error");
+  assert.equal(called.init.cache, "no-store");
+  assert.deepEqual(Buffer.from(called.init.body), request.rawBody);
+  assert.equal(called.init.headers["x-uci-worker-signature"], request.signature);
+});
+
+test("heartbeat transport accepts only explicit stale/replay conflicts", async () => {
+  const [{ createFetchWorkerHeartbeatTransport }, { signWorkerHeartbeatRequest }] =
+    await Promise.all([clientModule, heartbeatModule]);
+  const request = signWorkerHeartbeatRequest({
+    workerId: "worker-a", secret: "s".repeat(48), jobId: "job-1", leaseGeneration: 2
+  });
+  const transport = createFetchWorkerHeartbeatTransport({
+    baseUrl: "https://worker.example",
+    fetch: async () => response(409, { status: "stale" })
+  });
+  assert.deepEqual(await transport.post(request), { status: "stale" });
+});
+
+test("artifact transport returns accepted/duplicate and fenced conflict statuses", async () => {
+  const [{ createFetchWorkerArtifactTransport }, { signWorkerArtifactRequest }] =
+    await Promise.all([clientModule, artifactModule]);
+  const request = signWorkerArtifactRequest({
+    workerId: "worker-a",
+    secret: "s".repeat(48),
+    rawBody: Buffer.from(JSON.stringify({ schemaVersion: "1.0" }))
+  });
+  let status = 202;
+  const transport = createFetchWorkerArtifactTransport({
+    baseUrl: "https://worker.example",
+    fetch: async (url, init) => {
+      assert.equal(String(url), "https://worker.example/api/v1/worker/artifacts");
+      assert.equal(init.redirect, "error");
+      assert.deepEqual(Buffer.from(init.body), request.rawBody);
+      return response(status, { status: status === 202 ? "accepted" : "superseded" });
+    }
+  });
+  assert.equal(await transport.submit(request), "accepted");
+  status = 409;
+  assert.equal(await transport.submit(request), "superseded");
+});
+
+test("worker HTTP transports reject insecure or path-bearing base URLs", async () => {
+  const { createFetchWorkerHeartbeatTransport } = await clientModule;
+  for (const baseUrl of [
+    "http://worker.example",
+    "https://user:pass@worker.example",
+    "https://worker.example/api",
+    "https://worker.example?token=x",
+    "https://worker.example/#fragment"
+  ]) {
+    assert.throws(() => createFetchWorkerHeartbeatTransport({ baseUrl }), /HTTPS origin/);
+  }
+});
+
+test("worker HTTP transports reject oversized and malformed endpoint responses", async () => {
+  const [{ createFetchWorkerHeartbeatTransport }, { signWorkerHeartbeatRequest }] =
+    await Promise.all([clientModule, heartbeatModule]);
+  const request = signWorkerHeartbeatRequest({
+    workerId: "worker-a", secret: "s".repeat(48), jobId: "job-1", leaseGeneration: 2
+  });
+  const oversized = createFetchWorkerHeartbeatTransport({
+    baseUrl: "https://worker.example",
+    maxResponseBytes: 10,
+    fetch: async () => response(200, { status: "renewed", leaseExpiresAt: "2026-12-12T21:00:00.000Z", leaseGeneration: 2 })
+  });
+  await assert.rejects(() => oversized.post(request), /exceeded the configured limit/);
+
+  const malformed = createFetchWorkerHeartbeatTransport({
+    baseUrl: "https://worker.example",
+    fetch: async () => new Response("{", { status: 200, headers: { "content-type": "application/json" } })
+  });
+  await assert.rejects(() => malformed.post(request), /malformed JSON/);
+});
+
+test("worker HTTP transports reject unexpected statuses and non-JSON bodies", async () => {
+  const [{ createFetchWorkerHeartbeatTransport }, { signWorkerHeartbeatRequest }] =
+    await Promise.all([clientModule, heartbeatModule]);
+  const request = signWorkerHeartbeatRequest({
+    workerId: "worker-a", secret: "s".repeat(48), jobId: "job-1", leaseGeneration: 2
+  });
+  const unexpected = createFetchWorkerHeartbeatTransport({
+    baseUrl: "https://worker.example",
+    fetch: async () => response(401, { status: "error" })
+  });
+  await assert.rejects(() => unexpected.post(request), /unexpected HTTP response/);
+  const nonJson = createFetchWorkerHeartbeatTransport({
+    baseUrl: "https://worker.example",
+    fetch: async () => new Response("denied", { status: 401, headers: { "content-type": "text/plain" } })
+  });
+  await assert.rejects(() => nonJson.post(request), /non-JSON response/);
+});
