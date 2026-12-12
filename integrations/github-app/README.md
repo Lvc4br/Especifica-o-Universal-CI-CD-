@@ -489,3 +489,12 @@ Run `processBatch()` from a host-owned scheduler/supervisor after applying migra
 `src/installation-check-run-outbox.ts` exports `createInstallationCheckRunOutbox`, composing the PostgreSQL publisher, installation-scoped Checks API facade, GitHub Check Run transport, context resolver and outbox consumer. Each process instance is deliberately scoped to one installation; events mapped to another installation are retried without minting a token or attempting publication.
 
 The host still supplies the installation token minter (normally backed by the GitHub App private key in a secret manager), trusted repository-to-installation mapping, Octokit-compatible client factory, PostgreSQL pool and scheduler/supervisor. This composition is not deployed or wired into Probot. It does not grant `Checks: write`, modify App permissions, create secrets or start background work. Tests are committed but have not been executed on this head.
+
+ 
+### Durable GitHub App installation/repository registry
+
+Migration `008_installation_repository_registry.sql` creates `uci_cd_installation_repositories`; `PostgresInstallationRepositoryStore` upserts and deactivates links. `createPostgresGitHubApp` composes it into Probot runtime handlers. The registry is updated from Probot-verified `installation.created`, `installation.deleted`, `installation_repositories.added/removed` and pull-request events.
+
+Use `store.resolveInstallationId(repositoryFullName)` as the `resolveInstallationId` dependency of `GitHubCheckRunOutboxContextResolver`. It returns an ID only for exactly one active mapping. Missing or ambiguous mappings fail closed. Apply migration 008 before enabling the handler composition, and ensure the GitHub App is subscribed to the corresponding installation webhook events.
+
+This registry stores metadata only. It does not mint tokens, query GitHub permissions, grant `Checks: write`, or enable Check Run publication. Tests are committed but have not been executed on this head.
