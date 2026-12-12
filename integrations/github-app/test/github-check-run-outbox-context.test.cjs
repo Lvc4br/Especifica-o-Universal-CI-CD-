@@ -105,3 +105,15 @@ test("rejects malformed repository and missing API capabilities", async () => {
   });
   await assert.rejects(() => invalid.resolve(record), /does not expose/);
 });
+
+test("rejects dot-segment and overlong repository identifiers before API access", async () => {
+  const { GitHubCheckRunOutboxContextResolver } = await modulePromise;
+  for (const repository of ["../repo", "owner/..", "./repo", "owner/.", "a".repeat(40) + "/repo", "owner/" + "r".repeat(101), "x".repeat(141)]) {
+    const h = harness();
+    const resolver = new GitHubCheckRunOutboxContextResolver(h.resolverOptions);
+    await assert.rejects(() => resolver.resolve({
+      ...record, job: { ...record.job, repository }
+    }), /repository/);
+    assert.deepEqual(h.calls, []);
+  }
+});
