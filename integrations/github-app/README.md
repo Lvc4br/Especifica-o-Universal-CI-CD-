@@ -139,6 +139,12 @@ This is persistence and coordination only. It does not start workers, execute pu
 `src/installation-token-provider.ts` provides an in-memory, per-installation cache for short-lived installation access tokens. The host injects the token minter; this module does not read the App private key, environment variables, filesystem, or secret manager, and it never persists or logs token values. Concurrent requests for the same installation share one mint operation. Tokens are refreshed inside a configurable expiry safety window (60 seconds by default), and callers can invalidate one installation or clear the cache during shutdown. Invalid installation IDs, malformed grants, and expired/nearly-expired tokens are rejected. The deployment host remains responsible for obtaining the App private key from a secret manager, validating installation ownership, enforcing bounded network timeouts, and requesting only reviewed permissions. No real credentials or additional GitHub permissions are included in this change.
 
 
+### Installation token invalidation fencing
+
+The in-memory installation token cache treats `invalidate(installationId)` and `clear()` as fencing boundaries. Any mint operation already in flight when either method is called is prevented from caching **or returning** its older token to waiting callers; those callers receive the exported `InstallationTokenInvalidatedError` and may retry through their normal bounded operation policy. A request started after per-installation invalidation performs a fresh mint and does not join the stale request. This prevents a concurrent request from continuing with a credential that another request has already rejected with HTTP 401.
+
+This behavior is covered by deterministic regression tests. The tests have been added but were not executed for this change; no live GitHub authentication was attempted.
+
 ### Raw-body webhook signature verification (pure helper, not wired)
 
 `src/github-webhook-signature.ts` verifies `X-Hub-Signature-256` with HMAC-SHA256 and a constant-time digest comparison. It requires the original request bytes, a configured secret, and a bounded `X-GitHub-Delivery` identifier; it returns the delivery ID and SHA-256 body digest for the durable idempotency layer. The caller must capture the raw body before JSON parsing and load the secret from a deployment secret manager. This helper is not connected to the Probot listener or any public endpoint. It does not persist deliveries, implement replay policy, enqueue jobs, or execute repository code.
