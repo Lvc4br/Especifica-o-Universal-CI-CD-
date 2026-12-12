@@ -480,3 +480,12 @@ This closes the in-process wiring gap for dispatch → durable grant consumption
 The consumer delegates to the existing `CheckRunPublisher` using `terminalReason: "lease_expired"`; it does not invent a Quality Gate artifact. The host must inject a `CheckRunOutboxContextResolver` that resolves the installation ID, repository ID and current PR head from authenticated GitHub state, plus an installation-scoped Checks transport through the publisher. The outbox payload is not an authority for installation identity.
 
 Run `processBatch()` from a host-owned scheduler/supervisor after applying migration 007. This is not yet wired into Probot or deployed as a background process. Production scheduling, authenticated context resolution, GitHub `Checks: write` approval, real PostgreSQL concurrency testing and GitHub API E2E remain outstanding. No workflow, permission or secret was changed; tests are committed but have not been executed on this head.
+
+ 
+### Installation-scoped operational Check Run outbox composition
+
+`src/github-check-run-outbox-context.ts` exports `GitHubCheckRunOutboxContextResolver`. For every claimed event it asks a host-supplied trusted repository-to-installation resolver, gets a short-lived token through `InstallationTokenAccess`, and reads both repository metadata and the live pull request through an installation-authenticated API client. It verifies repository ID/full name, PR number and a full current head SHA. A 401 invalidates the installation token cache and is surfaced for durable retry.
+
+`src/installation-check-run-outbox.ts` exports `createInstallationCheckRunOutbox`, composing the PostgreSQL publisher, installation-scoped Checks API facade, GitHub Check Run transport, context resolver and outbox consumer. Each process instance is deliberately scoped to one installation; events mapped to another installation are retried without minting a token or attempting publication.
+
+The host still supplies the installation token minter (normally backed by the GitHub App private key in a secret manager), trusted repository-to-installation mapping, Octokit-compatible client factory, PostgreSQL pool and scheduler/supervisor. This composition is not deployed or wired into Probot. It does not grant `Checks: write`, modify App permissions, create secrets or start background work. Tests are committed but have not been executed on this head.
