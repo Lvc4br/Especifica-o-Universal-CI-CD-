@@ -212,3 +212,6 @@ export type { GitHubVercelSandboxProviderOptions } from "./github-vercel-sandbox
 
 export { createVercelSandboxApprovedExecutor } from "./vercel-sandbox-approved-executor.js";
 export type { VercelSandboxApprovedExecutorOptions } from "./vercel-sandbox-approved-executor.js";
+
+export { createFetchWorkerHeartbeatTransport, createFetchWorkerArtifactTransport } from "./worker-http-client.js";
+export type { WorkerHttpClientOptions, WorkerArtifactTransport } from "./worker-http-client.js";
