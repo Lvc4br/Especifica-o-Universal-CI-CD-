@@ -1,3 +1,9 @@
+## Unreleased — persisted Quality Gate artifact revalidation
+- The Check Run finalizer now reuses the strict shared artifact validator before formatting or publishing database-loaded artifacts, checking schema, provenance, diagnostic structure, gate counts and terminal-state consistency.
+- Narrowed the validator context type to the durable job/lease identity fields actually required, allowing safe validation at both worker ingress and finalization.
+- Added regression coverage proving malformed persisted severity counts block publication. Existing provenance regression expectations were updated for the stricter validation error.
+- No remote CI run is available while maintainer-reported CI/CD credentials remain unavailable until January 2027.
+
 ## Unreleased — Quality Gate finalizer provenance binding
 - The Check Run finalizer now verifies that the stored result belongs to the exact requested job ID and that the artifact repository and pull-request number match the terminal job before any GitHub publication.
 - Added regression tests proving mismatched job IDs and mismatched PR provenance fail closed without invoking the publisher.
