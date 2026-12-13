@@ -97,7 +97,7 @@ export class GitHubCheckRunOutboxContextResolver implements CheckRunOutboxContex
 
 function splitRepository(value: string): { owner: string; repo: string } {
   if (typeof value !== "string" || value.length > 140 ||
-      !/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(value)) {
+      !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(value)) {
     throw new TypeError("repository must use the owner/repository format");
   }
   const [owner, repo] = value.split("/");
