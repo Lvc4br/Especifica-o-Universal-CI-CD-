@@ -85,3 +85,40 @@ test("does not start another batch after abort during the wait", async () => {
   assert.equal(calls, 1);
   assert.equal(result.batches, 1);
 });
+
+
+test("isolates failing batch and error-reporting callbacks from queue control flow", async () => {
+  const { runCheckRunOutboxLoop } = await modulePromise;
+  const controller = new AbortController();
+  const reported = [];
+  let batches = 0;
+  const result = await runCheckRunOutboxLoop({
+    processor: {
+      async processBatch() {
+        batches++;
+        if (batches === 1) return { claimed: 2, delivered: 2, retried: 0, stale: 0 };
+        if (batches === 2) throw new Error("database temporarily unavailable");
+        controller.abort();
+        return emptyBatch;
+      }
+    },
+    signal: controller.signal,
+    onBatch() { throw new Error("metrics sink unavailable"); },
+    onError(error) {
+      reported.push(error.message);
+      if (error.message === "database temporarily unavailable") {
+        throw new Error("logger unavailable");
+      }
+    },
+    sleep: async () => {}
+  });
+
+  assert.equal(batches, 3);
+  assert.deepEqual(reported, [
+    "metrics sink unavailable",
+    "database temporarily unavailable"
+  ]);
+  assert.deepEqual(result, {
+    batches: 2, claimed: 2, delivered: 2, retried: 0, stale: 0, errors: 1
+  });
+});
