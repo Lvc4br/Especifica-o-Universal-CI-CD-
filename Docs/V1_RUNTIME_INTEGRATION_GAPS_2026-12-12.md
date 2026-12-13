@@ -291,3 +291,10 @@ A factory ainda recebe token provider e client factory autenticado do host; não
 - Correção HTTP: heartbeat e artifact transport agora passam cópia ArrayBuffer dos bytes assinados para Fetch. Testes confirmam tipo de corpo e preservação byte-a-byte.
 - HEAD com correções: `fccbbdeb451511c54a9ee11775884b4520399619`; workflow runs para esse SHA ainda não aparecem na consulta. Não há confirmação de typecheck/testes aprovados.
 - As execuções automáticas da PR ocorreram após commits; nenhuma foi iniciada manualmente. Continuar sem reruns manuais e sem alterar orçamento/permissões.
+
+## Auditoria incremental — consistência temporal de leases (13/12/2026)
+
+- Fechada a dependência do relógio do worker nas decisões de expiração do `PostgresJobLeaseStore`: claim, seleção de leases expiradas, retry exhaustion, active-lease lookup, renewal, terminal completion e persistência de Quality Gate/nonce usam `clock_timestamp()`.
+- O contrato de entrada ainda valida `now` para rejeitar timestamps inválidos, mas esse valor não é mais usado para conceder tempo adicional, invalidar uma lease válida ou aceitar uma conclusão após expiração.
+- Cobertura adicionada para o caso de worker com relógio divergente durante o claim. A cobertura SQL é estática/contratual; ainda falta executar a suíte com PostgreSQL real e testar concorrência/relógio sob transação.
+- Estado: código e teste commitados; execução local e CI pendentes. A PR permanece Draft; nenhuma mudança em `main`, permissões, secrets ou workflows.
