@@ -36,7 +36,7 @@ export function createFetchWorkerHeartbeatTransport(
       const response = await config.fetchImpl(buildEndpoint(config.baseUrl, WORKER_HEARTBEAT_PATH), {
         method: "POST",
         headers: request.headers,
-        body: request.rawBody,
+        body: copyRequestBody(request.rawBody),
         redirect: "error",
         cache: "no-store",
         ...(signal ? { signal } : {})
@@ -120,6 +120,14 @@ function validateOptions(options: WorkerHttpClientOptions): {
     throw new RangeError("maxResponseBytes must be between 1 byte and 64 KiB");
   }
   return { baseUrl, fetchImpl, maxResponseBytes };
+}
+
+function copyRequestBody(bytes: Uint8Array): ArrayBuffer {
+  // Node Buffer is a Uint8Array subclass but is not accepted as Fetch BodyInit
+  // by the DOM typings. Copy into a standalone ArrayBuffer without changing bytes.
+  const body = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(body).set(bytes);
+  return body;
 }
 
 function buildEndpoint(baseUrl: URL, path: string): string {
