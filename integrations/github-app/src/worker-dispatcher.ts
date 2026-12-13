@@ -204,7 +204,7 @@ function validateOptions(options: WorkerDispatchOptions): void {
     throw new TypeError("allowedCapabilities must be a non-empty unique allowlisted capability set");
   }
   for (const [name, value, fallback, min, max] of [
-    ["leaseDurationSeconds", options.leaseDurationSeconds, 120, 30, 3600],
+    ["leaseDurationSeconds", options.leaseDurationSeconds, 120, 60, 3600],
     ["maxAttempts", options.maxAttempts, 3, 1, 20],
     ["grantTtlSeconds", options.grantTtlSeconds, 300, 30, 3600]
   ] as const) {
