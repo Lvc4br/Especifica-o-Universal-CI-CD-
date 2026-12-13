@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { performance } from "node:perf_hooks";
 import type { KeyObject } from "node:crypto";
 import type { PgPoolLike } from "./postgres-store.js";
 import {
@@ -23,8 +24,16 @@ export interface WorkerDispatchOptions {
   now?: () => number;
 }
 
+export interface WorkerServerTimeAnchor {
+  /** PostgreSQL timestamp returned by the lease-claim statement. */
+  serverNow: string;
+  /** Process-monotonic timestamp captured immediately after that query resolves. */
+  monotonicNow: number;
+}
+
 export interface DispatchedWorkerJob {
   job: LeasedPipelineJob;
+  serverTimeAnchor: WorkerServerTimeAnchor;
   grantToken: string;
   grant: ExecutionGrantClaims;
 }
@@ -103,6 +112,13 @@ export class PostgresWorkerDispatcher {
       );
 
       const row = claimed.rows[0];
+      const serverTimeAnchor = row ? {
+        serverNow: new Date(String(row.database_now)).toISOString(),
+        monotonicNow: performance.now()
+      } : undefined;
+      if (serverTimeAnchor && !Number.isFinite(serverTimeAnchor.monotonicNow)) {
+        throw new Error("Worker monotonic clock returned an invalid dispatch anchor");
+      }
       if (!row) {
         await client.query("COMMIT");
         transactionOpen = false;
@@ -172,7 +188,7 @@ export class PostgresWorkerDispatcher {
 
       await client.query("COMMIT");
       transactionOpen = false;
-      return { job, grantToken, grant: claims };
+      return { job, grantToken, grant: claims, serverTimeAnchor: serverTimeAnchor! };
     } catch (error) {
       if (transactionOpen) {
         try { await client.query("ROLLBACK"); } catch { /* preserve original error */ }
