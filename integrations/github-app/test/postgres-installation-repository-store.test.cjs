@@ -41,6 +41,10 @@ test("deactivates one or all repositories for an installation", async () => {
   await store.deactivate(11, [22, 23], "2026-12-12T12:00:00.000Z");
   await store.deactivate(11, undefined, "2026-12-12T12:01:00.000Z");
   assert.match(h.calls[0].sql, /repository_id = ANY\(\$2::bigint\[\]\)/);
+  assert.match(h.calls[0].sql, /UPDATE uci_cd_jobs AS job/);
+  assert.match(h.calls[0].sql, /state = 'cancelled'/);
+  assert.match(h.calls[0].sql, /UPDATE uci_cd_execution_grants AS execution_grant/);
+  assert.match(h.calls[0].sql, /consumed_at IS NULL/);
   assert.deepEqual(h.calls[0].values, [11, [22, 23], "2026-12-12T12:00:00.000Z"]);
   assert.match(h.calls[2].sql, /installation_id = \$1 AND active = TRUE/);
 });
