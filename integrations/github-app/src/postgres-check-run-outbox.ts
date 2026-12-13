@@ -102,22 +102,6 @@ export class PostgresCheckRunOutbox {
           result.retried++;
           continue;
         }
-        if (context.currentHeadSha.toLowerCase() !== record.job.headSha.toLowerCase()) {
-          // Superseded PR head is a terminal no-op: publisher would intentionally
-          // produce a cancelled Check Run for the old SHA, not mutate the new head.
-          await this.options.publisher.publish({
-            job: record.job,
-            installationId: context.installationId,
-            repositoryId: context.repositoryId,
-            currentHeadSha: context.currentHeadSha,
-            now: context.now,
-            terminalReason: "lease_expired"
-          });
-          await this.acknowledge(record);
-          result.delivered++;
-          result.stale++;
-          continue;
-        }
         if (record.eventType === "quality_gate_terminal") {
           if (!record.workerId || !record.leaseGeneration || !this.options.finalizeQualityGate) {
             throw new Error("Terminal Quality Gate outbox event has no configured finalizer");
@@ -138,6 +122,22 @@ export class PostgresCheckRunOutbox {
           continue;
         }
 
+        if (context.currentHeadSha.toLowerCase() !== record.job.headSha.toLowerCase()) {
+          // Superseded PR head is a terminal no-op: publisher would intentionally
+          // produce a cancelled Check Run for the old SHA, not mutate the new head.
+          await this.options.publisher.publish({
+            job: record.job,
+            installationId: context.installationId,
+            repositoryId: context.repositoryId,
+            currentHeadSha: context.currentHeadSha,
+            now: context.now,
+            terminalReason: "lease_expired"
+          });
+          await this.acknowledge(record);
+          result.delivered++;
+          result.stale++;
+          continue;
+        }
         await this.options.publisher.publish({
           job: record.job,
           installationId: context.installationId,
