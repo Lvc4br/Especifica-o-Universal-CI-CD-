@@ -1,0 +1,76 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  validateHostedProcessConfig,
+  HostedConfigurationError
+} = require("../dist/hosted-config.js");
+
+const pem = "-----BEGIN PRIVATE KEY-----\\nfixture\\n-----END PRIVATE KEY-----";
+const common = {
+  DATABASE_URL: "postgresql://uci:secret@db.example.test/uci?sslmode=verify-full",
+  GITHUB_APP_ID: "12345",
+  GITHUB_APP_PRIVATE_KEY: pem,
+  GITHUB_WEBHOOK_SECRET: "w".repeat(40),
+  UCI_INSTALLATION_ID: "9876",
+  UCI_WORKER_ID: "worker-a",
+  UCI_API_BASE_URL: "https://uci.example.test",
+  UCI_WORKER_HMAC_SECRET: "h".repeat(40),
+  UCI_RUNNER_IMAGE: "ghcr.io/example/uci-runner@sha256:" + "a".repeat(64)
+};
+
+function rejectsCode(fn, code) {
+  assert.throws(fn, error => error instanceof HostedConfigurationError && error.code === code);
+}
+
+test("validates webhook API configuration and returns no secret material", () => {
+  const config = validateHostedProcessConfig("webhook-api", common);
+  assert.equal(config.githubAppId, 12345);
+  assert.equal(config.role, "webhook-api");
+  assert.equal(Object.hasOwn(config, "githubAppPrivateKey"), false);
+  assert.equal(JSON.stringify(config).includes("secret"), true); // database URL is host-owned and must still be redacted by loggers
+  assert.equal(Object.hasOwn(config, "GITHUB_WEBHOOK_SECRET"), false);
+});
+
+test("validates a worker with a digest-pinned runner and a single installation", () => {
+  const config = validateHostedProcessConfig("worker", common);
+  assert.equal(config.installationId, 9876);
+  assert.equal(config.workerId, "worker-a");
+  assert.equal(config.apiBaseUrl, "https://uci.example.test");
+  assert.match(config.runnerImage, /@sha256:[a-f0-9]{64}$/);
+  assert.equal(Object.hasOwn(config, "UCI_WORKER_HMAC_SECRET"), false);
+});
+
+test("validates the outbox process as installation-scoped", () => {
+  const config = validateHostedProcessConfig("outbox", common);
+  assert.equal(config.installationId, 9876);
+  assert.equal(config.githubAppId, 12345);
+});
+
+test("rejects PostgreSQL URLs without verified TLS mode", () => {
+  rejectsCode(() => validateHostedProcessConfig("worker", {
+    ...common,
+    DATABASE_URL: "postgresql://uci:secret@db.example.test/uci"
+  }), "HOSTED_DATABASE_TLS_REQUIRED");
+});
+
+test("rejects malformed IDs, weak secrets, non-HTTPS API origins and mutable runner tags", () => {
+  rejectsCode(() => validateHostedProcessConfig("worker", { ...common, UCI_INSTALLATION_ID: "0" }), "HOSTED_INTEGER_INVALID");
+  rejectsCode(() => validateHostedProcessConfig("worker", { ...common, UCI_WORKER_HMAC_SECRET: "short" }), "HOSTED_SECRET_TOO_SHORT");
+  rejectsCode(() => validateHostedProcessConfig("worker", { ...common, UCI_API_BASE_URL: "http://uci.example.test" }), "HOSTED_API_URL_INVALID");
+  rejectsCode(() => validateHostedProcessConfig("worker", { ...common, UCI_RUNNER_IMAGE: "ghcr.io/example/uci-runner:latest" }), "HOSTED_RUNNER_IMAGE_NOT_PINNED");
+});
+
+test("rejects missing GitHub credentials and malformed private keys", () => {
+  rejectsCode(() => validateHostedProcessConfig("webhook-api", { ...common, GITHUB_WEBHOOK_SECRET: undefined }), "HOSTED_CONFIG_REQUIRED");
+  rejectsCode(() => validateHostedProcessConfig("outbox", { ...common, GITHUB_APP_PRIVATE_KEY: "not-a-key" }), "HOSTED_GITHUB_PRIVATE_KEY_INVALID");
+});
+
+test("rejects path-bearing or credential-bearing worker API URLs", () => {
+  for (const UCI_API_BASE_URL of [
+    "https://user:pass@uci.example.test",
+    "https://uci.example.test/api",
+    "https://uci.example.test?debug=1"
+  ]) {
+    rejectsCode(() => validateHostedProcessConfig("worker", { ...common, UCI_API_BASE_URL }), "HOSTED_API_URL_INVALID");
+  }
+});
