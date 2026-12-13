@@ -318,3 +318,7 @@ Foram adicionados testes para skew à frente/atrás, limite excedido, autentica�
 A falha de typecheck reportada no Monorepo CI em `integrations/github-app/src/leased-worker-task.ts` foi tratada com tipos explícitos para os resultados concorrentes do executor, heartbeat e cancelamento externo. A união discriminada preserva `cancelled`, `completed`, `failed`, `heartbeat` e `external-abort`, mantendo a terminação do host e a propagação de erros.
 
 Commit: `2928f3e15c35cc6b2f26c11ab78e7885f3a130f7`. A consulta passiva não encontrou workflow associado ao SHA para `push` nem `pull_request`; nenhum teste ou typecheck foi executado nesta etapa. Status: correção implementada, validação pendente.
+
+### Continuidade — falha inesperada do heartbeat (13/12/2026)
+
+`runLeasedWorkerTask` agora trata rejeições inesperadas do loop de heartbeat como perda de lease, aborta a execução e aguarda o hook de terminação antes de devolver `lease-lost`. A notificação de observabilidade não pode impedir o fencing. Foi adicionado teste para exceção do relógio monotônico. Commits: `c1b7a4c`, `a65346c`, `c9b1115`. Testes/typecheck continuam pendentes.
