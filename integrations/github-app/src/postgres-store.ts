@@ -90,6 +90,19 @@ export class PostgresOrchestrationStore implements OrchestrationStore {
         ? "accepted"
         : "duplicate-job";
 
+      // The initial Check Run is a durable consequence of accepting a new job.
+      // Insert it in the same transaction so a committed job can never be
+      // stranded without its queued publication intent.
+      if (jobInsert.rows.length > 0) {
+        await client.query(
+          `INSERT INTO uci_cd_check_run_outbox
+             (job_id, event_type, payload, created_at, available_at)
+           VALUES ($1, 'job_queued', '{}'::jsonb, clock_timestamp(), clock_timestamp())
+           ON CONFLICT (job_id, event_type) DO NOTHING`,
+          [job.id]
+        );
+      }
+
       await client.query("COMMIT");
       transactionOpen = false;
       return result;

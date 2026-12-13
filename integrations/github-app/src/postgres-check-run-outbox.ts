@@ -5,7 +5,7 @@ import type { CheckRunPublisher } from "./check-run-publisher.js";
 export interface CheckRunOutboxRecord {
   id: number;
   jobId: string;
-  eventType: "lease_expired" | "quality_gate_terminal";
+  eventType: "job_queued" | "lease_expired" | "quality_gate_terminal";
   workerId?: string;
   leaseGeneration?: number;
   attempts: number;
@@ -102,6 +102,34 @@ export class PostgresCheckRunOutbox {
           result.retried++;
           continue;
         }
+        if (record.eventType === "job_queued") {
+          // A delayed queued event must never regress a job that has already
+          // started or completed. The durable row is authoritative at claim time.
+          if (record.job.state !== "queued") {
+            await this.acknowledge(record);
+            result.delivered++;
+            result.stale++;
+            continue;
+          }
+          if (context.currentHeadSha.toLowerCase() !== record.job.headSha.toLowerCase()) {
+            // The PR advanced before the initial check could be published.
+            await this.acknowledge(record);
+            result.delivered++;
+            result.stale++;
+            continue;
+          }
+          await this.options.publisher.publish({
+            job: record.job,
+            installationId: context.installationId,
+            repositoryId: context.repositoryId,
+            currentHeadSha: context.currentHeadSha,
+            now: context.now
+          });
+          await this.acknowledge(record);
+          result.delivered++;
+          continue;
+        }
+
         if (record.eventType === "quality_gate_terminal") {
           if (!record.workerId || !record.leaseGeneration || !this.options.finalizeQualityGate) {
             throw new Error("Terminal Quality Gate outbox event has no configured finalizer");
@@ -193,7 +221,8 @@ export class PostgresCheckRunOutbox {
       return result.rows.map(row => {
         const eventType = row.event_type;
         const payload = typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload;
-        if ((eventType !== "lease_expired" && eventType !== "quality_gate_terminal") ||
+        if ((eventType !== "job_queued" && eventType !== "lease_expired" && eventType !== "quality_gate_terminal") ||
+            (eventType === "job_queued" && row.state !== "queued") ||
             (eventType === "lease_expired" && row.state !== "failure") ||
             (eventType === "quality_gate_terminal" && row.state !== "success" && row.state !== "failure") ||
             !Number.isSafeInteger(Number(row.id)) || !Number.isSafeInteger(row.attempts) ||

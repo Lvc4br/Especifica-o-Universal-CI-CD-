@@ -237,3 +237,37 @@ test("malformed terminal Quality Gate payload is retried instead of poisoning th
   const retry = h.statements.find(statement => statement.sql.includes("SET available_at"));
   assert.equal(retry.values[3], "check_run_publication_failed");
 });
+
+
+test("publishes a queued Check Run only while the durable job remains queued", async () => {
+  const { PostgresCheckRunOutbox } = await modulePromise;
+  const queuedRow = {
+    ...row,
+    event_type: "job_queued",
+    state: "queued",
+    payload: {}
+  };
+  const h = harness({ rows: [queuedRow] });
+  const result = await new PostgresCheckRunOutbox(h).processBatch();
+  assert.equal(result.delivered, 1);
+  assert.equal(result.retried, 0);
+  assert.equal(h.published.length, 1);
+  assert.equal(h.published[0].job.state, "queued");
+  assert.equal("terminalReason" in h.published[0], false);
+  assert.ok(h.statements.some(statement => statement.sql.includes("SET delivered_at")));
+});
+
+test("acknowledges a delayed queued event without regressing a running job", async () => {
+  const { PostgresCheckRunOutbox } = await modulePromise;
+  const runningRow = {
+    ...row,
+    event_type: "job_queued",
+    state: "running",
+    payload: {}
+  };
+  const h = harness({ rows: [runningRow] });
+  const result = await new PostgresCheckRunOutbox(h).processBatch();
+  assert.equal(result.delivered, 1);
+  assert.equal(result.stale, 1);
+  assert.equal(h.published.length, 0);
+});
