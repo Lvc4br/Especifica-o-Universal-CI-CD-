@@ -1,3 +1,9 @@
+## Unreleased — composição Probot do finalizador Quality Gate
+- Adicionada `createProbotPostgresQualityGateFinalizer`: compõe leitor PostgreSQL de artefato terminal, autenticação de instalação Probot, cliente Octokit Checks/Repositories/Pull Requests e publisher PostgreSQL idempotente.
+- O finalizador resolve o ID real do repositório e reconsulta o head da PR imediatamente antes da publicação; o publisher continua verificando a autorização durável da lease e a correspondência do artefato terminal.
+- Corrigido o cliente Octokit para exigir também a API de Repositories e passar credenciais como objeto `auth: { token }`, compatível com a estratégia de autenticação personalizada do Probot.
+- Testes cobrem a composição do finalizador e a forma das opções de autenticação. Execução local/CI e publicação real continuam pendentes; o host ainda precisa invocar o finalizador após o commit do artefato e configurar `Checks: write`.
+
 ## Unreleased — autenticação Probot para Check Run outbox
 - Adicionado adaptador que usa a autenticação App do Probot 14 para emitir tokens de instalação com expiração e criar clientes Octokit token-authenticated com os plugins/configuração do Probot.
 - Adicionada composição `createProbotPostgresInstallationCheckRunOutbox`, que conecta autenticação real do Probot, cache/fencing de tokens, registry PostgreSQL de repositórios e publicação durável de Check Runs para uma instalação por processo.
