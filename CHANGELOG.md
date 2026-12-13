@@ -537,3 +537,9 @@
 - O TTL assinado é limitado ao tempo restante real entre `database_now` e `lease_expires_at`. Se restarem menos de 30 segundos, a transação é revertida e nenhum grant é persistido.
 - O limite mínimo de lease foi elevado para 60 segundos para preservar margem operacional para grants assinados.
 - Testes existentes do dispatcher atualizados para simular relógio do host divergente e lease com tempo restante limitado, incluindo rollback quando a margem é insuficiente. Testes ainda não executados.
+
+## Unreleased — emissão e consumo do grant durável pelo relógio do banco
+- O caminho alternativo `issueDurableExecutionGrant` agora consulta a janela ativa da lease no PostgreSQL antes de assinar o token. `issuedAt` usa `clock_timestamp()` e o TTL efetivo nunca ultrapassa `lease_expires_at`; grants com menos de 30 segundos restantes não são emitidos.
+- A persistência revalida atomicamente a lease, exige que a expiração assinada não ultrapasse a lease e rejeita um `issuedAt` futuro em relação ao banco.
+- A verificação/consumo do grant durável também obtém o horário autoritativo do PostgreSQL, evitando rejeições/aceitações indevidas por clock skew do processo. Revogação e consumo gravam timestamps com `clock_timestamp()`.
+- Testes de serviço simulam relógio local em 1999 e relógio do banco em 2026; integração PostgreSQL verifica que o grant não ultrapassa a lease. Ainda não executados.
