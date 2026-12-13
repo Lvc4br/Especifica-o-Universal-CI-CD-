@@ -21,7 +21,7 @@ export interface WorkerHeartbeatOptions {
 export interface WorkerHeartbeatInput extends WorkerAuthenticationInput {}
 
 export type WorkerHeartbeatResult =
-  | { status: "renewed"; leaseExpiresAt: string; leaseGeneration: number }
+  | { status: "renewed"; leaseExpiresAt: string; serverNow: string; leaseGeneration: number }
   | { status: "stale" }
   | { status: "replay" };
 
@@ -87,7 +87,7 @@ export async function renewWorkerHeartbeat(
       return { status: "replay" };
     }
 
-    const renewed = await client.query<{ lease_expires_at: string; lease_generation: number }>(
+    const renewed = await client.query<{ lease_expires_at: string; server_now: string; lease_generation: number }>(
       `UPDATE uci_cd_jobs
        SET lease_expires_at = clock_timestamp() + ($1 * INTERVAL '1 second'),
            updated_at = clock_timestamp()
@@ -96,7 +96,7 @@ export async function renewWorkerHeartbeat(
          AND lease_owner = $3
          AND lease_generation = $4
          AND lease_expires_at > clock_timestamp()
-       RETURNING lease_expires_at, lease_generation`,
+       RETURNING lease_expires_at, clock_timestamp() AS server_now, lease_generation`,
       [leaseDurationSeconds, body.jobId, verified.workerId, body.leaseGeneration]
     );
     if (renewed.rows.length !== 1) {
