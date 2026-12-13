@@ -198,3 +198,17 @@ test("terminates the active sandbox on external worker shutdown without finalizi
   assert.equal(finalized, false);
   assert.deepEqual(result, { status: "stopped", jobsCompleted: 0, jobsFailed: 0, leasesLost: 0 });
 });
+
+test("continues controlled shutdown when the error-reporting callback throws", async () => {
+  const { runWorkerService } = await workerModule;
+  const controller = new AbortController();
+  let reports = 0;
+  const result = await runWorkerService(baseOptions({
+    signal: controller.signal,
+    dispatcher: { async dispatchNext() { throw new Error("database unavailable"); } },
+    onError() { reports++; throw new Error("telemetry unavailable"); },
+    sleep: async () => controller.abort()
+  }));
+  assert.equal(reports, 1);
+  assert.deepEqual(result, { status: "stopped", jobsCompleted: 0, jobsFailed: 0, leasesLost: 0 });
+});
