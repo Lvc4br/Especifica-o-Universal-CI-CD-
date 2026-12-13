@@ -585,3 +585,9 @@
 
 - A perda de lease já registrada prevalece sobre o resultado cooperativo `cancelled` da tarefa, preservando o motivo de fencing e a classificação correta do worker.
 - Testes ainda não executados.
+## Unreleased — classificação explícita de falhas do heartbeat
+
+- O loop do worker agora tenta novamente apenas erros WorkerHeartbeatTransportError; falhas locais de relógio, erros de programação e violações de protocolo não são mascarados como falhas transitórias.
+- O transporte HTTP classifica falhas de rede e respostas HTTP 408, 429 e 5xx como retryáveis dentro da janela segura da lease; status inesperados e payloads malformados permanecem não retryáveis.
+- Exportado WorkerHeartbeatTransportError para implementações de transporte customizadas.
+- Testes de regressão cobrem erro do relógio após resposta, estado de protocolo desconhecido, erro não classificado, falha de rede e HTTP 503.
