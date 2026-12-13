@@ -112,6 +112,9 @@ export async function publishStoredQualityGateResult(
   }
   const stored = await options.reader.getTerminalResult(input);
   if (!stored) return { status: "not-ready" };
+  if (stored.job.state !== "success" && stored.job.state !== "failure") {
+    return { status: "not-ready" };
+  }
   if (stored.job.id !== input.jobId ||
       stored.leaseOwner !== input.workerId ||
       stored.leaseGeneration !== input.leaseGeneration) {
