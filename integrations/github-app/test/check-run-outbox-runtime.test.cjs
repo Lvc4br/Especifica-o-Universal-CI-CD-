@@ -108,9 +108,10 @@ test("isolates failing batch and error-reporting callbacks from queue control fl
       batchCallbacks++;
       if (batchCallbacks === 1) throw new Error("metrics sink unavailable");
     },
-    onError(error) {
+    async onError(error) {
       reported.push(error.message);
       if (error.message === "database temporarily unavailable") {
+        await Promise.resolve();
         throw new Error("logger unavailable");
       }
     },
