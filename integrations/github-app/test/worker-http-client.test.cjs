@@ -176,3 +176,34 @@ test("heartbeat transport rejects a missing or non-canonical server clock anchor
     await assert.rejects(() => transport.post(request), /unexpected HTTP response/);
   }
 });
+
+
+test("heartbeat transport classifies network and retryable HTTP failures separately from protocol errors", async () => {
+  const [{ createFetchWorkerHeartbeatTransport }, { signWorkerHeartbeatRequest }] =
+    await Promise.all([clientModule, heartbeatModule]);
+  const { WorkerHeartbeatTransportError } = await import("../dist/worker-runtime.js");
+  const request = signWorkerHeartbeatRequest({
+    workerId: "worker-a", secret: "s".repeat(48), jobId: "job-1", leaseGeneration: 2
+  });
+  const networkFailure = createFetchWorkerHeartbeatTransport({
+    baseUrl: "https://worker.example",
+    fetch: async () => { throw new TypeError("network unavailable"); }
+  });
+  await assert.rejects(() => networkFailure.post(request), WorkerHeartbeatTransportError);
+
+  const serverFailure = createFetchWorkerHeartbeatTransport({
+    baseUrl: "https://worker.example",
+    fetch: async () => response(503, { status: "unavailable" })
+  });
+  await assert.rejects(() => serverFailure.post(request), WorkerHeartbeatTransportError);
+
+  const protocolFailure = createFetchWorkerHeartbeatTransport({
+    baseUrl: "https://worker.example",
+    fetch: async () => response(401, { status: "denied" })
+  });
+  await assert.rejects(async () => protocolFailure.post(request), error =>
+    error instanceof Error &&
+    !(error instanceof WorkerHeartbeatTransportError) &&
+    /unexpected HTTP response/.test(error.message)
+  );
+});
