@@ -136,6 +136,7 @@ test("composes Probot PR ingress with the injected PostgreSQL orchestration stor
     "BEGIN",
     "INSERT INTO uci_cd_deliveries",
     "INSERT INTO uci_cd_jobs",
+    "INSERT INTO uci_cd_check_run_outbox",
     "COMMIT"
   ]);
   assert.equal(released, true);

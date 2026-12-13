@@ -42,15 +42,17 @@ test("commits delivery and job in one transaction", async () => {
     if (sql === "BEGIN" || sql === "COMMIT") return { rows: [], rowCount: null };
     if (sql.startsWith("INSERT INTO uci_cd_deliveries")) return { rows: [{ delivery_id: record.deliveryId }], rowCount: 1 };
     if (sql.startsWith("INSERT INTO uci_cd_jobs")) return { rows: [{ id: job.id }], rowCount: 1 };
+    if (sql.startsWith("INSERT INTO uci_cd_check_run_outbox")) return { rows: [], rowCount: 1 };
     throw new Error("Unexpected SQL: " + sql);
   });
   const store = new PostgresOrchestrationStore(fake.pool);
   assert.equal(await store.enqueueDeliveryAndJob(record, job), "accepted");
-  assert.equal(fake.calls.length, 4);
+  assert.equal(fake.calls.length, 5);
   assert.equal(fake.calls[0].sql, "BEGIN");
-  assert.equal(fake.calls[3].sql, "COMMIT");
+  assert.equal(fake.calls[4].sql, "COMMIT");
   assert.match(fake.calls[1].sql, /ON CONFLICT \(delivery_id\) DO NOTHING/);
   assert.match(fake.calls[2].sql, /ON CONFLICT \(repository, pull_request_number, head_sha\) DO NOTHING/);
+  assert.match(fake.calls[3].sql, /\x27job_queued\x27/);
   assert.equal(fake.released, true);
 });
 

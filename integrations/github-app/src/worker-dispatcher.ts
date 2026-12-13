@@ -223,7 +223,7 @@ export class PostgresWorkerDispatcher {
              claim_token = NULL,
              last_error_code = NULL
          WHERE uci_cd_check_run_outbox.delivered_at IS NOT NULL
-            OR (uci_cd_check_run_outbox.payload->>'leaseGeneration')::bigint < $3`,
+            OR (uci_cd_check_run_outbox.payload->>'leaseGeneration')::bigint < $3::bigint`,
         [job.id, options.workerId, job.leaseGeneration]
       );
 

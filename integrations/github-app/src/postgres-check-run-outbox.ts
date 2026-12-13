@@ -269,7 +269,6 @@ export class PostgresCheckRunOutbox {
         const eventType = row.event_type;
         const payload = typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload;
         if ((eventType !== "job_queued" && eventType !== "job_running" && eventType !== "job_cancelled" && eventType !== "lease_expired" && eventType !== "quality_gate_terminal") ||
-            (eventType === "job_queued" && row.state !== "queued") ||
             (eventType === "job_running" && (row.state !== "running" ||
               typeof (payload as Record<string, unknown>).workerId !== "string" ||
               !(payload as Record<string, unknown>).workerId ||
