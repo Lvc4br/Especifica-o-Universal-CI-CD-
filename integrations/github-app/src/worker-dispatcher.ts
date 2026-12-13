@@ -19,6 +19,7 @@ export interface WorkerDispatchOptions {
   leaseDurationSeconds?: number;
   maxAttempts?: number;
   grantTtlSeconds?: number;
+  /** @deprecated Lease and grant timestamps are derived from PostgreSQL, never this host clock. */
   now?: () => number;
 }
 
@@ -44,11 +45,6 @@ export class PostgresWorkerDispatcher {
     const options = this.options;
     const leaseDurationSeconds = options.leaseDurationSeconds ?? 120;
     const maxAttempts = options.maxAttempts ?? 3;
-    const nowMs = (options.now ?? Date.now)();
-    if (!Number.isSafeInteger(nowMs) || nowMs < 0) {
-      throw new TypeError("dispatcher clock must return epoch milliseconds");
-    }
-
     const client = await this.pool.connect();
     let transactionOpen = false;
     try {
@@ -102,7 +98,7 @@ export class PostgresWorkerDispatcher {
              updated_at = clock_timestamp()
          FROM candidate
          WHERE job.id = candidate.id
-         RETURNING job.*`,
+         RETURNING job.*, clock_timestamp() AS database_now`,
         [options.workerId, leaseDurationSeconds, maxAttempts]
       );
 
@@ -111,6 +107,21 @@ export class PostgresWorkerDispatcher {
         await client.query("COMMIT");
         transactionOpen = false;
         return undefined;
+      }
+
+      const databaseNowMs = Date.parse(String(row.database_now));
+      const leaseExpiresAtMs = Date.parse(String(row.lease_expires_at));
+      if (!Number.isFinite(databaseNowMs) || !Number.isFinite(leaseExpiresAtMs) ||
+          leaseExpiresAtMs <= databaseNowMs) {
+        throw new Error("PostgreSQL returned invalid lease timestamps");
+      }
+      const requestedGrantTtlSeconds = options.grantTtlSeconds ?? Math.min(300, leaseDurationSeconds);
+      const grantTtlSeconds = Math.min(
+        requestedGrantTtlSeconds,
+        Math.floor((leaseExpiresAtMs - databaseNowMs) / 1000)
+      );
+      if (grantTtlSeconds < 30) {
+        throw new Error("The active lease has insufficient remaining time for a secure execution grant");
       }
 
       const job: LeasedPipelineJob = {
@@ -140,8 +151,8 @@ export class PostgresWorkerDispatcher {
         privateKey: options.privateKey,
         policySha256,
         allowedCapabilities: options.allowedCapabilities,
-        ttlSeconds: options.grantTtlSeconds ?? Math.min(300, leaseDurationSeconds),
-        now: () => nowMs
+        ttlSeconds: grantTtlSeconds,
+        now: () => databaseNowMs
       });
       const encodedClaims = grantToken.split(".")[0];
       const claims = JSON.parse(Buffer.from(encodedClaims, "base64url").toString("utf8")) as ExecutionGrantClaims;
@@ -175,6 +186,9 @@ export class PostgresWorkerDispatcher {
 
 function validateOptions(options: WorkerDispatchOptions): void {
   if (!options || typeof options !== "object") throw new TypeError("dispatcher options are required");
+  if (options.now !== undefined && typeof options.now !== "function") {
+    throw new TypeError("deprecated now option must be a function when supplied");
+  }
   if (typeof options.workerId !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(options.workerId)) {
     throw new TypeError("workerId is malformed");
   }
@@ -190,7 +204,7 @@ function validateOptions(options: WorkerDispatchOptions): void {
     throw new TypeError("allowedCapabilities must be a non-empty unique allowlisted capability set");
   }
   for (const [name, value, fallback, min, max] of [
-    ["leaseDurationSeconds", options.leaseDurationSeconds, 120, 15, 3600],
+    ["leaseDurationSeconds", options.leaseDurationSeconds, 120, 30, 3600],
     ["maxAttempts", options.maxAttempts, 3, 1, 20],
     ["grantTtlSeconds", options.grantTtlSeconds, 300, 30, 3600]
   ] as const) {
