@@ -170,14 +170,14 @@ export class PostgresJobLeaseStore implements JobLeaseStore {
     validateDuration(input.leaseDurationSeconds);
     const result = await this.poolQuery(
       `UPDATE uci_cd_jobs
-       SET lease_expires_at = $1::timestamptz + ($2 * INTERVAL '1 second'),
-           updated_at = $1
-       WHERE id = $3
+       SET lease_expires_at = clock_timestamp() + ($1 * INTERVAL '1 second'),
+           updated_at = clock_timestamp()
+       WHERE id = $2
          AND state = 'running'
-         AND lease_owner = $4
-         AND lease_generation = $5
-         AND lease_expires_at > $1`,
-      [input.now, input.leaseDurationSeconds, input.jobId, input.workerId, input.leaseGeneration]
+         AND lease_owner = $3
+         AND lease_generation = $4
+         AND lease_expires_at > clock_timestamp()`,
+      [input.leaseDurationSeconds, input.jobId, input.workerId, input.leaseGeneration]
     );
     return result.rowCount === 1;
   }
@@ -203,13 +203,13 @@ export class PostgresJobLeaseStore implements JobLeaseStore {
            lease_owner = NULL,
            lease_expires_at = NULL,
            last_error_code = $2,
-           updated_at = $3
-       WHERE id = $4
+           updated_at = clock_timestamp()
+       WHERE id = $3
          AND state = 'running'
-         AND lease_owner = $5
-         AND lease_generation = $6
-         AND lease_expires_at > $3`,
-      [input.state, input.errorCode ?? null, input.now, input.jobId, input.workerId, input.leaseGeneration]
+         AND lease_owner = $4
+         AND lease_generation = $5
+         AND lease_expires_at > clock_timestamp()`,
+      [input.state, input.errorCode ?? null, input.jobId, input.workerId, input.leaseGeneration]
     );
     return result.rowCount === 1;
   }
