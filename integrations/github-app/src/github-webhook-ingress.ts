@@ -65,7 +65,7 @@ export async function ingestGitHubWebhook(
   }
 
   const prPayload = payload as PullRequestWebhookPayload;
-  if (prPayload.action !== "opened" && prPayload.action !== "synchronize" && prPayload.action !== "reopened") {
+  if (prPayload.action !== "opened" && prPayload.action !== "synchronize") {
     return { status: "ignored", reason: "unsupported-action" };
   }
 
