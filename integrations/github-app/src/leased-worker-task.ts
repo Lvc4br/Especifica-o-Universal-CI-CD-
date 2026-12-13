@@ -105,6 +105,14 @@ export async function runLeasedWorkerTask<T>(
     ];
     const first = await Promise.race(outcomes);
 
+    // Lease loss is authoritative even if aborting the executor makes its
+    // cancelled outcome win the Promise.race before the heartbeat result.
+    if (leaseLossReason) {
+      taskController.abort();
+      await options.terminate?.(leaseLossReason);
+      return { status: "lease-lost", reason: leaseLossReason };
+    }
+
     if (first.kind === "external-abort" || first.kind === "cancelled") {
       taskController.abort();
       heartbeatController.abort();
@@ -126,6 +134,7 @@ export async function runLeasedWorkerTask<T>(
       // A failed heartbeat loop means lease ownership can no longer be proven.
       // Fence execution and finalization exactly as for an expired lease.
       taskController.abort();
+      leaseLossReason = "lease-expired";
       try {
         options.onLeaseLost?.("lease-expired");
       } catch {
