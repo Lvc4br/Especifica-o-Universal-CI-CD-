@@ -305,3 +305,10 @@ A factory ainda recebe token provider e client factory autenticado do host; não
 - O TTL efetivo do grant é o menor entre o TTL solicitado e o tempo restante da lease medido pelo banco. Se a margem cair abaixo dos 30 segundos mínimos do protocolo, a transação reverte o claim e não grava o grant. Lease configurável mínima: 60 segundos.
 - Teste de regressão atualiza o fake PostgreSQL para devolver o relógio autoritativo e uma lease com apenas 50 segundos restantes; o grant precisa expirar exatamente no limite da lease. Outro cenário exige rollback com apenas 20 segundos.
 - Os testes foram escritos/atualizados, mas ainda não executados. Falta validação com PostgreSQL real e concorrência sob carga; não declarar CI verde.
+
+## Auditoria incremental — caminho alternativo de grant durável (13/12/2026)
+
+- O caminho `issueDurableExecutionGrant` agora deriva a validade de `getActiveLeaseWindow` no PostgreSQL, não do relógio do host. A assinatura usa `databaseNow`, TTL é limitado ao tempo restante da lease e janela inferior a 30 segundos falha fechada.
+- A gravação do digest valida novamente a lease com `FOR UPDATE`, confirma `expiresAt <= lease_expires_at` e `issuedAt <= clock_timestamp()`. O caminho de consumo verifica assinatura usando o relógio do banco e revalida lease/consumo atomicamente.
+- Teste de serviço cobre host clock em 1999 versus database clock em 2026 e lease com tempo insuficiente; teste de integração PostgreSQL verifica o limite de validade.
+- Resta executar a suíte e integração em PostgreSQL real, além de validar os demais consumidores/implementações da interface `ExecutionGrantPersistence`. Nenhuma Actions iniciada manualmente.
