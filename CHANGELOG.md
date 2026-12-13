@@ -580,3 +580,8 @@
 
 - Evitar que o cancelamento da tarefa provocado pelo próprio heartbeat masque uma perda de lease já registrada; a saída e o hook de terminação preservam a razão `lease-lost`.
 - O teste existente de lease stale cobre a interrupção cooperativa; execução local/CI ainda pendente.
+
+## Unreleased — preservação da razão de perda de lease
+
+- A perda de lease já registrada prevalece sobre o resultado cooperativo `cancelled` da tarefa, preservando o motivo de fencing e a classificação correta do worker.
+- Testes ainda não executados.
