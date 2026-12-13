@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { runWorkerHeartbeatLoop } = require("../dist/worker-runtime.js");
+const { runWorkerHeartbeatLoop, WorkerHeartbeatTransportError } = require("../dist/worker-runtime.js");
 
 const secret = "worker-runtime-test-secret".padEnd(40, "x");
 const start = Date.parse("2026-12-09T12:00:00.000Z");
@@ -115,7 +115,7 @@ test("retries transient transport errors only while lease safety window remains"
   const result = await runWorkerHeartbeatLoop(baseOptions(harness, controller, {
     async post() {
       calls++;
-      if (calls === 1) throw new Error("temporary network failure");
+      if (calls === 1) throw new WorkerHeartbeatTransportError("temporary network failure");
       controller.abort();
       return renewed(harness);
     }
@@ -223,4 +223,19 @@ test("fails closed on an undocumented heartbeat response status without retrying
   }));
   assert.deepEqual(result, { status: "lease-lost", reason: "lease-expired" });
   assert.equal(calls, 1);
+});
+
+
+test("does not retry unclassified transport or protocol errors", async () => {
+  const harness = clockHarness();
+  const controller = new AbortController();
+  let calls = 0;
+  await assert.rejects(() => runWorkerHeartbeatLoop(baseOptions(harness, controller, {
+    async post() {
+      calls++;
+      throw new Error("invalid heartbeat protocol");
+    }
+  })), /invalid heartbeat protocol/);
+  assert.equal(calls, 1);
+  assert.equal(harness.sleeps.length, 1);
 });
