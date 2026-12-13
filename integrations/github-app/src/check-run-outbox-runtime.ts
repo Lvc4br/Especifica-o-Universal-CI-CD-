@@ -52,7 +52,7 @@ export async function runCheckRunOutboxLoop(
       result.stale += batch.stale;
     } catch (error) {
       result.errors++;
-      reportError(options, error);
+      await reportError(options, error);
     }
 
     // Observability callbacks are best-effort. A broken logger/metrics sink
@@ -74,16 +74,11 @@ export async function runCheckRunOutboxLoop(
   return result;
 }
 
-function reportError(options: CheckRunOutboxRuntimeOptions, error: unknown): void {
+async function reportError(options: CheckRunOutboxRuntimeOptions, error: unknown): Promise<void> {
   try {
-    const reported = options.onError?.(error);
-    if (reported && typeof (reported as Promise<void>).then === "function") {
-      void Promise.resolve(reported).catch(() => {
-        // Telemetry failures are deliberately isolated from queue processing.
-      });
-    }
+    await options.onError?.(error);
   } catch {
-    // A synchronous telemetry failure must not stop queue processing.
+    // A telemetry failure must not stop queue processing.
   }
 }
 
