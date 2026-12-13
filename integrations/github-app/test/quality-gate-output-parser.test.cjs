@@ -182,3 +182,26 @@ test("does not publish provider exception messages that may contain credentials"
   assert.match(artifact.diagnostics[0].message, /SandboxProviderError/);
   assert.doesNotMatch(artifact.diagnostics[0].message, /secret-token|signed-url|private/);
 });
+
+test("reports aggregate output overflow separately from malformed JSON", async () => {
+  const twoCapabilityDispatch = dispatched();
+  twoCapabilityDispatch.grant.allowedCapabilities = ["lint", "test"];
+  const envelope = JSON.stringify({
+    schemaVersion: "1.0", capability: "lint", exitCode: 0, diagnostics: []
+  });
+  const padded = envelope + " ".repeat(2_100_000);
+  const result = outcome([]);
+  result.result.result.exitCode = 0;
+  result.result.result.capabilityOutputs = [
+    { capability: "lint", exitCode: 0, stdout: padded, stderr: "" },
+    { capability: "test", exitCode: 0, stdout: padded, stderr: "" }
+  ];
+  const artifact = await builder()({
+    grant: twoCapabilityDispatch.grant,
+    job,
+    outcome: result
+  });
+  assert.equal(artifact.gate.passed, false);
+  assert.ok(artifact.diagnostics.some(item => item.ruleId === "CAPABILITY_OUTPUT_LIMIT_EXCEEDED"));
+  assert.ok(!artifact.diagnostics.some(item => item.ruleId === "CAPABILITY_OUTPUT_INVALID_JSON"));
+});

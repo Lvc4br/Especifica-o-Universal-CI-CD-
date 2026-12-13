@@ -119,18 +119,20 @@ export function createTrustedQualityGateArtifactBuilder(
               "Runner capability outputs do not match the signed allowlist order.");
             continue;
           }
+          const outputBytes = Buffer.byteLength(output.stdout, "utf8");
+          aggregateOutputBytes += outputBytes;
+          if (outputBytes > MAX_DIAGNOSTIC_BYTES ||
+              aggregateOutputBytes > MAX_AGGREGATE_OUTPUT_BYTES) {
+            addFailure("CAPABILITY_OUTPUT_LIMIT_EXCEEDED", output.capability,
+              "Capability JSON output exceeds the 4 MiB aggregate host limit.");
+            continue;
+          }
           let envelope: unknown;
           try {
-            const outputBytes = Buffer.byteLength(output.stdout, "utf8");
-            aggregateOutputBytes += outputBytes;
-            if (outputBytes > MAX_DIAGNOSTIC_BYTES ||
-                aggregateOutputBytes > MAX_AGGREGATE_OUTPUT_BYTES) {
-              throw new RangeError("aggregate capability JSON output exceeds 4 MiB");
-            }
             envelope = JSON.parse(output.stdout);
           } catch {
             addFailure("CAPABILITY_OUTPUT_INVALID_JSON", output.capability,
-              "Capability output is not a valid bounded JSON envelope.");
+              "Capability output is not a valid JSON envelope.");
             continue;
           }
           if (!isEnvelope(envelope, output.capability, output.exitCode)) {
