@@ -138,6 +138,12 @@ export async function consumeDurableExecutionGrant(
   const record = await options.persistence.getGrant(grantId);
   if (!record) return { accepted: false, reason: "grant is not registered" };
 
+  const leaseWindow = await options.persistence.getActiveLeaseWindow(record);
+  if (!leaseWindow) return { accepted: false, reason: "stale" };
+  const databaseNowMs = Date.parse(leaseWindow.databaseNow);
+  if (!Number.isFinite(databaseNowMs)) {
+    return { accepted: false, reason: "grant service database clock is invalid" };
+  }
   const verified = await verifyExecutionGrant(token, {
     resolvePublicKey: options.resolvePublicKey,
     expected: {
@@ -150,7 +156,7 @@ export async function consumeDurableExecutionGrant(
       policySha256: record.policySha256,
       allowedCapabilities: record.allowedCapabilities
     },
-    now: options.now
+    now: () => databaseNowMs
   });
   if (!verified.valid) return { accepted: false, reason: "grant signature or binding is invalid" };
   if (sha256(token) !== record.tokenSha256) {
@@ -311,7 +317,7 @@ export class PostgresExecutionGrantStore implements ExecutionGrantPersistence {
     try {
       const result = await client.query(
         `UPDATE uci_cd_execution_grants
-         SET revoked_at = NOW()
+         SET revoked_at = clock_timestamp()
          WHERE grant_id = $1 AND revoked_at IS NULL AND consumed_at IS NULL
            AND ($2::text IS NULL OR worker_id = $2)`,
         [grantId, workerId ?? null]
@@ -396,7 +402,7 @@ export class PostgresExecutionGrantStore implements ExecutionGrantPersistence {
       }
       const updated = await client.query(
         `UPDATE uci_cd_execution_grants
-         SET consumed_at = NOW()
+         SET consumed_at = clock_timestamp()
          WHERE grant_id = $1 AND consumed_at IS NULL AND revoked_at IS NULL
            AND expires_at > clock_timestamp()`,
         [input.grantId]
