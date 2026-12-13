@@ -26,7 +26,7 @@ type ProbotInstallationClientConstructor = new (options: {
 }) => InstallationCheckRunApiClient;
 
 interface ProbotOctokitBase {
-  constructor: ProbotInstallationClientConstructor;
+  constructor: unknown;
   log: { child(bindings: Record<string, string>): unknown };
 }
 
@@ -73,7 +73,10 @@ export function createProbotInstallationTokenMinter(
 export function createProbotInstallationChecksClientFactory(
   app: Pick<Probot, "auth">
 ): InstallationChecksClientFactory {
-  let constructorPromise: Promise<ProbotInstallationClientConstructor> | undefined;
+  let clientConfigurationPromise: Promise<{
+    Octokit: ProbotInstallationClientConstructor;
+    log: unknown;
+  }> | undefined;
 
   return async (token, installationId) => {
     if (!token || token.trim() !== token || /[\\r\\n\\t ]/.test(token)) {
@@ -83,25 +86,20 @@ export function createProbotInstallationChecksClientFactory(
       throw new TypeError("installationId must be a positive safe integer");
     }
 
-    constructorPromise ??= app.auth().then((octokit) => {
+    clientConfigurationPromise ??= app.auth().then((octokit) => {
       const base = octokit as unknown as ProbotOctokitBase;
       if (!base.log || typeof base.log.child !== "function") {
         throw new TypeError("Probot Octokit base client does not expose its configured logger");
       }
-      // Preserve Probot request logging, but disable per-client throttling;
-      // the outbox already owns bounded retries and serial processing.
-      const configuredConstructor = base.constructor;
-      const logger = base.log.child({ name: "github-installation" });
-      return class extends (configuredConstructor as new (options: {
-        auth: string; log: unknown; throttle: { enabled: false };
-      }) => InstallationCheckRunApiClient) {
-        constructor(options: { auth: string }) {
-          super({ ...options, log: logger, throttle: { enabled: false } });
-        }
+      return {
+        Octokit: base.constructor as ProbotInstallationClientConstructor,
+        log: base.log.child({ name: "github-installation" })
       };
     });
-    const Octokit = await constructorPromise;
-    const client = new Octokit({ auth: token });
+    const { Octokit, log } = await clientConfigurationPromise;
+    // Preserve Probot request logging, but disable per-client throttling;
+    // the outbox already owns bounded retries and serial processing.
+    const client = new Octokit({ auth: token, log, throttle: { enabled: false } });
 
     if (!client?.rest?.checks || !client?.rest?.pulls) {
       throw new TypeError("Probot Octokit constructor does not expose Checks and Pull Requests APIs");
