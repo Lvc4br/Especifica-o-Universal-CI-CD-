@@ -86,7 +86,8 @@ export async function runWorkerHeartbeatLoop(
 
     const requestNow = readServerNow();
     if (requestNow === undefined) return lose(options, "lease-expired");
-    const requestMonotonic = lastMonotonic;\n    const request = signWorkerHeartbeatRequest({
+    const requestMonotonic = lastMonotonic;
+    const request = signWorkerHeartbeatRequest({
       workerId: options.workerId,
       secret: options.secret,
       jobId: options.jobId,
