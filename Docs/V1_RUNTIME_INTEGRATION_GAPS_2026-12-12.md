@@ -1,4 +1,10 @@
 
+
+### Worker shutdown — prevenção de início tardio após cancelamento
+- `runLeasedWorkerTask` agora verifica o `AbortSignal` dentro da microtask imediatamente antes de chamar o executor. Cancelamento ocorrido após dispatch, mas antes do início efetivo da tarefa, não entra no callback de consumo do grant nem em execução não confiável.
+- O caminho de cancelamento continua aguardando `terminate("cancelled")` e não finaliza o job.
+- Teste de regressão adicionado para a corrida; ainda não executado. Sem validação CI no HEAD desta alteração.
+
 ## Atualização incremental — outbox transacional de lease expirado
 - Criada a migration `006_check_run_outbox.sql`, com FK para job, evento `lease_expired`, payload JSON, disponibilidade, tentativas, lock, entrega e índice parcial para itens pendentes. A unicidade `(job_id, event_type)` protege contra duplicação da intenção terminal.
 - O dispatcher agora executa a transição para `failure` e a inserção da intenção no outbox dentro da mesma transação PostgreSQL. Assim, queda após o commit não perde a necessidade de publicar o Check Run; conflito de evento repetido não duplica a intenção.
