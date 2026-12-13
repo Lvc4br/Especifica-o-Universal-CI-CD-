@@ -64,6 +64,11 @@ test("PostgreSQL integration: execution grants are lease-bound, durable and one-
   await t.test("stores only the digest and consumes a grant exactly once", async () => {
     const issued = await issueDurableExecutionGrant(issueInput, serviceOptions);
     assert.ok(issued);
+    const leaseWindow = await pool.query(
+      "SELECT lease_expires_at FROM uci_cd_jobs WHERE id = $1",
+      [jobId]
+    );
+    assert.equal(Date.parse(issued.claims.expiresAt) <= Date.parse(leaseWindow.rows[0].lease_expires_at.toISOString()), true);
     const stored = await pool.query(
       "SELECT token_sha256, consumed_at FROM uci_cd_execution_grants WHERE grant_id = $1",
       [issued.claims.grantId]
