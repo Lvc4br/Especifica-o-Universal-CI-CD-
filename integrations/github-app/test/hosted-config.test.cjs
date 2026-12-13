@@ -71,6 +71,12 @@ test("rejects PostgreSQL URLs without verified TLS mode, including encryption-on
     url.searchParams.set("sslmode", sslmode);
     assert.equal(validateHostedProcessConfig("worker", { ...common, DATABASE_URL: url.toString() }).role, "worker");
   }
+  const duplicateModes = new URL(common.DATABASE_URL);
+  duplicateModes.searchParams.append("sslmode", "disable");
+  rejectsCode(() => validateHostedProcessConfig("worker", {
+    ...common,
+    DATABASE_URL: duplicateModes.toString()
+  }), "HOSTED_DATABASE_TLS_REQUIRED");
 });
 
 test("rejects malformed IDs, weak secrets, non-HTTPS API origins and mutable runner tags", () => {
