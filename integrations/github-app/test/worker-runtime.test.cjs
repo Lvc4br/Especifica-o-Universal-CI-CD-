@@ -72,6 +72,15 @@ test("fails closed on stale lease and invokes cancellation notification", async 
   assert.deepEqual(reasons, ["stale"]);
 });
 
+test("preserves lease-loss result when notification callback throws", async () => {
+  const harness = clockHarness();
+  const controller = new AbortController();
+  const result = await runWorkerHeartbeatLoop(baseOptions(harness, controller, {
+    async post() { return { status: "stale" }; }
+  }, { onLeaseLost() { throw new Error("telemetry unavailable"); } }));
+  assert.deepEqual(result, { status: "lease-lost", reason: "stale" });
+});
+
 test("retries transient transport errors only while lease safety window remains", async () => {
   const harness = clockHarness();
   const controller = new AbortController();
