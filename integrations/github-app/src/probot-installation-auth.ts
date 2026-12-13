@@ -213,7 +213,7 @@ export function createProbotPostgresQualityGateFinalizer(
           fullName.toLowerCase() !== stored.job.repository.toLowerCase() ||
           pull.number !== stored.job.pullRequestNumber ||
           typeof pull.head?.sha !== "string" || !/^[a-f0-9]{40}$/i.test(pull.head.sha)) {
-        return { status: "superseded" };
+        throw new TypeError("GitHub returned malformed repository or pull request context");
       }
       return publishStoredQualityGateResult(input, {
         reader,
