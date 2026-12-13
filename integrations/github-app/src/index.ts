@@ -254,3 +254,6 @@ export type {
   CheckRunOutboxRuntimeOptions,
   CheckRunOutboxRuntimeResult
 } from "./check-run-outbox-runtime.js";
+
+export { validateHostedProcessConfig, HostedConfigurationError } from "./hosted-config.js";
+export type { HostedProcessRole, HostedProcessConfig } from "./hosted-config.js";
