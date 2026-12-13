@@ -13,12 +13,13 @@ const jobRow = {
   check_run_id: null,
   created_at: new Date(now - 1000).toISOString(),
   updated_at: new Date(now).toISOString(),
-  lease_expires_at: new Date(now + 120_000).toISOString(),
+  database_now: new Date(now).toISOString(),
+  lease_expires_at: new Date(now + 50_000).toISOString(),
   lease_generation: 3,
   attempt_count: 1
 };
 
-function fakePool({ noJob = false, failGrantInsert = false } = {}) {
+function fakePool({ noJob = false, failGrantInsert = false, leaseExpiresAt = jobRow.lease_expires_at } = {}) {
   const statements = [];
   const client = {
     async query(sql, values = []) {
@@ -27,7 +28,7 @@ function fakePool({ noJob = false, failGrantInsert = false } = {}) {
         return { rows: [], rowCount: null };
       }
       if (sql.includes("RETURNING job.*")) {
-        return { rows: noJob ? [] : [jobRow], rowCount: noJob ? 0 : 1 };
+        return { rows: noJob ? [] : [{ ...jobRow, lease_expires_at: leaseExpiresAt }], rowCount: noJob ? 0 : 1 };
       }
       if (sql.includes("INSERT INTO uci_cd_execution_grants")) {
         if (failGrantInsert) throw new Error("grant insert failed");
@@ -47,7 +48,7 @@ function config(privateKey) {
     privateKey,
     policy: { capabilities: ["lint", "test"] },
     allowedCapabilities: ["lint", "test"],
-    now: () => now
+    now: () => Date.parse("1999-01-01T00:00:00.000Z")
   };
 }
 
@@ -64,6 +65,9 @@ test("atomically claims a job and persists its signed grant before commit", asyn
   assert.equal(result.job.leaseGeneration, 3);
   assert.equal(result.grant.workerId, "worker-1");
   assert.equal(result.grant.jobId, jobRow.id);
+  assert.equal(result.grant.issuedAt, jobRow.database_now);
+  assert.equal(result.grant.expiresAt, jobRow.lease_expires_at);
+  assert.equal(Date.parse(result.grant.expiresAt) - Date.parse(result.grant.issuedAt), 50_000);
   const verified = await verifyExecutionGrant(result.grantToken, {
     resolvePublicKey: async keyId => keyId === "control-plane-key-1" ? publicKey : undefined,
     expected: {
@@ -154,4 +158,22 @@ test("enforces the retry budget before reclaiming expired leases", async () => {
   const commitIndex = statements.findIndex(x => x.sql === "COMMIT");
   assert.ok(beginIndex < exhaustionIndex && exhaustionIndex < claimIndex && claimIndex < commitIndex,
     "terminal state and publication outbox intent commit atomically before claiming more work");
+});
+
+
+test("rolls back a claimed lease when database time leaves less than the minimum grant lifetime", async () => {
+  const { privateKey } = generateKeyPairSync("ed25519");
+  const { PostgresWorkerDispatcher } = await dispatcherPromise;
+  const { pool, statements } = fakePool({
+    leaseExpiresAt: new Date(now + 20_000).toISOString()
+  });
+  const dispatcher = new PostgresWorkerDispatcher(pool, config(privateKey));
+
+  await assert.rejects(
+    () => dispatcher.dispatchNext(),
+    /insufficient remaining time/
+  );
+  assert.equal(statements.some(x => x.sql.includes("INSERT INTO uci_cd_execution_grants")), false);
+  assert.ok(statements.some(x => x.sql === "ROLLBACK"));
+  assert.equal(statements.some(x => x.sql === "COMMIT"), false);
 });
