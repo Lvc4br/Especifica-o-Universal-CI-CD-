@@ -1,3 +1,8 @@
+## Unreleased — PostgreSQL-authoritative lease fencing
+- Lease renewal and terminal completion now compare expiry against PostgreSQL `clock_timestamp()` and calculate renewed expiry from the same database clock, rather than trusting the worker/API host timestamp. This prevents clock skew between worker hosts and PostgreSQL from extending an expired lease or incorrectly rejecting a valid one.
+- Added SQL-contract regression tests for database-clock renewal/completion and stale/superseded lease rejection.
+- Tests added but not executed in this environment; no Actions run was started manually.
+
 ## Unreleased — worker shutdown during durable grant consumption
 - The worker now rechecks both task and host shutdown signals after the asynchronous durable Execution Grant consumption and immediately before entering the untrusted executor. A shutdown racing with PostgreSQL can no longer allow project code to start after cancellation.
 - Added a regression test with a deliberately pending grant-consumption promise; it requests shutdown, resolves the grant, and asserts that execution and finalization never begin.
