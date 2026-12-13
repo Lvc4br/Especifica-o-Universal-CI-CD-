@@ -3,7 +3,6 @@ import { InstallationTokenProvider, type InstallationTokenMinter } from "./insta
 import type { PgPoolLike } from "./postgres-store.js";
 import { createPostgresInstallationCheckRunOutbox } from "./installation-check-run-outbox.js";
 import type { PostgresCheckRunOutbox } from "./postgres-check-run-outbox.js";
-import type { InstallationChecksClientFactory } from "./installation-checks-api.js";
 import type { InstallationCheckRunApiClient } from "./installation-check-run-outbox.js";
 import { createInstallationChecksApi } from "./installation-checks-api.js";
 import { GitHubCheckRunHttpTransport } from "./github-check-run-http-transport.js";
@@ -14,6 +13,11 @@ interface ProbotInstallationAuthResult {
   token: string;
   expiresAt: string;
 }
+
+type ProbotInstallationChecksClientFactory = (
+  token: string,
+  installationId: number
+) => InstallationCheckRunApiClient | Promise<InstallationCheckRunApiClient>;
 
 interface ProbotAppOctokitAuth {
   auth(options: {
@@ -76,7 +80,7 @@ export function createProbotInstallationTokenMinter(
  */
 export function createProbotInstallationChecksClientFactory(
   app: Pick<Probot, "auth">
-): InstallationChecksClientFactory {
+): ProbotInstallationChecksClientFactory {
   let clientConfigurationPromise: Promise<{
     Octokit: ProbotInstallationClientConstructor;
     log: unknown;
