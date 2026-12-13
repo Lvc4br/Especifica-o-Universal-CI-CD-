@@ -17,7 +17,7 @@ const common = {
   UCI_WORKER_ID: "worker-a",
   UCI_API_BASE_URL: "https://uci.example.test",
   UCI_WORKER_HMAC_SECRET: "h".repeat(40),
-  UCI_GRANT_PUBLIC_KEYS: JSON.stringify({ "grant-2026": "-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAeN6tMY6lMLGu7vcqLzrrBVNFbZkUUugxfd7GNPtxZgY=\\n-----END PUBLIC KEY-----" }),
+  UCI_GRANT_PUBLIC_KEYS: JSON.stringify({ "grant-2026": grantPublicKey }),
   UCI_RUNNER_IMAGE: "ghcr.io/example/uci-runner@sha256:" + "a".repeat(64)
 };
 
