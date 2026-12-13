@@ -54,7 +54,7 @@ export async function renewWorkerHeartbeat(
     const clockClient = await options.pool.connect();
     try {
       const clock = await clockClient.query<{ server_now: string }>(
-        "SELECT clock_timestamp() AS server_now"
+        "SELECT clock_timestamp()::text AS server_now"
       );
       const serverNow = clock.rows[0]?.server_now;
       const serverNowMs = typeof serverNow === "string" ? Date.parse(serverNow) : NaN;
