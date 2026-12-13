@@ -72,8 +72,8 @@ export function registerGitHubAppHandlers(
       const installationId = payload?.installation?.id;
       const repositoryId = payload?.repository?.id;
       const repositoryFullName = payload?.repository?.full_name;
-      if (!Number.isSafeInteger(installationId) || Number(installationId) <= 0 ||
-          !Number.isSafeInteger(repositoryId) || Number(repositoryId) <= 0 ||
+      if (typeof installationId !== "number" || !Number.isSafeInteger(installationId) || installationId <= 0 ||
+          typeof repositoryId !== "number" || !Number.isSafeInteger(repositoryId) || repositoryId <= 0 ||
           typeof repositoryFullName !== "string" || !isValidRepositoryFullName(repositoryFullName)) {
         throw new TypeError("Probot pull request event has an invalid installation/repository identity");
       }
