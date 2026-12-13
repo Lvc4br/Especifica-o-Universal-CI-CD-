@@ -340,3 +340,15 @@ Foi implementado um primeiro corte coordenado da correção:
 - Testes atualizados/adicionados para âncora do dispatcher, resposta temporal, mudança do relógio de parede, relógio monotônico regressivo e ausência de `serverNow`. O harness de `runLeasedWorkerTask` também foi migrado para o contrato de relógio monotônico e âncora obrigatória.
 
 **Ainda pendente:** validar typecheck e suíte GitHub App quando o CI/ambiente local estiver autorizado; executar integração PostgreSQL real; revisar a validação HMAC do endpoint em ambientes onde o relógio do host da API difere do PostgreSQL; verificar comportamento com latência extrema e jitter. O código foi escrito, mas não foi executado. Não declarar a correção validada nem a V1.0.0 pronta.
+
+
+### Alinhamento do relógio HMAC do endpoint de heartbeat (12/12/2026)
+
+A revisão identificou que verifyWorkerRequest usava Date.now() por padrão, embora o worker agora assine com horário estimado a partir do PostgreSQL. Isso poderia rejeitar heartbeats válidos quando o relógio do host da API divergisse do banco.
+
+- renewWorkerHeartbeat agora obtém clock_timestamp() do PostgreSQL antes da verificação HMAC quando options.now não é injetado.
+- A conexão usada para obter o horário é liberada em finally, inclusive quando a consulta ou a validação do timestamp falha.
+- A injeção explícita de relógio foi preservada para testes determinísticos e ambientes que deliberadamente controlam essa dependência.
+- Foram adicionados testes para o caminho padrão com relógio PostgreSQL e para timestamp inválido, incluindo a garantia de liberação da conexão e ausência de início de transação.
+
+**Validação:** alterações commitadas na branch; testes não executados. Ainda faltam typecheck, suíte integral, integração com PostgreSQL real, cenários de skew à frente/atrás e revisão do restante da composição de produção. A proteção temporal continua provisória até validação autorizada.
