@@ -139,7 +139,7 @@ test("preserves bounded capability output for a trusted host-side parser", async
   }));
   assert.equal(result.status, "completed");
   assert.deepEqual(result.result.capabilityOutputs, [
-    { capability: "lint", exitCode: 0, stdout: "{\\"diagnostics\\":[]}", stderr: "" }
+    { capability: "lint", exitCode: 0, stdout: '{"diagnostics":[]}', stderr: "" }
   ]);
   assert.deepEqual(runner.calls, [["dispose"]]);
 });
