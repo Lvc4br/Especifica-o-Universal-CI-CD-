@@ -404,3 +404,22 @@ A first digest-gated Dockerfile and local-only build script now define the isola
 **Total:** 696 testes automatizados aprovados (132 + 206 + 358), além do smoke test PowerShell. O HEAD atual posterior `716bde865cb50307e9ce1a0b8bb251b484e76051` contém apenas documentação em relação ao commit de código validado. Seus workflows automáticos foram enfileirados e ainda precisam concluir.
 
 A validação não equivale a build Docker real, publicação de imagem, provisionamento Vercel Sandbox, instalação real da GitHub App ou E2E em PR externa.
+
+
+## Validação automática do HEAD — 13/12/2026
+
+**Commit:** `6a55f83c6e596e4d514d7bc800bca864c9718463`  
+**PR:** #127 — aberta como Draft; sem merge e sem alterações na `main`.
+
+Os quatro check-runs associados exatamente a este SHA concluíram com sucesso:
+
+- Monorepo — typecheck, build e testes de integração: sucesso (run `49161347143`).
+- VS Code — testes em Windows: sucesso.
+- VS Code — testes em Ubuntu: sucesso.
+- Validação e empacotamento da extensão VS Code (VSIX): sucesso.
+
+A suíte do Monorepo executou typecheck de todos os workspaces, testes de contratos compartilhados, adaptador VS Code, GitHub App, smoke test PowerShell e build de todos os workspaces. Isso valida o snapshot de código deste commit nos ambientes automatizados configurados.
+
+**Não confundir CI verde com release operacional.** Permanecem pendentes: composition root hospedado e supervisionado, provisionamento PostgreSQL/TLS e migrations, secrets e credenciais reais da GitHub App, aprovação explícita de `Checks: write`, imagem runner construída e publicada por digest, execução real em Vercel Sandbox, dependências reproduzíveis/offline e E2E de PR externa até Check Run terminal com evidência de cleanup.
+
+Nenhuma Action foi iniciada manualmente nesta etapa. Não houve alteração de workflows, permissões, secrets, publicação de imagem, deploy, merge ou alteração da `main`.
