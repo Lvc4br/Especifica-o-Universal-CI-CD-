@@ -78,7 +78,7 @@ test("Probot client factory rejects malformed credentials before client creation
   });
 
   await assert.rejects(() => createClient("bad token", 42), /valid installation token/);
-  await assert.rejects(() => createClient("token\\nwith-newline", 42), /valid installation token/);
+  await assert.rejects(() => createClient("token\nwith-newline", 42), /valid installation token/);
   await assert.rejects(() => createClient("valid-token", 0), /positive safe integer/);
   assert.equal(appAuthCalls, 0);
 });
