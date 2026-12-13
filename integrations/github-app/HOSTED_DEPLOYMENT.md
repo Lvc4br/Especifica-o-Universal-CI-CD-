@@ -37,7 +37,7 @@ The repository exports composable factories for several of these responsibilitie
 
 ## 3. Configuration contract
 
-The following names are a **proposed host configuration contract**, not currently auto-loaded environment variables. A deployment adapter must validate them before starting any role.
+The following names are a **proposed host configuration contract**, not currently auto-loaded environment variables. A deployment adapter must validate them before starting any role. The package now exports `validateHostedProcessConfig(role, env)` and `HostedConfigurationError` to validate the webhook API, worker and outbox roles. It checks PostgreSQL TLS mode, role-specific required values, worker API HTTPS origin, secret minimum lengths, positive installation IDs and digest-pinned runner image references. It does not load secrets, create a pool, start a process or make deployment decisions. Treat the returned config object as secret-bearing because it retains `DATABASE_URL`; never log or serialize it.
 
 | Variable | Used by | Validation |
 | --- | --- | --- |
