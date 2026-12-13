@@ -57,3 +57,25 @@ test("requires one shared PostgreSQL pool and an AbortSignal", async () => {
   await assert.rejects(() => runPostgresSandboxWorkerHost({ ...options, pool: undefined }), /shared PostgreSQL pool/);
   await assert.rejects(() => runPostgresSandboxWorkerHost({ ...options, signal: undefined }), /AbortSignal/);
 });
+
+test("aborts the peer loop when worker composition fails and propagates the startup error", async () => {
+  const options = fixture();
+  const controller = new AbortController();
+  options.signal = controller.signal;
+  options.worker.dispatch.policy = { profile: "strict" };
+  let databaseAttempts = 0;
+  let outboxErrors = 0;
+  options.pool.connect = async () => {
+    databaseAttempts += 1;
+    throw new Error("outbox database unavailable");
+  };
+  options.outbox.onError = () => { outboxErrors += 1; };
+
+  await assert.rejects(
+    () => runPostgresSandboxWorkerHost(options),
+    error => error instanceof AggregateError && /worker host failed/.test(error.message)
+  );
+  assert.equal(controller.signal.aborted, false, "internal failure must not mutate the caller's signal");
+  assert.equal(databaseAttempts, 1);
+  assert.equal(outboxErrors, 1);
+});
