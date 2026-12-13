@@ -73,7 +73,8 @@ test("atomically completes the active lease and persists its artifact", async ()
   assert.match(sql[1], /FOR UPDATE/);
   assert.match(sql[2], /lease_expires_at > clock_timestamp\(\)/);
   assert.match(sql[3], /INSERT INTO uci_cd_quality_gate_artifacts/);
-  assert.equal(sql[4], "COMMIT");
+  assert.match(sql[4], /INSERT INTO uci_cd_check_run_outbox/);
+  assert.equal(sql[5], "COMMIT");
   assert.equal(pool.released, 1);
 });
 
