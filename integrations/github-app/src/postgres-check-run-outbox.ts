@@ -10,7 +10,7 @@ export interface CheckRunOutboxRecord {
   leaseGeneration?: number;
   attempts: number;
   claimToken: string;
-  job: PipelineJob;
+  job: PipelineJob & { leaseOwner?: string; leaseGeneration?: number };
 }
 
 export interface CheckRunOutboxPublicationContext {
@@ -255,7 +255,11 @@ export class PostgresCheckRunOutbox {
         const payload = typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload;
         if ((eventType !== "job_queued" && eventType !== "job_running" && eventType !== "lease_expired" && eventType !== "quality_gate_terminal") ||
             (eventType === "job_queued" && row.state !== "queued") ||
-            (eventType === "job_running" && row.state !== "running") ||
+            (eventType === "job_running" && (row.state !== "running" ||
+              typeof (payload as Record<string, unknown>).workerId !== "string" ||
+              !(payload as Record<string, unknown>).workerId ||
+              !Number.isSafeInteger((payload as Record<string, unknown>).leaseGeneration) ||
+              Number((payload as Record<string, unknown>).leaseGeneration) < 1)) ||
             (eventType === "lease_expired" && row.state !== "failure") ||
             (eventType === "quality_gate_terminal" && row.state !== "success" && row.state !== "failure") ||
             !Number.isSafeInteger(Number(row.id)) || !Number.isSafeInteger(row.attempts) ||
