@@ -1,5 +1,8 @@
 import type { Probot } from "probot";
-import type { InstallationTokenMinter } from "./installation-token-provider.js";
+import { InstallationTokenProvider, type InstallationTokenMinter } from "./installation-token-provider.js";
+import type { PgPoolLike } from "./postgres-store.js";
+import { createPostgresInstallationCheckRunOutbox } from "./installation-check-run-outbox.js";
+import type { PostgresCheckRunOutbox } from "./postgres-check-run-outbox.js";
 import type { InstallationChecksClientFactory } from "./installation-checks-api.js";
 import type { InstallationCheckRunApiClient } from "./installation-check-run-outbox.js";
 
@@ -80,4 +83,35 @@ export function createProbotInstallationChecksClientFactory(
     }
     return client;
   };
+}
+
+export interface ProbotPostgresCheckRunOutboxOptions {
+  app: Pick<Probot, "auth">;
+  pool: PgPoolLike;
+  installationId: number;
+}
+
+/**
+ * Production-oriented composition for one hosted outbox process. Probot owns
+ * App credentials, the token provider fences and caches installation tokens,
+ * and the PostgreSQL registry remains the authority for repository ownership.
+ */
+export function createProbotPostgresInstallationCheckRunOutbox(
+  options: ProbotPostgresCheckRunOutboxOptions
+): PostgresCheckRunOutbox {
+  if (!options || !options.app || !options.pool ||
+      typeof options.pool.connect !== "function" ||
+      !Number.isSafeInteger(options.installationId) || options.installationId <= 0) {
+    throw new TypeError("Probot app, PostgreSQL pool and positive installationId are required");
+  }
+
+  const tokenProvider = new InstallationTokenProvider(
+    createProbotInstallationTokenMinter(options.app)
+  );
+  return createPostgresInstallationCheckRunOutbox({
+    pool: options.pool,
+    installationId: options.installationId,
+    tokenProvider,
+    createClient: createProbotInstallationChecksClientFactory(options.app)
+  });
 }
