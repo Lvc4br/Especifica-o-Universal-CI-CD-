@@ -57,6 +57,8 @@ export function validateHostedProcessConfig(
     if (!privateKey.includes("-----BEGIN ") || !privateKey.includes("PRIVATE KEY-----")) {
       throw new HostedConfigurationError("HOSTED_GITHUB_PRIVATE_KEY_INVALID", "GITHUB_APP_PRIVATE_KEY must contain a PEM private key.");
     }
+  }
+  if (role === "webhook-api") {
     requireSecret(env, "GITHUB_WEBHOOK_SECRET", 32);
   }
 
