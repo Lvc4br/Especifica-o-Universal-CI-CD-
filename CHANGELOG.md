@@ -1,3 +1,8 @@
+## Unreleased — isolamento dos callbacks de observabilidade do worker
+- O loop do worker agora trata `onError` como callback best-effort: uma falha de logging/telemetria não interrompe polling, recuperação ou a política de finalização.
+- Adicionado teste de regressão para erro de polling combinado com callback de observabilidade que também lança exceção.
+- A decisão de lease, execução e finalização continua sendo controlada pelo resultado operacional; nenhum callback de observabilidade pode alterá-la.
+
 ## Unreleased — worker lease-loss notification isolation
 - Lease-loss notification callbacks are now isolated from the authoritative heartbeat result: a host telemetry callback that throws cannot turn a confirmed lease loss into an unexpected rejection.
 - Added regression coverage for the heartbeat loop and the composed leased-task lifecycle, including confirmation that the task termination hook still runs.
