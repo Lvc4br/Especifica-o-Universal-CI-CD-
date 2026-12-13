@@ -25,7 +25,7 @@ The deployment composition root must provide all of the following:
 
 - PostgreSQL pool with TLS, bounded connection acquisition, bounded query/statement timeouts, connection limits, and secret-manager-backed credentials.
 - Migrations applied in order before webhook traffic is enabled. Never run migrations implicitly from every web process.
-- Probot configured with the GitHub App ID, private key and webhook secret through a secret manager.
+- Probot configured with the GitHub App ID, private key and webhook secret through a secret manager. The outbox role needs the App ID/private key for installation-token minting but does not receive or require the webhook secret.
 - Installation-scoped token minting and invalidation, plus an authenticated Octokit-compatible client factory.
 - A trusted resolver for the selected repository/installation relationship. The PostgreSQL registry populated by verified installation lifecycle events is authoritative.
 - A worker identity, signing key for execution grants, public-key resolver, HMAC/worker authentication secret, and HTTPS API base URL.
