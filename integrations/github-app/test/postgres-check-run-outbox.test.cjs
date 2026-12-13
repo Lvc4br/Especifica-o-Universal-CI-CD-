@@ -17,6 +17,7 @@ const row = {
   event_type: "lease_expired",
   attempts: 1,
   claim_token: "11111111-1111-4111-8111-111111111111",
+  payload: {},
   repository: job.repository,
   pull_request_number: 7,
   head_sha: job.headSha,
@@ -150,4 +151,69 @@ test("publishes the old SHA as superseded and records a stale delivery", async (
   assert.equal(h.published[0].terminalReason, "lease_expired");
   assert.equal(result.delivered, 1);
   assert.equal(result.stale, 1);
+});
+
+test("terminal Quality Gate outbox invokes the fenced finalizer and acknowledges only after publication", async () => {
+  const { PostgresCheckRunOutbox } = await modulePromise;
+  const terminalRow = {
+    ...row,
+    event_type: "quality_gate_terminal",
+    state: "success",
+    payload: { workerId: "worker-42", leaseGeneration: 7 }
+  };
+  const h = harness({ rows: [terminalRow] });
+  const finalized = [];
+  const consumer = new PostgresCheckRunOutbox({
+    ...h,
+    finalizeQualityGate: async input => {
+      finalized.push(input);
+      return { status: "published" };
+    }
+  });
+  const result = await consumer.processBatch();
+
+  assert.deepEqual(finalized, [{
+    jobId: job.id,
+    workerId: "worker-42",
+    leaseGeneration: 7
+  }]);
+  assert.equal(h.published.length, 0, "terminal Quality Gate uses its artifact finalizer, not the lease-expired publisher");
+  assert.equal(result.delivered, 1);
+  assert.equal(result.retried, 0);
+  assert.ok(h.statements.some(statement => statement.sql.includes("SET delivered_at")));
+});
+
+test("terminal Quality Gate outbox retries when its finalizer reports that the committed result is not ready", async () => {
+  const { PostgresCheckRunOutbox } = await modulePromise;
+  const terminalRow = {
+    ...row,
+    event_type: "quality_gate_terminal",
+    state: "failure",
+    payload: { workerId: "worker-42", leaseGeneration: 7 }
+  };
+  const h = harness({ rows: [terminalRow] });
+  const consumer = new PostgresCheckRunOutbox({
+    ...h,
+    finalizeQualityGate: async () => ({ status: "not-ready" })
+  });
+  const result = await consumer.processBatch();
+  const retry = h.statements.find(statement => statement.sql.includes("SET available_at"));
+  assert.equal(result.retried, 1);
+  assert.equal(retry.values[3], "quality_gate_result_not_ready");
+  assert.equal(h.published.length, 0);
+});
+
+test("terminal Quality Gate outbox fails closed when no finalizer is configured", async () => {
+  const { PostgresCheckRunOutbox } = await modulePromise;
+  const terminalRow = {
+    ...row,
+    event_type: "quality_gate_terminal",
+    state: "success",
+    payload: { workerId: "worker-42", leaseGeneration: 7 }
+  };
+  const h = harness({ rows: [terminalRow] });
+  const result = await new PostgresCheckRunOutbox(h).processBatch();
+  assert.equal(result.retried, 1);
+  const retry = h.statements.find(statement => statement.sql.includes("SET available_at"));
+  assert.equal(retry.values[3], "check_run_publication_failed");
 });
