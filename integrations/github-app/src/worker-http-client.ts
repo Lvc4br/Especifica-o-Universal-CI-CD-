@@ -44,10 +44,12 @@ export function createFetchWorkerHeartbeatTransport(
       const payload = await readJsonResponse(response, config.maxResponseBytes);
       if (response.status === 200 && isRecord(payload) && payload.status === "renewed" &&
           isCanonicalIsoTimestamp(payload.leaseExpiresAt) &&
+          isCanonicalIsoTimestamp(payload.serverNow) &&
           Number.isSafeInteger(payload.leaseGeneration) && Number(payload.leaseGeneration) > 0) {
         return {
           status: "renewed",
           leaseExpiresAt: payload.leaseExpiresAt,
+          serverNow: payload.serverNow,
           leaseGeneration: Number(payload.leaseGeneration)
         };
       }
