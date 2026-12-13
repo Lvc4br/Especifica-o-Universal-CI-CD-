@@ -56,11 +56,21 @@ test("requires the webhook secret only for the webhook API role", () => {
   rejectsCode(() => validateHostedProcessConfig("webhook-api", apiEnv), "HOSTED_CONFIG_REQUIRED");
 });
 
-test("rejects PostgreSQL URLs without verified TLS mode", () => {
-  rejectsCode(() => validateHostedProcessConfig("worker", {
-    ...common,
-    DATABASE_URL: "postgresql://uci:secret@db.example.test/uci"
-  }), "HOSTED_DATABASE_TLS_REQUIRED");
+test("rejects PostgreSQL URLs without verified TLS mode, including encryption-only require", () => {
+  for (const sslmode of [undefined, "require", "prefer", "disable"]) {
+    const url = new URL(common.DATABASE_URL);
+    if (sslmode === undefined) url.searchParams.delete("sslmode");
+    else url.searchParams.set("sslmode", sslmode);
+    rejectsCode(() => validateHostedProcessConfig("worker", {
+      ...common,
+      DATABASE_URL: url.toString()
+    }), "HOSTED_DATABASE_TLS_REQUIRED");
+  }
+  for (const sslmode of ["verify-ca", "verify-full"]) {
+    const url = new URL(common.DATABASE_URL);
+    url.searchParams.set("sslmode", sslmode);
+    assert.equal(validateHostedProcessConfig("worker", { ...common, DATABASE_URL: url.toString() }).role, "worker");
+  }
 });
 
 test("rejects malformed IDs, weak secrets, non-HTTPS API origins and mutable runner tags", () => {

@@ -45,8 +45,8 @@ export function validateHostedProcessConfig(
       !database.hostname || !database.pathname || database.pathname === "/") {
     throw new HostedConfigurationError("HOSTED_DATABASE_URL_INVALID", "DATABASE_URL must identify a PostgreSQL database.");
   }
-  if (!["require", "verify-ca", "verify-full"].includes(database.searchParams.get("sslmode") ?? "")) {
-    throw new HostedConfigurationError("HOSTED_DATABASE_TLS_REQUIRED", "DATABASE_URL must require TLS with sslmode=require, verify-ca or verify-full.");
+  if (!["verify-ca", "verify-full"].includes(database.searchParams.get("sslmode") ?? "")) {
+    throw new HostedConfigurationError("HOSTED_DATABASE_TLS_REQUIRED", "DATABASE_URL must use sslmode=verify-ca or verify-full so the PostgreSQL server certificate is verified.");
   }
 
   const config: HostedProcessConfig = { role, databaseUrl };
