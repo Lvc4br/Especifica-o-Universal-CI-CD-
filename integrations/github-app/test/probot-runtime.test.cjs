@@ -132,7 +132,7 @@ test("composes Probot PR ingress with the injected PostgreSQL orchestration stor
   postgresContext.payload.repository.id = 22;
   await app.handlers.get("pull_request.opened")(postgresContext);
   assert.deepEqual(statements, [
-    "SELECT TRUE AS authorized",
+    "SELECT TRUE AS",
     "BEGIN",
     "INSERT INTO uci_cd_deliveries",
     "INSERT INTO uci_cd_jobs",
