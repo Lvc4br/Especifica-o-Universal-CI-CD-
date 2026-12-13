@@ -39,7 +39,7 @@ test("Probot client factory creates a token-authenticated Checks and Pulls clien
       this.authToken = options.auth;
       this.log = options.log;
       this.throttle = options.throttle;
-      this.rest = { checks: {}, pulls: {} };
+      this.rest = { checks: {}, pulls: {}, repos: {} };
     }
   }
 
@@ -106,4 +106,21 @@ test("Probot PostgreSQL outbox composition rejects missing host dependencies", (
     pool: {},
     installationId: 42
   }), /Probot app, PostgreSQL pool and positive installationId/);
+});
+
+test("Probot Quality Gate finalizer composition validates its hosted dependencies", () => {
+  assert.throws(() => createProbotPostgresQualityGateFinalizer({
+    app: { auth: async () => ({}) },
+    pool: {},
+    installationId: 42
+  }), /Probot app, PostgreSQL pool and positive installationId/);
+});
+
+test("Probot Quality Gate finalizer composition returns a callable terminal publisher", () => {
+  const finalize = createProbotPostgresQualityGateFinalizer({
+    app: { auth: async () => ({}) },
+    pool: { connect: async () => ({ query: async () => ({ rows: [] }), release() {} }) },
+    installationId: 42
+  });
+  assert.equal(typeof finalize, "function");
 });
