@@ -82,7 +82,7 @@ export class PostgresJobLeaseStore implements JobLeaseStore {
          AND state = 'running'
          AND lease_owner = $2
          AND lease_generation = $3
-         AND lease_expires_at > NOW()`,
+         AND lease_expires_at > clock_timestamp()`,
       [input.jobId, input.workerId, input.leaseGeneration]
     );
     return result.rows[0] ? rowToLeasedJob(result.rows[0]) : undefined;
@@ -109,21 +109,21 @@ export class PostgresJobLeaseStore implements JobLeaseStore {
              lease_owner = NULL,
              lease_expires_at = NULL,
              last_error_code = 'lease_expired',
-             updated_at = $1
+             updated_at = clock_timestamp()
          WHERE state = 'running'
-           AND lease_expires_at <= $1
-           AND attempt_count >= $2`,
-        [input.now, input.maxAttempts]
+           AND lease_expires_at <= clock_timestamp()
+           AND attempt_count >= $1`,
+        [input.maxAttempts]
       );
 
       const result = await client.query<Record<string, unknown>>(
         `WITH candidate AS (
            SELECT id
            FROM uci_cd_jobs
-           WHERE attempt_count < $4
+           WHERE attempt_count < $3
              AND (
                state = 'queued'
-               OR (state = 'running' AND lease_expires_at <= $1)
+               OR (state = 'running' AND lease_expires_at <= clock_timestamp())
              )
            ORDER BY created_at ASC, id ASC
            FOR UPDATE SKIP LOCKED
@@ -131,19 +131,19 @@ export class PostgresJobLeaseStore implements JobLeaseStore {
          )
          UPDATE uci_cd_jobs AS job
          SET state = 'running',
-             lease_owner = $2,
-             lease_expires_at = $1::timestamptz + ($3 * INTERVAL '1 second'),
+             lease_owner = $1,
+             lease_expires_at = clock_timestamp() + ($2 * INTERVAL '1 second'),
              lease_generation = job.lease_generation + 1,
              attempt_count = job.attempt_count + 1,
              last_error_code = CASE
                WHEN job.state = 'running' THEN 'lease_expired'
                ELSE job.last_error_code
              END,
-             updated_at = $1
+             updated_at = clock_timestamp()
          FROM candidate
          WHERE job.id = candidate.id
          RETURNING job.*`,
-        [input.now, input.workerId, input.leaseDurationSeconds, input.maxAttempts]
+        [input.workerId, input.leaseDurationSeconds, input.maxAttempts]
       );
 
       await client.query("COMMIT");
@@ -281,18 +281,17 @@ export class PostgresJobLeaseStore implements JobLeaseStore {
              lease_owner = NULL,
              lease_expires_at = NULL,
              last_error_code = NULL,
-             updated_at = $2
-         WHERE id = $3
+             updated_at = clock_timestamp()
+         WHERE id = $2
            AND state = 'running'
-           AND lease_owner = $4
-           AND lease_generation = $5
-           AND lease_expires_at > NOW()
-           AND repository = $6
-           AND pull_request_number = $7
-           AND lower(head_sha) = lower($8)`,
+           AND lease_owner = $3
+           AND lease_generation = $4
+           AND lease_expires_at > clock_timestamp()
+           AND repository = $5
+           AND pull_request_number = $6
+           AND lower(head_sha) = lower($7)`,
         [
           input.state,
-          input.now,
           input.jobId,
           input.workerId,
           input.leaseGeneration,
@@ -311,7 +310,7 @@ export class PostgresJobLeaseStore implements JobLeaseStore {
         `INSERT INTO uci_cd_quality_gate_artifacts
            (job_id, lease_generation, lease_owner, run_id, terminal_state,
             artifact_sha256, artifact, received_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, clock_timestamp())`,
         [
           input.jobId,
           input.leaseGeneration,
@@ -319,8 +318,7 @@ export class PostgresJobLeaseStore implements JobLeaseStore {
           artifact.provenance.runId,
           input.state,
           digest,
-          serialized,
-          input.now
+          serialized
         ]
       );
 
@@ -387,13 +385,13 @@ export class PostgresJobLeaseStore implements JobLeaseStore {
 
       await client.query(
         `DELETE FROM uci_cd_worker_nonces
-         WHERE worker_id = $1 AND nonce = $2 AND expires_at <= NOW()`,
+         WHERE worker_id = $1 AND nonce = $2 AND expires_at <= clock_timestamp()`,
         [input.workerId, input.nonce]
       );
       const nonceInsert = await client.query<{ worker_id: string }>(
         `INSERT INTO uci_cd_worker_nonces (worker_id, nonce, expires_at)
          SELECT $1, $2, $3
-         WHERE $3::timestamptz > NOW()
+         WHERE $3::timestamptz > clock_timestamp()
          ON CONFLICT (worker_id, nonce) DO NOTHING
          RETURNING worker_id`,
         [input.workerId, input.nonce, new Date(nonceExpiry).toISOString()]
@@ -441,18 +439,17 @@ export class PostgresJobLeaseStore implements JobLeaseStore {
              lease_owner = NULL,
              lease_expires_at = NULL,
              last_error_code = NULL,
-             updated_at = $2
-         WHERE id = $3
+             updated_at = clock_timestamp()
+         WHERE id = $2
            AND state = 'running'
-           AND lease_owner = $4
-           AND lease_generation = $5
-           AND lease_expires_at > NOW()
-           AND repository = $6
-           AND pull_request_number = $7
-           AND lower(head_sha) = lower($8)`,
+           AND lease_owner = $3
+           AND lease_generation = $4
+           AND lease_expires_at > clock_timestamp()
+           AND repository = $5
+           AND pull_request_number = $6
+           AND lower(head_sha) = lower($7)`,
         [
           input.state,
-          input.now,
           input.jobId,
           input.workerId,
           input.leaseGeneration,
@@ -471,7 +468,7 @@ export class PostgresJobLeaseStore implements JobLeaseStore {
         `INSERT INTO uci_cd_quality_gate_artifacts
            (job_id, lease_generation, lease_owner, run_id, terminal_state,
             artifact_sha256, artifact, received_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, clock_timestamp())`,
         [
           input.jobId,
           input.leaseGeneration,
@@ -479,8 +476,7 @@ export class PostgresJobLeaseStore implements JobLeaseStore {
           artifact.provenance.runId,
           input.state,
           digest,
-          serialized,
-          input.now
+          serialized
         ]
       );
 
