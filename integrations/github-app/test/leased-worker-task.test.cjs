@@ -117,3 +117,32 @@ test("propagates task errors after stopping the heartbeat", async () => {
     async execute() { throw new Error("executor failed"); }
   }), /executor failed/);
 });
+
+test("fails closed and terminates execution when the heartbeat runtime throws", async () => {
+  const h = harness();
+  let taskAborted = false;
+  const terminated = [];
+  const reasons = [];
+  const brokenClock = {
+    monotonicNow() { throw new Error("monotonic clock unavailable"); },
+    sleep: async () => {}
+  };
+  const result = await runLeasedWorkerTask({
+    heartbeat: {
+      ...heartbeat(h, { async post() { throw new Error("must not post"); } }),
+      clock: brokenClock
+    },
+    async execute(signal) {
+      return new Promise(resolve => signal.addEventListener("abort", () => {
+        taskAborted = true;
+        resolve("aborted");
+      }, { once: true }));
+    },
+    onLeaseLost: reason => reasons.push(reason),
+    terminate: async reason => terminated.push(reason)
+  });
+  assert.deepEqual(result, { status: "lease-lost", reason: "lease-expired" });
+  assert.equal(taskAborted, true);
+  assert.deepEqual(reasons, ["lease-expired"]);
+  assert.deepEqual(terminated, ["lease-expired"]);
+});
