@@ -138,6 +138,28 @@ export function registerGitHubAppHandlers(
     }
   });
 
+  app.on("installation.suspend", async (context) => {
+    if (dependencies.installationRepositoryStore) {
+      const payload = context.payload as InstallationWebhookPayload;
+      const installationId = payload?.installation?.id;
+      if (typeof installationId !== "number" || !Number.isSafeInteger(installationId) || installationId <= 0) {
+        throw new TypeError("Probot installation.suspend payload has an invalid installation ID");
+      }
+      await dependencies.installationRepositoryStore.deactivate(
+        installationId, undefined, (dependencies.now ?? (() => new Date()))().toISOString()
+      );
+    }
+  });
+
+  app.on("installation.unsuspend", async (context) => {
+    // Never infer repository authorization from an unsuspend delivery. A
+    // trusted repository selection must be reconciled before processing resumes.
+    context.log.info(
+      { installationId: context.payload.installation.id },
+      "Universal CI/CD installation unsuspended; repository selection requires reconciliation"
+    );
+  });
+
   app.on("installation_repositories.added", async (context) => {
     if (dependencies.installationRepositoryStore) {
       await recordInstallationRepositories(context.payload, dependencies.installationRepositoryStore,
