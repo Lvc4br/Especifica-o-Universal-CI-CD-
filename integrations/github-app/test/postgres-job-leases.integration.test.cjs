@@ -129,6 +129,7 @@ test("PostgreSQL integration: worker leases, fencing and retry limit", {
     });
     assert.equal(second.id, id);
     assert.equal(second.attemptCount, 2);
+    await new Promise(resolve => setTimeout(resolve, 5_100));
 
     const none = await store.claimNextQueuedJob({
       workerId: "worker-three",
