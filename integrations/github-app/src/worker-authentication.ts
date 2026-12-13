@@ -47,7 +47,7 @@ export interface VerifiedWorkerRequest {
 export interface WorkerAuthenticationOptions {
   credentials: WorkerCredentialProvider;
   nonces: WorkerNonceStore;
-  now?: () => number;
+  now?: () => number | Promise<number>;
   maxClockSkewSeconds?: number;
   maxBodyBytes?: number;
 }
@@ -82,14 +82,6 @@ export async function verifyWorkerRequest(
   }
 
   const timestamp = Number(input.timestamp);
-  const nowMs = (options.now ?? Date.now)();
-  if (!Number.isSafeInteger(nowMs) || nowMs < 0) {
-    throw new TypeError("Worker authentication clock must return epoch milliseconds");
-  }
-  const nowSeconds = Math.floor(nowMs / 1000);
-  if (Math.abs(nowSeconds - timestamp) > maxClockSkewSeconds) {
-    throw new WorkerAuthenticationError("Worker request timestamp is outside the accepted clock window");
-  }
 
   const secret = await options.credentials.getActiveSecret(input.workerId);
   if (typeof secret !== "string" || secret.length < 32) {
@@ -110,6 +102,18 @@ export async function verifyWorkerRequest(
   const supplied = Buffer.from(input.signature.slice(3), "hex");
   if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
     throw new WorkerAuthenticationError("Worker request signature verification failed");
+  }
+
+  // Only consult the authoritative clock after the HMAC is valid. In the
+  // heartbeat path this avoids spending a PostgreSQL connection on unauthenticated
+  // requests while preserving the database clock as the replay-window authority.
+  const nowMs = await (options.now ?? Date.now)();
+  if (!Number.isSafeInteger(nowMs) || nowMs < 0) {
+    throw new TypeError("Worker authentication clock must return epoch milliseconds");
+  }
+  const nowSeconds = Math.floor(nowMs / 1000);
+  if (Math.abs(nowSeconds - timestamp) > maxClockSkewSeconds) {
+    throw new WorkerAuthenticationError("Worker request timestamp is outside the accepted clock window");
   }
 
   return {
