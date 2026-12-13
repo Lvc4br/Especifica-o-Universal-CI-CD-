@@ -271,3 +271,42 @@ test("acknowledges a delayed queued event without regressing a running job", asy
   assert.equal(result.stale, 1);
   assert.equal(h.published.length, 0);
 });
+
+
+test("publishes in-progress only for the current fenced lease", async () => {
+  const { PostgresCheckRunOutbox } = await modulePromise;
+  const runningRow = {
+    ...row,
+    event_type: "job_running",
+    state: "running",
+    lease_owner: "worker-42",
+    lease_generation: 7,
+    payload: { workerId: "worker-42", leaseGeneration: 7 }
+  };
+  const h = harness({ rows: [runningRow] });
+  const result = await new PostgresCheckRunOutbox(h).processBatch();
+  assert.equal(result.delivered, 1);
+  assert.equal(result.retried, 0);
+  assert.equal(h.published.length, 1);
+  assert.equal(h.published[0].job.state, "running");
+  assert.equal(h.published[0].workerId, "worker-42");
+  assert.equal(h.published[0].leaseGeneration, 7);
+  assert.equal("terminalReason" in h.published[0], false);
+});
+
+test("does not publish in-progress for a superseded lease generation", async () => {
+  const { PostgresCheckRunOutbox } = await modulePromise;
+  const staleRow = {
+    ...row,
+    event_type: "job_running",
+    state: "running",
+    lease_owner: "worker-new",
+    lease_generation: 8,
+    payload: { workerId: "worker-old", leaseGeneration: 7 }
+  };
+  const h = harness({ rows: [staleRow] });
+  const result = await new PostgresCheckRunOutbox(h).processBatch();
+  assert.equal(result.delivered, 1);
+  assert.equal(result.stale, 1);
+  assert.equal(h.published.length, 0);
+});

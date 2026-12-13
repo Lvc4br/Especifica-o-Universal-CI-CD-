@@ -209,6 +209,24 @@ export class PostgresWorkerDispatcher {
           claims.issuedAt, claims.expiresAt]
       );
 
+      await client.query(
+        `INSERT INTO uci_cd_check_run_outbox
+           (job_id, event_type, payload, created_at, available_at)
+         VALUES ($1, 'job_running', jsonb_build_object('workerId', $2, 'leaseGeneration', $3),
+                 clock_timestamp(), clock_timestamp())
+         ON CONFLICT (job_id, event_type) DO UPDATE
+         SET payload = EXCLUDED.payload,
+             delivered_at = NULL,
+             available_at = clock_timestamp(),
+             locked_at = NULL,
+             locked_until = NULL,
+             claim_token = NULL,
+             last_error_code = NULL
+         WHERE uci_cd_check_run_outbox.delivered_at IS NOT NULL
+            OR (uci_cd_check_run_outbox.payload->>'leaseGeneration')::bigint < $3`,
+        [job.id, options.workerId, job.leaseGeneration]
+      );
+
       await client.query("COMMIT");
       transactionOpen = false;
       return { job, grantToken, grant: claims, serverTimeAnchor: serverTimeAnchor! };

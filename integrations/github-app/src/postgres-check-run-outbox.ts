@@ -5,7 +5,7 @@ import type { CheckRunPublisher } from "./check-run-publisher.js";
 export interface CheckRunOutboxRecord {
   id: number;
   jobId: string;
-  eventType: "job_queued" | "lease_expired" | "quality_gate_terminal";
+  eventType: "job_queued" | "job_running" | "lease_expired" | "quality_gate_terminal";
   workerId?: string;
   leaseGeneration?: number;
   attempts: number;
@@ -62,6 +62,8 @@ interface ClaimedRow {
   payload: unknown;
   created_at: Date | string;
   updated_at: Date | string;
+  lease_owner?: string | null;
+  lease_generation?: number | null;
 }
 
 /**
@@ -124,6 +126,35 @@ export class PostgresCheckRunOutbox {
             repositoryId: context.repositoryId,
             currentHeadSha: context.currentHeadSha,
             now: context.now
+          });
+          await this.acknowledge(record);
+          result.delivered++;
+          continue;
+        }
+
+        if (record.eventType === "job_running") {
+          if (record.job.state !== "running" || !record.workerId || !record.leaseGeneration ||
+              record.job.leaseOwner !== record.workerId ||
+              record.job.leaseGeneration !== record.leaseGeneration) {
+            await this.acknowledge(record);
+            result.delivered++;
+            result.stale++;
+            continue;
+          }
+          if (context.currentHeadSha.toLowerCase() !== record.job.headSha.toLowerCase()) {
+            await this.acknowledge(record);
+            result.delivered++;
+            result.stale++;
+            continue;
+          }
+          await this.options.publisher.publish({
+            job: record.job,
+            installationId: context.installationId,
+            repositoryId: context.repositoryId,
+            currentHeadSha: context.currentHeadSha,
+            now: context.now,
+            workerId: record.workerId,
+            leaseGeneration: record.leaseGeneration
           });
           await this.acknowledge(record);
           result.delivered++;
@@ -213,7 +244,8 @@ export class PostgresCheckRunOutbox {
          WHERE outbox.id = candidates.id AND job.id = outbox.job_id
          RETURNING outbox.id, outbox.job_id, outbox.event_type, outbox.attempts,
            outbox.claim_token, outbox.payload, job.repository, job.pull_request_number,
-           job.head_sha, job.state, job.created_at, job.updated_at`,
+           job.head_sha, job.state, job.created_at, job.updated_at,
+           job.lease_owner, job.lease_generation`,
         [this.batchSize, this.claimTtlSeconds]
       );
       await client.query("COMMIT");
@@ -221,8 +253,9 @@ export class PostgresCheckRunOutbox {
       return result.rows.map(row => {
         const eventType = row.event_type;
         const payload = typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload;
-        if ((eventType !== "job_queued" && eventType !== "lease_expired" && eventType !== "quality_gate_terminal") ||
+        if ((eventType !== "job_queued" && eventType !== "job_running" && eventType !== "lease_expired" && eventType !== "quality_gate_terminal") ||
             (eventType === "job_queued" && row.state !== "queued") ||
+            (eventType === "job_running" && row.state !== "running") ||
             (eventType === "lease_expired" && row.state !== "failure") ||
             (eventType === "quality_gate_terminal" && row.state !== "success" && row.state !== "failure") ||
             !Number.isSafeInteger(Number(row.id)) || !Number.isSafeInteger(row.attempts) ||
@@ -236,11 +269,11 @@ export class PostgresCheckRunOutbox {
           id: Number(row.id),
           jobId: row.job_id,
           eventType,
-          ...(eventType === "quality_gate_terminal" && typeof workerId === "string" &&
+          ...((eventType === "quality_gate_terminal" || eventType === "job_running") && typeof workerId === "string" &&
               workerId.trim() && workerId.length <= 128
             ? { workerId }
             : {}),
-          ...(eventType === "quality_gate_terminal" &&
+          ...((eventType === "quality_gate_terminal" || eventType === "job_running") &&
               Number.isSafeInteger(leaseGeneration) && Number(leaseGeneration) >= 1
             ? { leaseGeneration: Number(leaseGeneration) }
             : {}),
@@ -253,7 +286,9 @@ export class PostgresCheckRunOutbox {
             headSha: row.head_sha,
             state: row.state,
             createdAt: new Date(row.created_at).toISOString(),
-            updatedAt: new Date(row.updated_at).toISOString()
+            updatedAt: new Date(row.updated_at).toISOString(),
+            ...(row.lease_owner == null ? {} : { leaseOwner: row.lease_owner }),
+            ...(row.lease_generation == null ? {} : { leaseGeneration: Number(row.lease_generation) })
           }
         };
       });

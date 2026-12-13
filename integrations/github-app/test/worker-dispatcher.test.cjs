@@ -187,3 +187,20 @@ test("rolls back a claimed lease when database time leaves less than the minimum
   assert.ok(statements.some(x => x.sql === "ROLLBACK"));
   assert.equal(statements.some(x => x.sql === "COMMIT"), false);
 });
+
+
+test("writes the running Check Run outbox event in the same transaction as lease and grant", async () => {
+  const { privateKey } = generateKeyPairSync("ed25519");
+  const { PostgresWorkerDispatcher } = await dispatcherPromise;
+  const { pool, statements } = fakePool();
+  await new PostgresWorkerDispatcher(pool, config(privateKey)).dispatchNext();
+  const running = statements.find(x => x.sql.includes("'job_running'"));
+  const grant = statements.findIndex(x => x.sql.includes("INSERT INTO uci_cd_execution_grants"));
+  const runningIndex = statements.findIndex(x => x.sql.includes("'job_running'"));
+  const commit = statements.findIndex(x => x.sql === "COMMIT");
+  assert.ok(running);
+  assert.deepEqual(running.values, [jobRow.id, "worker-1", 3]);
+  assert.ok(grant < runningIndex && runningIndex < commit);
+  assert.match(running.sql, /ON CONFLICT \(job_id, event_type\) DO UPDATE/);
+  assert.match(running.sql, /leaseGeneration/);
+});
