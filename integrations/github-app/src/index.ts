@@ -189,7 +189,6 @@ export type {
   IsolatedRunnerHandle,
   IsolatedRunnerRequest,
   IsolatedRunnerResult,
-  IsolatedRunnerCapabilityOutput,
   RunnerResourceLimits,
   RunIsolatedWorkerJobOptions,
   IsolatedRunnerOutcome

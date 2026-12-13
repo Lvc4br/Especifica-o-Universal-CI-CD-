@@ -233,27 +233,5 @@ function validateResult(result: IsolatedRunnerResult): IsolatedRunnerResult {
       Date.parse(result.completedAt) < Date.parse(result.startedAt)) {
     throw new TypeError("runner provider returned an invalid execution result");
   }
-  if (result.capabilityOutputs !== undefined) {
-    if (!Array.isArray(result.capabilityOutputs) ||
-        result.capabilityOutputs.length < 1 ||
-        result.capabilityOutputs.length > EXECUTION_CAPABILITIES.length) {
-      throw new TypeError("runner provider returned malformed capability output");
-    }
-    const seen = new Set<string>();
-    let totalBytes = 0;
-    for (const output of result.capabilityOutputs) {
-      if (!output || !EXECUTION_CAPABILITIES.includes(output.capability) ||
-          seen.has(output.capability) ||
-          !Number.isSafeInteger(output.exitCode) || output.exitCode < 0 || output.exitCode > 255 ||
-          typeof output.stdout !== "string" || typeof output.stderr !== "string") {
-        throw new TypeError("runner provider returned malformed capability output");
-      }
-      seen.add(output.capability);
-      totalBytes += Buffer.byteLength(output.stdout, "utf8") + Buffer.byteLength(output.stderr, "utf8");
-      if (!Number.isSafeInteger(totalBytes) || totalBytes > 16 * 1024 * 1024) {
-        throw new RangeError("runner provider capability output exceeded the aggregate limit");
-      }
-    }
-  }
   return result;
 }

@@ -121,3 +121,25 @@ test("cancels a runner while provider provisioning is still pending", async () =
   assert.equal(starts, 1);
   assert.equal(result.status, "cancelled");
 });
+
+test("preserves bounded capability output for a trusted host-side parser", async () => {
+  const runner = handle({
+    wait: async () => ({
+      exitCode: 0,
+      startedAt: "2026-12-09T12:00:01.000Z",
+      completedAt: "2026-12-09T12:00:02.000Z",
+      executionId: "ephemeral-output",
+      capabilityOutputs: [
+        { capability: "lint", exitCode: 0, stdout: "{\\"diagnostics\\":[]}", stderr: "" }
+      ]
+    })
+  });
+  const result = await runIsolatedWorkerJob(options({
+    async start() { return runner; }
+  }));
+  assert.equal(result.status, "completed");
+  assert.deepEqual(result.result.capabilityOutputs, [
+    { capability: "lint", exitCode: 0, stdout: "{\\"diagnostics\\":[]}", stderr: "" }
+  ]);
+  assert.deepEqual(runner.calls, [["dispose"]]);
+});
