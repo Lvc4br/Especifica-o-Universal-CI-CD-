@@ -270,3 +270,29 @@ test("revalidates persisted artifact structure and gate counts before publishing
   );
   assert.equal(published, false);
 });
+
+
+test("does not publish a non-terminal reader result", async () => {
+  const { publishStoredQualityGateResult } = await finalizerModule;
+  let published = false;
+  const row = storedRow();
+  const result = await publishStoredQualityGateResult(
+    { jobId: row.id, workerId: row.lease_owner, leaseGeneration: row.lease_generation },
+    {
+      reader: { async getTerminalResult() {
+        return {
+          job: { ...row, state: "running" },
+          leaseOwner: row.lease_owner,
+          leaseGeneration: row.lease_generation,
+          artifact: row.artifact
+        };
+      } },
+      publisher: { async publish() { published = true; } },
+      currentHead: { async getCurrentHeadSha() { return row.head_sha; } },
+      installationId: 1,
+      repositoryId: 2
+    }
+  );
+  assert.deepEqual(result, { status: "not-ready" });
+  assert.equal(published, false);
+});
