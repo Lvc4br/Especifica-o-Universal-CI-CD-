@@ -65,6 +65,26 @@ test("aborts task and invokes host termination when lease is stale", async () =>
   assert.deepEqual(terminated, ["stale"]);
 });
 
+test("still terminates the task when lease-loss notification throws", async () => {
+  const h = harness();
+  let taskAborted = false;
+  const terminated = [];
+  const result = await runLeasedWorkerTask({
+    heartbeat: heartbeat(h, { async post() { return { status: "stale" }; } }),
+    onLeaseLost() { throw new Error("telemetry unavailable"); },
+    async execute(signal) {
+      return new Promise(resolve => signal.addEventListener("abort", () => {
+        taskAborted = true;
+        resolve("aborted");
+      }, { once: true }));
+    },
+    terminate: async reason => terminated.push(reason)
+  });
+  assert.deepEqual(result, { status: "lease-lost", reason: "stale" });
+  assert.equal(taskAborted, true);
+  assert.deepEqual(terminated, ["stale"]);
+});
+
 test("external cancellation stops both task and heartbeat", async () => {
   const h = harness();
   const controller = new AbortController();
