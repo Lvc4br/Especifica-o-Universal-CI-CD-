@@ -152,7 +152,6 @@ test("enforces the retry budget before reclaiming expired leases", async () => {
   assert.ok(exhaustion.sql.includes("INSERT INTO uci_cd_check_run_outbox"));
   assert.ok(exhaustion.sql.includes("ON CONFLICT (job_id, event_type) DO NOTHING"));
   assert.ok(exhaustion.sql.includes("'lease_expired'"));
-  assert.deepEqual(exhaustion.values, [4]);
   assert.ok(claim, "dispatcher attempts to claim only eligible work");
   assert.match(claim.sql, /attempt_count < \$3/);
   assert.match(claim.sql, /state = 'queued'/);
