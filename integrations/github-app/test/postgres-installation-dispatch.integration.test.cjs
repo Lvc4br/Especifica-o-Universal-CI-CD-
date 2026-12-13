@@ -45,10 +45,16 @@ test("PostgreSQL integration: installation-scoped dispatch and repository revoca
     "001_orchestration.sql",
     "002_job_leases.sql",
     "003_worker_nonces.sql",
+    "004_quality_gate_artifacts.sql",
     "005_execution_grants.sql",
     "006_check_run_outbox.sql",
+    "007_check_run_outbox_claim_fencing.sql",
     "008_installation_repository_registry.sql",
-    "009_installation_worker_dispatch_index.sql"
+    "009_installation_worker_dispatch_index.sql",
+    "010_quality_gate_check_run_outbox.sql",
+    "011_job_queued_check_run_outbox.sql",
+    "012_job_running_check_run_outbox.sql",
+    "013_job_cancelled_check_run_outbox.sql"
   ]) {
     await pool.query(fs.readFileSync(path.join(migrationDir, file), "utf8"));
   }

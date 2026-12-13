@@ -24,7 +24,18 @@ test("PostgreSQL integration: trusted artifact and terminal lease commit atomica
   });
 
   const migrationDir = path.join(__dirname, "../migrations");
-  for (const file of ["001_orchestration.sql", "002_job_leases.sql", "003_worker_nonces.sql", "004_quality_gate_artifacts.sql", "006_check_run_outbox.sql", "010_quality_gate_check_run_outbox.sql"]) {
+  for (const file of [
+    "001_orchestration.sql",
+    "002_job_leases.sql",
+    "003_worker_nonces.sql",
+    "004_quality_gate_artifacts.sql",
+    "006_check_run_outbox.sql",
+    "007_check_run_outbox_claim_fencing.sql",
+    "010_quality_gate_check_run_outbox.sql",
+    "011_job_queued_check_run_outbox.sql",
+    "012_job_running_check_run_outbox.sql",
+    "013_job_cancelled_check_run_outbox.sql"
+  ]) {
     await pool.query(fs.readFileSync(path.join(migrationDir, file), "utf8"));
   }
 
