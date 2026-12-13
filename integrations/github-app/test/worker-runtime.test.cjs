@@ -186,3 +186,41 @@ test("fails closed if the monotonic clock regresses", async () => {
   }, { clock }));
   assert.deepEqual(result, { status: "lease-lost", reason: "lease-expired" });
 });
+
+
+test("does not retry local monotonic clock failures after a heartbeat response", async () => {
+  const harness = clockHarness();
+  const controller = new AbortController();
+  let calls = 0;
+  let reads = 0;
+  const clock = {
+    monotonicNow() {
+      reads++;
+      if (reads >= 3) throw new Error("monotonic clock failure");
+      return reads === 1 ? 0 : 2_000;
+    },
+    sleep: harness.clock.sleep
+  };
+  await assert.rejects(() => runWorkerHeartbeatLoop(baseOptions(harness, controller, {
+    async post() {
+      calls++;
+      return renewed(harness);
+    }
+  }, { clock })), /monotonic clock failure/);
+  assert.equal(calls, 1);
+  assert.equal(harness.sleeps.length, 1);
+});
+
+test("fails closed on an undocumented heartbeat response status without retrying", async () => {
+  const harness = clockHarness();
+  const controller = new AbortController();
+  let calls = 0;
+  const result = await runWorkerHeartbeatLoop(baseOptions(harness, controller, {
+    async post() {
+      calls++;
+      return { status: "unknown", leaseGeneration: 9 };
+    }
+  }));
+  assert.deepEqual(result, { status: "lease-lost", reason: "lease-expired" });
+  assert.equal(calls, 1);
+});
