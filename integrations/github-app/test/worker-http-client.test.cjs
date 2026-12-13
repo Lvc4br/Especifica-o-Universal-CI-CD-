@@ -154,3 +154,25 @@ test("heartbeat transport rejects non-canonical or invalid lease expiry timestam
     await assert.rejects(() => transport.post(request), /unexpected HTTP response/);
   }
 });
+
+
+test("heartbeat transport rejects a missing or non-canonical server clock anchor", async () => {
+  const [{ createFetchWorkerHeartbeatTransport }, { signWorkerHeartbeatRequest }] =
+    await Promise.all([clientModule, heartbeatModule]);
+  const request = signWorkerHeartbeatRequest({
+    workerId: "worker-a", secret: "s".repeat(48), jobId: "job-1", leaseGeneration: 2
+  });
+  for (const serverNow of [undefined, "2026-12-12T20:58:00Z", "not-a-date"]) {
+    const payload = {
+      status: "renewed",
+      leaseExpiresAt: "2026-12-12T21:00:00.000Z",
+      ...(serverNow === undefined ? {} : { serverNow }),
+      leaseGeneration: 2
+    };
+    const transport = createFetchWorkerHeartbeatTransport({
+      baseUrl: "https://worker.example",
+      fetch: async () => response(200, payload)
+    });
+    await assert.rejects(() => transport.post(request), /unexpected HTTP response/);
+  }
+});
