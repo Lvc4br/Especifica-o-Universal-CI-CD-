@@ -1,3 +1,8 @@
+## Unreleased — worker shutdown startup race
+- Fixed a race where an external shutdown arriving after dispatch but before the executor microtask could still invoke the task callback with an already-aborted signal. The task now checks cancellation immediately before invoking the executor; cancelled work does not enter grant consumption/execution and still awaits the host termination hook.
+- Added a regression test that aborts synchronously after starting the leased-task function and proves the executor callback is never entered.
+- Test added but not executed in this environment; no Actions run was started manually.
+
 ## Unreleased — correções de typecheck do worker e finalizer
 - O finalizer do Quality Gate agora rejeita como `not-ready` qualquer resultado fornecido por um reader que ainda não esteja em estado terminal, antes de validar/publicar o artefato.
 - Os transportes HTTP do worker copiam os bytes assinados para um `ArrayBuffer` independente antes de passar ao Fetch. Isso mantém o corpo byte-a-byte idêntico e evita incompatibilidade de tipos entre Node Buffer e DOM BodyInit.
