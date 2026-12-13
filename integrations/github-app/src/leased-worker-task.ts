@@ -56,12 +56,22 @@ export async function runLeasedWorkerTask<T>(
   // Shutdown can race with this microtask after the caller has dispatched a
   // job but before the executor starts. Never enter grant consumption or
   // untrusted execution once the task signal has already been aborted.
-  const taskOutcome = Promise.resolve().then(() => {
-    if (taskController.signal.aborted) return { kind: "cancelled" as const };
-    return options.execute(taskController.signal).then(
-      value => ({ kind: "completed" as const, value }),
-      error => ({ kind: "failed" as const, error })
-    );
+  type TaskOutcome =
+    | { kind: "cancelled" }
+    | { kind: "completed"; value: T }
+    | { kind: "failed"; error: unknown };
+  type FirstOutcome =
+    | TaskOutcome
+    | { kind: "heartbeat"; result: WorkerHeartbeatLoopResult }
+    | { kind: "external-abort" };
+
+  const taskOutcome: Promise<TaskOutcome> = Promise.resolve().then(async (): Promise<TaskOutcome> => {
+    if (taskController.signal.aborted) return { kind: "cancelled" };
+    try {
+      return { kind: "completed", value: await options.execute(taskController.signal) };
+    } catch (error) {
+      return { kind: "failed", error };
+    }
   });
 
   const heartbeatPromise = runWorkerHeartbeatLoop({
@@ -84,11 +94,12 @@ export async function runLeasedWorkerTask<T>(
     : new Promise<never>(() => undefined);
 
   try {
-    const first = await Promise.race([
+    const outcomes: Promise<FirstOutcome>[] = [
       taskOutcome,
-      heartbeatPromise.then(result => ({ kind: "heartbeat" as const, result })),
+      heartbeatPromise.then(result => ({ kind: "heartbeat", result })),
       externalAbortPromise
-    ]);
+    ];
+    const first = await Promise.race(outcomes);
 
     if (first.kind === "external-abort" || first.kind === "cancelled") {
       taskController.abort();
