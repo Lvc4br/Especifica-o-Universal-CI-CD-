@@ -623,3 +623,9 @@
 - O transporte HTTP classifica falhas de rede e respostas HTTP 408, 429 e 5xx como retryáveis dentro da janela segura da lease; status inesperados e payloads malformados permanecem não retryáveis.
 - Exportado WorkerHeartbeatTransportError para implementações de transporte customizadas.
 - Testes de regressão cobrem erro do relógio após resposta, estado de protocolo desconhecido, erro não classificado, falha de rede e HTTP 503.
+
+
+### Least-privilege hosted outbox configuration
+- Restricted `GITHUB_WEBHOOK_SECRET` validation to the webhook API role. The outbox process still requires the GitHub App ID/private key to mint installation-scoped tokens, but it does not receive webhook traffic and must not require the webhook signing secret.
+- Added regression tests proving outbox startup validation succeeds without the webhook secret while webhook API validation fails closed when it is absent.
+- Updated the hosted deployment runbook to distinguish role-specific secret requirements. Tests are committed; no local execution or CI result is claimed here.
