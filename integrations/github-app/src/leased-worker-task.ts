@@ -53,10 +53,16 @@ export async function runLeasedWorkerTask<T>(
   if (options.signal?.aborted) onExternalAbort();
   else options.signal?.addEventListener("abort", onExternalAbort, { once: true });
 
-  const taskOutcome = Promise.resolve().then(() => options.execute(taskController.signal)).then(
-    value => ({ kind: "completed" as const, value }),
-    error => ({ kind: "failed" as const, error })
-  );
+  // Shutdown can race with this microtask after the caller has dispatched a
+  // job but before the executor starts. Never enter grant consumption or
+  // untrusted execution once the task signal has already been aborted.
+  const taskOutcome = Promise.resolve().then(() => {
+    if (taskController.signal.aborted) return { kind: "cancelled" as const };
+    return options.execute(taskController.signal).then(
+      value => ({ kind: "completed" as const, value }),
+      error => ({ kind: "failed" as const, error })
+    );
+  });
 
   const heartbeatPromise = runWorkerHeartbeatLoop({
     ...options.heartbeat,
@@ -84,7 +90,7 @@ export async function runLeasedWorkerTask<T>(
       externalAbortPromise
     ]);
 
-    if (first.kind === "external-abort") {
+    if (first.kind === "external-abort" || first.kind === "cancelled") {
       taskController.abort();
       heartbeatController.abort();
       await options.terminate?.("cancelled");
