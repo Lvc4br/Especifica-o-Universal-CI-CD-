@@ -123,6 +123,9 @@ exit 0
             $env:GITHUB_TOKEN = "must-not-reach-runner-child"
             $runnerOutput = & pwsh -NoProfile -File $runnerPath execute -Capability lint -Workspace $runnerWorkspace -TimeoutMs 1500 2>&1 | Out-String
             Assert-True ($LASTEXITCODE -eq 0) "trusted runner entrypoint must invoke the engine; output: $runnerOutput"
+            $runnerEnvelope = $runnerOutput | ConvertFrom-Json -ErrorAction Stop
+            Assert-True ($runnerEnvelope.schemaVersion -eq "1.0" -and $runnerEnvelope.capability -eq "lint") "runner stdout must preserve the strict capability JSON envelope"
+            Assert-True ($runnerEnvelope.exitCode -eq 0 -and @($runnerEnvelope.diagnostics).Count -eq 0) "runner stdout must preserve the capability result without extra console text"
             $runnerInvocation = Get-Content -LiteralPath (Join-Path $runnerWorkspace ".runner-invocation.json") -Raw | ConvertFrom-Json
             Assert-True ($runnerInvocation.command -eq "execute-capability") "runner must invoke only the capability-scoped engine command"
             Assert-True ($runnerInvocation.capability -eq "lint") "runner must forward only the selected allowlisted capability"
