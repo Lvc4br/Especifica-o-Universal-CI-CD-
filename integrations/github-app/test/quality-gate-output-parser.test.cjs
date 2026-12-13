@@ -133,3 +133,25 @@ test("fails closed when a successful runner omits a later signed capability", as
   assert.equal(artifact.gate.passed, false);
   assert.ok(artifact.diagnostics.some(item => item.ruleId === "CAPABILITY_OUTPUT_INCOMPLETE"));
 });
+
+test("validates the signed Quality Gate policy before returning a builder", () => {
+  assert.throws(() => createTrustedQualityGateArtifactBuilder({
+    executionPolicy: { profile: "strict" }
+  }), /qualityGate policy object/);
+  assert.throws(() => createTrustedQualityGateArtifactBuilder({
+    executionPolicy: {
+      qualityGate: { schemaVersion: "1.0", blockOn: [], failOnInvalidDiagnostics: true }
+    }
+  }), /signed Quality Gate policy is invalid/);
+});
+
+test("snapshots the trusted policy so caller mutation cannot change evaluation", async () => {
+  const mutablePolicy = JSON.parse(JSON.stringify(policy));
+  const build = createTrustedQualityGateArtifactBuilder({
+    executionPolicy: mutablePolicy,
+    now: () => Date.parse("2026-12-13T12:00:02.000Z")
+  });
+  mutablePolicy.qualityGate.blockOn = ["warning"];
+  const artifact = await build({ dispatched: dispatched(), job, outcome: outcome([diagnostic("warning")]) });
+  assert.equal(artifact.gate.passed, true);
+});

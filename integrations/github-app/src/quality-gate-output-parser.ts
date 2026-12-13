@@ -13,6 +13,7 @@ import type { TrustedQualityGateArtifact } from "./quality-gate-artifact.js";
 
 const MAX_DIAGNOSTICS = 10_000;
 const MAX_DIAGNOSTIC_BYTES = 4 * 1024 * 1024;
+const MAX_AGGREGATE_OUTPUT_BYTES = 4 * 1024 * 1024;
 const CAPABILITIES = new Set<ExecutionCapability>(["lint", "code-analysis", "build", "test", "security"]);
 
 export interface CapabilityJsonEnvelope {
@@ -43,6 +44,16 @@ export function createTrustedQualityGateArtifactBuilder(
   if (!options || typeof options !== "object") throw new TypeError("trusted artifact builder options are required");
   const now = options.now ?? Date.now;
   if (typeof now !== "function") throw new TypeError("artifact builder clock must be a function");
+  // Snapshot the host-owned policy once so later mutation of caller configuration
+  // cannot change the evaluator after its digest has been authorized.
+  const policyDigest = executionPolicyDigest(options.executionPolicy);
+  const policySnapshot = JSON.parse(JSON.stringify(options.executionPolicy)) as unknown;
+  const policy = extractQualityGatePolicy(policySnapshot);
+  const initialPolicyCheck = evaluateQualityGate([], policy, "2000-01-01T00:00:00.000Z");
+  if (!initialPolicyCheck.validPolicy) {
+    throw new TypeError("signed Quality Gate policy is invalid: " +
+      initialPolicyCheck.issues.map(issue => issue.code).join(", "));
+  }
 
   return async ({ dispatched, job, outcome }) => {
     const grant = dispatched?.grant;
@@ -51,22 +62,15 @@ export function createTrustedQualityGateArtifactBuilder(
         grant.repository.toLowerCase() !== job.repository.toLowerCase() ||
         grant.pullRequestNumber !== job.pullRequestNumber ||
         grant.headSha.toLowerCase() !== job.headSha.toLowerCase() ||
-        executionPolicyDigest(options.executionPolicy) !== grant.policySha256) {
+        policyDigest !== grant.policySha256) {
       throw new Error("trusted Quality Gate policy or provenance does not match the signed execution grant");
     }
 
-    const policy = extractQualityGatePolicy(options.executionPolicy);
     const evaluatedMs = now();
     if (!Number.isSafeInteger(evaluatedMs) || evaluatedMs < 0) {
       throw new TypeError("artifact builder clock returned an invalid timestamp");
     }
     const evaluatedAt = new Date(evaluatedMs).toISOString();
-    const policyCheck = evaluateQualityGate([], policy, evaluatedAt);
-    if (!policyCheck.validPolicy) {
-      throw new TypeError("signed Quality Gate policy is invalid: " +
-        policyCheck.issues.map(issue => issue.code).join(", "));
-    }
-
     const diagnostics: QualityDiagnostic[] = [];
     const addFailure = (ruleId: string, capability: ExecutionCapability, message: string): void => {
       diagnostics.push({
@@ -100,6 +104,7 @@ export function createTrustedQualityGateArtifactBuilder(
             "Runner returned more outputs than the signed capability allowlist.");
         }
         const expectedPrefix = grant.allowedCapabilities.slice(0, outputs.length);
+        let aggregateOutputBytes = 0;
         for (let index = 0; index < outputs.length; index += 1) {
           const output = outputs[index];
           const expectedCapability = expectedPrefix[index];
@@ -111,8 +116,11 @@ export function createTrustedQualityGateArtifactBuilder(
           }
           let envelope: unknown;
           try {
-            if (Buffer.byteLength(output.stdout, "utf8") > MAX_DIAGNOSTIC_BYTES) {
-              throw new RangeError("capability JSON output exceeds 4 MiB");
+            const outputBytes = Buffer.byteLength(output.stdout, "utf8");
+            aggregateOutputBytes += outputBytes;
+            if (outputBytes > MAX_DIAGNOSTIC_BYTES ||
+                aggregateOutputBytes > MAX_AGGREGATE_OUTPUT_BYTES) {
+              throw new RangeError("aggregate capability JSON output exceeds 4 MiB");
             }
             envelope = JSON.parse(output.stdout);
           } catch {
