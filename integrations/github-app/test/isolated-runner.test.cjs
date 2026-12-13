@@ -143,3 +143,55 @@ test("preserves bounded capability output for a trusted host-side parser", async
   ]);
   assert.deepEqual(runner.calls, [["dispose"]]);
 });
+
+
+test("rejects capability output outside the signed allowlist", async () => {
+  const runner = handle({
+    wait: async () => ({
+      exitCode: 0, startedAt: "2026-12-09T12:00:01.000Z",
+      completedAt: "2026-12-09T12:00:02.000Z", executionId: "unauthorized-output",
+      capabilityOutputs: [{ capability: "security", exitCode: 0, stdout: "{}", stderr: "" }]
+    })
+  });
+  await assert.rejects(() => runIsolatedWorkerJob(options({
+    async start() { return runner; }
+  })), /unauthorized capability output/);
+  assert.deepEqual(runner.calls, [["dispose"]]);
+});
+
+test("rejects duplicate capability outputs and malformed output records", async () => {
+  for (const capabilityOutputs of [
+    [
+      { capability: "lint", exitCode: 0, stdout: "{}", stderr: "" },
+      { capability: "lint", exitCode: 0, stdout: "{}", stderr: "" }
+    ],
+    [{ capability: "lint", exitCode: 0, stdout: "{}", stderr: "", trusted: true }],
+    [{ capability: "lint", exitCode: 256, stdout: "{}", stderr: "" }]
+  ]) {
+    const runner = handle({
+      wait: async () => ({
+        exitCode: 0, startedAt: "2026-12-09T12:00:01.000Z",
+        completedAt: "2026-12-09T12:00:02.000Z", executionId: "malformed-output",
+        capabilityOutputs
+      })
+    });
+    await assert.rejects(() => runIsolatedWorkerJob(options({
+      async start() { return runner; }
+    })), /capability output/);
+    assert.deepEqual(runner.calls, [["dispose"]]);
+  }
+});
+
+test("rejects capability output streams beyond the per-stream byte bound", async () => {
+  const runner = handle({
+    wait: async () => ({
+      exitCode: 0, startedAt: "2026-12-09T12:00:01.000Z",
+      completedAt: "2026-12-09T12:00:02.000Z", executionId: "oversized-output",
+      capabilityOutputs: [{ capability: "lint", exitCode: 0, stdout: "x".repeat(8 * 1024 * 1024 + 1), stderr: "" }]
+    })
+  });
+  await assert.rejects(() => runIsolatedWorkerJob(options({
+    async start() { return runner; }
+  })), /8 MiB limit/);
+  assert.deepEqual(runner.calls, [["dispose"]]);
+});

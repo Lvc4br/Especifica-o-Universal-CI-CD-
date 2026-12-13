@@ -181,7 +181,7 @@ export async function runIsolatedWorkerJob(
     const outcome = await Promise.race([completed, aborted, timedOut]);
     if (outcome.kind === "cancelled") return { status: "cancelled", grant };
     if (outcome.kind === "timeout") return { status: "timed-out", grant };
-    return { status: "completed", grant, result: validateResult(outcome.result) };
+    return { status: "completed", grant, result: validateResult(outcome.result, grant.allowedCapabilities) };
   } finally {
     if (timeout) clearTimeout(timeout);
     if (startTimeout) clearTimeout(startTimeout);
@@ -225,13 +225,51 @@ function validateOptions(options: RunIsolatedWorkerJobOptions): void {
   }
 }
 
-function validateResult(result: IsolatedRunnerResult): IsolatedRunnerResult {
-  if (!result || !Number.isSafeInteger(result.exitCode) || result.exitCode < 0 || result.exitCode > 255 ||
+const MAX_CAPABILITY_OUTPUT_BYTES = 16 * 1024 * 1024;
+const MAX_CAPABILITY_OUTPUT_STREAM_BYTES = 8 * 1024 * 1024;
+
+function validateResult(
+  result: IsolatedRunnerResult,
+  allowedCapabilities: readonly ExecutionCapability[]
+): IsolatedRunnerResult {
+  if (!result || typeof result !== "object" || Array.isArray(result) ||
+      Object.keys(result).some(key => !["exitCode", "startedAt", "completedAt", "executionId", "capabilityOutputs"].includes(key)) ||
+      !Number.isSafeInteger(result.exitCode) || result.exitCode < 0 || result.exitCode > 255 ||
       typeof result.executionId !== "string" || !/^[a-zA-Z0-9._:-]{1,128}$/.test(result.executionId) ||
-      !Number.isFinite(Date.parse(result.startedAt)) ||
-      !Number.isFinite(Date.parse(result.completedAt)) ||
+      typeof result.startedAt !== "string" || !Number.isFinite(Date.parse(result.startedAt)) ||
+      typeof result.completedAt !== "string" || !Number.isFinite(Date.parse(result.completedAt)) ||
       Date.parse(result.completedAt) < Date.parse(result.startedAt)) {
     throw new TypeError("runner provider returned an invalid execution result");
+  }
+
+  if (result.capabilityOutputs !== undefined) {
+    if (!Array.isArray(result.capabilityOutputs) ||
+        result.capabilityOutputs.length > allowedCapabilities.length ||
+        result.capabilityOutputs.length > 5) {
+      throw new TypeError("runner provider returned an invalid capability output collection");
+    }
+    const seen = new Set<ExecutionCapability>();
+    let aggregateBytes = 0;
+    for (const output of result.capabilityOutputs) {
+      if (!output || typeof output !== "object" || Array.isArray(output) ||
+          Object.keys(output).some(key => !["capability", "exitCode", "stdout", "stderr"].includes(key)) ||
+          !allowedCapabilities.includes(output.capability) || seen.has(output.capability) ||
+          !Number.isSafeInteger(output.exitCode) || output.exitCode < 0 || output.exitCode > 255 ||
+          typeof output.stdout !== "string" || typeof output.stderr !== "string") {
+        throw new TypeError("runner provider returned a malformed or unauthorized capability output");
+      }
+      seen.add(output.capability);
+      const stdoutBytes = Buffer.byteLength(output.stdout, "utf8");
+      const stderrBytes = Buffer.byteLength(output.stderr, "utf8");
+      if (stdoutBytes > MAX_CAPABILITY_OUTPUT_STREAM_BYTES ||
+          stderrBytes > MAX_CAPABILITY_OUTPUT_STREAM_BYTES) {
+        throw new TypeError("runner capability output stream exceeds the 8 MiB limit");
+      }
+      aggregateBytes += stdoutBytes + stderrBytes;
+      if (aggregateBytes > MAX_CAPABILITY_OUTPUT_BYTES) {
+        throw new TypeError("runner capability output exceeds the 16 MiB aggregate limit");
+      }
+    }
   }
   return result;
 }
