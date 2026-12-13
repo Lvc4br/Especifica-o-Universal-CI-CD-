@@ -1,3 +1,9 @@
+## Unreleased — worker lease-loss notification isolation
+- Lease-loss notification callbacks are now isolated from the authoritative heartbeat result: a host telemetry callback that throws cannot turn a confirmed lease loss into an unexpected rejection.
+- Added regression coverage for the heartbeat loop and the composed leased-task lifecycle, including confirmation that the task termination hook still runs.
+- Callback failures are intentionally non-fatal to lease enforcement; hosts should report telemetry failures through their own independent logging path.
+- No workflow, credential, deployment or GitHub permission changes were made.
+
 ## Unreleased — worker runtime lease timestamp validation
 - The heartbeat runtime now independently enforces canonical ISO-8601 UTC timestamps for the initial lease expiry and every renewed lease response, including when a host injects a custom transport.
 - Non-canonical timestamps cannot extend the worker lease; regression tests cover both the initial dispatch value and a malformed renewal response.
