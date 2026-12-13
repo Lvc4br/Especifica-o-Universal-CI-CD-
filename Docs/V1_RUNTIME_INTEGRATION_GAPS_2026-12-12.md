@@ -259,3 +259,9 @@ A factory ainda recebe token provider e client factory autenticado do host; não
 2. Executar suíte GitHub App completa e verificar os testes de lease-loss notification e terminação.
 3. Revisar outros callbacks host-injetados em caminhos de segurança para garantir que observabilidade não interfira em cancelamento, fencing ou finalização.
 4. Continuar a integração de composition root/worker real somente após manter os limites de autorização e isolamento existentes.
+
+## Atualização incremental — callbacks de observabilidade do worker
+
+- `runWorkerService` agora centraliza `onError` em `reportError`; exceções do logger não interrompem o polling, a espera de retry, o tratamento de perda de lease ou a tentativa única de finalização.
+- Incluído teste para erro de polling com callback `onError` que também falha. O callback `onLeaseLost` já está isolado no heartbeat runtime, preservando o resultado fenced e a chamada de terminação.
+- Implementação e testes commitados na PR #127; ainda sem execução local ou CI no HEAD atual. O comportamento precisa ser confirmado na próxima validação autorizada.
