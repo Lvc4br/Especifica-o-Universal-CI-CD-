@@ -13,6 +13,8 @@ import type { LeasedPipelineJob } from "./lease-store.js";
 
 export interface WorkerDispatchOptions {
   workerId: string;
+  /** Only jobs linked to this exact active GitHub App installation may be claimed. */
+  installationId: number;
   keyId: string;
   privateKey: KeyObject;
   policy: unknown;
@@ -68,6 +70,13 @@ export class PostgresWorkerDispatcher {
            WHERE state = 'running'
              AND lease_expires_at <= clock_timestamp()
              AND attempt_count >= $1
+             AND (SELECT COUNT(*) FROM uci_cd_installation_repositories AS link
+                  WHERE lower(link.repository_full_name) = lower(uci_cd_jobs.repository)
+                    AND link.active = TRUE) = 1
+             AND EXISTS (SELECT 1 FROM uci_cd_installation_repositories AS link
+                         WHERE link.installation_id = $2
+                           AND lower(link.repository_full_name) = lower(uci_cd_jobs.repository)
+                           AND link.active = TRUE)
            RETURNING id, repository, pull_request_number, head_sha
          )
          INSERT INTO uci_cd_check_run_outbox
@@ -82,7 +91,7 @@ export class PostgresWorkerDispatcher {
            clock_timestamp(), clock_timestamp()
          FROM exhausted
          ON CONFLICT (job_id, event_type) DO NOTHING`,
-        [maxAttempts]
+        [maxAttempts, options.installationId]
       );
 
       // Anchor before the round trip: pairing the later PostgreSQL timestamp with
@@ -99,6 +108,13 @@ export class PostgresWorkerDispatcher {
            WHERE attempt_count < $3
              AND (state = 'queued' OR
                   (state = 'running' AND lease_expires_at <= clock_timestamp()))
+             AND (SELECT COUNT(*) FROM uci_cd_installation_repositories AS link
+                  WHERE lower(link.repository_full_name) = lower(uci_cd_jobs.repository)
+                    AND link.active = TRUE) = 1
+             AND EXISTS (SELECT 1 FROM uci_cd_installation_repositories AS link
+                         WHERE link.installation_id = $4
+                           AND lower(link.repository_full_name) = lower(uci_cd_jobs.repository)
+                           AND link.active = TRUE)
            ORDER BY created_at ASC, id ASC
            FOR UPDATE SKIP LOCKED
            LIMIT 1
@@ -115,7 +131,7 @@ export class PostgresWorkerDispatcher {
          FROM candidate
          WHERE job.id = candidate.id
          RETURNING job.*, clock_timestamp() AS database_now`,
-        [options.workerId, leaseDurationSeconds, maxAttempts]
+        [options.workerId, leaseDurationSeconds, maxAttempts, options.installationId]
       );
 
       const row = claimed.rows[0];
@@ -214,6 +230,9 @@ function validateOptions(options: WorkerDispatchOptions): void {
   }
   if (typeof options.workerId !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(options.workerId)) {
     throw new TypeError("workerId is malformed");
+  }
+  if (!Number.isSafeInteger(options.installationId) || options.installationId <= 0) {
+    throw new TypeError("installationId must be a positive safe integer");
   }
   if (typeof options.keyId !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(options.keyId)) {
     throw new TypeError("keyId is malformed");
