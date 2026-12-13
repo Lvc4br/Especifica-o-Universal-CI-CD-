@@ -10,6 +10,10 @@ const buildScript = fs.readFileSync(path.join(root, "integrations/github-app/run
 test("runner image requires an immutable official PowerShell base digest", () => {
   assert.ok(dockerfile.includes("mcr\\.microsoft\\.com/powershell@sha256:[a-f0-9]{64}"));
   assert.ok(buildScript.includes("mcr\\.microsoft\\.com/powershell@sha256:[a-f0-9]{64}"));
+  assert.match(dockerfile, /^ARG POWERSHELL_BASE_IMAGE\\s*$/m,
+    "Dockerfile must not silently default to a mutable base-image tag");
+  assert.doesNotMatch(dockerfile, /^ARG POWERSHELL_BASE_IMAGE=.*$/m,
+    "base image must be supplied explicitly by the digest-pinned build command");
 });
 
 test("runner image contains trusted engine inputs and a fixed non-root entrypoint", () => {
