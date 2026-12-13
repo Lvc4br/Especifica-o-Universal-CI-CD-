@@ -75,7 +75,7 @@ test("rejects malformed IDs, weak secrets, non-HTTPS API origins and mutable run
 test("rejects missing GitHub credentials, malformed PEM and non-RSA App keys", () => {
   rejectsCode(() => validateHostedProcessConfig("webhook-api", { ...common, GITHUB_WEBHOOK_SECRET: undefined }), "HOSTED_CONFIG_REQUIRED");
   rejectsCode(() => validateHostedProcessConfig("outbox", { ...common, GITHUB_APP_PRIVATE_KEY: "not-a-key" }), "HOSTED_GITHUB_PRIVATE_KEY_INVALID");
-  const ed25519 = generateKeyPairSync("ed25519").privateKey.export({ type: "pkcs8", format: "pem" });
+  const ed25519 = generateKeyPairSync("ed25519").privateKey.export({ type: "pkcs8", format: "pem" }).trim();
   rejectsCode(() => validateHostedProcessConfig("outbox", { ...common, GITHUB_APP_PRIVATE_KEY: ed25519 }), "HOSTED_GITHUB_PRIVATE_KEY_INVALID");
 });
 
