@@ -83,7 +83,7 @@ test("claims with SKIP LOCKED, recovers expired locks and acknowledges only its 
   assert.match(claim.sql, /FOR UPDATE OF outbox SKIP LOCKED/);
   assert.match(claim.sql, /locked_until IS NULL OR outbox.locked_until <= clock_timestamp()/);
   assert.match(claim.sql, /claim_token = gen_random_uuid()/);
-  assert.match(claim.sql, /attempts = outbox.attempts + 1/);
+  assert.match(claim.sql, /attempts = outbox\.attempts \+ 1/);
   assert.deepEqual(claim.values, [4, 120]);
   assert.equal(result.delivered, 1);
   assert.equal(h.published[0].terminalReason, "lease_expired");
