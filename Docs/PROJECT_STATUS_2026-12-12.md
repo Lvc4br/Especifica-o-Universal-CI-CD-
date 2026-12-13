@@ -298,3 +298,10 @@ A consistência temporal foi parcialmente corrigida nas operações de lease e E
 Isso mantém uma divergência real entre a autoridade temporal do banco e o relógio da máquina worker. A correção deve usar uma âncora servidor/monotônica capturada no despacho, atualizar essa âncora com `serverNow` em cada heartbeat e usar o tempo monotônico decorrido para estimar o horário do servidor. A mudança precisa ser atômica nos contratos do dispatcher, serviço, runtime, endpoint e transporte HTTP, com testes de clock skew, mudança do relógio de parede, atraso de inicialização e respostas inconsistentes.
 
 **Status:** lacuna confirmada por inspeção estática; ainda não corrigida. Não foi feita alteração parcial de código nem executada suíte local. Não declarar a proteção de heartbeat concluída.
+## Continuidade — primeira implementação da âncora temporal do heartbeat (12/12/2026)
+
+O fluxo dispatcher → worker service → heartbeat runtime → endpoint → transporte HTTP recebeu a primeira implementação da sincronização temporal. A âncora combina `database_now` do PostgreSQL com `performance.now()` capturado antes do round-trip do claim; o runtime estima o horário do servidor apenas com tempo monotônico, assina heartbeats com essa estimativa e recalibra a partir do `serverNow` devolvido pelo endpoint. A âncora pré-request é preservada na recalibração para que a latência de rede não aumente artificialmente o tempo restante da lease.
+
+Foram atualizados os testes unitários de dispatcher, worker service, runtime, endpoint e transporte HTTP. Cobertura inclui salto do relógio de parede, regressão do monotônico, geração divergente e resposta sem horário do servidor.
+
+**Estado de validação:** implementação e fixtures commitadas na branch; não executamos testes localmente e não iniciamos Actions manualmente. Ainda falta typecheck/suíte integral, integração PostgreSQL real e análise da tolerância de relógio na autenticação HMAC do endpoint. A correção permanece provisória até validação autorizada.
