@@ -116,6 +116,9 @@ export class PostgresCheckRunOutbox {
             result.retried++;
             continue;
           }
+          if (finalized.status !== "published" && finalized.status !== "superseded") {
+            throw new TypeError("Quality Gate finalizer returned an invalid status");
+          }
           await this.acknowledge(record);
           result.delivered++;
           if (finalized.status === "superseded") result.stale++;
