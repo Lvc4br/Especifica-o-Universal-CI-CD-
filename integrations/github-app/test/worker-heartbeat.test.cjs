@@ -146,3 +146,14 @@ test("rejects a worker timestamp outside the PostgreSQL clock window", async () 
   }), /outside the accepted clock window/);
   assert.equal(fake.statements.some(x => x.sql === "BEGIN"), false);
 });
+
+test("does not query PostgreSQL for an invalid worker signature", async () => {
+  const fake = fakePool();
+  const req = { ...request(), signature: "v1=" + "0".repeat(64) };
+  await assert.rejects(() => renewWorkerHeartbeat(req, {
+    pool: fake.pool,
+    credentials: { getActiveSecret: async () => secret },
+    leaseDurationSeconds: 120
+  }), /signature verification failed/);
+  assert.equal(fake.statements.some(x => x.sql.includes("clock_timestamp()")), false);
+});
