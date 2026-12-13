@@ -8,6 +8,8 @@ import { createInstallationChecksApi } from "./installation-checks-api.js";
 import { GitHubCheckRunHttpTransport } from "./github-check-run-http-transport.js";
 import { createPostgresCheckRunPublisher } from "./postgres-check-run-publisher.js";
 import { PostgresQualityGateResultReader, publishStoredQualityGateResult } from "./quality-gate-check-run-finalizer.js";
+import { runCheckRunOutboxLoop, type CheckRunOutboxRuntimeResult } from "./check-run-outbox-runtime.js";
+import type { CheckRunOutboxBatchResult } from "./postgres-check-run-outbox.js";
 
 interface ProbotInstallationAuthResult {
   token: string;
@@ -150,6 +152,37 @@ export function createProbotPostgresInstallationCheckRunOutbox(
     tokenProvider,
     createClient: createProbotInstallationChecksClientFactory(options.app),
     finalizeQualityGate
+  });
+}
+
+export interface RunProbotPostgresCheckRunOutboxOptions extends ProbotPostgresCheckRunOutboxOptions {
+  /** Required host shutdown signal; the loop waits for any in-flight batch to settle. */
+  signal: AbortSignal;
+  pollIntervalMs?: number;
+  onBatch?: (result: CheckRunOutboxBatchResult) => void | Promise<void>;
+  onError?: (error: unknown) => void | Promise<void>;
+}
+
+/**
+ * Run the complete Probot + PostgreSQL + installation-scoped Check Run outbox
+ * composition under an explicit host-owned shutdown signal. The caller still
+ * owns pool lifecycle, Probot startup, migrations, process supervision and
+ * readiness; this helper never starts listening or hides startup failures.
+ */
+export async function runProbotPostgresInstallationCheckRunOutbox(
+  options: RunProbotPostgresCheckRunOutboxOptions
+): Promise<CheckRunOutboxRuntimeResult> {
+  if (!options?.signal || typeof options.signal.aborted !== "boolean") {
+    throw new TypeError("an AbortSignal is required to supervise the outbox process");
+  }
+  const { signal, pollIntervalMs, onBatch, onError, ...composition } = options;
+  const processor = createProbotPostgresInstallationCheckRunOutbox(composition);
+  return runCheckRunOutboxLoop({
+    processor,
+    signal,
+    ...(pollIntervalMs === undefined ? {} : { pollIntervalMs }),
+    ...(onBatch ? { onBatch } : {}),
+    ...(onError ? { onError } : {})
   });
 }
 

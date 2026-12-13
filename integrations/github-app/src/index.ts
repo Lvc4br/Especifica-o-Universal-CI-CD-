@@ -66,8 +66,8 @@ export { createGitHubApp, createPostgresGitHubApp, registerGitHubAppHandlers } f
 export type { GitHubAppHandlerDependencies, PostgresGitHubAppDependencies } from "./probot-runtime.js";
 
 export { createInstallationChecksApi } from "./installation-checks-api.js";
-export { createProbotInstallationTokenMinter, createProbotInstallationChecksClientFactory, createProbotPostgresInstallationCheckRunOutbox, createProbotPostgresQualityGateFinalizer } from "./probot-installation-auth.js";
-export type { ProbotPostgresCheckRunOutboxOptions, ProbotPostgresQualityGateFinalizerOptions } from "./probot-installation-auth.js";
+export { createProbotInstallationTokenMinter, createProbotInstallationChecksClientFactory, createProbotPostgresInstallationCheckRunOutbox, runProbotPostgresInstallationCheckRunOutbox, createProbotPostgresQualityGateFinalizer } from "./probot-installation-auth.js";
+export type { ProbotPostgresCheckRunOutboxOptions, RunProbotPostgresCheckRunOutboxOptions, ProbotPostgresQualityGateFinalizerOptions } from "./probot-installation-auth.js";
 export type { InstallationChecksApiOptions, InstallationChecksClientFactory, InstallationTokenAccess } from "./installation-checks-api.js";
 
 export { buildQualityGateCheckRunOutput } from "./quality-gate-check-run.js";

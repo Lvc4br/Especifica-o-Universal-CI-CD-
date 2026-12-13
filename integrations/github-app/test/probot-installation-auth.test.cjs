@@ -4,6 +4,8 @@ const assert = require("node:assert/strict");
 const {
   createProbotInstallationTokenMinter,
   createProbotInstallationChecksClientFactory,
+  createProbotPostgresInstallationCheckRunOutbox,
+  runProbotPostgresInstallationCheckRunOutbox,
   createProbotPostgresQualityGateFinalizer
 } = require("../dist/probot-installation-auth.js");
 
@@ -142,4 +144,32 @@ test("Probot client factory rejects a client missing the repository lookup API",
     () => createClient("valid-token", 42),
     /Checks, Pull Requests and Repositories APIs/
   );
+});
+
+
+test("Probot PostgreSQL outbox runner requires a shutdown signal", async () => {
+  await assert.rejects(
+    () => runProbotPostgresInstallationCheckRunOutbox({
+      app: { auth: async () => ({}) },
+      pool: { connect: async () => ({ query: async () => ({ rows: [] }), release() {} }) },
+      installationId: 42
+    }),
+    /AbortSignal is required/
+  );
+});
+
+test("Probot PostgreSQL outbox runner exits cleanly when shutdown is already requested", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  let authCalls = 0;
+  const result = await runProbotPostgresInstallationCheckRunOutbox({
+    app: { auth: async () => { authCalls++; return {}; } },
+    pool: { connect: async () => ({ query: async () => ({ rows: [] }), release() {} }) },
+    installationId: 42,
+    signal: controller.signal
+  });
+  assert.equal(authCalls, 0);
+  assert.deepEqual(result, {
+    batches: 0, claimed: 0, delivered: 0, retried: 0, stale: 0, errors: 0
+  });
 });
