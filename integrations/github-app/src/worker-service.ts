@@ -36,6 +36,13 @@ export interface WorkerServiceOptions<T> {
   onLeaseLost?: (job: DispatchedWorkerJob, reason: "stale" | "replay" | "lease-expired" | "generation-mismatch") => void;
 }
 
+class WorkerShutdownBeforeExecutionError extends Error {
+  constructor() {
+    super("Worker shutdown was requested before execution started");
+    this.name = "WorkerShutdownBeforeExecutionError";
+  }
+}
+
 export interface WorkerServiceResult {
   status: "stopped";
   jobsCompleted: number;
@@ -103,6 +110,11 @@ export async function runWorkerService<T>(
         execute: async signal => {
           const consumed = await options.consumeGrant(dispatched!);
           if (consumed !== true) throw new Error("Execution grant was rejected or already consumed");
+          // Grant consumption can await PostgreSQL while shutdown is requested.
+          // Do not enter untrusted execution after that asynchronous boundary.
+          if (signal.aborted || options.signal.aborted) {
+            throw new WorkerShutdownBeforeExecutionError();
+          }
           return options.execute(dispatched!, signal);
         },
         terminate: options.terminate,
