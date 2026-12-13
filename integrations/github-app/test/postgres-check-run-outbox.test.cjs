@@ -314,7 +314,7 @@ test("does not publish in-progress for a superseded lease generation", async () 
 test("publishes a cancelled terminal Check Run from the durable cancellation event", async () => {
   const { PostgresCheckRunOutbox } = await modulePromise;
   const cancelledRow = { ...row, event_type: "job_cancelled", state: "cancelled",
-    payload: { workerId: "worker-42", leaseGeneration: 7 } };
+    payload: {} };
   const h = harness({ rows: [cancelledRow] });
   const result = await new PostgresCheckRunOutbox(h).processBatch();
   assert.equal(result.delivered, 1);
