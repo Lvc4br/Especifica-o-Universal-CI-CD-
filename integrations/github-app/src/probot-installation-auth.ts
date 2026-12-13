@@ -105,8 +105,8 @@ export function createProbotInstallationChecksClientFactory(
     // the outbox already owns bounded retries and serial processing.
     const client = new Octokit({ auth: token, log, throttle: { enabled: false } });
 
-    if (!client?.rest?.checks || !client?.rest?.pulls) {
-      throw new TypeError("Probot Octokit constructor does not expose Checks and Pull Requests APIs");
+    if (!client?.rest?.checks || !client?.rest?.pulls || !client?.rest?.repos) {
+      throw new TypeError("Probot Octokit constructor does not expose Checks, Pull Requests and Repositories APIs");
     }
     return client;
   };
