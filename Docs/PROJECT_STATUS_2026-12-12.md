@@ -275,3 +275,10 @@ Foi adicionado teste de regressão que simula vínculo ausente e verifica que a 
 - `PostgresJobLeaseStore` agora usa o relógio do PostgreSQL em todo o ciclo: aquisição, expiração, retry exhaustion, leitura, renovação, conclusão, aceitação do artefato e nonce. O timestamp `now` permanece na interface por compatibilidade/validação, mas não decide fencing ou expiração no banco.
 - O teste de lease store ganhou regressão com horário do worker propositalmente antigo, verificando os predicados e parâmetros SQL de aquisição e terminalização.
 - Alterações commitadas na branch da PR #127. Os testes não foram executados neste ambiente e não há validação de CI para este HEAD. Não iniciar Actions manualmente durante a restrição de credenciais/tokens.
+
+## Continuidade — Execution Grant alinhado ao relógio e à lease (13/12/2026)
+
+- A revisão do dispatcher encontrou uma segunda divergência temporal: o claim era feito pelo PostgreSQL, mas `issuedAt`/`expiresAt` do Execution Grant eram calculados pelo relógio do processo de controle. Isso poderia produzir grants prematuros ou válidos além da lease em cenários de clock skew/atraso.
+- O claim agora retorna `clock_timestamp() AS database_now`; o dispatcher assina o grant com esse instante e limita o TTL ao tempo restante até `lease_expires_at` retornado pelo banco. Com menos de 30 segundos restantes, a transação faz rollback sem persistir grant.
+- O mínimo configurável de lease passou a 60 segundos, preservando margem operacional acima do TTL mínimo de 30 segundos. A opção `now` foi mantida por compatibilidade, mas não influencia o relógio autoritativo.
+- Testes do dispatcher atualizados para usar relógio do host em 1999 enquanto o banco retorna 2026, verificar TTL de 50 segundos e garantir rollback quando restam apenas 20 segundos. Ainda não executados.
