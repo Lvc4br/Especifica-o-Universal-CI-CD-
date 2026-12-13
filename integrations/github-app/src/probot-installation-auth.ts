@@ -79,7 +79,7 @@ export function createProbotInstallationChecksClientFactory(
   }> | undefined;
 
   return async (token, installationId) => {
-    if (!token || token.trim() !== token || /[\\r\\n\\t ]/.test(token)) {
+    if (!token || token.trim() !== token || /[\r\n\t ]/.test(token)) {
       throw new TypeError("A valid installation token is required");
     }
     if (!Number.isSafeInteger(installationId) || installationId <= 0) {
