@@ -64,6 +64,15 @@ export class PostgresInstallationRepositoryStore {
                WHERE deactivated.repository = lower(job.repository)
              )
            RETURNING job.id
+         ),
+         cancellation_events AS (
+           INSERT INTO uci_cd_check_run_outbox
+             (job_id, event_type, payload, created_at, available_at)
+           SELECT id, 'job_cancelled', '{}'::jsonb,
+                  clock_timestamp(), clock_timestamp()
+           FROM cancelled
+           ON CONFLICT (job_id, event_type) DO NOTHING
+           RETURNING job_id
          )
          UPDATE uci_cd_execution_grants AS execution_grant
          SET revoked_at = clock_timestamp()
