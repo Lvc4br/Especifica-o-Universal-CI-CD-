@@ -288,11 +288,11 @@ export class PostgresCheckRunOutbox {
           id: Number(row.id),
           jobId: row.job_id,
           eventType,
-          ...((eventType === "quality_gate_terminal" || eventType === "job_running") && typeof workerId === "string" &&
+          ...((eventType === "quality_gate_terminal" || eventType === "job_running" || eventType === "job_cancelled") && typeof workerId === "string" &&
               workerId.trim() && workerId.length <= 128
             ? { workerId }
             : {}),
-          ...((eventType === "quality_gate_terminal" || eventType === "job_running") &&
+          ...((eventType === "quality_gate_terminal" || eventType === "job_running" || eventType === "job_cancelled") &&
               Number.isSafeInteger(leaseGeneration) && Number(leaseGeneration) >= 1
             ? { leaseGeneration: Number(leaseGeneration) }
             : {}),
