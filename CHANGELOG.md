@@ -629,3 +629,9 @@
 - Restricted `GITHUB_WEBHOOK_SECRET` validation to the webhook API role. The outbox process still requires the GitHub App ID/private key to mint installation-scoped tokens, but it does not receive webhook traffic and must not require the webhook signing secret.
 - Added regression tests proving outbox startup validation succeeds without the webhook secret while webhook API validation fails closed when it is absent.
 - Updated the hosted deployment runbook to distinguish role-specific secret requirements. Tests are committed; no local execution or CI result is claimed here.
+
+
+### GitHub App private-key startup validation
+- Hosted webhook/outbox configuration now parses the supplied PEM key and rejects non-RSA keys or RSA keys below 2048 bits before startup.
+- Replaced the placeholder key fixture with a generated RSA key and added a regression test rejecting Ed25519 App keys.
+- The validator still never copies the private key into the returned runtime configuration.
