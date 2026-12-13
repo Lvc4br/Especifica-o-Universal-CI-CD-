@@ -103,3 +103,6 @@ A release candidate is not production-ready until all gates below have evidence:
 The current codebase contains reusable components for Probot ingress, PostgreSQL orchestration and leases, installation/repository registry, durable grants, worker heartbeat, artifact ingress, sandbox composition, and Check Run outbox publication. The default `src/index.ts` remains intentionally passive. The host must explicitly compose and supervise the roles described above.
 
 The existing automated tests (including PostgreSQL integration tests) are not a live GitHub App + production PostgreSQL + real sandbox end-to-end test. Do not mark any unchecked release gate complete based solely on unit tests or fake API clients.
+
+
+The hosted configuration validator parses the GitHub App private key at startup and rejects malformed PEM, non-RSA keys, and RSA keys below 2048 bits. The private key is not copied into the returned config object.
