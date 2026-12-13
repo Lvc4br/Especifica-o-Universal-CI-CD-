@@ -3,17 +3,23 @@ import type { GitHubApiFetch } from "./github-trusted-source-resolver.js";
 import { GitHubTrustedSourceResolver } from "./github-trusted-source-resolver.js";
 import { VercelSandboxProvider } from "./vercel-sandbox-provider.js";
 import type { VercelSandboxProviderOptions } from "./vercel-sandbox-provider.js";
+import { createVercelSandboxApprovedExecutor } from "./vercel-sandbox-approved-executor.js";
+import type { VercelSandboxApprovedExecutorOptions } from "./vercel-sandbox-approved-executor.js";
 
 const DEFAULT_MAX_SOURCE_BYTES = 25 * 1024 * 1024;
 const DEFAULT_MAX_SOURCE_FILE_BYTES = 10 * 1024 * 1024;
 
 /**
- * Production-oriented composition of the GitHub App's trusted source reader
- * with the Vercel Sandbox provider. The approved capability executor and
- * concrete SDK adapter remain explicit operator-supplied dependencies.
+ * Production-oriented composition of the GitHub App's trusted source reader,
+ * the fixed image-owned capability executor, and the Vercel Sandbox provider.
+ * The concrete SDK adapter and installation credentials remain host-supplied.
  */
 export interface GitHubVercelSandboxProviderOptions
-  extends Omit<VercelSandboxProviderOptions, "resolveSourceFiles"> {
+  extends Omit<VercelSandboxProviderOptions, "resolveSourceFiles" | "executeApprovedCapabilities"> {
+  /** Optional trusted override; otherwise the fixed image-owned runner is composed automatically. */
+  executeApprovedCapabilities?: VercelSandboxProviderOptions["executeApprovedCapabilities"];
+  /** Configuration for the default fixed-path runner; never accepts a PR-controlled executable. */
+  approvedExecutor?: VercelSandboxApprovedExecutorOptions;
   installationId: number;
   tokenProvider: InstallationTokenAccess;
   githubFetch?: GitHubApiFetch;
@@ -33,6 +39,8 @@ export function createGitHubVercelSandboxProvider(
     githubFetch,
     maxSourceFileBytes,
     sourceConcurrency,
+    executeApprovedCapabilities,
+    approvedExecutor,
     ...providerOptions
   } = options;
   const maxSourceBytes = providerOptions.maxSourceBytes ?? DEFAULT_MAX_SOURCE_BYTES;
@@ -48,8 +56,13 @@ export function createGitHubVercelSandboxProvider(
     concurrency: sourceConcurrency
   });
 
+  const defaultExecutor = createVercelSandboxApprovedExecutor({
+    workspacePath: providerOptions.workspacePath,
+    ...approvedExecutor
+  });
   return new VercelSandboxProvider({
     ...providerOptions,
+    executeApprovedCapabilities: executeApprovedCapabilities ?? defaultExecutor,
     resolveSourceFiles: (request, signal) => sourceResolver.resolveSourceFiles(request, signal)
   });
 }

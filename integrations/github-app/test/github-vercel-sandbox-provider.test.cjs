@@ -31,10 +31,15 @@ function fixture(fetchOptions = {}) {
   const events = [];
   const writes = [];
   const creates = [];
+  const commands = [];
   const sandbox = {
     sandboxId: "sandbox-composed",
     async writeFiles(files) { events.push("write"); writes.push(files); },
-    async runCommand() { throw new Error("only the approved executor may invoke commands"); },
+    async runCommand(command, args, commandOptions) {
+      events.push("run-command");
+      commands.push({ command, args, commandOptions });
+      return { exitCode: 0, async stdout() { return ""; }, async stderr() { return ""; } };
+    },
     async stop() { events.push("delete"); }
   };
   const sdk = {
@@ -84,16 +89,18 @@ function fixture(fetchOptions = {}) {
     githubFetch: fetch,
     maxSourceFiles: 10,
     maxSourceBytes: 1024,
-    async executeApprovedCapabilities() {
-      events.push("execute");
-      return {
-        exitCode: 0,
-        startedAt: "2026-12-10T10:00:00.000Z",
-        completedAt: "2026-12-10T10:00:01.000Z"
-      };
-    }
+    ...(fetchOptions.useDefaultExecutor ? {} : {
+      async executeApprovedCapabilities() {
+        events.push("execute");
+        return {
+          exitCode: 0,
+          startedAt: "2026-12-10T10:00:00.000Z",
+          completedAt: "2026-12-10T10:00:01.000Z"
+        };
+      }
+    })
   });
-  return { provider, events, writes, creates };
+  return { provider, events, writes, creates, commands };
 }
 
 test("composes fork-aware exact-SHA checkout before creating the Vercel sandbox", async () => {
@@ -125,4 +132,21 @@ test("does not create a sandbox when the trusted tree contains a symlink", async
   });
   await assert.rejects(() => provider.start(request, new AbortController().signal), /symlink or submodule/);
   assert.equal(creates.length, 0);
+});
+
+test("automatically composes the fixed image-owned runner when no custom executor is supplied", async () => {
+  const { provider, commands, events } = fixture({ useDefaultExecutor: true });
+  const handle = await provider.start(request, new AbortController().signal);
+  const result = await handle.wait();
+  assert.equal(result.exitCode, 0);
+  assert.equal(commands.length, 1);
+  assert.equal(commands[0].command, "/opt/uci/bin/uci-runner");
+  assert.deepEqual(commands[0].args, [
+    "execute", "-Capability", "lint",
+    "-Workspace", "/vercel/sandbox/workspace",
+    "-TimeoutMs", "60000"
+  ]);
+  assert.equal(commands[0].commandOptions.cwd, "/vercel/sandbox/workspace");
+  assert.ok(events.includes("run-command"));
+  await handle.dispose();
 });
