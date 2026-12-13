@@ -70,10 +70,14 @@ credentials.
    supervisor result, preserving capability identity and execution order.
    This is raw guest-controlled text only: it is not a normalized diagnostic,
    trusted Quality Gate artifact, or publication payload. A host-side parser
-   must validate a documented machine-readable format before creating an
-   artifact; never infer a passing gate from missing or unparsable output.
-   Treat all output, generated files, annotations, and artifacts as untrusted
-   until validated by the control plane.
+   The runner now emits a strict JSON envelope; the host-side
+   `createTrustedQualityGateArtifactBuilder` validates its schema, capability
+   binding, exit codes, diagnostic contracts, output bounds and sequence. It
+   evaluates diagnostics with the shared `evaluateQualityGate` against the
+   policy whose digest is bound into the Ed25519 grant. The guest cannot set
+   the policy or `gate.passed`; missing, malformed or incomplete output fails
+   closed. Treat all output, generated files, annotations, and artifacts as
+   untrusted until validated by the control plane.
 9. On cancellation, timeout, lease expiry, or fencing-generation change,
    terminate the VM from the supervisor and wait for confirmed shutdown.
 10. Persist a trusted result/artifact bound to the original job and lease.
@@ -197,9 +201,11 @@ never be treated as the VM boundary.
 ## Consequences / remaining work
 
 The Vercel Sandbox adapter, SDK binding, bounded GitHub exact-SHA resolver,
-and `createGitHubVercelSandboxProvider` composition helper are implemented
-and tested. The helper resolves and validates the exact source before it
-creates billable compute. Production execution remains disabled until the
+`createGitHubVercelSandboxProvider` composition helper, structured runner JSON
+protocol, host-side diagnostic parser and grant-bound Quality Gate evaluator
+are implemented and covered by automated tests. The helper resolves and
+validates the exact source before it creates billable compute. Production
+execution remains disabled until the
 deployed worker composition installs and injects the compatible SDK (v5.2.0
 requires Node.js 22.19.0 or later), packages the runner entrypoint at
 `/opt/uci/bin/uci-runner` with the engine/modules under `/opt/uci/engine`,
@@ -216,3 +222,8 @@ activate this boundary.
 A first `runner/Dockerfile` and local-only `build-runner-image.ps1` now define the image layout. The Dockerfile requires a digest-pinned official PowerShell base image, copies only the trusted engine tree and fixed runner entrypoint, makes the engine read-only, and runs as UID/GID 10001. A static contract test guards those properties.
 
 This is not yet a release artifact: no verified base-image digest has been selected, no Docker build has been executed, no image has been pushed, and no registry digest or Vercel Sandbox provisioning/cleanup evidence exists. Do not configure the provider with a local tag or image ID.
+
+
+### Host-side Quality Gate acceptance status (13/12/2026)
+
+The runner JSON contract and the trusted host parser are implemented. The parser snapshots and validates `dispatch.policy.qualityGate` before the worker begins polling, compares the canonical digest of the full policy object with `grant.policySha256`, validates each bounded envelope/diagnostic and computes the gate decision on the host. The current CI run passed 413 GitHub App tests and the PowerShell smoke test. This closes the earlier missing-parser dependency, but does not prove the VM boundary or a production run. The immutable image still has no selected base digest, local Docker build, registry publication or live sandbox evidence.
