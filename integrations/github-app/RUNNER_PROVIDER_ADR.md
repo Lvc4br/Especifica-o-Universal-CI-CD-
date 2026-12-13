@@ -203,3 +203,10 @@ and resource/network policies, and adds live provisioning, crash
 reconciliation, cost controls, and adversarial acceptance evidence.
 Merely having a Vercel account or deploying a Vercel Function does not
 activate this boundary.
+
+
+## Runner image build definition (implementation started; validation pending)
+
+A first `runner/Dockerfile` and local-only `build-runner-image.ps1` now define the image layout. The Dockerfile requires a digest-pinned official PowerShell base image, copies only the trusted engine tree and fixed runner entrypoint, makes the engine read-only, and runs as UID/GID 10001. A static contract test guards those properties.
+
+This is not yet a release artifact: no verified base-image digest has been selected, no Docker build has been executed, no image has been pushed, and no registry digest or Vercel Sandbox provisioning/cleanup evidence exists. Do not configure the provider with a local tag or image ID.
