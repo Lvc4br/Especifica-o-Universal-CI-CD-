@@ -531,3 +531,9 @@
 - A persistência do artefato Quality Gate e a validade/registro do nonce também usam o relógio do banco para as decisões de expiração e os timestamps de recebimento/conclusão.
 - Adicionado teste de contrato SQL com relógio do worker deliberadamente divergente para aquisição e esgotamento de tentativas.
 - Testes adicionados, ainda não executados; nenhuma Actions foi iniciada manualmente.
+
+## Unreleased — Execution Grant vinculado ao tempo restante da lease
+- `PostgresWorkerDispatcher` agora usa `clock_timestamp()` retornado pela própria operação de claim como origem de `issuedAt`; o relógio opcional do host foi mantido apenas por compatibilidade e não controla mais a validade do grant.
+- O TTL assinado é limitado ao tempo restante real entre `database_now` e `lease_expires_at`. Se restarem menos de 30 segundos, a transação é revertida e nenhum grant é persistido.
+- O limite mínimo de lease foi elevado para 60 segundos para preservar margem operacional para grants assinados.
+- Testes existentes do dispatcher atualizados para simular relógio do host divergente e lease com tempo restante limitado, incluindo rollback quando a margem é insuficiente. Testes ainda não executados.
