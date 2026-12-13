@@ -24,7 +24,7 @@ test("PostgreSQL integration: trusted artifact and terminal lease commit atomica
   });
 
   const migrationDir = path.join(__dirname, "../migrations");
-  for (const file of ["001_orchestration.sql", "002_job_leases.sql", "003_worker_nonces.sql", "004_quality_gate_artifacts.sql"]) {
+  for (const file of ["001_orchestration.sql", "002_job_leases.sql", "003_worker_nonces.sql", "004_quality_gate_artifacts.sql", "006_check_run_outbox.sql", "010_quality_gate_check_run_outbox.sql"]) {
     await pool.query(fs.readFileSync(path.join(migrationDir, file), "utf8"));
   }
 
@@ -95,6 +95,16 @@ test("PostgreSQL integration: trusted artifact and terminal lease commit atomica
     assert.equal(Number(saved.rows[0].lease_generation), claim.leaseGeneration);
     assert.equal(saved.rows[0].terminal_state, "success");
     assert.deepEqual(saved.rows[0].artifact, artifact);
+    const outbox = await pool.query(
+      "SELECT event_type, payload FROM uci_cd_check_run_outbox WHERE job_id = $1",
+      [jobId]
+    );
+    assert.equal(outbox.rowCount, 1);
+    assert.equal(outbox.rows[0].event_type, "quality_gate_terminal");
+    assert.deepEqual(outbox.rows[0].payload, {
+      workerId,
+      leaseGeneration: claim.leaseGeneration
+    });
     const nonce = await pool.query(
       "SELECT worker_id, nonce FROM uci_cd_worker_nonces WHERE worker_id = $1 AND nonce = $2",
       [completion.workerId, completion.nonce]
