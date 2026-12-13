@@ -71,6 +71,9 @@ test("PostgreSQL integration: worker leases, fencing and retry limit", {
       maxAttempts: 3
     });
     assert.equal(first.id, id);
+    // Lease expiry is authoritative in PostgreSQL; do not simulate it by
+    // passing a future worker timestamp that the store intentionally ignores.
+    await new Promise(resolve => setTimeout(resolve, 5_100));
 
     const second = await store.claimNextQueuedJob({
       workerId: "worker-new",
@@ -114,6 +117,9 @@ test("PostgreSQL integration: worker leases, fencing and retry limit", {
       maxAttempts: 2
     });
     assert.equal(first.id, id);
+    // Lease expiry is authoritative in PostgreSQL; do not simulate it by
+    // passing a future worker timestamp that the store intentionally ignores.
+    await new Promise(resolve => setTimeout(resolve, 5_100));
 
     const second = await store.claimNextQueuedJob({
       workerId: "worker-two",
