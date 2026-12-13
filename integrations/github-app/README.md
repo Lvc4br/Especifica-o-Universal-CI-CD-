@@ -560,3 +560,10 @@ The script builds only; it does not log in, push, publish or alter registry perm
 The automatic Monorepo CI for commit `6b5cccbc17e065bc6aaee5192be99a5c7b40d581` passed: 132 shared-contract tests, 206 VS Code adapter tests and 358 GitHub App tests (358/358), followed by a successful PowerShell smoke test and all-workspace build. VS Code Extension CI also passed on Ubuntu and Windows and validated/package-built the VSIX. Runs: `49059164599` and `49059164962`.
 
 This validates the code snapshot and static runner-image contract only. The Docker image has not been built, published or exercised in Vercel Sandbox. The later documentation-only HEAD must complete its own automatic workflows before its exact commit is considered CI-validated.
+
+### Probot-backed terminal Quality Gate publication
+
+- `createProbotPostgresQualityGateFinalizer({ app, pool, installationId })` composes the fenced PostgreSQL Quality Gate result reader, durable Check Run publisher, Probot installation authentication and Octokit Checks/Repositories/Pull Requests APIs.
+- The returned function accepts only the terminal job ID, worker ID and lease generation. It loads the committed artifact from PostgreSQL, resolves the repository ID through the installation, re-reads the PR head immediately before publication, and delegates the final fenced authorization and idempotent Check Run update to the publisher.
+- The client factory requires all three API groups (Checks, Pull Requests and Repositories); token credentials are passed to Probot's auth strategy as an explicit token object, not as a bare string.
+- This is an opt-in finalizer, not an automatic worker callback or webhook route. The host must invoke it after the trusted artifact ingress has committed the terminal result, handle retry/reconciliation, and grant the GitHub App the reviewed `Checks: write` permission. No real Check Run has been published by this library change.
