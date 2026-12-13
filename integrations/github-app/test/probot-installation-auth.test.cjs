@@ -26,7 +26,7 @@ test("Probot token minter requests a scoped installation grant", async () => {
   const mint = createProbotInstallationTokenMinter(app);
   const grant = await mint(42);
 
-  assert.deepEqual(calls, [[], { type: "installation", installationId: 42 }]);
+  assert.deepEqual(calls, [[], { type: "installation", installationId: 42, refresh: true }]);
   assert.deepEqual(grant, {
     token: "installation-token",
     expiresAt: "2030-01-01T00:00:00.000Z"
@@ -37,6 +37,8 @@ test("Probot client factory creates a token-authenticated Checks and Pulls clien
   class FakeOctokit {
     constructor(options) {
       this.authToken = options.auth;
+      this.log = options.log;
+      this.throttle = options.throttle;
       this.rest = { checks: {}, pulls: {} };
     }
   }
@@ -45,7 +47,10 @@ test("Probot client factory creates a token-authenticated Checks and Pulls clien
   const app = {
     auth: async () => {
       appAuthCalls += 1;
-      return { constructor: FakeOctokit };
+      return {
+        constructor: FakeOctokit,
+        log: { child: (bindings) => ({ bindings }) }
+      };
     }
   };
 
@@ -58,6 +63,8 @@ test("Probot client factory creates a token-authenticated Checks and Pulls clien
   assert.equal(appAuthCalls, 1);
   assert.equal(first.authToken, "token-one");
   assert.equal(second.authToken, "token-two");
+  assert.deepEqual(first.throttle, { enabled: false });
+  assert.deepEqual(first.log, { bindings: { name: "github-installation" } });
   assert.notEqual(first, second);
 });
 
@@ -66,7 +73,7 @@ test("Probot client factory rejects malformed credentials before client creation
   const createClient = createProbotInstallationChecksClientFactory({
     auth: async () => {
       appAuthCalls += 1;
-      return { constructor: class {} };
+      return { constructor: class {}, log: { child: () => ({}) } };
     }
   });
 
