@@ -27,6 +27,9 @@ function fakePool({ stale = false } = {}) {
   const client = {
     async query(sql, values = []) {
       statements.push({ sql, values });
+      if (sql === "SELECT clock_timestamp() AS server_now") {
+        return { rows: [{ server_now: new Date(now).toISOString() }], rowCount: 1 };
+      }
       if (sql === "BEGIN" || sql === "COMMIT" || sql === "ROLLBACK") return { rows: [], rowCount: null };
       if (sql.includes("INSERT INTO uci_cd_worker_nonces")) {
         const key = values[0] + ":" + values[1];
@@ -92,4 +95,30 @@ test("rejects non-canonical routes and excessive lease durations", async () => {
   await assert.rejects(() => renewWorkerHeartbeat(
     request(), { ...options(fake.pool), leaseDurationSeconds: 7200 }
   ), /between 15 and 3600/);
+});
+
+test("uses PostgreSQL time for authentication when the API host clock is not injected", async () => {
+  const fake = fakePool();
+  const result = await renewWorkerHeartbeat(request(), {
+    pool: fake.pool,
+    credentials: { getActiveSecret: async id => id === "worker-1" ? secret : undefined },
+    leaseDurationSeconds: 120
+  });
+  assert.equal(result.status, "renewed");
+  assert.ok(fake.statements.some(x => x.sql === "SELECT clock_timestamp() AS server_now"));
+});
+
+test("rejects an invalid PostgreSQL authentication clock and does not start a transaction", async () => {
+  let released = 0;
+  const client = {
+    async query() { return { rows: [{ server_now: "not-a-date" }], rowCount: 1 }; },
+    release() { released += 1; }
+  };
+  const pool = { connect: async () => client };
+  await assert.rejects(() => renewWorkerHeartbeat(request(), {
+    pool,
+    credentials: { getActiveSecret: async () => secret },
+    leaseDurationSeconds: 120
+  }), /invalid authentication clock/);
+  assert.equal(released, 1);
 });
