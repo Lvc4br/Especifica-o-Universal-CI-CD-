@@ -346,9 +346,10 @@ Foi implementado um primeiro corte coordenado da correção:
 
 A revisão identificou que verifyWorkerRequest usava Date.now() por padrão, embora o worker agora assine com horário estimado a partir do PostgreSQL. Isso poderia rejeitar heartbeats válidos quando o relógio do host da API divergisse do banco.
 
-- renewWorkerHeartbeat agora obtém clock_timestamp() do PostgreSQL antes da verificação HMAC quando options.now não é injetado.
+- renewWorkerHeartbeat usa PostgreSQL clock_timestamp() como relógio padrão quando options.now não é injetado.
+- O relógio é consultado de forma assíncrona somente depois que o HMAC é verificado; requisições sem assinatura válida não consomem conexões PostgreSQL para consultar a hora.
 - A conexão usada para obter o horário é liberada em finally, inclusive quando a consulta ou a validação do timestamp falha.
-- A injeção explícita de relógio foi preservada para testes determinísticos e ambientes que deliberadamente controlam essa dependência.
-- Foram adicionados testes para o caminho padrão com relógio PostgreSQL e para timestamp inválido, incluindo a garantia de liberação da conexão e ausência de início de transação.
+- verifyWorkerRequest aceita relógio assíncrono e só avalia a janela temporal após validar a assinatura; a injeção explícita continua disponível para testes determinísticos.
+- Foram adicionados testes para skew à frente/atrás, limite excedido, timestamp inválido, liberação da conexão e ausência de consulta ao banco para HMAC inválido.
 
-**Validação:** alterações commitadas na branch; testes não executados. Ainda faltam typecheck, suíte integral, integração com PostgreSQL real, cenários de skew à frente/atrás e revisão do restante da composição de produção. A proteção temporal continua provisória até validação autorizada.
+**Validação:** alterações commitadas na branch; testes não executados. Ainda faltam typecheck, suíte integral, integração com PostgreSQL real e revisão do restante da composição de produção. A proteção temporal continua provisória até validação autorizada.
