@@ -47,10 +47,10 @@ test("deactivates one or all repositories for an installation", async () => {
   assert.match(h.calls[0].sql, /repository_id = ANY\(\$2::bigint\[\]\)/);
   assert.match(h.calls[0].sql, /UPDATE uci_cd_jobs AS job/);
   assert.match(h.calls[0].sql, /state = 'cancelled'/);
-  assert.match(h.calls[0].sql, /RETURNING job\\.id/);
+  assert.match(h.calls[0].sql, /RETURNING job\.id/);
   assert.match(h.calls[0].sql, /INSERT INTO uci_cd_check_run_outbox/);
-  assert.match(h.calls[0].sql, /SELECT id, 'job_cancelled', '\\{\\}'::jsonb/);
-  assert.match(h.calls[0].sql, /ON CONFLICT \\(job_id, event_type\\) DO NOTHING/);
+  assert.match(h.calls[0].sql, /SELECT id, 'job_cancelled', '\{\}'::jsonb/);
+  assert.match(h.calls[0].sql, /ON CONFLICT \(job_id, event_type\) DO NOTHING/);
   assert.match(h.calls[0].sql, /UPDATE uci_cd_execution_grants AS execution_grant/);
   assert.match(h.calls[0].sql, /consumed_at IS NULL/);
   assert.deepEqual(h.calls[0].values, [11, [22, 23], "2026-12-12T12:00:00.000Z"]);
