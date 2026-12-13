@@ -1,3 +1,9 @@
+## Unreleased — isolamento de dispatch por instalação GitHub
+- O dispatcher PostgreSQL agora exige um `installationId` explícito e só reivindica ou esgota jobs cujo repositório tenha exatamente um vínculo ativo no registry e esse vínculo pertença à instalação do worker.
+- Isso impede que workers de instalações diferentes disputem a fila global e consumam tentativas de repositórios que não pertencem à sua instalação. Vínculos ausentes, removidos ou ambíguos não são elegíveis.
+- A regra é aplicada tanto à seleção de jobs quanto à terminalização de leases expirados, dentro da transação do dispatcher.
+- Adicionados testes de contrato SQL e validação do identificador da instalação; CI automático pendente para este HEAD.
+
 ## Unreleased — isolamento dos callbacks de observabilidade do outbox
 - O loop sequencial do Check Run outbox agora separa falhas de processamento de falhas de logging/telemetria. Exceções em `onBatch` são encaminhadas a `onError` sem alterar os contadores de entrega; falhas em `onError` são isoladas e não encerram o loop.
 - Adicionado teste cobrindo falha do sink de métricas após batch entregue, falha transitória do processador e logger que também lança exceção; o loop continua até o shutdown solicitado.
