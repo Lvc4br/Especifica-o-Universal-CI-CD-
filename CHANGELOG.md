@@ -1,3 +1,7 @@
+## Unreleased — integração PostgreSQL para isolamento e revogação
+- Adicionado teste de integração PostgreSQL real (quando `DATABASE_URL` está configurado): dois workers de instalações distintas só reivindicam seus próprios jobs; remover um repositório cancela seu job, revoga o grant não consumido e faz a renovação da lease falhar, sem afetar o worker da outra instalação.
+- O teste aplica migrations 001–009 necessárias em banco de teste e limpa os registros criados ao terminar. CI automático pendente para este incremento.
+
 ## Unreleased — autorização de ingress e revogação de repositórios
 - O Probot agora exige correspondência exata e não ambígua entre instalação, ID do repositório e nome completo no registry ativo antes de enfileirar um PR. Deliveries atrasadas/reproduzidas após remoção são ignoradas; PR webhooks nunca reativam vínculos.
 - A remoção de repositório ou desinstalação agora desativa o vínculo, cancela jobs queued/running desse repositório e revoga Execution Grants ainda não consumidos na mesma instrução SQL atômica. Workers em execução perdem a lease no próximo heartbeat e devem encerrar o sandbox.
