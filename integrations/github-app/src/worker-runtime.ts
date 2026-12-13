@@ -19,7 +19,7 @@ export interface WorkerHeartbeatRuntimeOptions {
   secret: string;
   jobId: string;
   leaseGeneration: number;
-  initialLeaseExpiresAt: string;
+  initialLeaseExpiresAt: string;\n  serverTimeAnchor: { serverNow: string; monotonicNow: number };
   transport: WorkerHeartbeatTransport;
   signal: AbortSignal;
   heartbeatIntervalMs?: number;
@@ -51,7 +51,7 @@ export async function runWorkerHeartbeatLoop(
   let retryImmediately = false;
 
   while (!options.signal.aborted) {
-    const remainingMs = leaseExpiresAt - clock.now();
+    const estimatedServerNow = readServerNow();\n    if (estimatedServerNow === undefined) return lose(options, "lease-expired");\n    const remainingMs = leaseExpiresAt - estimatedServerNow;
     const safeWindowMs = remainingMs - safetyMarginMs;
     if (safeWindowMs <= 0) return lose(options, "lease-expired");
 
@@ -89,7 +89,7 @@ export async function runWorkerHeartbeatLoop(
       leaseExpiresAt = nextExpiry;
     } catch (error) {
       if (options.signal.aborted) return { status: "cancelled" };
-      const retryWindowMs = leaseExpiresAt - clock.now() - safetyMarginMs;
+      const retryServerNow = readServerNow();\n      if (retryServerNow === undefined) return lose(options, "lease-expired");\n      const retryWindowMs = leaseExpiresAt - retryServerNow - safetyMarginMs;
       if (retryWindowMs <= 0) return lose(options, "lease-expired");
       retryImmediately = true;
       try {
@@ -134,7 +134,7 @@ function validateOptions(options: WorkerHeartbeatRuntimeOptions): void {
   if (parseCanonicalIsoTimestamp(options.initialLeaseExpiresAt) === undefined) {
     throw new TypeError("initialLeaseExpiresAt must be a canonical ISO-8601 UTC timestamp");
   }
-  if (!options.transport || typeof options.transport.post !== "function") {
+  if (!options.serverTimeAnchor ||\n      parseCanonicalIsoTimestamp(options.serverTimeAnchor.serverNow) === undefined ||\n      !Number.isFinite(options.serverTimeAnchor.monotonicNow)) {\n    throw new TypeError("serverTimeAnchor must contain a canonical server timestamp and finite monotonic timestamp");\n  }\n  if (!options.transport || typeof options.transport.post !== "function") {
     throw new TypeError("heartbeat transport is required");
   }
   if (!options.signal || typeof options.signal.aborted !== "boolean") {
