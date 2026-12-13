@@ -21,7 +21,13 @@ export interface DurableExecutionGrantRecord extends ExecutionGrantBinding {
   expiresAt: string;
 }
 
+export interface ActiveExecutionGrantLeaseWindow {
+  databaseNow: string;
+  leaseExpiresAt: string;
+}
+
 export interface ExecutionGrantPersistence {
+  getActiveLeaseWindow(binding: ExecutionGrantBinding): Promise<ActiveExecutionGrantLeaseWindow | undefined>;
   persistIfLeaseActive(record: DurableExecutionGrantRecord): Promise<boolean>;
   getGrant(grantId: string): Promise<DurableExecutionGrantRecord | undefined>;
   revokeGrant(grantId: string, workerId?: string): Promise<boolean>;
@@ -68,10 +74,19 @@ export async function issueDurableExecutionGrant(
   }
   const policySha256 = executionPolicyDigest(input.policy);
   const grantId = randomBytes(16).toString("hex");
-  const nowMs = (input.now ?? options.now ?? Date.now)();
-  if (!Number.isSafeInteger(nowMs) || nowMs < 0) {
-    throw new TypeError("grant issuance clock must return epoch milliseconds");
+  const leaseWindow = await options.persistence.getActiveLeaseWindow(input);
+  if (!leaseWindow) return undefined;
+  const nowMs = Date.parse(leaseWindow.databaseNow);
+  const leaseExpiresAtMs = Date.parse(leaseWindow.leaseExpiresAt);
+  if (!Number.isFinite(nowMs) || !Number.isFinite(leaseExpiresAtMs) || leaseExpiresAtMs <= nowMs) {
+    throw new Error("PostgreSQL returned invalid active lease timestamps");
   }
+  const requestedTtlSeconds = input.ttlSeconds ?? 300;
+  if (!Number.isSafeInteger(requestedTtlSeconds) || requestedTtlSeconds < 30 || requestedTtlSeconds > 3600) {
+    throw new TypeError("grant TTL must be an integer between 30 and 3600 seconds");
+  }
+  const effectiveTtlSeconds = Math.min(requestedTtlSeconds, Math.floor((leaseExpiresAtMs - nowMs) / 1000));
+  if (effectiveTtlSeconds < 30) return undefined;
   const token = issueExecutionGrant({
     workerId: input.workerId,
     jobId: input.jobId,
@@ -83,7 +98,7 @@ export async function issueDurableExecutionGrant(
     privateKey: input.privateKey,
     policySha256,
     allowedCapabilities: input.allowedCapabilities,
-    ttlSeconds: input.ttlSeconds,
+    ttlSeconds: effectiveTtlSeconds,
     now: () => nowMs,
     grantId
   });
@@ -172,6 +187,29 @@ export async function revokeDurableExecutionGrant(
 export class PostgresExecutionGrantStore implements ExecutionGrantPersistence {
   constructor(private readonly pool: PgPoolLike) {}
 
+  async getActiveLeaseWindow(binding: ExecutionGrantBinding): Promise<ActiveExecutionGrantLeaseWindow | undefined> {
+    const client = await this.pool.connect();
+    try {
+      const result = await client.query<{ database_now: string; lease_expires_at: string }>(
+        `SELECT clock_timestamp() AS database_now, lease_expires_at
+         FROM uci_cd_jobs
+         WHERE id = $1 AND state = 'running' AND lease_owner = $2
+           AND lease_generation = $3 AND lease_expires_at > clock_timestamp()
+           AND repository = $4 AND pull_request_number = $5
+           AND lower(head_sha) = lower($6)`,
+        [binding.jobId, binding.workerId, binding.leaseGeneration, binding.repository,
+          binding.pullRequestNumber, binding.headSha]
+      );
+      const row = result.rows[0];
+      return row ? {
+        databaseNow: new Date(row.database_now).toISOString(),
+        leaseExpiresAt: new Date(row.lease_expires_at).toISOString()
+      } : undefined;
+    } finally {
+      client.release();
+    }
+  }
+
   async persistIfLeaseActive(record: DurableExecutionGrantRecord): Promise<boolean> {
     validateRecord(record);
     const client = await this.pool.connect();
@@ -181,20 +219,23 @@ export class PostgresExecutionGrantStore implements ExecutionGrantPersistence {
       transactionOpen = true;
       const lease = await client.query<{
         id: string;
+        lease_expires_at: string;
       }>(
-        `SELECT id
+        `SELECT id, lease_expires_at
          FROM uci_cd_jobs
          WHERE id = $1
            AND state = 'running'
            AND lease_owner = $2
            AND lease_generation = $3
            AND lease_expires_at > clock_timestamp()
+           AND lease_expires_at >= $7::timestamptz
+           AND $8::timestamptz <= clock_timestamp()
            AND repository = $4
            AND pull_request_number = $5
            AND lower(head_sha) = lower($6)
          FOR UPDATE`,
         [record.jobId, record.workerId, record.leaseGeneration, record.repository,
-          record.pullRequestNumber, record.headSha]
+          record.pullRequestNumber, record.headSha, record.expiresAt, record.issuedAt]
       );
       if (lease.rows.length !== 1) {
         await client.query("ROLLBACK");
