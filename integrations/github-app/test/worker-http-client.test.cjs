@@ -26,6 +26,7 @@ test("heartbeat transport posts the exact signed bytes to the fixed HTTPS route"
       return response(200, {
         status: "renewed",
         leaseExpiresAt: "2026-12-12T21:00:00.000Z",
+        serverNow: "2026-12-12T20:58:00.000Z",
         leaseGeneration: 2
       });
     }
@@ -34,6 +35,7 @@ test("heartbeat transport posts the exact signed bytes to the fixed HTTPS route"
   assert.deepEqual(await transport.post(request, controller.signal), {
     status: "renewed",
     leaseExpiresAt: "2026-12-12T21:00:00.000Z",
+    serverNow: "2026-12-12T20:58:00.000Z",
     leaseGeneration: 2
   });
   assert.equal(called.url, "https://worker.example/api/uci/workers/heartbeat");
@@ -105,7 +107,7 @@ test("worker HTTP transports reject oversized and malformed endpoint responses",
   const oversized = createFetchWorkerHeartbeatTransport({
     baseUrl: "https://worker.example",
     maxResponseBytes: 10,
-    fetch: async () => response(200, { status: "renewed", leaseExpiresAt: "2026-12-12T21:00:00.000Z", leaseGeneration: 2 })
+    fetch: async () => response(200, { status: "renewed", leaseExpiresAt: "2026-12-12T21:00:00.000Z", serverNow: "2026-12-12T20:58:00.000Z", leaseGeneration: 2 })
   });
   await assert.rejects(() => oversized.post(request), /exceeded the configured limit/);
 
@@ -144,7 +146,7 @@ test("heartbeat transport rejects non-canonical or invalid lease expiry timestam
     const transport = createFetchWorkerHeartbeatTransport({
       baseUrl: "https://worker.example",
       fetch: async () => response(200, {
-        status: "renewed", leaseExpiresAt, leaseGeneration: 2
+        status: "renewed", leaseExpiresAt, serverNow: "2026-12-12T20:58:00.000Z", leaseGeneration: 2
       })
     });
     await assert.rejects(() => transport.post(request), /unexpected HTTP response/);
