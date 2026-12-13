@@ -170,7 +170,7 @@ async function recordPullRequestInstallation(
   if (typeof installationId !== "number" || !Number.isSafeInteger(installationId) || installationId <= 0 ||
       typeof repositoryId !== "number" || !Number.isSafeInteger(repositoryId) || repositoryId <= 0 ||
       typeof repositoryFullName !== "string" ||
-      !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repositoryFullName) ||
+      !isValidRepositoryFullName(repositoryFullName) ||
       !(now instanceof Date) || !Number.isFinite(now.getTime())) {
     throw new TypeError("verified pull_request payload has invalid installation/repository identity");
   }
@@ -202,7 +202,7 @@ async function recordInstallationRepositories(
   const links = repositories.map(repository => {
     if (typeof repository?.id !== "number" || !Number.isSafeInteger(repository.id) || repository.id <= 0 ||
         typeof repository?.full_name !== "string" ||
-        !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository.full_name)) {
+        !isValidRepositoryFullName(repository.full_name)) {
       throw new TypeError("verified installation webhook contains malformed repository metadata");
     }
     return {
@@ -223,3 +223,16 @@ async function recordInstallationRepositories(
   }
 }
 
+
+function isValidRepositoryFullName(value: unknown): value is string {
+  if (typeof value !== "string" || value.length > 140) return false;
+  const parts = value.split("/");
+  if (parts.length !== 2) return false;
+  const owner = parts[0] ?? "";
+  const repository = parts[1] ?? "";
+  return owner.length >= 1 && owner.length <= 39 &&
+    /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(owner) &&
+    repository.length >= 1 && repository.length <= 100 &&
+    repository !== "." && repository !== ".." &&
+    /^[A-Za-z0-9_.-]+$/.test(repository);
+}
