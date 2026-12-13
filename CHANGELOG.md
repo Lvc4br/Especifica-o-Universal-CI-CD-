@@ -1,3 +1,9 @@
+## Unreleased — authoritative GitHub App repository selection
+- Repository-to-installation authorization is now changed only by verified installation lifecycle events (`installation.created`, repository additions/removals, and installation deletion). Pull-request webhooks can enqueue a job but can no longer reactivate a repository link.
+- This prevents a delayed/replayed PR delivery from undoing an owner's explicit repository removal. The outbox resolver continues to fail closed for missing, inactive, or ambiguous registry links.
+- Added a regression test that removes a repository and then delivers a PR webhook, asserting that the PR is enqueued without reactivating the repository link.
+- No GitHub App permissions, secrets, deployment settings, or workflows were changed.
+
 ## Unreleased — PostgreSQL-authoritative lease fencing
 - Lease renewal and terminal completion now compare expiry against PostgreSQL `clock_timestamp()` and calculate renewed expiry from the same database clock, rather than trusting the worker/API host timestamp. This prevents clock skew between worker hosts and PostgreSQL from extending an expired lease or incorrectly rejecting a valid one.
 - Added SQL-contract regression tests for database-clock renewal/completion and stale/superseded lease rejection.
