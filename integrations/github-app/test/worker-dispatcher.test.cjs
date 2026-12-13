@@ -63,6 +63,8 @@ test("atomically claims a job and persists its signed grant before commit", asyn
   assert.ok(result);
   assert.equal(result.job.id, jobRow.id);
   assert.equal(result.job.leaseGeneration, 3);
+  assert.equal(result.serverTimeAnchor.serverNow, jobRow.database_now);
+  assert.equal(Number.isFinite(result.serverTimeAnchor.monotonicNow), true);
   assert.equal(result.grant.workerId, "worker-1");
   assert.equal(result.grant.jobId, jobRow.id);
   assert.equal(result.grant.issuedAt, jobRow.database_now);
