@@ -36,7 +36,7 @@ function fakePool({ stale = false } = {}) {
       }
       if (sql.includes("UPDATE uci_cd_jobs")) {
         return stale ? { rows: [], rowCount: 0 } : {
-          rows: [{ lease_expires_at: new Date(now + 120000).toISOString(), lease_generation: 4 }],
+          rows: [{ lease_expires_at: new Date(now + 120000).toISOString(), server_now: new Date(now + 100).toISOString(), lease_generation: 4 }],
           rowCount: 1
         };
       }
@@ -59,10 +59,12 @@ test("renews an active lease and consumes the nonce in the same transaction", as
   const result = await renewWorkerHeartbeat(request(), options(fake.pool));
   assert.equal(result.status, "renewed");
   assert.equal(result.leaseGeneration, 4);
+  assert.equal(result.serverNow, new Date(now + 100).toISOString());
   const nonceIndex = fake.statements.findIndex(x => x.sql.includes("INSERT INTO uci_cd_worker_nonces"));
   const leaseIndex = fake.statements.findIndex(x => x.sql.includes("UPDATE uci_cd_jobs"));
   const commitIndex = fake.statements.findIndex(x => x.sql === "COMMIT");
   assert.ok(nonceIndex >= 0 && leaseIndex > nonceIndex && commitIndex > leaseIndex);
+  assert.match(fake.statements[leaseIndex].sql, /clock_timestamp\(\) AS server_now/);
 });
 
 test("rolls back nonce consumption when the lease is stale", async () => {
