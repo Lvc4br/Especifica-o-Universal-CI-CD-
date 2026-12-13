@@ -5,6 +5,14 @@ export interface WorkerHeartbeatTransport {
   post(request: ReturnType<typeof signWorkerHeartbeatRequest>, signal?: AbortSignal): Promise<WorkerHeartbeatResponse>;
 }
 
+/** Marks a heartbeat transport failure that is safe to retry within the lease window. */
+export class WorkerHeartbeatTransportError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "WorkerHeartbeatTransportError";
+  }
+}
+
 export type WorkerHeartbeatResponse =
   | { status: "renewed"; leaseExpiresAt: string; serverNow: string; leaseGeneration: number }
   | { status: "stale" }
@@ -99,8 +107,9 @@ export async function runWorkerHeartbeatLoop(
     try {
       response = await options.transport.post(request, options.signal);
     } catch (error) {
-      // Only transport failures are retryable. Protocol validation and local
-      // clock failures below must never be mistaken for transient network loss.
+      // Only explicitly classified transport failures are retryable. Protocol,
+      // local clock and programming errors must never extend an unproven lease.
+      if (!(error instanceof WorkerHeartbeatTransportError)) throw error;
       if (options.signal.aborted) return { status: "cancelled" };
       const retryServerNow = readServerNow();
       if (retryServerNow === undefined) return lose(options, "lease-expired");
