@@ -43,7 +43,7 @@ export type WorkerHeartbeatLoopResult =
 /**
  * Keeps a single fenced job lease alive. Server wall time is estimated from
  * the PostgreSQL timestamp captured at dispatch plus monotonic elapsed time.
- * Each successful renewal re-anchors that estimate to PostgreSQL again.
+ * Each successful renewal re-anchors that estimate to PostgreSQL again, retaining the request-send monotonic instant so network latency biases the estimate forward.
  */
 export async function runWorkerHeartbeatLoop(
   options: WorkerHeartbeatRuntimeOptions
