@@ -203,17 +203,17 @@ export class PostgresCheckRunOutbox {
         }
         const workerId = (payload as Record<string, unknown>).workerId;
         const leaseGeneration = (payload as Record<string, unknown>).leaseGeneration;
-        if (eventType === "quality_gate_terminal" &&
-            (typeof workerId !== "string" || !workerId.trim() || workerId.length > 128 ||
-             !Number.isSafeInteger(leaseGeneration) || Number(leaseGeneration) < 1)) {
-          throw new TypeError("Terminal Quality Gate outbox payload is malformed");
-        }
         return {
           id: Number(row.id),
           jobId: row.job_id,
           eventType,
-          ...(eventType === "quality_gate_terminal"
-            ? { workerId: workerId as string, leaseGeneration: Number(leaseGeneration) }
+          ...(eventType === "quality_gate_terminal" && typeof workerId === "string" &&
+              workerId.trim() && workerId.length <= 128
+            ? { workerId }
+            : {}),
+          ...(eventType === "quality_gate_terminal" &&
+              Number.isSafeInteger(leaseGeneration) && Number(leaseGeneration) >= 1
+            ? { leaseGeneration: Number(leaseGeneration) }
             : {}),
           attempts: row.attempts,
           claimToken: row.claim_token,
