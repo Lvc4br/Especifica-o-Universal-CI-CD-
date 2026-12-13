@@ -1,10 +1,16 @@
 # Estado consolidado do projeto
 
-> **Snapshot atualizado em 11 de dezembro de 2026.** Este arquivo contém histórico de marcos anteriores. Consulte primeiro o [relatório técnico consolidado de 11/12/2026](./PROJECT_STATUS_2026-12-11.md), que registra branch, PR, SHA, CI, maturidade dos componentes, bloqueios e critérios de V1.0.0.
+> **Snapshot atualizado em 13 de dezembro de 2026.** PR #127 continua aberta/Draft e empilhada sobre PR #99 (base `feat/docker-node-sandbox-image-build-v1`). HEAD atual de documentação: `5dae878363a7262d4534194bee3eca1d236675a7`; último commit de código validado: `471336aee2c366bdfe893503df1ccc87d84396f2`.
 >
-> **Estado atual:** PR #127 aberta como Draft; commit avaliado `c124812eb266d1c3b8946d866c9144ffb408b988`. Monorepo CI concluída com sucesso; checks Ubuntu, Windows e empacotamento VSIX ainda estavam em execução na coleta. Nenhuma alteração foi integrada à `main`. Execução remota e release V1.0.0 não estão aprovadas.
+> **CI do commit de código `471336a`:** Monorepo CI e VS Code Extension CI concluídos com sucesso. 132 testes de contratos compartilhados, 206 testes do adaptador VS Code e 415 testes GitHub App aprovados; Smoke PowerShell e build de todos os workspaces aprovados; Ubuntu, Windows e empacotamento VSIX aprovados. O HEAD posterior `5dae878` altera apenas documentação e seus próprios workflows ainda precisam concluir.
 >
-> As seções abaixo são registros históricos e não substituem o snapshot atual.
+> **Estado funcional:** comando PowerShell `execute-capability -OutputFormat Json`, runner JSON, parser host-side, avaliação compartilhada do Quality Gate vinculada ao digest do Execution Grant, rejeição de supressões guest e redação de exceções do provider estão implementados e cobertos por testes.
+>
+> **Ainda não pronto para beta externo/produção:** sem Docker build real nem digest de base escolhido, sem imagem publicada, sem Vercel Sandbox real, sem PostgreSQL hospedado, sem GitHub App instalada/configurada com `Checks: write`, e sem E2E em PR externa. Nenhuma alteração foi integrada à `main`; nenhuma publicação externa foi realizada.
+>
+> Consulte o [relatório de lacunas operacionais](./V1_RUNTIME_INTEGRATION_GAPS_2026-12-12.md), o [relatório técnico consolidado](./PROJECT_STATUS_2026-12-12.md), o [roadmap](./ROADMAP.md) e a [matriz de adaptadores](./ADAPTERS.md).
+>
+> As seções abaixo são registros históricos e não substituem este snapshot.
 
 Histórico de marcos até 29 de novembro de 2026. A atualização arquitetural e de nomenclatura está registrada na PR #45.
 

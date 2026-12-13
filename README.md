@@ -2,7 +2,7 @@
 
 Orquestrador modular de CI/CD para projetos de diferentes linguagens. Núcleo PowerShell 7.2+, multiplataforma, com detecção, planejamento, execução aprovada, timeout, captura de saída e relatórios JSON.
 
-**Estado atual (11/12/2026):** desenvolvimento ativo; motor PowerShell `0.5.0-dev`, extensão VS Code `0.9.2` e integração GitHub App/worker em fase de fundação. Ainda não é uma release integrada V1.0.0 nem um executor remoto pronto para produção. Consulte o [relatório técnico de estado](Docs/PROJECT_STATUS_2026-12-11.md), o [roadmap](Docs/ROADMAP.md) e a matriz em `Docs/ADAPTERS.md`. A maturidade varia por ecossistema; adaptador implementado não significa suporte validado.
+**Estado atual (13/12/2026):** desenvolvimento ativo; motor PowerShell `0.5.0-dev`, extensão VS Code `0.9.2` e GitHub App/worker em integração. O fluxo de runner JSON e Quality Gate host-side agora tem testes automatizados, mas ainda não é uma release V1.0.0 nem um executor remoto pronto para beta externo/produção: não há imagem runner construída/publicada, sandbox Vercel real, PostgreSQL hospedado ou E2E com PR externa. Consulte o [relatório técnico de estado](Docs/PROJECT_STATUS_2026-12-12.md), a [matriz de lacunas operacionais](Docs/V1_RUNTIME_INTEGRATION_GAPS_2026-12-12.md), o [roadmap](Docs/ROADMAP.md) e a matriz em `Docs/ADAPTERS.md`. A maturidade varia por ecossistema; adaptador implementado não significa suporte validado.
 
 ## Uso em qualquer diretório
 O script pode ficar em uma pasta central e operar em outro projeto:

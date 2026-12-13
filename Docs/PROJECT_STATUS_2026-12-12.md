@@ -368,3 +368,37 @@ PR #127 continua aberta/Draft, sem merge. Nenhuma alteração em `main`, permiss
 **Total:** 696 testes automatizados aprovados (132 + 206 + 358), além do smoke test PowerShell. O HEAD atual posterior `716bde865cb50307e9ce1a0b8bb251b484e76051` contém apenas documentação em relação ao commit de código validado. Seus workflows automáticos foram enfileirados e ainda precisam concluir.
 
 A validação não equivale a build Docker real, publicação de imagem, provisionamento Vercel Sandbox, instalação real da GitHub App ou E2E em PR externa.
+
+
+## Atualização consolidada — 13/12/2026
+
+**PR #127:** `feat/universal-quality-engine-lint-command-v1`, aberta/Draft, base `feat/docker-node-sandbox-image-build-v1`. HEAD documental observado: `5dae878363a7262d4534194bee3eca1d236675a7`. Último commit de código validado: `471336aee2c366bdfe893503df1ccc87d84396f2`.
+
+### Implementado nesta sequência
+- Contrato JSON único para `execute-capability`; runner fixo invoca `-OutputFormat Json`.
+- Parser host-side valida envelope, schema, capability, allowlist, ordem, exit code, quantidade e tamanho de saída.
+- Builder confiável substitui callback arbitrário na composição principal `runPostgresSandboxWorkerService`.
+- Política Quality Gate é validada e copiada para snapshot antes do polling; digest do objeto completo deve coincidir com `grant.policySha256`.
+- O host calcula `gate.passed` usando `evaluateQualityGate` compartilhado; o guest não controla política, decisão, provenance ou supressões.
+- Supressões fornecidas pelo guest são bloqueadas; exceções de SDK/provider têm mensagens sanitizadas antes de publicação; o parser recebe apenas claims do grant, nunca bearer token.
+- Smoke cobre stdout JSON do runner e CLI fail-closed quando não há etapa configurada.
+
+### Validação do commit de código `471336a`
+- Monorepo CI run `49174931517`: sucesso.
+- 132/132 testes contratos; 206/206 VS Code engine adapter; 415/415 GitHub App.
+- Smoke PowerShell: sucesso.
+- Build de todos os workspaces: sucesso.
+- VS Code Extension CI run `49174931516`: sucesso em Ubuntu, Windows e empacotamento VSIX.
+- Total de testes automatizados: **753/753**, além do Smoke PowerShell.
+- O HEAD documental `5dae878` atualiza apenas documentação; revalidar seus workflows antes de atribuir o mesmo resultado a esse SHA.
+
+### Bloqueios reais restantes
+1. Selecionar/revisar digest oficial da base PowerShell e executar Docker build real. O ambiente desta sessão não possui Docker CLI.
+2. Construir e publicar imagem runner em registry autorizado; GHCR não foi publicado.
+3. Incluir toolchain versionada/reproduzível na imagem. A imagem atual é apenas uma definição de layout, não contém evidência de ferramentas de todos os adaptadores.
+4. Provisionar Vercel Sandbox e provar start/stop/cleanup, rede deny-all, limites e comportamento em restart.
+5. Provisionar PostgreSQL hospedado e configurar TLS/credenciais no host.
+6. Configurar GitHub App real, installation tokens e permissão revisada `Checks: write`.
+7. Executar E2E com app instalada e PR externa, incluindo Check Run e stale-head handling.
+
+PR permanece Draft e não mergeada. `main` permanece intacta; não houve deploy, push de imagem, alteração de permissões ou gravação de secrets.
