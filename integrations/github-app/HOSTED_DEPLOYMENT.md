@@ -1,0 +1,105 @@
+# Hosted deployment runbook — GitHub App
+
+Status: **deployment specification; not evidence of a deployed service**.
+
+This runbook defines the production boundary for the existing GitHub App library. It deliberately does not enable the passive default Probot entry point, grant additional GitHub permissions, execute migrations automatically, or assume that credentials exist.
+
+## 1. Process topology
+
+Deploy the integration as independently supervised roles:
+
+| Role | Responsibility | Long-running process |
+| --- | --- | --- |
+| Webhook API | Probot signature verification, installation/repository lifecycle registry, durable PR ingress | HTTP service |
+| Worker | Claim jobs for exactly one configured installation, consume one-use grants, execute approved capabilities in an ephemeral sandbox, upload terminal artifacts | Worker process |
+| Check Run outbox publisher | Claim durable outbox rows, resolve installation context, publish/reconcile GitHub Checks, acknowledge or retry | Worker process |
+| Migration job | Apply reviewed SQL migrations in order, once per release | One-shot job |
+
+The worker and outbox publisher must run in a process environment that supports graceful shutdown and sustained background execution. Do not run their polling loops as ordinary serverless request handlers. A Vercel deployment may host request/HTTP surfaces where compatible, but it must not be assumed to supervise an always-on worker.
+
+Run one worker and one outbox publisher per installation unless a future design explicitly proves safe multi-installation isolation. The worker dispatcher requires an explicit positive `installationId`.
+
+## 2. Required host-owned dependencies
+
+The deployment composition root must provide all of the following:
+
+- PostgreSQL pool with TLS, bounded connection acquisition, bounded query/statement timeouts, connection limits, and secret-manager-backed credentials.
+- Migrations applied in order before webhook traffic is enabled. Never run migrations implicitly from every web process.
+- Probot configured with the GitHub App ID, private key and webhook secret through a secret manager.
+- Installation-scoped token minting and invalidation, plus an authenticated Octokit-compatible client factory.
+- A trusted resolver for the selected repository/installation relationship. The PostgreSQL registry populated by verified installation lifecycle events is authoritative.
+- A worker identity, signing key for execution grants, public-key resolver, HMAC/worker authentication secret, and HTTPS API base URL.
+- A Vercel Sandbox SDK adapter and an immutable runner image reference pinned by digest.
+- Approved execution, artifact finalization, VM termination, cancellation and shutdown callbacks.
+- Process supervision, structured redacted logs, metrics, alerts, readiness/liveness checks and graceful termination.
+
+The repository exports composable factories for several of these responsibilities. Exports are not a substitute for the host wiring above.
+
+## 3. Configuration contract
+
+The following names are a **proposed host configuration contract**, not currently auto-loaded environment variables. A deployment adapter must validate them before starting any role.
+
+| Variable | Used by | Validation |
+| --- | --- | --- |
+| `GITHUB_APP_ID` | Webhook API / token minter | Positive integer |
+| `GITHUB_APP_PRIVATE_KEY` | Webhook API / token minter | Secret; never log |
+| `GITHUB_WEBHOOK_SECRET` | Webhook API | Secret; never log |
+| `DATABASE_URL` | All database roles | PostgreSQL URL; TLS required in production |
+| `UCI_INSTALLATION_ID` | Worker / outbox publisher | Positive integer; one installation per process |
+| `UCI_WORKER_ID` | Worker | Stable, unique process identity |
+| `UCI_API_BASE_URL` | Worker | HTTPS origin; no credentials in URL |
+| `UCI_WORKER_HMAC_SECRET` | Worker / API | Secret with documented rotation procedure |
+| `UCI_GRANT_SIGNING_KEY` | Dispatcher | Private signing key; secret |
+| `UCI_GRANT_PUBLIC_KEYS` | Worker | Key-id to public-key mapping; support rotation |
+| `UCI_RUNNER_IMAGE` | Worker | Immutable image reference pinned by digest |
+| `UCI_SANDBOX_TIMEOUT_SECONDS` | Worker | Bounded positive integer |
+| `UCI_LOG_LEVEL` | All roles | Allowlisted level; never enable payload/secret dumps |
+
+Do not place private keys, webhook secrets, installation tokens, database credentials, or HMAC material in repository files, build arguments, client bundles, logs, or GitHub Actions artifacts.
+
+## 4. Startup and readiness order
+
+1. Validate role-specific configuration and secret availability. Fail closed on missing or malformed values.
+2. Connect to PostgreSQL and verify connectivity. Confirm the expected migration version is present; do not auto-migrate.
+3. For worker/outbox roles, verify that the configured installation is positive and that the repository registry can be queried.
+4. Verify the runner image is configured by immutable digest and that the sandbox adapter can be initialized without executing repository code.
+5. Start the role loop only after all required dependencies pass readiness checks.
+6. Mark the process ready only after its handlers/loops are registered. Liveness must not depend on GitHub API availability.
+7. On shutdown, stop claiming new work first, abort active work, terminate the sandbox, persist only valid fenced outcomes, release resources, and close the pool.
+
+A worker must not claim jobs for a repository unless the registry has exactly one active link and it belongs to that worker's installation. An installation suspend, uninstall, or repository removal must revoke authorization and invalidate active leases through the existing registry/lease paths.
+
+## 5. GitHub App permission and event rollout
+
+Keep the App in a restricted test installation initially. Use **Only select repositories** and a disposable repository.
+
+Before enabling Check Run creation:
+- Review the exact permission diff and request only the required Checks write permission.
+- Subscribe to the required installation lifecycle and pull-request events.
+- Verify webhook signature handling and delivery replay behavior.
+- Verify install, add repository, remove repository, suspend, unsuspend and uninstall flows.
+- Do not reactivate repository access merely because an installation is unsuspended; reconcile the owner's current selected repositories first.
+
+Do not advertise friend beta access until a live installation can open/synchronize a PR, enqueue exactly once, run in the isolated sandbox, persist a trusted terminal artifact, and publish/reconcile a Check Run against the current PR head.
+
+## 6. Release gates
+
+A release candidate is not production-ready until all gates below have evidence:
+
+- [ ] Hosted webhook endpoint is reachable over HTTPS and passes GitHub signature verification.
+- [ ] Production PostgreSQL is provisioned, backed up, TLS-enforced and migrated.
+- [ ] App credentials are configured in a secret manager; no secret is present in source control.
+- [ ] Installation-scoped token minting and API client work against a real test installation.
+- [ ] Runner image is built, scanned, published and referenced by immutable digest.
+- [ ] Real sandbox execution proves network denial, resource limits, timeout, cancellation and cleanup.
+- [ ] Worker process survives restart, lease expiry, database interruption and GitHub rate limiting without duplicate execution.
+- [ ] Check Run creation/update/reconciliation is wired into the runtime and tested against GitHub.
+- [ ] End-to-end test covers current-head success and stale-head supersession.
+- [ ] Installation removal/suspension prevents new claims and terminates active work.
+- [ ] Operational alerts, log redaction, backup/restore and key rotation are documented and exercised.
+
+## 7. Current implementation boundary
+
+The current codebase contains reusable components for Probot ingress, PostgreSQL orchestration and leases, installation/repository registry, durable grants, worker heartbeat, artifact ingress, sandbox composition, and Check Run outbox publication. The default `src/index.ts` remains intentionally passive. The host must explicitly compose and supervise the roles described above.
+
+The existing automated tests (including PostgreSQL integration tests) are not a live GitHub App + production PostgreSQL + real sandbox end-to-end test. Do not mark any unchecked release gate complete based solely on unit tests or fake API clients.
