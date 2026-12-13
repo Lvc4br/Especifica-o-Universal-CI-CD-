@@ -550,3 +550,10 @@
 - Identificada lacuna entre o relógio autoritativo do PostgreSQL e o runtime: o dispatcher não propaga `database_now` como âncora temporal, a resposta de renovação não devolve `serverNow`, e o worker ainda usa `Date.now()` para validade da lease e timestamp HMAC.
 - A correção exige âncora de horário do servidor + relógio monotônico, recalibração em cada heartbeat e falha fechada para respostas temporais inválidas; trocar apenas para `performance.now()` seria incorreto para timestamp HMAC.
 - Auditoria documentada em `Docs/V1_RUNTIME_INTEGRATION_GAPS_2026-12-12.md`. Nenhuma correção parcial foi aplicada; testes e CI permanecem pendentes.
+## Unreleased — âncora temporal servidor/monotônica no worker heartbeat
+
+- O dispatcher agora associa o timestamp PostgreSQL do claim a uma âncora monotônica capturada antes do round-trip, propagada pelo worker service até o runtime.
+- O heartbeat runtime calcula validade da lease e timestamp HMAC a partir do tempo monotônico decorrido, sem depender de `Date.now()` no worker.
+- A renovação do PostgreSQL devolve `serverNow`; o transporte HTTP valida o timestamp canônico e o runtime recalibra conservadoramente a âncora em cada resposta válida.
+- Testes atualizados para dispatch anchor, resposta do banco, alteração do relógio de parede, regressão monotônica e ausência de horário autoritativo.
+- Implementação ainda não validada por execução local/CI; PostgreSQL real e revisão do relógio usado pela autenticação HMAC do endpoint continuam pendentes.
