@@ -33,3 +33,12 @@ test("runner build script builds locally but never publishes credentials or push
   assert.match(buildScript, /docker\.Source @buildArgs/);
   assert.doesNotMatch(buildScript, /docker\.Source push|\bpush\s+\$Tag/i);
 });
+
+test("runner build script performs an offline non-root entrypoint smoke test", () => {
+  assert.match(buildScript, /--network", "none"/);
+  assert.match(buildScript, /--tmpfs/);
+  assert.match(buildScript, /uid=10001,gid=10001/);
+  assert.match(buildScript, /CAPABILITY_NOT_EXECUTED/);
+  assert.match(buildScript, /ConvertFrom-Json/);
+  assert.match(buildScript, /Runner image entrypoint smoke test: PASSED/);
+});
