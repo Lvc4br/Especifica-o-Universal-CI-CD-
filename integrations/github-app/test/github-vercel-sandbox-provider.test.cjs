@@ -89,6 +89,7 @@ function fixture(fetchOptions = {}) {
     githubFetch: fetch,
     maxSourceFiles: 10,
     maxSourceBytes: 1024,
+    ...(fetchOptions.providerOptions ?? {}),
     ...(fetchOptions.useDefaultExecutor ? {} : {
       async executeApprovedCapabilities() {
         events.push("execute");
@@ -149,4 +150,14 @@ test("automatically composes the fixed image-owned runner when no custom executo
   assert.equal(commands[0].commandOptions.cwd, "/vercel/sandbox/workspace");
   assert.ok(events.includes("run-command"));
   await handle.dispose();
+});
+
+test("rejects conflicting workspace paths between source upload and approved executor", () => {
+  assert.throws(() => fixture({
+    useDefaultExecutor: true,
+    providerOptions: {
+      workspacePath: "/workspace/source",
+      approvedExecutor: { workspacePath: "/workspace/executor" }
+    }
+  }), /workspace paths must match/);
 });
