@@ -130,7 +130,7 @@ test("preserves bounded capability output for a trusted host-side parser", async
       completedAt: "2026-12-09T12:00:02.000Z",
       executionId: "ephemeral-output",
       capabilityOutputs: [
-        { capability: "lint", exitCode: 0, stdout: "{\\"diagnostics\\":[]}", stderr: "" }
+        { capability: "lint", exitCode: 0, stdout: '{"diagnostics":[]}', stderr: "" }
       ]
     })
   });
