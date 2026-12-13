@@ -91,3 +91,18 @@ test("lease claims and retry exhaustion use the PostgreSQL clock, not worker tim
   assert.doesNotMatch(claim.sql, /\$1::timestamptz/);
   assert.deepEqual(claim.values, [identity.workerId, 120, 3]);
 });
+
+test("cancelled completion atomically persists the terminal Check Run intent", async () => {
+  const h = harness();
+  const store = new PostgresJobLeaseStore(h.pool);
+  assert.equal(await store.completeJob({ ...identity, state: "cancelled" }), true);
+  assert.equal(h.calls[0].sql, "BEGIN");
+  const update = h.calls.find(call => call.sql.includes("UPDATE uci_cd_jobs"));
+  assert.match(update.sql, /state = 'cancelled'/);
+  const outbox = h.calls.find(call => call.sql.includes("'job_cancelled'"));
+  assert.ok(outbox);
+  assert.deepEqual(outbox.values, [identity.jobId, JSON.stringify({
+    workerId: identity.workerId, leaseGeneration: identity.leaseGeneration
+  })]);
+  assert.ok(h.calls.some(call => call.sql === "COMMIT"));
+});
