@@ -1,3 +1,8 @@
+## Unreleased — isolamento dos callbacks de observabilidade do outbox
+- O loop sequencial do Check Run outbox agora separa falhas de processamento de falhas de logging/telemetria. Exceções em `onBatch` são encaminhadas a `onError` sem alterar os contadores de entrega; falhas em `onError` são isoladas e não encerram o loop.
+- Adicionado teste cobrindo falha do sink de métricas após batch entregue, falha transitória do processador e logger que também lança exceção; o loop continua até o shutdown solicitado.
+- Nenhuma permissão, credencial, workflow ou configuração de deployment foi alterada. A execução do teste depende do próximo CI automático.
+
 ## Unreleased — authoritative GitHub App repository selection
 - Repository-to-installation authorization is now changed only by verified installation lifecycle events (`installation.created`, repository additions/removals, and installation deletion). Pull-request webhooks can enqueue a job but can no longer reactivate a repository link.
 - This prevents a delayed/replayed PR delivery from undoing an owner's explicit repository removal. The outbox resolver continues to fail closed for missing, inactive, or ambiguous registry links.
