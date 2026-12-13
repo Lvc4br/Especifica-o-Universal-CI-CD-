@@ -265,3 +265,11 @@ A factory ainda recebe token provider e client factory autenticado do host; não
 - `runWorkerService` agora centraliza `onError` em `reportError`; exceções do logger não interrompem o polling, a espera de retry, o tratamento de perda de lease ou a tentativa única de finalização.
 - Incluído teste para erro de polling com callback `onError` que também falha. O callback `onLeaseLost` já está isolado no heartbeat runtime, preservando o resultado fenced e a chamada de terminação.
 - Implementação e testes commitados na PR #127; ainda sem execução local ou CI no HEAD atual. O comportamento precisa ser confirmado na próxima validação autorizada.
+
+## Atualização incremental — typecheck e transporte Fetch (13/12/2026)
+
+- Evidência do CI automático no HEAD `1ee96fd3d51a5894f8a593c27be2205d8b9cbd09`: o typecheck avançou até o workspace GitHub App e identificou (a) `JobState` não estreitado para `success | failure` na validação do finalizer e (b) Node `Buffer<ArrayBufferLike>` incompatível com `BodyInit` em dois transportes.
+- Correção do finalizer: leitor customizado não pode introduzir estado `queued`, `running` ou `cancelled` na publicação de Quality Gate; o resultado é `not-ready` antes de qualquer publicação.
+- Correção HTTP: heartbeat e artifact transport agora passam cópia ArrayBuffer dos bytes assinados para Fetch. Testes confirmam tipo de corpo e preservação byte-a-byte.
+- HEAD com correções: `fccbbdeb451511c54a9ee11775884b4520399619`; workflow runs para esse SHA ainda não aparecem na consulta. Não há confirmação de typecheck/testes aprovados.
+- As execuções automáticas da PR ocorreram após commits; nenhuma foi iniciada manualmente. Continuar sem reruns manuais e sem alterar orçamento/permissões.
