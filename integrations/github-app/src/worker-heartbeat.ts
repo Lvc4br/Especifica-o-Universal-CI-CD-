@@ -110,6 +110,7 @@ export async function renewWorkerHeartbeat(
     return {
       status: "renewed",
       leaseExpiresAt: new Date(renewed.rows[0].lease_expires_at).toISOString(),
+      serverNow: new Date(renewed.rows[0].server_now).toISOString(),
       leaseGeneration: Number(renewed.rows[0].lease_generation)
     };
   } catch (error) {
