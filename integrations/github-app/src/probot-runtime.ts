@@ -12,7 +12,7 @@ export interface InstallationRepositoryRegistry {
 export interface GitHubAppHandlerDependencies {
   /** Inject a durable PostgreSQL-backed store to enable webhook enqueueing. */
   orchestrationStore?: OrchestrationStore;
-  /** Records repository/install links from Probot-verified webhook payloads. */
+  /** Maintains explicit repository selection from installation lifecycle webhooks only. */
   installationRepositoryStore?: InstallationRepositoryRegistry;
   now?: () => Date;
 }
@@ -39,6 +39,9 @@ interface InstallationWebhookPayload {
  * Probot verifies the webhook signature before invoking these handlers. When
  * a store is injected, failures are allowed to propagate so the delivery can
  * be retried; successful deliveries are atomically claimed and enqueued.
+ * Repository authorization is maintained only by installation lifecycle
+ * events, never inferred or reactivated from a pull-request delivery. This
+ * prevents delayed PR webhooks from undoing an explicit repository removal.
  */
 export function registerGitHubAppHandlers(
   app: Probot,
@@ -58,11 +61,6 @@ export function registerGitHubAppHandlers(
         "Universal CI/CD observed a pull request event (ingress storage is not configured)"
       );
       return;
-    }
-
-    if (dependencies.installationRepositoryStore) {
-      await recordPullRequestInstallation(context.payload, dependencies.installationRepositoryStore,
-        (dependencies.now ?? (() => new Date()))());
     }
 
     const result = await ingestProbotVerifiedWebhook({
@@ -155,30 +153,6 @@ export function createPostgresGitHubApp(
     orchestrationStore: new PostgresOrchestrationStore(dependencies.pool),
     installationRepositoryStore: new PostgresInstallationRepositoryStore(dependencies.pool),
     now: dependencies.now
-  });
-}
-
-async function recordPullRequestInstallation(
-  raw: unknown,
-  store: InstallationRepositoryRegistry,
-  now: Date
-): Promise<void> {
-  const payload = raw as InstallationWebhookPayload;
-  const installationId = payload?.installation?.id;
-  const repositoryId = payload?.repository?.id;
-  const repositoryFullName = payload?.repository?.full_name;
-  if (typeof installationId !== "number" || !Number.isSafeInteger(installationId) || installationId <= 0 ||
-      typeof repositoryId !== "number" || !Number.isSafeInteger(repositoryId) || repositoryId <= 0 ||
-      typeof repositoryFullName !== "string" ||
-      !isValidRepositoryFullName(repositoryFullName) ||
-      !(now instanceof Date) || !Number.isFinite(now.getTime())) {
-    throw new TypeError("verified pull_request payload has invalid installation/repository identity");
-  }
-  await store.activate({
-    installationId: Number(installationId),
-    repositoryId: Number(repositoryId),
-    repositoryFullName,
-    updatedAt: now.toISOString()
   });
 }
 
