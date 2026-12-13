@@ -52,16 +52,19 @@ export async function runCheckRunOutboxLoop(
       result.stale += batch.stale;
     } catch (error) {
       result.errors++;
-      await reportError(options, error);
+      reportError(options, error);
     }
 
-    // Observability callbacks are best-effort. A broken logger/metrics sink
-    // must never terminate the outbox loop or change delivery accounting.
+    // Observability callbacks are best-effort and never hold the queue loop
+    // open. A slow or broken logger/metrics sink cannot delay another claim.
     if (batch) {
       try {
-        await options.onBatch?.(batch);
+        const observation = options.onBatch?.(batch);
+        if (observation) {
+          void Promise.resolve(observation).catch(error => reportError(options, error));
+        }
       } catch (error) {
-        await reportError(options, error);
+        reportError(options, error);
       }
     }
     if (options.signal?.aborted) break;
@@ -74,11 +77,16 @@ export async function runCheckRunOutboxLoop(
   return result;
 }
 
-async function reportError(options: CheckRunOutboxRuntimeOptions, error: unknown): Promise<void> {
+function reportError(options: CheckRunOutboxRuntimeOptions, error: unknown): void {
   try {
-    await options.onError?.(error);
+    const report = options.onError?.(error);
+    if (report) {
+      void Promise.resolve(report).catch(() => {
+        // A telemetry failure must not stop queue processing.
+      });
+    }
   } catch {
-    // A telemetry failure must not stop queue processing.
+    // A synchronous telemetry failure must not stop queue processing.
   }
 }
 
