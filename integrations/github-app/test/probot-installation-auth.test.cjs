@@ -125,3 +125,21 @@ test("Probot Quality Gate finalizer composition returns a callable terminal publ
   });
   assert.equal(typeof finalize, "function");
 });
+
+test("Probot client factory rejects a client missing the repository lookup API", async () => {
+  class ChecksOnlyOctokit {
+    constructor(options) {
+      this.rest = { checks: {}, pulls: {} };
+    }
+  }
+  const createClient = createProbotInstallationChecksClientFactory({
+    auth: async () => ({
+      constructor: ChecksOnlyOctokit,
+      log: { child: () => ({}) }
+    })
+  });
+  await assert.rejects(
+    () => createClient("valid-token", 42),
+    /Checks, Pull Requests and Repositories APIs/
+  );
+});
