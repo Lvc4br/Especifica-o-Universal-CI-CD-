@@ -1,4 +1,4 @@
-import type { WorkerHeartbeatTransport, WorkerHeartbeatResponse } from "./worker-runtime.js";
+import { WorkerHeartbeatTransportError, type WorkerHeartbeatTransport, type WorkerHeartbeatResponse } from "./worker-runtime.js";
 import type { SignedWorkerArtifactRequest } from "./worker-artifact-client.js";
 import type { WorkerArtifactIngressStatus } from "./worker-artifact-ingress.js";
 import { WORKER_ARTIFACT_INGRESS_PATH } from "./worker-artifact-ingress.js";
@@ -33,14 +33,24 @@ export function createFetchWorkerHeartbeatTransport(
           !(request.rawBody instanceof Uint8Array)) {
         throw new TypeError("signed heartbeat request is invalid");
       }
-      const response = await config.fetchImpl(buildEndpoint(config.baseUrl, WORKER_HEARTBEAT_PATH), {
-        method: "POST",
-        headers: request.headers,
-        body: copyRequestBody(request.rawBody),
-        redirect: "error",
-        cache: "no-store",
-        ...(signal ? { signal } : {})
-      });
+      let response: Response;
+      try {
+        response = await config.fetchImpl(buildEndpoint(config.baseUrl, WORKER_HEARTBEAT_PATH), {
+          method: "POST",
+          headers: request.headers,
+          body: copyRequestBody(request.rawBody),
+          redirect: "error",
+          cache: "no-store",
+          ...(signal ? { signal } : {})
+        });
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        throw new WorkerHeartbeatTransportError("Worker heartbeat request failed at the transport layer");
+      }
+      if (response.status === 408 || response.status === 429 || response.status >= 500) {
+        try { await response.body?.cancel(); } catch { /* preserve retry classification */ }
+        throw new WorkerHeartbeatTransportError("Worker heartbeat endpoint returned a retryable HTTP status (" + response.status + ")");
+      }
       const payload = await readJsonResponse(response, config.maxResponseBytes);
       if (response.status === 200 && isRecord(payload) && payload.status === "renewed" &&
           isCanonicalIsoTimestamp(payload.leaseExpiresAt) &&
