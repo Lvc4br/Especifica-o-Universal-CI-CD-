@@ -1,3 +1,9 @@
+## Unreleased — correções de typecheck do worker e finalizer
+- O finalizer do Quality Gate agora rejeita como `not-ready` qualquer resultado fornecido por um reader que ainda não esteja em estado terminal, antes de validar/publicar o artefato.
+- Os transportes HTTP do worker copiam os bytes assinados para um `ArrayBuffer` independente antes de passar ao Fetch. Isso mantém o corpo byte-a-byte idêntico e evita incompatibilidade de tipos entre Node Buffer e DOM BodyInit.
+- Testes de regressão cobrem o reader não terminal e confirmam corpo ArrayBuffer com bytes inalterados nos transportes heartbeat/artifact.
+- O CI automático do HEAD anterior detectou estes erros de typecheck; nenhuma execução foi iniciada manualmente.
+
 ## Unreleased — isolamento dos callbacks de observabilidade do worker
 - O loop do worker agora trata `onError` como callback best-effort: uma falha de logging/telemetria não interrompe polling, recuperação ou a política de finalização.
 - Adicionado teste de regressão para erro de polling combinado com callback de observabilidade que também lança exceção.
