@@ -7,6 +7,7 @@ const start = Date.parse("2026-12-09T12:00:00.000Z");
 
 function clockHarness() {
   let monotonic = 0;
+  let wallClock = start;
   const sleeps = [];
   return {
     sleeps,
@@ -18,6 +19,7 @@ function clockHarness() {
       }
     },
     advance: milliseconds => { monotonic += milliseconds; },
+    changeWallClock: milliseconds => { wallClock += milliseconds; },
     serverNow: () => new Date(start + monotonic).toISOString()
   };
 }
@@ -40,6 +42,16 @@ function baseOptions(harness, controller, transport, extra = {}) {
   };
 }
 
+function renewed(harness, generation = 9) {
+  const serverNow = harness.serverNow();
+  return {
+    status: "renewed",
+    leaseExpiresAt: new Date(Date.parse(serverNow) + 10_000).toISOString(),
+    serverNow,
+    leaseGeneration: generation
+  };
+}
+
 test("renews the same fenced lease and stops on cooperative abort", async () => {
   const harness = clockHarness();
   const controller = new AbortController();
@@ -51,16 +63,29 @@ test("renews the same fenced lease and stops on cooperative abort", async () => 
       assert.deepEqual(JSON.parse(request.rawBody.toString("utf8")), {
         jobId: "job-runtime-1", leaseGeneration: 9
       });
+      assert.equal(request.timestamp, String(Math.floor(start / 1000) + 2));
       controller.abort();
-      return {
-        status: "renewed",
-        leaseExpiresAt: new Date(Date.parse(harness.serverNow()) + 10_000).toISOString(),
-        leaseGeneration: 9
-      };
+      return renewed(harness);
     }
   }));
   assert.deepEqual(result, { status: "cancelled" });
   assert.equal(calls, 1);
+});
+
+test("wall-clock jumps do not change heartbeat signing or lease calculations", async () => {
+  const harness = clockHarness();
+  const controller = new AbortController();
+  let signedTimestamp;
+  const result = await runWorkerHeartbeatLoop(baseOptions(harness, controller, {
+    async post(request) {
+      signedTimestamp = request.timestamp;
+      harness.changeWallClock(86_400_000 * 30);
+      controller.abort();
+      return renewed(harness);
+    }
+  }));
+  assert.deepEqual(result, { status: "cancelled" });
+  assert.equal(signedTimestamp, String(Math.floor((start + 2_000) / 1000)));
 });
 
 test("fails closed on stale lease and invokes cancellation notification", async () => {
@@ -92,11 +117,7 @@ test("retries transient transport errors only while lease safety window remains"
       calls++;
       if (calls === 1) throw new Error("temporary network failure");
       controller.abort();
-      return {
-        status: "renewed",
-        leaseExpiresAt: new Date(harness.clock.now() + 10_000).toISOString(),
-        leaseGeneration: 9
-      };
+      return renewed(harness);
     }
   }));
   assert.deepEqual(result, { status: "cancelled" });
@@ -110,9 +131,7 @@ test("stops before sending when the lease is already inside the safety margin", 
   let calls = 0;
   const result = await runWorkerHeartbeatLoop(baseOptions(harness, controller, {
     async post() { calls++; return { status: "stale" }; }
-  }, {
-    initialLeaseExpiresAt: new Date(start + 500).toISOString()
-  }));
+  }, { initialLeaseExpiresAt: new Date(start + 500).toISOString() }));
   assert.deepEqual(result, { status: "lease-lost", reason: "lease-expired" });
   assert.equal(calls, 0);
 });
@@ -121,13 +140,7 @@ test("rejects a heartbeat response for a different fencing generation", async ()
   const harness = clockHarness();
   const controller = new AbortController();
   const result = await runWorkerHeartbeatLoop(baseOptions(harness, controller, {
-    async post() {
-      return {
-        status: "renewed",
-        leaseExpiresAt: new Date(harness.clock.now() + 10_000).toISOString(),
-        leaseGeneration: 10
-      };
-    }
+    async post() { return renewed(harness, 10); }
   }));
   assert.deepEqual(result, { status: "lease-lost", reason: "generation-mismatch" });
 });
@@ -142,20 +155,34 @@ test("rejects non-canonical initial lease expiry before contacting transport", a
   assert.equal(calls, 0);
 });
 
-test("does not extend a lease from a non-canonical heartbeat response", async () => {
+test("rejects missing server time in a successful heartbeat response", async () => {
   const harness = clockHarness();
   const controller = new AbortController();
-  let calls = 0;
   const result = await runWorkerHeartbeatLoop(baseOptions(harness, controller, {
     async post() {
-      calls++;
       return {
         status: "renewed",
-        leaseExpiresAt: "2026-12-09T12:00:10Z",
+        leaseExpiresAt: new Date(start + 20_000).toISOString(),
         leaseGeneration: 9
       };
     }
   }));
   assert.deepEqual(result, { status: "lease-lost", reason: "lease-expired" });
-  assert.equal(calls, 1);
+});
+
+test("fails closed if the monotonic clock regresses", async () => {
+  const harness = clockHarness();
+  const controller = new AbortController();
+  let reads = 0;
+  const clock = {
+    monotonicNow() {
+      reads++;
+      return reads <= 2 ? 0 : -1;
+    },
+    sleep: async () => {}
+  };
+  const result = await runWorkerHeartbeatLoop(baseOptions(harness, controller, {
+    async post() { throw new Error("must not post"); }
+  }, { clock }));
+  assert.deepEqual(result, { status: "lease-lost", reason: "lease-expired" });
 });
