@@ -337,6 +337,6 @@ Foi implementado um primeiro corte coordenado da correção:
 - O runtime deixou de consultar `Date.now()`: calcula o horário estimado do servidor a partir do timestamp PostgreSQL e do tempo monotônico decorrido; usa essa estimativa para o timestamp HMAC e para a margem de expiração.
 - A renovação SQL devolve `serverNow` junto com `leaseExpiresAt` e `leaseGeneration`; o cliente HTTP exige timestamp canônico.
 - Após uma resposta válida, o runtime recalibra usando o horário do banco e conserva o instante monotônico de envio da requisição. O atraso de rede fica do lado conservador da estimativa.
-- Testes atualizados/adicionados para âncora do dispatcher, resposta temporal, mudança do relógio de parede, relógio monotônico regressivo e ausência de `serverNow`.
+- Testes atualizados/adicionados para âncora do dispatcher, resposta temporal, mudança do relógio de parede, relógio monotônico regressivo e ausência de `serverNow`. O harness de `runLeasedWorkerTask` também foi migrado para o contrato de relógio monotônico e âncora obrigatória.
 
 **Ainda pendente:** validar typecheck e suíte GitHub App quando o CI/ambiente local estiver autorizado; executar integração PostgreSQL real; revisar a validação HMAC do endpoint em ambientes onde o relógio do host da API difere do PostgreSQL; verificar comportamento com latência extrema e jitter. O código foi escrito, mas não foi executado. Não declarar a correção validada nem a V1.0.0 pronta.
