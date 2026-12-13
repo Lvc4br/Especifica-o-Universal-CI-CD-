@@ -525,3 +525,9 @@
 
 - Added a composed test that drives a claimed `lease_expired` outbox event through installation lookup, live repository/PR API reads, durable publication authorization, PostgreSQL publication lock, GitHub Check Run create/update and outbox acknowledgement using deterministic fakes.
 - This validates the in-process contract wiring only; it is not a real PostgreSQL concurrency test or GitHub API E2E.
+
+## Unreleased — relógio PostgreSQL em todo o ciclo de lease
+- Aquisição de lease, detecção de expiração, terminalização por limite de tentativas e consulta de lease ativa agora usam `clock_timestamp()` do PostgreSQL. A validade, renovação e conclusão deixam de depender do relógio informado pelo worker.
+- A persistência do artefato Quality Gate e a validade/registro do nonce também usam o relógio do banco para as decisões de expiração e os timestamps de recebimento/conclusão.
+- Adicionado teste de contrato SQL com relógio do worker deliberadamente divergente para aquisição e esgotamento de tentativas.
+- Testes adicionados, ainda não executados; nenhuma Actions foi iniciada manualmente.
