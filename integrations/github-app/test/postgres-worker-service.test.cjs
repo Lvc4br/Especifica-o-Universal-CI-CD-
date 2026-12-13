@@ -59,6 +59,7 @@ test("rejects invalid PostgreSQL and grant-key configuration", async () => {
   const { privateKey: rsaPrivateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const invalidKey = fixture({
     dispatch: {
+      installationId: 11,
       keyId: "worker-signing-key",
       privateKey: rsaPrivateKey,
       policy: { profile: "strict" },
