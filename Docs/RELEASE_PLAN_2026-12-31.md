@@ -67,3 +67,13 @@ Relatório consolidado atualizado: [PROJECT_STATUS_2026-12-12.md](PROJECT_STATUS
 ## Restrição de credenciais GitHub — 12/12/2026
 
 O mantenedor informou que o projeto está sem tokens/credenciais necessários para CI/CD e outras integrações/ações autenticadas no GitHub; a previsão é de retorno somente em janeiro de 2027. Até lá, priorizar desenvolvimento e validação local sem credenciais. Não considerar checks pendentes como aprovados nem tentar contornar a ausência de tokens. Na retomada, confirmar escopos/secrets e executar CI integral no HEAD atualizado antes de declarar validação. Data exata de retorno ainda não informada.
+
+
+## Revalidação automática — 13/12/2026
+
+No HEAD `c2d70095f7c299210541df6774a3295c74c115a3`, os workflows automáticos concluíram com sucesso:
+
+- Monorepo CI `49057395421`: typecheck, 132 testes de contratos, 206 testes do adaptador VS Code, 351 testes da GitHub App, smoke test PowerShell e build geral aprovados.
+- VS Code Extension CI `49057395423`: testes Ubuntu/Windows e empacotamento VSIX aprovados.
+
+A execução foi acionada automaticamente pelo evento de atualização da PR; nenhuma execução manual foi iniciada. PR #127 permanece aberta/Draft e não foi mesclada. A V1.0.0 continua não aprovada porque ainda faltam composition roots operacionais, credenciais/instalação real da GitHub App, worker remoto hospedado, runner image reproduzível/publicada, sandbox real com limpeza comprovada e E2E de ponta a ponta. A restrição informada sobre credenciais/tokens continua registrada; não ampliar permissões nem alterar orçamento.
