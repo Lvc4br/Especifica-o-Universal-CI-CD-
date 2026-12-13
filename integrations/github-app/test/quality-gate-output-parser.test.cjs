@@ -120,3 +120,16 @@ test("rejects capability output with an envelope exit code mismatch", async () =
   assert.equal(artifact.gate.passed, false);
   assert.equal(artifact.diagnostics[0].ruleId, "CAPABILITY_OUTPUT_INVALID_ENVELOPE");
 });
+
+test("fails closed when a successful runner omits a later signed capability", async () => {
+  const twoCapabilityDispatch = dispatched();
+  twoCapabilityDispatch.grant.allowedCapabilities = ["lint", "test"];
+  const build = builder();
+  const artifact = await build({
+    dispatched: twoCapabilityDispatch,
+    job,
+    outcome: outcome([])
+  });
+  assert.equal(artifact.gate.passed, false);
+  assert.ok(artifact.diagnostics.some(item => item.ruleId === "CAPABILITY_OUTPUT_INCOMPLETE"));
+});

@@ -163,7 +163,7 @@ export function createTrustedQualityGateArtifactBuilder(
     }
 
     if (diagnostics.length > MAX_DIAGNOSTICS) {
-      diagnostics.splice(MAX_DIAGNOSTICS);
+      diagnostics.splice(MAX_DIAGNOSTICS - 1);
       addFailure("CAPABILITY_DIAGNOSTIC_LIMIT", grant.allowedCapabilities[0],
         "Diagnostic collection was truncated at the host safety limit.");
     }
