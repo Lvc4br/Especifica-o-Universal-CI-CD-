@@ -305,3 +305,10 @@ O fluxo dispatcher → worker service → heartbeat runtime → endpoint → tra
 Foram atualizados os testes unitários de dispatcher, worker service, runtime, endpoint e transporte HTTP. Cobertura inclui salto do relógio de parede, regressão do monotônico, geração divergente e resposta sem horário do servidor.
 
 **Estado de validação:** implementação e fixtures commitadas na branch; não executamos testes localmente e não iniciamos Actions manualmente. Ainda falta typecheck/suíte integral, integração PostgreSQL real e análise da tolerância de relógio na autenticação HMAC do endpoint. A correção permanece provisória até validação autorizada.
+
+
+## Continuidade — relógio HMAC do endpoint de heartbeat (12/12/2026)
+
+A autenticação HMAC do endpoint agora usa PostgreSQL clock_timestamp() como relógio padrão, alinhando a janela de aceitação do timestamp assinado com a mesma autoridade temporal que controla as leases. O horário é obtido antes da verificação e a conexão é sempre liberada; options.now continua disponível para testes e injeção explícita.
+
+Foram adicionados testes para autenticação sem relógio injetado e para resposta temporal inválida com liberação de conexão. **Não executados**: testes locais, typecheck ou CI. A implementação segue não validada e depende de integração PostgreSQL real e testes de skew.
