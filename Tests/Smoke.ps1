@@ -93,7 +93,8 @@ param(
     [string]$Capability,
     [string]$ProjectPath,
     [switch]$Approve,
-    [int]$TimeoutSeconds
+    [int]$TimeoutSeconds,
+    [string]$OutputFormat
 )
 [pscustomobject]@{
     command = $Command
@@ -101,11 +102,19 @@ param(
     projectPath = $ProjectPath
     approved = $Approve.IsPresent
     timeoutSeconds = $TimeoutSeconds
+    outputFormat = $OutputFormat
     hasGithubToken = -not [string]::IsNullOrWhiteSpace($env:GITHUB_TOKEN)
 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $ProjectPath ".runner-invocation.json")
 if (Test-Path -LiteralPath (Join-Path $ProjectPath ".runner-sleep")) {
     Start-Sleep -Seconds 5
-}
+ }
+if ($OutputFormat -ne "Json") { exit 2 }
+[ordered]@{
+    schemaVersion = "1.0"
+    capability = $Capability
+    exitCode = 0
+    diagnostics = @()
+} | ConvertTo-Json -Depth 8 -Compress | Write-Output
 exit 0
 '@
         Set-Content -LiteralPath (Join-Path $runnerEngine "cicd.ps1") -Value $fakeEngine -Encoding utf8
@@ -119,6 +128,7 @@ exit 0
             Assert-True ($runnerInvocation.capability -eq "lint") "runner must forward only the selected allowlisted capability"
             Assert-True ($runnerInvocation.approved -eq $true) "runner must require explicit approval from the signed worker grant"
             Assert-True ($runnerInvocation.timeoutSeconds -eq 2) "runner must round the remaining millisecond budget up to seconds"
+            Assert-True ($runnerInvocation.outputFormat -eq "Json") "runner must request the strict JSON capability protocol"
             Assert-True ($runnerInvocation.hasGithubToken -eq $false) "runner must not forward GitHub credentials into the engine child"
             $invalidRunnerCapability = & pwsh -NoProfile -File $runnerPath execute -Capability delivery -Workspace $runnerWorkspace -TimeoutMs 1000 2>&1 | Out-String
             Assert-True ($LASTEXITCODE -ne 0) "trusted runner must reject delivery capability"
