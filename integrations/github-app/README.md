@@ -13,7 +13,7 @@ The default module entry point in `src/index.ts` remains passive and only logs t
 The library also exports opt-in compositions:
 
 - `createPostgresGitHubApp` connects Probot-verified pull-request and installation webhooks to the PostgreSQL orchestration store and installation/repository registry.
-- `runPostgresWorkerService` composes PostgreSQL dispatch, one-use execution-grant consumption, and the HTTPS heartbeat transport for one worker process.
+- `runPostgresWorkerService` composes PostgreSQL dispatch, one-use execution-grant consumption, and the HTTPS heartbeat transport for one worker process. Its dispatcher requires an explicit `installationId` and claims/retries jobs only when the repository has exactly one active registry link and that link belongs to the worker's installation.
 - `runPostgresInstallationCheckRunOutboxWorker` composes the PostgreSQL outbox, installation/repository registry, durable Check Run publisher, and an installation-scoped authenticated API client.
 - The Check Run outbox poll loop is sequential. Its `onBatch` and `onError` callbacks are best-effort observability hooks: callback failures are isolated and cannot stop queue processing or rewrite delivery counters.
 - `handleWorkerHttpRequest` exposes the worker heartbeat and artifact routes as a Fetch handler for a deployment adapter.
