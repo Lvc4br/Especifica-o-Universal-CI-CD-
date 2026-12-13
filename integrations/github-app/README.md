@@ -566,7 +566,7 @@ This validates the code snapshot and static runner-image contract only. The Dock
 - `createProbotPostgresQualityGateFinalizer({ app, pool, installationId })` composes the fenced PostgreSQL Quality Gate result reader, durable Check Run publisher, Probot installation authentication and Octokit Checks/Repositories/Pull Requests APIs.
 - The returned function accepts only the terminal job ID, worker ID and lease generation. It loads the committed artifact from PostgreSQL, resolves the repository ID through the installation, re-reads the PR head immediately before publication, and delegates the final fenced authorization and idempotent Check Run update to the publisher.
 - The client factory requires all three API groups (Checks, Pull Requests and Repositories); token credentials are passed to Probot's auth strategy as an explicit token object, not as a bare string.
-- This is an opt-in finalizer, not an automatic worker callback or webhook route. The host must invoke it after the trusted artifact ingress has committed the terminal result, handle retry/reconciliation, and grant the GitHub App the reviewed `Checks: write` permission. No real Check Run has been published by this library change.
+- This finalizer is opt-in. `createProbotPostgresInstallationCheckRunOutbox` wires it to the durable `quality_gate_terminal` event, so the host only needs to run the supervised outbox loop after applying migrations. Direct invocation remains available for a separately managed finalization worker. The GitHub App still needs the reviewed `Checks: write` permission; no real Check Run has been published by this library change.
 
 ### Durable terminal Quality Gate publication
 
