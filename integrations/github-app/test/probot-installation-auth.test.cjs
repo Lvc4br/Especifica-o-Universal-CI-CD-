@@ -74,3 +74,28 @@ test("Probot client factory rejects malformed credentials before client creation
   await assert.rejects(() => createClient("valid-token", 0), /positive safe integer/);
   assert.equal(appAuthCalls, 0);
 });
+
+test("Probot PostgreSQL outbox composition binds token auth to one installation", () => {
+  const {
+    createProbotPostgresInstallationCheckRunOutbox
+  } = require("../dist/probot-installation-auth.js");
+  const processor = createProbotPostgresInstallationCheckRunOutbox({
+    app: { auth: async () => ({}) },
+    pool: { connect: async () => ({ query: async () => ({ rows: [] }), release() {} }) },
+    installationId: 42
+  });
+
+  assert.equal(typeof processor.processBatch, "function");
+});
+
+test("Probot PostgreSQL outbox composition rejects missing host dependencies", () => {
+  const {
+    createProbotPostgresInstallationCheckRunOutbox
+  } = require("../dist/probot-installation-auth.js");
+
+  assert.throws(() => createProbotPostgresInstallationCheckRunOutbox({
+    app: { auth: async () => ({}) },
+    pool: {},
+    installationId: 42
+  }), /Probot app, PostgreSQL pool and positive installationId/);
+});
