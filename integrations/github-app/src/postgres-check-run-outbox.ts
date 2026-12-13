@@ -168,7 +168,8 @@ export class PostgresCheckRunOutbox {
           await this.options.publisher.publish({
             job: record.job, installationId: context.installationId,
             repositoryId: context.repositoryId, currentHeadSha: context.currentHeadSha,
-            now: context.now, terminalReason: "job_cancelled"
+            now: context.now, workerId: record.workerId, leaseGeneration: record.leaseGeneration,
+            terminalReason: "job_cancelled"
           });
           await this.acknowledge(record); result.delivered++;
           if (context.currentHeadSha.toLowerCase() !== record.job.headSha.toLowerCase()) result.stale++;
