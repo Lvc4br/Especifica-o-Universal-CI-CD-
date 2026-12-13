@@ -42,10 +42,16 @@ test("validates a worker with a digest-pinned runner and a single installation",
   assert.equal(Object.hasOwn(config, "UCI_WORKER_HMAC_SECRET"), false);
 });
 
-test("validates the outbox process as installation-scoped", () => {
-  const config = validateHostedProcessConfig("outbox", common);
+test("validates the outbox process without requiring an unused webhook secret", () => {
+  const { GITHUB_WEBHOOK_SECRET: _unused, ...outboxEnv } = common;
+  const config = validateHostedProcessConfig("outbox", outboxEnv);
   assert.equal(config.installationId, 9876);
   assert.equal(config.githubAppId, 12345);
+});
+
+test("requires the webhook secret only for the webhook API role", () => {
+  const { GITHUB_WEBHOOK_SECRET: _missing, ...apiEnv } = common;
+  rejectsCode(() => validateHostedProcessConfig("webhook-api", apiEnv), "HOSTED_CONFIG_REQUIRED");
 });
 
 test("rejects PostgreSQL URLs without verified TLS mode", () => {
