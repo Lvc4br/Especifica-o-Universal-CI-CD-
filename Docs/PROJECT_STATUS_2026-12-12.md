@@ -330,3 +330,15 @@ O resultado `lease-lost` agora tem precedência sobre o resultado `cancelled` do
 ### Continuidade — corrida lease loss/cancelamento (13/12/2026)
 
 Foi corrigida a precedência do estado de lease no `Promise.race`: quando a perda já foi registrada, ela prevalece sobre o resultado `cancelled` produzido pelo aborto do executor. A terminação recebe a razão de fencing original. Commit `b16dbc5ef3ed5f002f00fce04df15bce1dfb8bff`; validação por testes ainda pendente.
+
+## Validação automática do HEAD — 13/12/2026
+
+**HEAD validado:** `c2d70095f7c299210541df6774a3295c74c115a3`.
+
+- Monorepo CI run `49057395421`: sucesso. Typecheck de todos os workspaces, 132 testes de contratos compartilhados, 206 testes do adaptador VS Code, 351 testes da GitHub App (incluindo PostgreSQL), smoke test PowerShell e build de todos os workspaces concluídos sem falhas.
+- VS Code Extension CI run `49057395423`: sucesso nos testes Ubuntu, Windows e validação/empacotamento VSIX.
+- A suíte anterior da GitHub App tinha 14 falhas. Foram corrigidas validação de token, payload de `installation.created`, validação de owner/repository, fixtures/asserções SQL e integração de expiração de lease com relógio PostgreSQL. Na rodada final, os 351 testes passaram.
+
+**Escopo da evidência:** isso valida o snapshot de código e as integrações automatizadas executadas no CI; não comprova deployment hospedado, instalação real da GitHub App, publicação de Check Run em repositório externo, runner image publicada, sandbox Vercel real nem E2E de produção.
+
+PR #127 continua aberta/Draft, sem merge. Nenhuma alteração em `main`, permissões ou secrets foi feita.
