@@ -67,7 +67,7 @@ function options(persistence) {
   return {
     persistence,
     resolvePublicKey: async keyId => keyId === "control-plane-2026-01" ? publicKey : undefined,
-    now: () => now
+    now: () => Date.parse("1999-01-01T00:00:00.000Z")
   };
 }
 
