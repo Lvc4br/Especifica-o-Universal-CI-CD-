@@ -27,7 +27,7 @@ test("validates webhook API configuration and returns no secret material", () =>
   assert.equal(config.githubAppId, 12345);
   assert.equal(config.role, "webhook-api");
   assert.equal(Object.hasOwn(config, "githubAppPrivateKey"), false);
-  assert.equal(JSON.stringify(config).includes("secret"), true); // database URL is host-owned and must still be redacted by loggers
+  assert.equal(JSON.stringify(config).includes("GITHUB_WEBHOOK_SECRET"), false);
   assert.equal(Object.hasOwn(config, "GITHUB_WEBHOOK_SECRET"), false);
 });
 
