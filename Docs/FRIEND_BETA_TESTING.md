@@ -24,7 +24,9 @@ The app must never request broad access merely to discover repositories. It only
 ## What is implemented versus what is still blocked
 
 - The Probot handler layer can record verified installation/repository events.
-- The PostgreSQL registry tracks active repository-to-installation associations and fails closed for missing or ambiguous associations.
+- The PostgreSQL registry tracks active repository-to-installation associations and fails closed for missing or ambiguous associations. PR ingress verifies the exact installation ID + repository ID + full name before enqueueing; delayed PR deliveries cannot reactivate removed repositories.
+- Repository removal/uninstallation atomically deactivates the link, cancels queued/running jobs for that repository, and revokes unconsumed execution grants. Running workers lose their lease at the next heartbeat and must terminate their sandbox.
+- Worker dispatch is scoped to an explicit installation ID and only claims jobs with one active registry link belonging to that installation.
 - The orchestration layer can persist verified pull-request deliveries and enqueue jobs.
 - Worker dispatch, one-use execution grants, heartbeat transports, sandbox adapters, and Check Run publication components exist as composable modules.
 - The hosted Probot process, database/migrations, installation token minting, worker deployment, immutable runner image, real sandbox execution, and full PR-to-Check-Run end-to-end proof are not yet established as a live service.
