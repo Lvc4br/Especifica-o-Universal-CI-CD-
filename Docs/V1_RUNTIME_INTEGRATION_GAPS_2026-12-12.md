@@ -328,3 +328,15 @@ A revisão cruzada de `worker-dispatcher.ts`, `worker-service.ts`, `worker-runti
 **Cobertura obrigatória:** relógio de parede do worker muito adiantado/atrasado; alteração do relógio de parede durante a execução; atraso entre claim e início do runtime; recalibração após heartbeat; resposta sem `serverNow`, timestamp não canônico ou expiração anterior ao horário do servidor; relógio monotônico inválido/regressivo. Atualizar fixtures e contratos de dispatcher, runtime, endpoint e Fetch transport em conjunto.
 
 **Estado desta auditoria:** problema confirmado por leitura estática. Nenhuma correção parcial foi aplicada, para não mascarar a divergência entre timestamp HMAC e validade da lease. Testes não executados; CI não consultado/iniciado nesta etapa. PR #127 permanece Draft e sem merge.
+### Implementação parcial — âncora temporal monotônica no heartbeat (12/12/2026)
+
+Foi implementado um primeiro corte coordenado da correção:
+
+- O dispatcher captura `performance.now()` imediatamente **antes** da consulta de claim e devolve essa âncora junto com o `database_now` do PostgreSQL. O instante monotônico anterior ao round-trip faz a estimativa avançar conservadoramente, em vez de subestimar o tempo real já decorrido.
+- `runWorkerService` propaga a âncora ao runtime heartbeat.
+- O runtime deixou de consultar `Date.now()`: calcula o horário estimado do servidor a partir do timestamp PostgreSQL e do tempo monotônico decorrido; usa essa estimativa para o timestamp HMAC e para a margem de expiração.
+- A renovação SQL devolve `serverNow` junto com `leaseExpiresAt` e `leaseGeneration`; o cliente HTTP exige timestamp canônico.
+- Após uma resposta válida, o runtime recalibra usando o horário do banco e conserva o instante monotônico de envio da requisição. O atraso de rede fica do lado conservador da estimativa.
+- Testes atualizados/adicionados para âncora do dispatcher, resposta temporal, mudança do relógio de parede, relógio monotônico regressivo e ausência de `serverNow`.
+
+**Ainda pendente:** validar typecheck e suíte GitHub App quando o CI/ambiente local estiver autorizado; executar integração PostgreSQL real; revisar a validação HMAC do endpoint em ambientes onde o relógio do host da API difere do PostgreSQL; verificar comportamento com latência extrema e jitter. O código foi escrito, mas não foi executado. Não declarar a correção validada nem a V1.0.0 pronta.
