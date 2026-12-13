@@ -20,15 +20,21 @@ const issueInput = {
   policy: { capabilities: ["lint", "test"], timeoutSeconds: 600 },
   allowedCapabilities: ["lint", "test"],
   ttlSeconds: 300,
-  now: () => now
+  now: () => Date.parse("1999-01-01T00:00:00.000Z")
 };
 
 class MemoryGrantPersistence {
   constructor() {
     this.record = undefined;
     this.activeLease = true;
+    this.databaseNow = new Date(now).toISOString();
+    this.leaseExpiresAt = new Date(now + 180_000).toISOString();
     this.revoked = false;
     this.consumed = false;
+  }
+  async getActiveLeaseWindow() {
+    if (!this.activeLease) return undefined;
+    return { databaseNow: this.databaseNow, leaseExpiresAt: this.leaseExpiresAt };
   }
   async persistIfLeaseActive(record) {
     if (!this.activeLease || this.record) return false;
@@ -72,6 +78,8 @@ test("issues and persists a grant only for an active fenced lease", async () => 
   assert.ok(issued);
   assert.equal(issued.claims.workerId, binding.workerId);
   assert.equal(issued.claims.leaseGeneration, binding.leaseGeneration);
+  assert.equal(issued.claims.issuedAt, new Date(now).toISOString());
+  assert.equal(issued.claims.expiresAt, new Date(now + 180_000).toISOString());
   assert.equal(persistence.record.grantId, issued.claims.grantId);
   assert.equal(persistence.record.tokenSha256,
     createHash("sha256").update(issued.token).digest("hex"));
@@ -125,4 +133,19 @@ test("does not consume a token whose registered digest differs", async () => {
   assert.equal(result.accepted, false);
   assert.equal(result.reason, "grant token does not match the registered token");
   assert.equal(persistence.consumed, false);
+});
+
+
+test("caps a durable grant at the database lease window and refuses insufficient headroom", async () => {
+  const { issueDurableExecutionGrant } = await servicePromise;
+  const persistence = new MemoryGrantPersistence();
+  persistence.leaseExpiresAt = new Date(now + 20_000).toISOString();
+  const tooShort = await issueDurableExecutionGrant(issueInput, options(persistence));
+  assert.equal(tooShort, undefined);
+  assert.equal(persistence.record, undefined);
+
+  persistence.leaseExpiresAt = new Date(now + 45_000).toISOString();
+  const bounded = await issueDurableExecutionGrant(issueInput, options(persistence));
+  assert.ok(bounded);
+  assert.equal(bounded.claims.expiresAt, persistence.leaseExpiresAt);
 });
