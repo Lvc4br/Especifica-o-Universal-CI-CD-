@@ -86,7 +86,7 @@ export async function runWorkerHeartbeatLoop(
 
     const requestNow = readServerNow();
     if (requestNow === undefined) return lose(options, "lease-expired");
-    const request = signWorkerHeartbeatRequest({
+    const requestMonotonic = lastMonotonic;\n    const request = signWorkerHeartbeatRequest({
       workerId: options.workerId,
       secret: options.secret,
       jobId: options.jobId,
@@ -104,17 +104,23 @@ export async function runWorkerHeartbeatLoop(
 
       const nextExpiry = parseCanonicalIsoTimestamp(response.leaseExpiresAt);
       const responseServerNow = parseCanonicalIsoTimestamp(response.serverNow);
-      const estimatedAtResponse = readServerNow();
-      const monotonicAtResponse = lastMonotonic;
+      const monotonicAtResponse = clock.monotonicNow();
+      if (!Number.isFinite(monotonicAtResponse) || monotonicAtResponse < lastMonotonic) {
+        return lose(options, "lease-expired");
+      }
+      const estimatedAtResponse = serverNowAnchor + (monotonicAtResponse - monotonicAnchor);
       if (nextExpiry === undefined || responseServerNow === undefined ||
-          estimatedAtResponse === undefined ||
           responseServerNow < estimatedAtResponse - 5_000 ||
           nextExpiry <= responseServerNow + safetyMarginMs) {
         return lose(options, "lease-expired");
       }
 
+      // Keep the request-send monotonic instant as the anchor. The DB timestamp
+      // was produced after the request left this process; adding the full elapsed
+      // time since send deliberately biases the estimate forward, never backward.
+      lastMonotonic = monotonicAtResponse;
       serverNowAnchor = responseServerNow;
-      monotonicAnchor = monotonicAtResponse;
+      monotonicAnchor = requestMonotonic;
       leaseExpiresAt = nextExpiry;
     } catch (error) {
       if (options.signal.aborted) return { status: "cancelled" };
