@@ -351,3 +351,20 @@ PR #127 continua aberta/Draft, sem merge. Nenhuma alteração em `main`, permiss
 - Foi criada a definição inicial de imagem em `integrations/github-app/runner/Dockerfile`, com base PowerShell obrigatoriamente fixada por digest, engine confiável read-only, entrypoint fixo e usuário não-root. O script `build-runner-image.ps1` apenas constrói localmente; não publica nem envia imagens.
 - Teste estático cobre o contrato da imagem. Build Docker real, escolha/validação do digest base, publicação e teste em Vercel Sandbox permanecem pendentes.
 - CI automático do HEAD mais recente está aguardando execução/conclusão. Não iniciar workflows manuais nem publicação de imagem.
+
+ 
+## CI automático — correção de heartbeat e runner contract (13/12/2026)
+
+**Commit de código validado:** `6b5cccbc17e065bc6aaee5192be99a5c7b40d581`.
+
+- Monorepo CI run `49059164599`: sucesso.
+- 132/132 testes de contratos compartilhados.
+- 206/206 testes do adaptador VS Code.
+- 358/358 testes da GitHub App, incluindo os novos testes do heartbeat classificado e do contrato estático da imagem runner.
+- Smoke test PowerShell: `Smoke tests: PASSED`.
+- Build de todos os workspaces: sucesso.
+- VS Code Extension CI run `49059164962`: sucesso em Ubuntu, Windows e validação/empacotamento VSIX.
+
+**Total:** 696 testes automatizados aprovados (132 + 206 + 358), além do smoke test PowerShell. O HEAD atual posterior `716bde865cb50307e9ce1a0b8bb251b484e76051` contém apenas documentação em relação ao commit de código validado. Seus workflows automáticos foram enfileirados e ainda precisam concluir.
+
+A validação não equivale a build Docker real, publicação de imagem, provisionamento Vercel Sandbox, instalação real da GitHub App ou E2E em PR externa.
