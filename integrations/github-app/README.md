@@ -567,3 +567,9 @@ This validates the code snapshot and static runner-image contract only. The Dock
 - The returned function accepts only the terminal job ID, worker ID and lease generation. It loads the committed artifact from PostgreSQL, resolves the repository ID through the installation, re-reads the PR head immediately before publication, and delegates the final fenced authorization and idempotent Check Run update to the publisher.
 - The client factory requires all three API groups (Checks, Pull Requests and Repositories); token credentials are passed to Probot's auth strategy as an explicit token object, not as a bare string.
 - This is an opt-in finalizer, not an automatic worker callback or webhook route. The host must invoke it after the trusted artifact ingress has committed the terminal result, handle retry/reconciliation, and grant the GitHub App the reviewed `Checks: write` permission. No real Check Run has been published by this library change.
+
+### Durable terminal Quality Gate publication
+
+The worker artifact transaction now inserts a `quality_gate_terminal` event into `uci_cd_check_run_outbox` in the same PostgreSQL transaction that stores the validated artifact and marks the job terminal. Migration `010_quality_gate_check_run_outbox.sql` extends the event constraint. The event payload contains only the fenced worker ID and lease generation; the artifact itself remains in the trusted artifact table.
+
+The PostgreSQL outbox validates the event payload, confirms the repository/installation/PR context, invokes the Probot-backed finalizer, and acknowledges only after a successful publication or confirmed superseded PR head. Missing finalizer, unavailable artifact and GitHub failures remain retryable with bounded backoff. The lease-expired event path remains separate and does not fabricate a Quality Gate result.
