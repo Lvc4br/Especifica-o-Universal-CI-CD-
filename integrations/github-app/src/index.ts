@@ -260,3 +260,6 @@ export type {
 
 export { validateHostedProcessConfig, HostedConfigurationError } from "./hosted-config.js";
 export type { HostedProcessRole, HostedProcessConfig } from "./hosted-config.js";
+
+export { createWorkerArtifactFinalizer, WorkerArtifactNotAcceptedError } from "./worker-artifact-finalizer.js";
+export type { WorkerArtifactFinalizerOptions } from "./worker-artifact-finalizer.js";
