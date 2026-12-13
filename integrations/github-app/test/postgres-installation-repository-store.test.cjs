@@ -9,6 +9,10 @@ function harness(options = {}) {
       return {
         async query(sql, values = []) {
           calls.push({ sql, values });
+          if (sql.includes("SELECT TRUE AS authorized")) return {
+            rows: options.authorized === false ? [] : [{ authorized: true }],
+            rowCount: options.authorized === false ? 0 : 1
+          };
           if (sql.includes("SELECT installation_id")) return {
             rows: options.rows ?? [{ installation_id: "11" }], rowCount: (options.rows ?? [{ installation_id: "11" }]).length
           };
@@ -69,4 +73,23 @@ test("rejects malformed identifiers and repository names", async () => {
   }), /installationId/);
   await assert.rejects(() => store.resolveInstallationId("../repo"), /owner\/repository/);
   await assert.rejects(() => store.deactivate(11, [0]), /repositoryIds/);
+});
+
+
+test("authorizes PR ingress only for the exact active unambiguous installation/repository link", async () => {
+  const { PostgresInstallationRepositoryStore } = await modulePromise;
+  const active = harness();
+  const store = new PostgresInstallationRepositoryStore(active.pool);
+  assert.equal(await store.isActive({
+    installationId: 11, repositoryId: 22, repositoryFullName: "owner/repo"
+  }), true);
+  assert.match(active.calls[0].sql, /selected\.installation_id = \$1/);
+  assert.match(active.calls[0].sql, /selected\.repository_id = \$2/);
+  assert.match(active.calls[0].sql, /COUNT\(\*\)/);
+  assert.deepEqual(active.calls[0].values, [11, 22, "owner/repo"]);
+
+  const inactive = harness({ authorized: false });
+  assert.equal(await new PostgresInstallationRepositoryStore(inactive.pool).isActive({
+    installationId: 11, repositoryId: 22, repositoryFullName: "owner/repo"
+  }), false);
 });
