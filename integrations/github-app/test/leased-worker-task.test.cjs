@@ -85,29 +85,26 @@ test("still terminates the task when lease-loss notification throws", async () =
   assert.deepEqual(terminated, ["stale"]);
 });
 
-test("external cancellation stops both task and heartbeat", async () => {
+test("external cancellation before the executor microtask prevents task startup", async () => {
   const h = harness();
   const controller = new AbortController();
-  let taskAborted = false;
+  let taskStarted = false;
   const terminated = [];
   const resultPromise = runLeasedWorkerTask({
     heartbeat: heartbeat(h, { async post() { return { status: "stale" }; } }),
     signal: controller.signal,
     terminate: async reason => { terminated.push(reason); },
-    async execute(signal) {
-      return new Promise(resolve => {
-        if (signal.aborted) { taskAborted = true; resolve("cancelled"); return; }
-        signal.addEventListener("abort", () => {
-          taskAborted = true;
-          resolve("cancelled");
-        }, { once: true });
-      });
+    async execute() {
+      taskStarted = true;
+      return "should-not-run";
     }
   });
+  // Abort synchronously after dispatching the async function but before its
+  // scheduled executor microtask gets a chance to start.
   controller.abort();
   const result = await resultPromise;
   assert.deepEqual(result, { status: "cancelled" });
-  assert.equal(taskAborted, true);
+  assert.equal(taskStarted, false);
   assert.deepEqual(terminated, ["cancelled"]);
 });
 
