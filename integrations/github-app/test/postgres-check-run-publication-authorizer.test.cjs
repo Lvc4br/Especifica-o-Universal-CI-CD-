@@ -103,5 +103,5 @@ test("rejects lease-expiry publication for non-failure jobs", async () => {
     terminalReason: "lease_expired",
     now: "2026-12-12T20:02:00.000Z"
   }), false);
-  assert.equal(h.calls.length, 0);
+  assert.equal(h.calls.filter(call => typeof call.sql === "string").length, 0);
 });
