@@ -95,35 +95,12 @@ export async function runWorkerHeartbeatLoop(
       now: () => requestNow
     });
 
+    let response: WorkerHeartbeatResponse;
     try {
-      const response = await options.transport.post(request, options.signal);
-      if (response.status === "stale") return lose(options, "stale");
-      if (response.status === "replay") return lose(options, "replay");
-      if (response.leaseGeneration !== options.leaseGeneration) {
-        return lose(options, "generation-mismatch");
-      }
-
-      const nextExpiry = parseCanonicalIsoTimestamp(response.leaseExpiresAt);
-      const responseServerNow = parseCanonicalIsoTimestamp(response.serverNow);
-      const monotonicAtResponse = clock.monotonicNow();
-      if (!Number.isFinite(monotonicAtResponse) || monotonicAtResponse < lastMonotonic) {
-        return lose(options, "lease-expired");
-      }
-      const estimatedAtResponse = serverNowAnchor + (monotonicAtResponse - monotonicAnchor);
-      if (nextExpiry === undefined || responseServerNow === undefined ||
-          responseServerNow < estimatedAtResponse - 5_000 ||
-          nextExpiry <= responseServerNow + safetyMarginMs) {
-        return lose(options, "lease-expired");
-      }
-
-      // Keep the request-send monotonic instant as the anchor. The DB timestamp
-      // was produced after the request left this process; adding the full elapsed
-      // time since send deliberately biases the estimate forward, never backward.
-      lastMonotonic = monotonicAtResponse;
-      serverNowAnchor = responseServerNow;
-      monotonicAnchor = requestMonotonic;
-      leaseExpiresAt = nextExpiry;
+      response = await options.transport.post(request, options.signal);
     } catch (error) {
+      // Only transport failures are retryable. Protocol validation and local
+      // clock failures below must never be mistaken for transient network loss.
       if (options.signal.aborted) return { status: "cancelled" };
       const retryServerNow = readServerNow();
       if (retryServerNow === undefined) return lose(options, "lease-expired");
@@ -136,7 +113,38 @@ export async function runWorkerHeartbeatLoop(
         if (options.signal.aborted) return { status: "cancelled" };
         throw sleepError;
       }
+      continue;
     }
+
+    if (options.signal.aborted) return { status: "cancelled" };
+    if (!response || typeof response !== "object") return lose(options, "lease-expired");
+    if (response.status === "stale") return lose(options, "stale");
+    if (response.status === "replay") return lose(options, "replay");
+    if (response.status !== "renewed") return lose(options, "lease-expired");
+    if (response.leaseGeneration !== options.leaseGeneration) {
+      return lose(options, "generation-mismatch");
+    }
+
+    const nextExpiry = parseCanonicalIsoTimestamp(response.leaseExpiresAt);
+    const responseServerNow = parseCanonicalIsoTimestamp(response.serverNow);
+    const monotonicAtResponse = clock.monotonicNow();
+    if (!Number.isFinite(monotonicAtResponse) || monotonicAtResponse < lastMonotonic) {
+      return lose(options, "lease-expired");
+    }
+    const estimatedAtResponse = serverNowAnchor + (monotonicAtResponse - monotonicAnchor);
+    if (nextExpiry === undefined || responseServerNow === undefined ||
+        responseServerNow < estimatedAtResponse - 5_000 ||
+        nextExpiry <= responseServerNow + safetyMarginMs) {
+      return lose(options, "lease-expired");
+    }
+
+    // Keep the request-send monotonic instant as the anchor. The DB timestamp
+    // was produced after the request left this process; adding the full elapsed
+    // time since send deliberately biases the estimate forward, never backward.
+    lastMonotonic = monotonicAtResponse;
+    serverNowAnchor = responseServerNow;
+    monotonicAnchor = requestMonotonic;
+    leaseExpiresAt = nextExpiry;
   }
   return { status: "cancelled" };
 }
