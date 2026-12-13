@@ -6,7 +6,8 @@ const {
   HostedConfigurationError
 } = require("../dist/hosted-config.js");
 
-const pem = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" });
+const pem = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" }).trim();
+const grantPublicKey = generateKeyPairSync("ed25519").publicKey.export({ type: "spki", format: "pem" }).trim();
 const common = {
   DATABASE_URL: "postgresql://uci:secret@db.example.test/uci?sslmode=verify-full",
   GITHUB_APP_ID: "12345",
