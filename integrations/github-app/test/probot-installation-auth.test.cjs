@@ -37,7 +37,7 @@ test("Probot token minter requests a scoped installation grant", async () => {
 test("Probot client factory creates a token-authenticated Checks and Pulls client", async () => {
   class FakeOctokit {
     constructor(options) {
-      this.authToken = options.auth;
+      this.authToken = options.auth.token;
       this.log = options.log;
       this.throttle = options.throttle;
       this.rest = { checks: {}, pulls: {}, repos: {} };
