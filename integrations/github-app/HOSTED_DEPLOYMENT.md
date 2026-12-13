@@ -153,3 +153,8 @@ The host-side artifact builder does not trust a guest-provided `passed` value or
 The complete execution-policy object is hashed into the Ed25519 Execution Grant. Before evaluating findings, the worker recomputes that digest and requires an exact match with the grant. The host then runs the shared `evaluateQualityGate` implementation and constructs the provenance-bound artifact. The PR workspace cannot supply or override the policy, the gate decision, provenance, or artifact builder. The builder snapshots and validates the policy at worker composition/startup, before the polling loop can claim a job. Missing or invalid policy therefore prevents the worker from starting; fix trusted host configuration before enabling that role.
 
 Do not inject a custom `buildArtifact` callback into `runPostgresSandboxWorkerService`; that composition now owns the parser and evaluator. Direct lower-level finalizer factories remain generic for other trusted host compositions.
+
+
+### Local runner image build smoke
+
+After a successful local Docker build, `runner/build-runner-image.ps1` now runs the actual image-owned entrypoint in a disposable container with `--network none` and a non-root UID/GID tmpfs workspace. It initializes a clean workspace, invokes the JSON capability entrypoint, and requires the expected fail-closed `CAPABILITY_NOT_EXECUTED` envelope. This is a build-script behavior, not evidence that the script was executed in CI or that a registry image was published; this environment had no Docker CLI.

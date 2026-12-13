@@ -232,3 +232,8 @@ The runner JSON contract and the trusted host parser are implemented. The parser
 ### Public artifact redaction
 
 Worker/provider exceptions are not copied verbatim into Quality Gate diagnostics or GitHub Check Run output. The trusted parser publishes only a bounded, syntax-validated error class name and a generic support message; raw exception messages remain in protected host logs because SDK/HTTP errors can contain bearer tokens, signed URLs or response bodies. Regression coverage verifies that a token-bearing error message is absent from the artifact.
+
+
+### Runner image local smoke
+
+The local build script now runs a disposable offline container smoke after `docker build`: non-root tmpfs workspace, engine initialization, fixed entrypoint invocation and JSON fail-closed assertion. The static CI test verifies that this behavior is present in the script. The Docker build and container smoke themselves remain unexecuted until a Docker host and a selected base-image digest are available.

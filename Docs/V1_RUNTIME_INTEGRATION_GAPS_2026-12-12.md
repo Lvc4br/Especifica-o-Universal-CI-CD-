@@ -461,3 +461,11 @@ A revisão do parser encontrou uma tentativa de bypass possível se um processo 
 ### Redação de exceções do provider no artefato público (13/12/2026)
 
 A revisão identificou que `Error.message` de SDK/HTTP pode incluir bearer tokens, signed URLs ou corpos de resposta. O parser agora publica apenas o nome de classe validado (regex limitada) e uma mensagem genérica; detalhes de exceção permanecem restritos aos logs protegidos do host. Regressão cobre mensagem contendo token e URL assinada e garante que nenhum fragmento seja publicado. **CI no commit 471336a:** 414/414 testes GitHub App, 132/132 contratos, 206/206 testes VS Code, Smoke PowerShell e build integral passaram; Ubuntu, Windows e VSIX também passaram.
+
+
+## Runner image build-script hardening — 13/12/2026
+
+- `build-runner-image.ps1` now runs a disposable local image smoke after `docker build`: network disabled, non-root UID/GID tmpfs workspace, engine initialization and real fixed entrypoint invocation. It validates the strict JSON fail-closed response for an unconfigured capability.
+- Static regression test covers offline networking, tmpfs ownership, JSON parsing and expected blocking diagnostic.
+- CI on HEAD `8d13e32d1969577129ef74d1a02e03f65a49b0fa`: Monorepo CI run `49175787711` and VS Code Extension CI run `49175787584` both succeeded. Test counts: 132 contracts + 206 VS Code + 417 GitHub App = 755; Smoke PowerShell and all-workspace build passed; Ubuntu, Windows and VSIX passed.
+- This does **not** mean a Docker image was built: the current session has no Docker CLI and no official base digest has been selected. Registry publication, full toolchain manifest, real Vercel VM, hosted PostgreSQL and external E2E remain pending.

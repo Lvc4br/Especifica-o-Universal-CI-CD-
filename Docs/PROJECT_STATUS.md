@@ -1,12 +1,12 @@
 # Estado consolidado do projeto
 
-> **Snapshot atualizado em 13 de dezembro de 2026.** PR #127 continua aberta/Draft e empilhada sobre PR #99 (base `feat/docker-node-sandbox-image-build-v1`). HEAD atual de documentação: `5dae878363a7262d4534194bee3eca1d236675a7`; último commit de código validado: `471336aee2c366bdfe893503df1ccc87d84396f2`.
+> **Snapshot atualizado em 13 de dezembro de 2026.** PR #127 permanece aberta/Draft, empilhada sobre PR #99 (base `feat/docker-node-sandbox-image-build-v1`). HEAD de código validado: `8d13e32d1969577129ef74d1a02e03f65a49b0fa`.
 >
-> **CI do commit de código `471336a`:** Monorepo CI e VS Code Extension CI concluídos com sucesso. 132 testes de contratos compartilhados, 206 testes do adaptador VS Code e 415 testes GitHub App aprovados; Smoke PowerShell e build de todos os workspaces aprovados; Ubuntu, Windows e empacotamento VSIX aprovados. O HEAD posterior `5dae878` altera apenas documentação e seus próprios workflows ainda precisam concluir.
+> **CI integral aprovada no HEAD:** Monorepo CI run `49175787711` e VS Code Extension CI run `49175787584` concluídos com sucesso. 132 testes de contratos compartilhados, 206 testes do adaptador VS Code e 417 testes GitHub App aprovados (755 no total); Smoke PowerShell e build de todos os workspaces aprovados; Ubuntu, Windows e empacotamento VSIX aprovados.
 >
-> **Estado funcional:** comando PowerShell `execute-capability -OutputFormat Json`, runner JSON, parser host-side, avaliação compartilhada do Quality Gate vinculada ao digest do Execution Grant, rejeição de supressões guest e redação de exceções do provider estão implementados e cobertos por testes.
+> **Funcionalidades adicionadas nesta sequência:** runner JSON estrito, parser host-side com política Quality Gate vinculada ao digest do Execution Grant, rejeição de supressões guest, redação de exceções do provider, limitação agregada de saída a 4 MiB e smoke offline do entrypoint no script de build da imagem.
 >
-> **Ainda não pronto para beta externo/produção:** sem Docker build real nem digest de base escolhido, sem imagem publicada, sem Vercel Sandbox real, sem PostgreSQL hospedado, sem GitHub App instalada/configurada com `Checks: write`, e sem E2E em PR externa. Nenhuma alteração foi integrada à `main`; nenhuma publicação externa foi realizada.
+> **Ainda não pronto para beta externo/produção:** Docker build real não executado, digest base não selecionado, imagem não publicada, sandbox Vercel real não provisionado, PostgreSQL hospedado ausente, GitHub App/Checks: write sem configuração operacional e E2E com PR externa pendente. Nenhuma alteração foi integrada à `main`; nenhuma publicação externa foi realizada.
 >
 > Consulte o [relatório de lacunas operacionais](./V1_RUNTIME_INTEGRATION_GAPS_2026-12-12.md), o [relatório técnico consolidado](./PROJECT_STATUS_2026-12-12.md), o [roadmap](./ROADMAP.md) e a [matriz de adaptadores](./ADAPTERS.md).
 >

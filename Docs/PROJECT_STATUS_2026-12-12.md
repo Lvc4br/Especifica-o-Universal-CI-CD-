@@ -402,3 +402,16 @@ A validação não equivale a build Docker real, publicação de imagem, provisi
 7. Executar E2E com app instalada e PR externa, incluindo Check Run e stale-head handling.
 
 PR permanece Draft e não mergeada. `main` permanece intacta; não houve deploy, push de imagem, alteração de permissões ou gravação de secrets.
+
+
+## Atualização — Quality Gate e runner image smoke (13/12/2026)
+
+**HEAD validado:** `8d13e32d1969577129ef74d1a02e03f65a49b0fa`.
+
+- Monorepo CI run `49175787711`: sucesso; 132/132 contratos, 206/206 VS Code engine adapter, 417/417 GitHub App; Smoke PowerShell e build de todos os workspaces aprovados.
+- VS Code Extension CI run `49175787584`: Ubuntu, Windows e empacotamento VSIX aprovados.
+- Total: **755 testes automatizados aprovados**, além do Smoke PowerShell.
+- O parser diferencia JSON inválido de limite agregado excedido e limita a saída estruturada a 4 MiB.
+- `build-runner-image.ps1` agora executa, após o build local, um smoke do entrypoint real em container descartável sem rede, com workspace tmpfs não-root. O teste estático do script passou no CI.
+- **Não confundir smoke do script com build real:** Docker CLI não está disponível nesta sessão; o script ainda não foi executado com Docker. Base digest, Docker build real, toolchain completa, push GHCR, sandbox Vercel, PostgreSQL hospedado e E2E externo permanecem bloqueios.
+- PR #127 continua Draft e não mergeada; `main` intacta.
