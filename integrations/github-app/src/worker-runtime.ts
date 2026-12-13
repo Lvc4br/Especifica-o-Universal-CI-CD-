@@ -107,7 +107,13 @@ function lose(
   options: WorkerHeartbeatRuntimeOptions,
   reason: "stale" | "replay" | "lease-expired" | "generation-mismatch"
 ): WorkerHeartbeatLoopResult {
-  options.onLeaseLost?.(reason);
+  // Notification hooks are observational: they must never override the fenced
+  // lease-loss result or prevent the caller from terminating the task.
+  try {
+    options.onLeaseLost?.(reason);
+  } catch {
+    // Preserve the authoritative lease-loss outcome even if host telemetry fails.
+  }
   return { status: "lease-lost", reason };
 }
 
