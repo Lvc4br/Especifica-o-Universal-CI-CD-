@@ -1,6 +1,6 @@
 # Build with an immutable official PowerShell image reference:
 # -BaseImage mcr.microsoft.com/powershell@sha256:<64-hex-digest>
-ARG POWERSHELL_BASE_IMAGE=mcr.microsoft.com/powershell:7.4.6-ubuntu-22.04
+ARG POWERSHELL_BASE_IMAGE
 FROM ${POWERSHELL_BASE_IMAGE}
 
 ARG POWERSHELL_BASE_IMAGE
