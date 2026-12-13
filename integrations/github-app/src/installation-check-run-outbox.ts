@@ -28,6 +28,9 @@ export interface InstallationCheckRunOutboxOptions {
   baseBackoffSeconds?: number;
   maxBackoffSeconds?: number;
   now?: () => Date;
+  finalizeQualityGate?: (input: { jobId: string; workerId: string; leaseGeneration: number }) => Promise<
+    { status: "published" } | { status: "superseded" } | { status: "not-ready" }
+  >;
 }
 
 /**
@@ -70,6 +73,7 @@ export function createInstallationCheckRunOutbox(
     pool: options.pool,
     publisher,
     contextResolver,
+    ...(options.finalizeQualityGate ? { finalizeQualityGate: options.finalizeQualityGate } : {}),
     ...(options.batchSize !== undefined ? { batchSize: options.batchSize } : {}),
     ...(options.claimTtlSeconds !== undefined ? { claimTtlSeconds: options.claimTtlSeconds } : {}),
     ...(options.baseBackoffSeconds !== undefined ? { baseBackoffSeconds: options.baseBackoffSeconds } : {}),
