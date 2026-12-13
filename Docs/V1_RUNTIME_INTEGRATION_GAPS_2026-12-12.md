@@ -381,3 +381,9 @@ A revisão do wrapper encontrou a corrida em que o callback de perda de lease ab
 A rodada final no HEAD `c2d70095f7c299210541df6774a3295c74c115a3` concluiu com Monorepo CI verde. Typecheck, contratos compartilhados, adaptador VS Code, 351 testes da GitHub App (incluindo integração PostgreSQL), smoke test PowerShell e build geral passaram. O VS Code Extension CI também concluiu com sucesso em Ubuntu, Windows e empacotamento VSIX. Runs: `49057395421` e `49057395423`.
 
 A falha anterior de 14 testes da GitHub App foi eliminada; a suíte final registrou 351/351 aprovados. Permanecem fora do escopo dessa validação o deployment real do worker/control plane, instalação real da GitHub App, sandbox provisionado, runner image publicada e E2E em PR externa.
+ 
+### Heartbeat transport classification and runner image build definition (13/12/2026)
+
+The heartbeat loop now retries only the exported `WorkerHeartbeatTransportError`. The built-in HTTP transport marks network failures and HTTP 408/429/5xx as retryable; unexpected statuses, malformed payloads, unknown response states, local clock failures and fencing mismatches are not retried as transport failures. Regression tests cover these paths. This prevents local/protocol faults from being hidden by retries while preserving bounded retry for explicitly classified transport failures.
+
+A first digest-gated Dockerfile and local-only build script now define the isolated runner image layout. The image packages the trusted engine and fixed runner entrypoint, uses a non-root identity and read-only engine files. No base digest has yet been approved, no Docker build has run, and no image has been published or tested in Vercel Sandbox. CI for the latest branch head is pending; no manual workflow was started.
