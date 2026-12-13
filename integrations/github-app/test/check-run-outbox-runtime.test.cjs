@@ -92,6 +92,7 @@ test("isolates failing batch and error-reporting callbacks from queue control fl
   const controller = new AbortController();
   const reported = [];
   let batches = 0;
+  let batchCallbacks = 0;
   const result = await runCheckRunOutboxLoop({
     processor: {
       async processBatch() {
@@ -103,7 +104,10 @@ test("isolates failing batch and error-reporting callbacks from queue control fl
       }
     },
     signal: controller.signal,
-    onBatch() { throw new Error("metrics sink unavailable"); },
+    onBatch() {
+      batchCallbacks++;
+      if (batchCallbacks === 1) throw new Error("metrics sink unavailable");
+    },
     onError(error) {
       reported.push(error.message);
       if (error.message === "database temporarily unavailable") {
