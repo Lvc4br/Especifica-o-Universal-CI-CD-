@@ -83,8 +83,14 @@ export function createTrustedQualityGateArtifactBuilder(
     };
 
     if (outcome.status === "failure") {
+      const errorName = typeof outcome.error?.name === "string" &&
+        /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(outcome.error.name)
+        ? outcome.error.name : "Error";
+      // Provider/HTTP exceptions can contain bearer tokens, signed URLs or
+      // response bodies. Publish only a stable class name; keep details in
+      // private host logs, never in the GitHub Check Run artifact.
       addFailure("WORKER_EXECUTION_FAILED", grant.allowedCapabilities[0],
-        outcome.error.name + ": " + outcome.error.message);
+        "Trusted worker execution failed (" + errorName + "). Consult protected host logs using the job identifier.");
     } else if (outcome.result.status === "cancelled") {
       addFailure("WORKER_EXECUTION_CANCELLED", grant.allowedCapabilities[0],
         "Execution was cancelled before a complete capability result was produced.");

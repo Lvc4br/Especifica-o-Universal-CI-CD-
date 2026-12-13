@@ -167,3 +167,18 @@ test("rejects guest-provided suppressions even when their expiry is in the futur
   assert.equal(artifact.gate.suppressedCount, 0);
   assert.ok(artifact.diagnostics.some(item => item.ruleId === "CAPABILITY_DIAGNOSTIC_SUPPRESSION_UNTRUSTED"));
 });
+
+test("does not publish provider exception messages that may contain credentials", async () => {
+  const build = builder();
+  const artifact = await build({
+    grant: dispatched().grant,
+    job,
+    outcome: {
+      status: "failure",
+      error: Object.assign(new Error("Bearer secret-token and signed-url?token=private"), { name: "SandboxProviderError" })
+    }
+  });
+  assert.equal(artifact.gate.passed, false);
+  assert.match(artifact.diagnostics[0].message, /SandboxProviderError/);
+  assert.doesNotMatch(artifact.diagnostics[0].message, /secret-token|signed-url|private/);
+});
