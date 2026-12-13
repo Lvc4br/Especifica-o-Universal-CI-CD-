@@ -61,7 +61,7 @@ export async function runCheckRunOutboxLoop(
       try {
         await options.onBatch?.(batch);
       } catch (error) {
-        reportError(options, error);
+        await reportError(options, error);
       }
     }
     if (options.signal?.aborted) break;
