@@ -22,6 +22,12 @@ These are composable library entry points, not an automatically running hosted s
 
 Probot's webhook adapter is responsible for validating GitHub webhook signatures. Keep the webhook secret configured through the deployment secret manager; never commit it or log it. No repository code is executed in the Probot web process.
 
+### Repository authorization and selection
+
+The durable repository registry is authoritative only from GitHub installation lifecycle events: `installation.created`, `installation_repositories.added`, `installation_repositories.removed`, and `installation.deleted`. Pull-request deliveries enqueue work but **must never activate or recreate** a repository-to-installation link. This distinction is intentional: a delayed or replayed PR webhook must not undo an owner's explicit repository removal. The outbox resolver fails closed when the registry link is missing, inactive, or ambiguous.
+
+For a friend beta, instruct each owner to install the GitHub App with **Only select repositories** and select a disposable test repository. Do not infer authorization from a repository name, a PR event, public visibility, or a previously observed installation. Repository removal/uninstallation must take effect through the corresponding installation webhook before any later token minting or source checkout can be authorized.
+
 ## Check Run foundation
 
 `src/check-runs.ts` exposes a pure payload builder for a future queued Check Run. It validates the full 40-character commit SHA and positive safe-integer identifiers, normalizes the SHA, and generates a deterministic correlation identifier.
