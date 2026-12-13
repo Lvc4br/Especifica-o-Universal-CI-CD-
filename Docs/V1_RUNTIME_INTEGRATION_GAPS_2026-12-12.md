@@ -353,3 +353,9 @@ A revisão identificou que verifyWorkerRequest usava Date.now() por padrão, emb
 - Foram adicionados testes para skew à frente/atrás, limite excedido, timestamp inválido, liberação da conexão e ausência de consulta ao banco para HMAC inválido.
 
 **Validação:** alterações commitadas na branch; testes não executados. Ainda faltam typecheck, suíte integral, integração com PostgreSQL real e revisão do restante da composição de produção. A proteção temporal continua provisória até validação autorizada.
+
+### Correção de inferência TypeScript em runLeasedWorkerTask (13/12/2026)
+
+A falha observada no Monorepo CI apontou inferência inconsistente da união discriminada retornada por `taskOutcome` e pela composição de `Promise.race`. O código agora declara explicitamente `TaskOutcome` (`cancelled`, `completed`, `failed`) e `FirstOutcome` (incluindo heartbeat e cancelamento externo), tipa a promessa do executor e a lista de resultados concorrentes, preservando o narrowing de `kind` sem remover caminhos de cancelamento ou propagação de erro.
+
+**Validação:** correção commitada em `2928f3e15c35cc6b2f26c11ab78e7885f3a130f7`. Nenhum workflow foi encontrado para esse SHA nos eventos `push` e `pull_request`; testes/typecheck não foram executados. A correção é uma resposta estática ao erro reportado, ainda não comprovada por execução. Não iniciar Actions manualmente enquanto a restrição de credenciais estiver vigente.
