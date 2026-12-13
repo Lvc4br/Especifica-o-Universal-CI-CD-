@@ -211,7 +211,17 @@ export function createProbotPostgresQualityGateFinalizer(
         installationId: options.installationId,
         repositoryId: Number(repositoryId),
         currentHead: {
-          getCurrentHeadSha: async () => pull.head!.sha!
+          getCurrentHeadSha: async ({ repository: fullNameForHead, pullRequestNumber }) => {
+            const currentParts = splitRepository(fullNameForHead);
+            const current = await client.rest.pulls.get({
+              owner: currentParts.owner,
+              repo: currentParts.repo,
+              pull_number: pullRequestNumber
+            });
+            return typeof current.data.head?.sha === "string"
+              ? current.data.head.sha
+              : undefined;
+          }
         }
       });
     } catch (error) {
