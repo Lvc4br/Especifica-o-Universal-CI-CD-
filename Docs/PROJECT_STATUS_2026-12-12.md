@@ -1,5 +1,10 @@
 
 
+## Auditoria incremental — relógio autoritativo do PostgreSQL para leases
+
+A renovação e a conclusão terminal de leases agora usam `clock_timestamp()` do PostgreSQL tanto para verificar validade quanto para calcular a nova expiração. Isso evita que diferenças de relógio entre worker/API e banco alterem a decisão de fencing. Foi criado `postgres-job-lease-store.test.cjs` para verificar o contrato SQL e a rejeição de leases expirados/supersedidos. Os testes foram adicionados, mas não executados; CI não foi iniciado manualmente.
+
+
 ## Auditoria incremental — cancelamento durante consumo do Execution Grant
 
 Foi fechada uma segunda janela de corrida no worker: o consumo durável do Execution Grant pode aguardar PostgreSQL e terminar depois de um pedido de shutdown. `runWorkerService` agora verifica novamente o sinal de cancelamento após o consumo e imediatamente antes de entrar no executor não confiável. O teste de regressão mantém o consumo pendente, solicita encerramento e libera o grant, verificando que execução e finalização não começam. O teste foi adicionado, mas não executado; CI não foi iniciado manualmente.
