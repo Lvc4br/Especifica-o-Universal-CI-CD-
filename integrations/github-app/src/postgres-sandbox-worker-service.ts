@@ -14,7 +14,7 @@ export interface PostgresSandboxWorkerServiceOptions
   artifactTransport: WorkerArtifactTransport;
   /** Trusted parser/normalizer. Raw guest output must never be promoted directly to a Quality Gate artifact. */
   buildArtifact(input: {
-    job: PostgresWorkerServiceOptions<IsolatedRunnerOutcome> extends never ? never : import("./worker-dispatcher.js").DispatchedWorkerJob["job"];
+    job: import("./worker-dispatcher.js").DispatchedWorkerJob["job"];
     outcome: WorkerJobOutcome<IsolatedRunnerOutcome>;
   }): Promise<TrustedQualityGateArtifact>;
   artifactMaxBodyBytes?: number;
