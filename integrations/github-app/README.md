@@ -537,3 +537,10 @@ pwsh ./integrations/github-app/runner/build-runner-image.ps1 -BaseImage "mcr.mic
 ```
 
 The script builds only; it does not log in, push, publish or alter registry permissions. A local Docker image ID is not a registry digest. Before enabling Vercel Sandbox, an authorized release process must verify the official base digest, build and test the image, publish it to an approved registry, record the resulting immutable registry digest, and validate the exact runtime image in a disposable sandbox. No runner image has been built or published by this commit.
+
+ 
+### Validation update — 13 December 2026
+
+The automatic Monorepo CI for commit `6b5cccbc17e065bc6aaee5192be99a5c7b40d581` passed: 132 shared-contract tests, 206 VS Code adapter tests and 358 GitHub App tests (358/358), followed by a successful PowerShell smoke test and all-workspace build. VS Code Extension CI also passed on Ubuntu and Windows and validated/package-built the VSIX. Runs: `49059164599` and `49059164962`.
+
+This validates the code snapshot and static runner-image contract only. The Docker image has not been built, published or exercised in Vercel Sandbox. The later documentation-only HEAD must complete its own automatic workflows before its exact commit is considered CI-validated.
