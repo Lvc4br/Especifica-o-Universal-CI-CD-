@@ -268,3 +268,10 @@ Foi adicionado teste de regressão que simula vínculo ausente e verifica que a 
 - Testes de regressão adicionados para reader não terminal e igualdade byte-a-byte dos corpos HTTP.
 - HEAD após correções: `fccbbdeb451511c54a9ee11775884b4520399619`. A consulta de workflows para esse HEAD não retornou execuções. Não declarar typecheck aprovado; testes não executados localmente.
 - Nenhuma Actions foi iniciada manualmente. As execuções descritas foram automáticas, disparadas por atualizações da PR. Respeitar a restrição de credenciais/tokens informada pelo mantenedor.
+
+## Continuidade — relógio autoritativo do PostgreSQL nas leases (13/12/2026)
+
+- A revisão encontrou que renovação/conclusão já usavam `clock_timestamp()`, mas aquisição de lease, retry exhaustion e leitura de lease ativa ainda comparavam `lease_expires_at` com `input.now` ou `NOW()`.
+- `PostgresJobLeaseStore` agora usa o relógio do PostgreSQL em todo o ciclo: aquisição, expiração, retry exhaustion, leitura, renovação, conclusão, aceitação do artefato e nonce. O timestamp `now` permanece na interface por compatibilidade/validação, mas não decide fencing ou expiração no banco.
+- O teste de lease store ganhou regressão com horário do worker propositalmente antigo, verificando os predicados e parâmetros SQL de aquisição e terminalização.
+- Alterações commitadas na branch da PR #127. Os testes não foram executados neste ambiente e não há validação de CI para este HEAD. Não iniciar Actions manualmente durante a restrição de credenciais/tokens.
