@@ -31,7 +31,7 @@ export interface IsolatedRunnerResult {
   startedAt: string;
   completedAt: string;
   /** Bounded raw output retained for a trusted host-side parser; guest output is always untrusted. */
-  capabilityOutputs?: readonly IsolatedRunnerCapabilityOutput[];
+  capabilityOutputs: readonly IsolatedRunnerCapabilityOutput[];
   /** Provider-defined opaque identifier; never include credentials or workspace paths. */
   executionId: string;
 }
@@ -242,15 +242,14 @@ function validateResult(
     throw new TypeError("runner provider returned an invalid execution result");
   }
 
-  if (result.capabilityOutputs !== undefined) {
-    if (!Array.isArray(result.capabilityOutputs) ||
+  if (!Array.isArray(result.capabilityOutputs) ||
         result.capabilityOutputs.length > allowedCapabilities.length ||
         result.capabilityOutputs.length > 5) {
-      throw new TypeError("runner provider returned an invalid capability output collection");
-    }
-    const seen = new Set<ExecutionCapability>();
+    throw new TypeError("runner provider returned an invalid capability output collection");
+  }
+  const seen = new Set<ExecutionCapability>();
     let aggregateBytes = 0;
-    for (const output of result.capabilityOutputs) {
+  for (const output of result.capabilityOutputs) {
       if (!output || typeof output !== "object" || Array.isArray(output) ||
           Object.keys(output).some(key => !["capability", "exitCode", "stdout", "stderr"].includes(key)) ||
           !allowedCapabilities.includes(output.capability) || seen.has(output.capability) ||
@@ -258,17 +257,16 @@ function validateResult(
           typeof output.stdout !== "string" || typeof output.stderr !== "string") {
         throw new TypeError("runner provider returned a malformed or unauthorized capability output");
       }
-      seen.add(output.capability);
-      const stdoutBytes = Buffer.byteLength(output.stdout, "utf8");
-      const stderrBytes = Buffer.byteLength(output.stderr, "utf8");
-      if (stdoutBytes > MAX_CAPABILITY_OUTPUT_STREAM_BYTES ||
-          stderrBytes > MAX_CAPABILITY_OUTPUT_STREAM_BYTES) {
-        throw new TypeError("runner capability output stream exceeds the 8 MiB limit");
-      }
-      aggregateBytes += stdoutBytes + stderrBytes;
-      if (aggregateBytes > MAX_CAPABILITY_OUTPUT_BYTES) {
-        throw new TypeError("runner capability output exceeds the 16 MiB aggregate limit");
-      }
+    seen.add(output.capability);
+    const stdoutBytes = Buffer.byteLength(output.stdout, "utf8");
+    const stderrBytes = Buffer.byteLength(output.stderr, "utf8");
+    if (stdoutBytes > MAX_CAPABILITY_OUTPUT_STREAM_BYTES ||
+        stderrBytes > MAX_CAPABILITY_OUTPUT_STREAM_BYTES) {
+      throw new TypeError("runner capability output stream exceeds the 8 MiB limit");
+    }
+    aggregateBytes += stdoutBytes + stderrBytes;
+    if (aggregateBytes > MAX_CAPABILITY_OUTPUT_BYTES) {
+      throw new TypeError("runner capability output exceeds the 16 MiB aggregate limit");
     }
   }
   return result;

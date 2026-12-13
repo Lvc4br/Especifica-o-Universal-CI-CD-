@@ -50,7 +50,8 @@ function handle(overrides = {}) {
       exitCode: 0,
       startedAt: "2026-12-09T12:00:01.000Z",
       completedAt: "2026-12-09T12:00:02.000Z",
-      executionId: "ephemeral-123"
+      executionId: "ephemeral-123",
+      capabilityOutputs: []
     }),
     terminate: async reason => { calls.push(["terminate", reason]); },
     dispose: async () => { calls.push(["dispose"]); },
@@ -193,5 +194,21 @@ test("rejects capability output streams beyond the per-stream byte bound", async
   await assert.rejects(() => runIsolatedWorkerJob(options({
     async start() { return runner; }
   })), /8 MiB limit/);
+  assert.deepEqual(runner.calls, [["dispose"]]);
+});
+
+
+test("rejects a runner result that omits the capability output collection", async () => {
+  const runner = handle({
+    wait: async () => ({
+      exitCode: 0,
+      startedAt: "2026-12-09T12:00:01.000Z",
+      completedAt: "2026-12-09T12:00:02.000Z",
+      executionId: "missing-output-contract"
+    })
+  });
+  await assert.rejects(() => runIsolatedWorkerJob(options({
+    async start() { return runner; }
+  })), /invalid capability output collection/);
   assert.deepEqual(runner.calls, [["dispose"]]);
 });
