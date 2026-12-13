@@ -78,7 +78,7 @@ export function createFetchWorkerArtifactTransport(
       const response = await config.fetchImpl(buildEndpoint(config.baseUrl, WORKER_ARTIFACT_INGRESS_PATH), {
         method: "POST",
         headers: request.headers,
-        body: request.rawBody,
+        body: copyRequestBody(request.rawBody),
         redirect: "error",
         cache: "no-store",
         ...(signal ? { signal } : {})
