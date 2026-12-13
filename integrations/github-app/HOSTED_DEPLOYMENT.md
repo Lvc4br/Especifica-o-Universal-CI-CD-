@@ -106,3 +106,11 @@ The existing automated tests (including PostgreSQL integration tests) are not a 
 
 
 The hosted configuration validator parses the GitHub App private key at startup and rejects malformed PEM, non-RSA keys, and RSA keys below 2048 bits. The private key is not copied into the returned config object.
+
+### Terminal Quality Gate publication composition
+
+The outbox and terminal-result paths use the same Probot App credentials but remain distinct operations:
+
+- Use `createProbotPostgresQualityGateFinalizer({ app, pool, installationId })` after authenticated worker artifact ingress has committed a terminal artifact.
+- Invoke the returned finalizer with `{ jobId, workerId, leaseGeneration }`; it revalidates the stored terminal artifact, resolves repository identity using the installation API, fetches the PR head again, and publishes through the PostgreSQL-serialized Check Run publisher.
+- The host remains responsible for scheduling/retrying this finalizer, recording operational failures, graceful shutdown, and confirming the App's `Checks: write` permission. It is not automatically invoked by Probot or by the worker service.
