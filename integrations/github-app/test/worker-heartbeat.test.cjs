@@ -27,7 +27,7 @@ function fakePool({ stale = false } = {}) {
   const client = {
     async query(sql, values = []) {
       statements.push({ sql, values });
-      if (sql === "SELECT clock_timestamp() AS server_now") {
+      if (sql === "SELECT clock_timestamp()::text AS server_now") {
         return { rows: [{ server_now: new Date(now).toISOString() }], rowCount: 1 };
       }
       if (sql === "BEGIN" || sql === "COMMIT" || sql === "ROLLBACK") return { rows: [], rowCount: null };
@@ -105,7 +105,7 @@ test("uses PostgreSQL time for authentication when the API host clock is not inj
     leaseDurationSeconds: 120
   });
   assert.equal(result.status, "renewed");
-  assert.ok(fake.statements.some(x => x.sql === "SELECT clock_timestamp() AS server_now"));
+  assert.ok(fake.statements.some(x => x.sql === "SELECT clock_timestamp()::text AS server_now"));
 });
 
 test("rejects an invalid PostgreSQL authentication clock and does not start a transaction", async () => {
