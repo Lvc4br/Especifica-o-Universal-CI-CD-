@@ -7,6 +7,7 @@ import { PostgresInstallationRepositoryStore } from "./postgres-installation-rep
 export interface InstallationRepositoryRegistry {
   activate(link: { installationId: number; repositoryId: number; repositoryFullName: string; updatedAt: string }): Promise<void>;
   deactivate(installationId: number, repositoryIds?: readonly number[], updatedAt?: string): Promise<void>;
+  isActive(link: { installationId: number; repositoryId: number; repositoryFullName: string }): Promise<boolean>;
 }
 
 export interface GitHubAppHandlerDependencies {
@@ -61,6 +62,33 @@ export function registerGitHubAppHandlers(
         "Universal CI/CD observed a pull request event (ingress storage is not configured)"
       );
       return;
+    }
+
+    if (dependencies.installationRepositoryStore) {
+      const payload = context.payload as {
+        installation?: { id?: unknown };
+        repository?: { id?: unknown; full_name?: unknown };
+      };
+      const installationId = payload?.installation?.id;
+      const repositoryId = payload?.repository?.id;
+      const repositoryFullName = payload?.repository?.full_name;
+      if (!Number.isSafeInteger(installationId) || Number(installationId) <= 0 ||
+          !Number.isSafeInteger(repositoryId) || Number(repositoryId) <= 0 ||
+          typeof repositoryFullName !== "string" || !isValidRepositoryFullName(repositoryFullName)) {
+        throw new TypeError("Probot pull request event has an invalid installation/repository identity");
+      }
+      const authorized = await dependencies.installationRepositoryStore.isActive({
+        installationId: Number(installationId),
+        repositoryId: Number(repositoryId),
+        repositoryFullName
+      });
+      if (!authorized) {
+        context.log.info(
+          { deliveryId: context.id, installationId, repositoryId },
+          "Universal CI/CD ignored a pull request from a repository not actively selected for this installation"
+        );
+        return;
+      }
     }
 
     const result = await ingestProbotVerifiedWebhook({
