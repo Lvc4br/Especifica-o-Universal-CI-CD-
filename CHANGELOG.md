@@ -1,3 +1,9 @@
+## Unreleased — autorização de ingress e revogação de repositórios
+- O Probot agora exige correspondência exata e não ambígua entre instalação, ID do repositório e nome completo no registry ativo antes de enfileirar um PR. Deliveries atrasadas/reproduzidas após remoção são ignoradas; PR webhooks nunca reativam vínculos.
+- A remoção de repositório ou desinstalação agora desativa o vínculo, cancela jobs queued/running desse repositório e revoga Execution Grants ainda não consumidos na mesma instrução SQL atômica. Workers em execução perdem a lease no próximo heartbeat e devem encerrar o sandbox.
+- O dispatcher exige instalação explícita e só reivindica/terminaliza jobs com um único vínculo ativo pertencente à instalação do worker. Migration 009 adiciona índice parcial para essa consulta.
+- Testes de regressão cobrem autorização exata, bloqueio após remoção, cancelamento e revogação, além do contrato SQL de dispatch. CI automático pendente neste HEAD.
+
 ## Unreleased — isolamento de dispatch por instalação GitHub
 - O dispatcher PostgreSQL agora exige um `installationId` explícito e só reivindica ou esgota jobs cujo repositório tenha exatamente um vínculo ativo no registry e esse vínculo pertença à instalação do worker.
 - Isso impede que workers de instalações diferentes disputem a fila global e consumam tentativas de repositórios que não pertencem à sua instalação. Vínculos ausentes, removidos ou ambíguos não são elegíveis.
