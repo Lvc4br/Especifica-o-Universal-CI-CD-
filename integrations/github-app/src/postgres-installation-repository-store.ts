@@ -36,23 +36,42 @@ export class PostgresInstallationRepositoryStore {
          repositoryIds.some(id => !Number.isSafeInteger(id) || id <= 0))) {
       throw new TypeError("repositoryIds must contain at most 500 positive safe integers");
     }
+    if (repositoryIds?.length === 0) return;
     const client = await this.pool.connect();
     try {
-      if (repositoryIds === undefined) {
-        await client.query(
-          `UPDATE uci_cd_installation_repositories
-           SET active = FALSE, updated_at = $2
-           WHERE installation_id = $1 AND active = TRUE`,
-          [installationId, updatedAt]
-        );
-      } else if (repositoryIds.length > 0) {
-        await client.query(
-          `UPDATE uci_cd_installation_repositories
+      // Deactivation and cancellation share one SQL statement/transaction.
+      // Heartbeats require state='running', so a worker already executing a
+      // removed repository loses its lease on the next heartbeat and must
+      // terminate its sandbox. Unconsumed grants are revoked immediately.
+      await client.query(
+        `WITH deactivated AS (
+           UPDATE uci_cd_installation_repositories
            SET active = FALSE, updated_at = $3
-           WHERE installation_id = $1 AND repository_id = ANY($2::bigint[]) AND active = TRUE`,
-          [installationId, repositoryIds, updatedAt]
-        );
-      }
+           WHERE installation_id = $1 AND active = TRUE
+             AND ($2::bigint[] IS NULL OR repository_id = ANY($2::bigint[]))
+           RETURNING lower(repository_full_name) AS repository
+         ),
+         cancelled AS (
+           UPDATE uci_cd_jobs AS job
+           SET state = 'cancelled',
+               lease_owner = NULL,
+               lease_expires_at = NULL,
+               last_error_code = 'installation_repository_removed',
+               updated_at = clock_timestamp()
+           WHERE job.state IN ('queued', 'running')
+             AND EXISTS (
+               SELECT 1 FROM deactivated
+               WHERE deactivated.repository = lower(job.repository)
+             )
+           RETURNING job.id
+         )
+         UPDATE uci_cd_execution_grants AS execution_grant
+         SET revoked_at = clock_timestamp()
+         WHERE execution_grant.job_id IN (SELECT id FROM cancelled)
+           AND execution_grant.revoked_at IS NULL
+           AND execution_grant.consumed_at IS NULL`,
+        [installationId, repositoryIds ?? null, updatedAt]
+      );
     } finally {
       client.release();
     }
