@@ -495,6 +495,19 @@ export class PostgresJobLeaseStore implements JobLeaseStore {
         ]
       );
 
+      // Keep the authenticated worker ingress and publication intent atomic.
+      await client.query(
+        `INSERT INTO uci_cd_check_run_outbox
+           (job_id, event_type, payload, created_at, available_at)
+         VALUES ($1, 'quality_gate_terminal', $2::jsonb,
+                 clock_timestamp(), clock_timestamp())
+         ON CONFLICT (job_id, event_type) DO NOTHING`,
+        [input.jobId, JSON.stringify({
+          workerId: input.workerId,
+          leaseGeneration: input.leaseGeneration
+        })]
+      );
+
       await client.query("COMMIT");
       transactionOpen = false;
       return "accepted";
