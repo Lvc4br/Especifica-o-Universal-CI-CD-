@@ -52,6 +52,7 @@ function fakePool({ nonceDuplicate = false, existing, updateRows = 1 } = {}) {
       }
       if (sql.includes("UPDATE uci_cd_jobs")) return { rows: [], rowCount: updateRows };
       if (sql.includes("INSERT INTO uci_cd_quality_gate_artifacts")) return { rows: [], rowCount: 1 };
+      if (sql.includes("INSERT INTO uci_cd_check_run_outbox")) return { rows: [], rowCount: 1 };
       return { rows: [], rowCount: 0 };
     },
     release() { released += 1; }
@@ -78,7 +79,10 @@ test("consumes nonce, completes lease and persists artifact in one transaction",
   assert.match(sql[5], /UPDATE uci_cd_jobs/);
   assert.match(sql[5], /lease_expires_at > clock_timestamp\(\)/);
   assert.match(sql[6], /INSERT INTO uci_cd_quality_gate_artifacts/);
-  assert.equal(sql[7], "COMMIT");
+  assert.match(sql[7], /INSERT INTO uci_cd_check_run_outbox/);
+  assert.match(sql[7], /quality_gate_terminal/);
+  assert.deepEqual(pool.calls[7].values, [input.jobId, JSON.stringify({ workerId: input.workerId, leaseGeneration: input.leaseGeneration })]);
+  assert.equal(sql[8], "COMMIT");
   assert.equal(pool.released, 1);
 });
 
