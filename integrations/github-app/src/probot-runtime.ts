@@ -91,7 +91,7 @@ export function registerGitHubAppHandlers(
   app.on("installation.created", async (context) => {
     if (dependencies.installationRepositoryStore) {
       await recordInstallationRepositories(context.payload, dependencies.installationRepositoryStore,
-        (dependencies.now ?? (() => new Date()))(), "added");
+        (dependencies.now ?? (() => new Date()))(), "created");
     }
     context.log.info(
       { installationId: context.payload.installation.id },
