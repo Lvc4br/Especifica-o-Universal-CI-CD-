@@ -44,6 +44,7 @@ function fakePool({ noJob = false, failGrantInsert = false, leaseExpiresAt = job
 function config(privateKey) {
   return {
     workerId: "worker-1",
+    installationId: 11,
     keyId: "control-plane-key-1",
     privateKey,
     policy: { capabilities: ["lint", "test"] },
@@ -118,6 +119,9 @@ test("rejects unsafe dispatcher configuration", async () => {
   const { PostgresWorkerDispatcher } = await dispatcherPromise;
   const { pool } = fakePool();
   assert.throws(() => new PostgresWorkerDispatcher(pool, {
+    ...config(privateKey), installationId: 0
+  }), /installationId must be a positive safe integer/);
+  assert.throws(() => new PostgresWorkerDispatcher(pool, {
     ...config(privateKey), allowedCapabilities: ["delivery"]
   }), /allowlisted/);
   assert.throws(() => new PostgresWorkerDispatcher(pool, {
@@ -153,7 +157,12 @@ test("enforces the retry budget before reclaiming expired leases", async () => {
   assert.match(claim.sql, /attempt_count < \$3/);
   assert.match(claim.sql, /state = 'queued'/);
   assert.match(claim.sql, /state = 'running' AND lease_expires_at <= clock_timestamp\(\)/);
-  assert.deepEqual(claim.values, ["worker-1", 120, 4]);
+  assert.match(claim.sql, /uci_cd_installation_repositories/);
+  assert.match(claim.sql, /link\.installation_id = \$4/);
+  assert.match(claim.sql, /COUNT\(\*\).*uci_cd_installation_repositories/s);
+  assert.deepEqual(claim.values, ["worker-1", 120, 4, 11]);
+  assert.deepEqual(exhaustion.values, [4, 11]);
+  assert.match(exhaustion.sql, /link\.installation_id = \$2/);
   const beginIndex = statements.findIndex(x => x.sql === "BEGIN");
   const exhaustionIndex = statements.findIndex(x => x.sql.includes("SET state = 'failure'"));
   const claimIndex = statements.findIndex(x => x.sql.includes("WITH candidate AS"));
