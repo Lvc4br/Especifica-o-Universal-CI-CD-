@@ -289,3 +289,12 @@ Foi adicionado teste de regressão que simula vínculo ausente e verifica que a 
 - `ExecutionGrantPersistence` agora expõe `getActiveLeaseWindow`, que obtém `clock_timestamp()` e `lease_expires_at` para a binding exata. O serviço assina usando o relógio do banco e limita o TTL à lease, recusando janela inferior a 30 segundos.
 - `persistIfLeaseActive` trava e revalida a lease, rejeitando grant que expire depois dela ou `issuedAt` futuro segundo o banco. O consumo/verificação usa o relógio do PostgreSQL e revogação/consumo persistem timestamps com `clock_timestamp()`.
 - Testes de serviço foram ajustados para relógio local em 1999 e banco em 2026, incluindo janela curta; integração PostgreSQL verifica a expiração do grant contra a lease. Não executados neste ambiente.
+
+
+## Auditoria de continuidade — relógio do heartbeat do worker
+
+A consistência temporal foi parcialmente corrigida nas operações de lease e Execution Grant do PostgreSQL, mas a revisão do runtime identificou que o heartbeat ainda usa `Date.now()` local para decidir a expiração e gerar o timestamp HMAC. O claim já retorna `database_now`, mas esse horário não é propagado ao worker; a resposta de renovação também não inclui o horário do servidor.
+
+Isso mantém uma divergência real entre a autoridade temporal do banco e o relógio da máquina worker. A correção deve usar uma âncora servidor/monotônica capturada no despacho, atualizar essa âncora com `serverNow` em cada heartbeat e usar o tempo monotônico decorrido para estimar o horário do servidor. A mudança precisa ser atômica nos contratos do dispatcher, serviço, runtime, endpoint e transporte HTTP, com testes de clock skew, mudança do relógio de parede, atraso de inicialização e respostas inconsistentes.
+
+**Status:** lacuna confirmada por inspeção estática; ainda não corrigida. Não foi feita alteração parcial de código nem executada suíte local. Não declarar a proteção de heartbeat concluída.
