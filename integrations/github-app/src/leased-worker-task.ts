@@ -63,6 +63,7 @@ export async function runLeasedWorkerTask<T>(
   type FirstOutcome =
     | TaskOutcome
     | { kind: "heartbeat"; result: WorkerHeartbeatLoopResult }
+    | { kind: "heartbeat-error"; error: unknown }
     | { kind: "external-abort" };
 
   const taskOutcome: Promise<TaskOutcome> = Promise.resolve().then(async (): Promise<TaskOutcome> => {
@@ -96,7 +97,10 @@ export async function runLeasedWorkerTask<T>(
   try {
     const outcomes: Promise<FirstOutcome>[] = [
       taskOutcome,
-      heartbeatPromise.then(result => ({ kind: "heartbeat", result })),
+      heartbeatPromise.then(
+        result => ({ kind: "heartbeat", result }),
+        error => ({ kind: "heartbeat-error", error })
+      ),
       externalAbortPromise
     ];
     const first = await Promise.race(outcomes);
@@ -116,6 +120,15 @@ export async function runLeasedWorkerTask<T>(
       }
       // Heartbeat can only stop normally when its signal is aborted.
       return { status: "cancelled" };
+    }
+
+    if (first.kind === "heartbeat-error") {
+      // A failed heartbeat loop means lease ownership can no longer be proven.
+      // Fence execution and finalization exactly as for an expired lease.
+      taskController.abort();
+      options.onLeaseLost?.("lease-expired");
+      await options.terminate?.("lease-expired");
+      return { status: "lease-lost", reason: "lease-expired" };
     }
 
     if (leaseLossReason) {
