@@ -5,6 +5,10 @@ import { createPostgresInstallationCheckRunOutbox } from "./installation-check-r
 import type { PostgresCheckRunOutbox } from "./postgres-check-run-outbox.js";
 import type { InstallationChecksClientFactory } from "./installation-checks-api.js";
 import type { InstallationCheckRunApiClient } from "./installation-check-run-outbox.js";
+import { createInstallationChecksApi } from "./installation-checks-api.js";
+import { GitHubCheckRunHttpTransport } from "./github-check-run-http-transport.js";
+import { createPostgresCheckRunPublisher } from "./postgres-check-run-publisher.js";
+import { PostgresQualityGateResultReader, publishStoredQualityGateResult } from "./quality-gate-check-run-finalizer.js";
 
 interface ProbotInstallationAuthResult {
   token: string;
@@ -137,4 +141,98 @@ export function createProbotPostgresInstallationCheckRunOutbox(
     tokenProvider,
     createClient: createProbotInstallationChecksClientFactory(options.app)
   });
+}
+
+export interface ProbotPostgresQualityGateFinalizerOptions {
+  app: Pick<Probot, "auth">;
+  pool: PgPoolLike;
+  /** One finalizer process is scoped to one GitHub App installation. */
+  installationId: number;
+}
+
+/**
+ * Compose the trusted terminal Quality Gate artifact reader with the real
+ * Probot-authenticated GitHub Checks transport. Repository IDs and current PR
+ * heads are re-read through the installation API for every publication.
+ */
+export function createProbotPostgresQualityGateFinalizer(
+  options: ProbotPostgresQualityGateFinalizerOptions
+): (input: { jobId: string; workerId: string; leaseGeneration: number }) =>
+  Promise<Awaited<ReturnType<typeof publishStoredQualityGateResult>>> {
+  if (!options || !options.app || !options.pool ||
+      typeof options.pool.connect !== "function" ||
+      !Number.isSafeInteger(options.installationId) || options.installationId <= 0) {
+    throw new TypeError("Probot app, PostgreSQL pool and positive installationId are required");
+  }
+
+  const tokenProvider = new InstallationTokenProvider(
+    createProbotInstallationTokenMinter(options.app)
+  );
+  const createClient = createProbotInstallationChecksClientFactory(options.app);
+  const checksApi = createInstallationChecksApi({
+    installationId: options.installationId,
+    tokenProvider,
+    createClient
+  });
+  const publisher = createPostgresCheckRunPublisher({
+    pool: options.pool,
+    transport: new GitHubCheckRunHttpTransport(checksApi)
+  });
+  const reader = new PostgresQualityGateResultReader(options.pool);
+
+  return async input => {
+    const stored = await reader.getTerminalResult(input);
+    if (!stored) return { status: "not-ready" };
+    const parts = splitRepository(stored.job.repository);
+    const token = await tokenProvider.getToken(options.installationId);
+    const client = await createClient(token, options.installationId);
+    try {
+      const [repository, pullRequest] = await Promise.all([
+        client.rest.repos.get({ owner: parts.owner, repo: parts.repo }),
+        client.rest.pulls.get({
+          owner: parts.owner,
+          repo: parts.repo,
+          pull_number: stored.job.pullRequestNumber
+        })
+      ]);
+      const repositoryId = repository.data.id;
+      const fullName = repository.data.full_name;
+      const pull = pullRequest.data;
+      if (!Number.isSafeInteger(repositoryId) || Number(repositoryId) <= 0 ||
+          typeof fullName !== "string" ||
+          fullName.toLowerCase() !== stored.job.repository.toLowerCase() ||
+          pull.number !== stored.job.pullRequestNumber ||
+          typeof pull.head?.sha !== "string" || !/^[a-f0-9]{40}$/i.test(pull.head.sha)) {
+        return { status: "superseded" };
+      }
+      return publishStoredQualityGateResult(input, {
+        reader,
+        publisher,
+        installationId: options.installationId,
+        repositoryId: Number(repositoryId),
+        currentHead: {
+          getCurrentHeadSha: async () => pull.head!.sha!
+        }
+      });
+    } catch (error) {
+      const status = error && typeof error === "object"
+        ? (error as { status?: unknown }).status
+        : undefined;
+      if (status === 401) tokenProvider.invalidate(options.installationId);
+      throw error;
+    }
+  };
+}
+
+function splitRepository(value: string): { owner: string; repo: string } {
+  if (typeof value !== "string" || value.length > 140 ||
+      !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(value)) {
+    throw new TypeError("repository must use the owner/repository format");
+  }
+  const [owner, repo] = value.split("/");
+  if (!owner || !repo || owner === "." || owner === ".." || repo === "." || repo === ".." ||
+      owner.length > 39 || repo.length > 100) {
+    throw new TypeError("repository contains an invalid owner or repository segment");
+  }
+  return { owner, repo };
 }
