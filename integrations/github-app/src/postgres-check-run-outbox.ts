@@ -5,7 +5,9 @@ import type { CheckRunPublisher } from "./check-run-publisher.js";
 export interface CheckRunOutboxRecord {
   id: number;
   jobId: string;
-  eventType: "lease_expired";
+  eventType: "lease_expired" | "quality_gate_terminal";
+  workerId?: string;
+  leaseGeneration?: number;
   attempts: number;
   claimToken: string;
   job: PipelineJob;
@@ -31,6 +33,9 @@ export interface PostgresCheckRunOutboxOptions {
   pool: PgPoolLike;
   publisher: Pick<CheckRunPublisher, "publish">;
   contextResolver: CheckRunOutboxContextResolver;
+  finalizeQualityGate?: (input: { jobId: string; workerId: string; leaseGeneration: number }) => Promise<
+    { status: "published" } | { status: "superseded" } | { status: "not-ready" }
+  >;
   batchSize?: number;
   claimTtlSeconds?: number;
   baseBackoffSeconds?: number;
@@ -54,6 +59,7 @@ interface ClaimedRow {
   pull_request_number: number;
   head_sha: string;
   state: PipelineJob["state"];
+  payload: unknown;
   created_at: Date | string;
   updated_at: Date | string;
 }
@@ -112,6 +118,26 @@ export class PostgresCheckRunOutbox {
           result.stale++;
           continue;
         }
+        if (record.eventType === "quality_gate_terminal") {
+          if (!record.workerId || !record.leaseGeneration || !this.options.finalizeQualityGate) {
+            throw new Error("Terminal Quality Gate outbox event has no configured finalizer");
+          }
+          const finalized = await this.options.finalizeQualityGate({
+            jobId: record.job.id,
+            workerId: record.workerId,
+            leaseGeneration: record.leaseGeneration
+          });
+          if (finalized.status === "not-ready") {
+            await this.retry(record, "quality_gate_result_not_ready");
+            result.retried++;
+            continue;
+          }
+          await this.acknowledge(record);
+          result.delivered++;
+          if (finalized.status === "superseded") result.stale++;
+          continue;
+        }
+
         await this.options.publisher.publish({
           job: record.job,
           installationId: context.installationId,
@@ -155,22 +181,37 @@ export class PostgresCheckRunOutbox {
          FROM candidates, uci_cd_jobs AS job
          WHERE outbox.id = candidates.id AND job.id = outbox.job_id
          RETURNING outbox.id, outbox.job_id, outbox.event_type, outbox.attempts,
-           outbox.claim_token, job.repository, job.pull_request_number,
+           outbox.claim_token, outbox.payload, job.repository, job.pull_request_number,
            job.head_sha, job.state, job.created_at, job.updated_at`,
         [this.batchSize, this.claimTtlSeconds]
       );
       await client.query("COMMIT");
       open = false;
       return result.rows.map(row => {
-        if (row.event_type !== "lease_expired" || row.state !== "failure" ||
+        const eventType = row.event_type;
+        const payload = typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload;
+        if ((eventType !== "lease_expired" && eventType !== "quality_gate_terminal") ||
+            (eventType === "lease_expired" && row.state !== "failure") ||
+            (eventType === "quality_gate_terminal" && row.state !== "success" && row.state !== "failure") ||
             !Number.isSafeInteger(Number(row.id)) || !Number.isSafeInteger(row.attempts) ||
-            !/^[a-f0-9]{40}$/i.test(row.head_sha) || !row.claim_token) {
+            !/^[a-f0-9]{40}$/i.test(row.head_sha) || !row.claim_token ||
+            !payload || typeof payload !== "object" || Array.isArray(payload)) {
           throw new TypeError("Claimed Check Run outbox row is malformed");
+        }
+        const workerId = (payload as Record<string, unknown>).workerId;
+        const leaseGeneration = (payload as Record<string, unknown>).leaseGeneration;
+        if (eventType === "quality_gate_terminal" &&
+            (typeof workerId !== "string" || !workerId.trim() || workerId.length > 128 ||
+             !Number.isSafeInteger(leaseGeneration) || Number(leaseGeneration) < 1)) {
+          throw new TypeError("Terminal Quality Gate outbox payload is malformed");
         }
         return {
           id: Number(row.id),
           jobId: row.job_id,
-          eventType: "lease_expired",
+          eventType,
+          ...(eventType === "quality_gate_terminal"
+            ? { workerId: workerId as string, leaseGeneration: Number(leaseGeneration) }
+            : {}),
           attempts: row.attempts,
           claimToken: row.claim_token,
           job: {
