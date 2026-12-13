@@ -387,3 +387,20 @@ A falha anterior de 14 testes da GitHub App foi eliminada; a suíte final regist
 The heartbeat loop now retries only the exported `WorkerHeartbeatTransportError`. The built-in HTTP transport marks network failures and HTTP 408/429/5xx as retryable; unexpected statuses, malformed payloads, unknown response states, local clock failures and fencing mismatches are not retried as transport failures. Regression tests cover these paths. This prevents local/protocol faults from being hidden by retries while preserving bounded retry for explicitly classified transport failures.
 
 A first digest-gated Dockerfile and local-only build script now define the isolated runner image layout. The image packages the trusted engine and fixed runner entrypoint, uses a non-root identity and read-only engine files. No base digest has yet been approved, no Docker build has run, and no image has been published or tested in Vercel Sandbox. CI for the latest branch head is pending; no manual workflow was started.
+
+ 
+## CI automático — correção de heartbeat e runner contract (13/12/2026)
+
+**Commit de código validado:** `6b5cccbc17e065bc6aaee5192be99a5c7b40d581`.
+
+- Monorepo CI run `49059164599`: sucesso.
+- 132/132 testes de contratos compartilhados.
+- 206/206 testes do adaptador VS Code.
+- 358/358 testes da GitHub App, incluindo os novos testes do heartbeat classificado e do contrato estático da imagem runner.
+- Smoke test PowerShell: `Smoke tests: PASSED`.
+- Build de todos os workspaces: sucesso.
+- VS Code Extension CI run `49059164962`: sucesso em Ubuntu, Windows e validação/empacotamento VSIX.
+
+**Total:** 696 testes automatizados aprovados (132 + 206 + 358), além do smoke test PowerShell. O HEAD atual posterior `716bde865cb50307e9ce1a0b8bb251b484e76051` contém apenas documentação em relação ao commit de código validado. Seus workflows automáticos foram enfileirados e ainda precisam concluir.
+
+A validação não equivale a build Docker real, publicação de imagem, provisionamento Vercel Sandbox, instalação real da GitHub App ou E2E em PR externa.
