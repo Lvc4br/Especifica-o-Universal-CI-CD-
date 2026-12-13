@@ -1,3 +1,4 @@
+import { performance } from "node:perf_hooks";
 import { signWorkerHeartbeatRequest } from "./worker-heartbeat-client.js";
 
 export interface WorkerHeartbeatTransport {
@@ -5,13 +6,18 @@ export interface WorkerHeartbeatTransport {
 }
 
 export type WorkerHeartbeatResponse =
-  | { status: "renewed"; leaseExpiresAt: string; leaseGeneration: number }
+  | { status: "renewed"; leaseExpiresAt: string; serverNow: string; leaseGeneration: number }
   | { status: "stale" }
   | { status: "replay" };
 
 export interface WorkerRuntimeClock {
-  now(): number;
+  monotonicNow(): number;
   sleep(milliseconds: number, signal: AbortSignal): Promise<void>;
+}
+
+export interface WorkerServerTimeAnchor {
+  serverNow: string;
+  monotonicNow: number;
 }
 
 export interface WorkerHeartbeatRuntimeOptions {
@@ -19,7 +25,8 @@ export interface WorkerHeartbeatRuntimeOptions {
   secret: string;
   jobId: string;
   leaseGeneration: number;
-  initialLeaseExpiresAt: string;\n  serverTimeAnchor: { serverNow: string; monotonicNow: number };
+  initialLeaseExpiresAt: string;
+  serverTimeAnchor: WorkerServerTimeAnchor;
   transport: WorkerHeartbeatTransport;
   signal: AbortSignal;
   heartbeatIntervalMs?: number;
@@ -34,10 +41,9 @@ export type WorkerHeartbeatLoopResult =
   | { status: "lease-lost"; reason: "stale" | "replay" | "lease-expired" | "generation-mismatch" };
 
 /**
- * Keeps a single fenced job lease alive. Network failures are retried only
- * while enough lease time remains; stale/replayed responses fail closed.
- * This loop never checks out code, launches commands, or exposes credentials
- * to a job process. The host owns transport, secret delivery and cancellation.
+ * Keeps a single fenced job lease alive. Server wall time is estimated from
+ * the PostgreSQL timestamp captured at dispatch plus monotonic elapsed time.
+ * Each successful renewal re-anchors that estimate to PostgreSQL again.
  */
 export async function runWorkerHeartbeatLoop(
   options: WorkerHeartbeatRuntimeOptions
@@ -48,11 +54,22 @@ export async function runWorkerHeartbeatLoop(
   const retryIntervalMs = options.retryIntervalMs ?? 5_000;
   const safetyMarginMs = options.safetyMarginMs ?? 15_000;
   let leaseExpiresAt = Date.parse(options.initialLeaseExpiresAt);
+  let serverNowAnchor = Date.parse(options.serverTimeAnchor.serverNow);
+  let monotonicAnchor = options.serverTimeAnchor.monotonicNow;
+  let lastMonotonic = monotonicAnchor;
   let retryImmediately = false;
 
+  const readServerNow = (): number | undefined => {
+    const monotonic = clock.monotonicNow();
+    if (!Number.isFinite(monotonic) || monotonic < lastMonotonic) return undefined;
+    lastMonotonic = monotonic;
+    return serverNowAnchor + (monotonic - monotonicAnchor);
+  };
+
   while (!options.signal.aborted) {
-    const estimatedServerNow = readServerNow();\n    if (estimatedServerNow === undefined) return lose(options, "lease-expired");\n    const remainingMs = leaseExpiresAt - estimatedServerNow;
-    const safeWindowMs = remainingMs - safetyMarginMs;
+    const estimatedServerNow = readServerNow();
+    if (estimatedServerNow === undefined) return lose(options, "lease-expired");
+    const safeWindowMs = leaseExpiresAt - estimatedServerNow - safetyMarginMs;
     if (safeWindowMs <= 0) return lose(options, "lease-expired");
 
     const waitMs = retryImmediately ? 0 : Math.min(heartbeatIntervalMs, safeWindowMs);
@@ -67,12 +84,14 @@ export async function runWorkerHeartbeatLoop(
     }
     if (options.signal.aborted) return { status: "cancelled" };
 
+    const requestNow = readServerNow();
+    if (requestNow === undefined) return lose(options, "lease-expired");
     const request = signWorkerHeartbeatRequest({
       workerId: options.workerId,
       secret: options.secret,
       jobId: options.jobId,
       leaseGeneration: options.leaseGeneration,
-      now: clock.now
+      now: () => requestNow
     });
 
     try {
@@ -82,14 +101,26 @@ export async function runWorkerHeartbeatLoop(
       if (response.leaseGeneration !== options.leaseGeneration) {
         return lose(options, "generation-mismatch");
       }
+
       const nextExpiry = parseCanonicalIsoTimestamp(response.leaseExpiresAt);
-      if (nextExpiry === undefined || nextExpiry <= clock.now() + safetyMarginMs) {
+      const responseServerNow = parseCanonicalIsoTimestamp(response.serverNow);
+      const estimatedAtResponse = readServerNow();
+      const monotonicAtResponse = lastMonotonic;
+      if (nextExpiry === undefined || responseServerNow === undefined ||
+          estimatedAtResponse === undefined ||
+          responseServerNow < estimatedAtResponse - 5_000 ||
+          nextExpiry <= responseServerNow + safetyMarginMs) {
         return lose(options, "lease-expired");
       }
+
+      serverNowAnchor = responseServerNow;
+      monotonicAnchor = monotonicAtResponse;
       leaseExpiresAt = nextExpiry;
     } catch (error) {
       if (options.signal.aborted) return { status: "cancelled" };
-      const retryServerNow = readServerNow();\n      if (retryServerNow === undefined) return lose(options, "lease-expired");\n      const retryWindowMs = leaseExpiresAt - retryServerNow - safetyMarginMs;
+      const retryServerNow = readServerNow();
+      if (retryServerNow === undefined) return lose(options, "lease-expired");
+      const retryWindowMs = leaseExpiresAt - retryServerNow - safetyMarginMs;
       if (retryWindowMs <= 0) return lose(options, "lease-expired");
       retryImmediately = true;
       try {
@@ -107,12 +138,10 @@ function lose(
   options: WorkerHeartbeatRuntimeOptions,
   reason: "stale" | "replay" | "lease-expired" | "generation-mismatch"
 ): WorkerHeartbeatLoopResult {
-  // Notification hooks are observational: they must never override the fenced
-  // lease-loss result or prevent the caller from terminating the task.
   try {
     options.onLeaseLost?.(reason);
   } catch {
-    // Preserve the authoritative lease-loss outcome even if host telemetry fails.
+    // Observability cannot override the authoritative lease-loss result.
   }
   return { status: "lease-lost", reason };
 }
@@ -134,7 +163,12 @@ function validateOptions(options: WorkerHeartbeatRuntimeOptions): void {
   if (parseCanonicalIsoTimestamp(options.initialLeaseExpiresAt) === undefined) {
     throw new TypeError("initialLeaseExpiresAt must be a canonical ISO-8601 UTC timestamp");
   }
-  if (!options.serverTimeAnchor ||\n      parseCanonicalIsoTimestamp(options.serverTimeAnchor.serverNow) === undefined ||\n      !Number.isFinite(options.serverTimeAnchor.monotonicNow)) {\n    throw new TypeError("serverTimeAnchor must contain a canonical server timestamp and finite monotonic timestamp");\n  }\n  if (!options.transport || typeof options.transport.post !== "function") {
+  if (!options.serverTimeAnchor ||
+      parseCanonicalIsoTimestamp(options.serverTimeAnchor.serverNow) === undefined ||
+      !Number.isFinite(options.serverTimeAnchor.monotonicNow)) {
+    throw new TypeError("serverTimeAnchor must contain a canonical server timestamp and finite monotonic timestamp");
+  }
+  if (!options.transport || typeof options.transport.post !== "function") {
     throw new TypeError("heartbeat transport is required");
   }
   if (!options.signal || typeof options.signal.aborted !== "boolean") {
@@ -160,21 +194,17 @@ function parseCanonicalIsoTimestamp(value: unknown): number | undefined {
 }
 
 const systemClock: WorkerRuntimeClock = {
-  now: () => Date.now(),
-  sleep: (milliseconds, signal) => new Promise((resolve, reject) => {
+  monotonicNow: () => performance.now(),
+  sleep: (milliseconds, signal) => new Promise(resolve => {
     if (signal.aborted) return resolve();
     const timer = setTimeout(done, milliseconds);
     const onAbort = () => {
       clearTimeout(timer);
-      cleanup();
-      resolve();
+      done();
     };
     function done(): void {
-      cleanup();
-      resolve();
-    }
-    function cleanup(): void {
       signal.removeEventListener("abort", onAbort);
+      resolve();
     }
     signal.addEventListener("abort", onAbort, { once: true });
   })
