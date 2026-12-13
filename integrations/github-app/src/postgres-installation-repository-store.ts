@@ -77,6 +77,39 @@ export class PostgresInstallationRepositoryStore {
     }
   }
 
+  async isActive(link: {
+    installationId: number;
+    repositoryId: number;
+    repositoryFullName: string;
+  }): Promise<boolean> {
+    assertPositiveId(link?.installationId, "installationId");
+    assertPositiveId(link?.repositoryId, "repositoryId");
+    if (typeof link.repositoryFullName !== "string" ||
+        !isRepositoryFullName(link.repositoryFullName)) {
+      throw new TypeError("repositoryFullName must use owner/repository format");
+    }
+    const client = await this.pool.connect();
+    try {
+      const result = await client.query<{ authorized: boolean }>(
+        `SELECT TRUE AS authorized
+         FROM uci_cd_installation_repositories AS selected
+         WHERE selected.installation_id = $1
+           AND selected.repository_id = $2
+           AND lower(selected.repository_full_name) = lower($3)
+           AND selected.active = TRUE
+           AND (SELECT COUNT(*)
+                FROM uci_cd_installation_repositories AS active_link
+                WHERE lower(active_link.repository_full_name) = lower($3)
+                  AND active_link.active = TRUE) = 1
+         LIMIT 1`,
+        [link.installationId, link.repositoryId, link.repositoryFullName]
+      );
+      return result.rows.length === 1 && result.rows[0].authorized === true;
+    } finally {
+      client.release();
+    }
+  }
+
   async resolveInstallationId(repositoryFullName: string): Promise<number | undefined> {
     if (typeof repositoryFullName !== "string" ||
         !isRepositoryFullName(repositoryFullName)) {
