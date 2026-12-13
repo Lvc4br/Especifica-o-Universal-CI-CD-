@@ -1,3 +1,8 @@
+## Unreleased — autenticação Probot para Check Run outbox
+- Adicionado adaptador que usa a autenticação App do Probot 14 para emitir tokens de instalação com expiração e criar clientes Octokit token-authenticated com os plugins/configuração do Probot.
+- Adicionada composição `createProbotPostgresInstallationCheckRunOutbox`, que conecta autenticação real do Probot, cache/fencing de tokens, registry PostgreSQL de repositórios e publicação durável de Check Runs para uma instalação por processo.
+- Testes de unidade cobrem emissão de token escopado, factory de clientes, rejeição de credenciais malformadas e composição do outbox. A validação CI deste incremento ainda está pendente; nenhum deploy ou Check Run real foi executado.
+
 ## Unreleased — revogação de instalação suspensa
 - O webhook `installation.suspend` agora desativa todos os vínculos da instalação usando o mesmo caminho atômico de cancelamento de jobs e revogação de grants não consumidos.
 - `installation.unsuspend` não restaura permissões automaticamente: o registry permanece fechado até reconciliação confiável da seleção de repositórios.
