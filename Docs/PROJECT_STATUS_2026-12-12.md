@@ -238,3 +238,9 @@ Foi adicionado teste de regressão que simula vínculo ausente e verifica que a 
 - O HEAD `095de688...` foi consultado e não apresentava workflow runs associados no momento da consulta. Não declarar validação aprovada. Os testes novos ainda não foram executados localmente.
 - A falha do CI ocorreu em execução automática da PR; nenhuma reexecução manual foi solicitada. A restrição de credenciais/tokens informada pelo mantenedor permanece registrada: não iniciar Actions manualmente, não contornar credenciais e não alterar permissões/orçamento.
 - Próxima validação: quando a janela de CI autorizada/credenciais estiver disponível, executar typecheck completo primeiro; depois suíte integral, incluindo os dois testes novos de isolamento de callback. Até lá, continuar revisão estática e não declarar V1.0.0.
+
+## Continuidade — isolamento de callbacks do worker
+
+- Revisão adicional de `runWorkerService` identificou que `onError` era chamado diretamente em caminhos de polling, lease-owner mismatch, execução/terminação e finalização. Um logger que lançasse exceção poderia derrubar o loop ou interromper recuperação.
+- Centralizada a notificação em `reportError`, que trata callbacks de observabilidade como best-effort. Isso não altera a decisão operacional de lease, execução ou finalização. Adicionado teste de regressão para falha de polling junto com `onError` que também lança exceção.
+- O último caminho de lease-owner mismatch também foi migrado para o helper após revisão de todos os call sites.
