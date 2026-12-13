@@ -243,3 +243,19 @@ Testes de regressão adicionados, não executados. Sem credenciais reais, chamad
 Foram adicionadas factories públicas que compõem o consumidor do outbox diretamente com `PostgresInstallationRepositoryStore`. Isso reduz a possibilidade de o host fornecer acidentalmente um resolver não confiável: a identidade da instalação vem do registry persistido, com bloqueio fail-closed para vínculo ausente/ambíguo e verificação do escopo fixo da instância.
 
 A factory ainda recebe token provider e client factory autenticado do host; não implementa a emissão real do token nem cria/recupera segredos. Não inicia automaticamente pelo Probot e não é deployment. Teste de ausência de vínculo adicionado, não executado.
+
+## Atualização incremental — correção de typecheck e isolamento de callback de lease (12/12/2026)
+
+- O Monorepo CI automático no HEAD `d54610023d7a54043e20dd93c12be08ef2fa8f4a` falhou no passo de typecheck por erro de parser em `github-check-run-outbox-context.ts:100`: regex com escape duplicado no separador owner/repository. A execução parou antes das suítes de testes; o VS Code Extension CI do mesmo HEAD concluiu com sucesso, mas não cobre esse erro do GitHub App.
+- Corrigida a expressão regular na branch da PR para aceitar o separador literal `/`, mantendo limites e rejeição de segmentos de navegação.
+- Endurecido `runWorkerHeartbeatLoop`: exceções lançadas por `onLeaseLost` são tratadas como falha de telemetria, sem substituir o resultado `lease-lost`. Isso garante que `runLeasedWorkerTask` receba a perda de lease e execute o hook host-injetado de terminação.
+- Adicionados testes de regressão para callback de notificação que lança exceção, tanto no loop isolado quanto na composição da tarefa.
+- HEAD resultante: `095de688e425c10bd5131c820bab25b4a0019f22`; PR #127 continua Draft e não mesclada. A consulta de workflows para esse HEAD retornou lista vazia. Código e testes foram commitados; não foram executados localmente nem validados por CI nesse HEAD.
+- Nenhum rerun manual foi disparado. Manter a restrição do mantenedor sobre tokens/CI: aguardar a retomada autorizada, sem burlar credenciais ou mudar workflows/permissões.
+
+### Próxima ação técnica
+
+1. Após disponibilidade autorizada do CI, confirmar que o typecheck passa na regex corrigida.
+2. Executar suíte GitHub App completa e verificar os testes de lease-loss notification e terminação.
+3. Revisar outros callbacks host-injetados em caminhos de segurança para garantir que observabilidade não interfira em cancelamento, fencing ou finalização.
+4. Continuar a integração de composition root/worker real somente após manter os limites de autorização e isolamento existentes.
