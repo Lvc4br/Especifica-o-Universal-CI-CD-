@@ -56,12 +56,18 @@ export function createGitHubVercelSandboxProvider(
     concurrency: sourceConcurrency
   });
 
+  if (providerOptions.workspacePath && approvedExecutor?.workspacePath &&
+      providerOptions.workspacePath !== approvedExecutor.workspacePath) {
+    throw new TypeError("sandbox provider and approved executor workspace paths must match");
+  }
+  const workspacePath = providerOptions.workspacePath ?? approvedExecutor?.workspacePath;
   const defaultExecutor = createVercelSandboxApprovedExecutor({
-    workspacePath: providerOptions.workspacePath,
-    ...approvedExecutor
+    ...approvedExecutor,
+    ...(workspacePath ? { workspacePath } : {})
   });
   return new VercelSandboxProvider({
     ...providerOptions,
+    ...(workspacePath ? { workspacePath } : {}),
     executeApprovedCapabilities: executeApprovedCapabilities ?? defaultExecutor,
     resolveSourceFiles: (request, signal) => sourceResolver.resolveSourceFiles(request, signal)
   });
