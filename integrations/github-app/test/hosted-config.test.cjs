@@ -15,6 +15,7 @@ const common = {
   UCI_WORKER_ID: "worker-a",
   UCI_API_BASE_URL: "https://uci.example.test",
   UCI_WORKER_HMAC_SECRET: "h".repeat(40),
+  UCI_GRANT_PUBLIC_KEYS: JSON.stringify({ "grant-2026": "-----BEGIN PUBLIC KEY-----\\nfixture\\n-----END PUBLIC KEY-----" }),
   UCI_RUNNER_IMAGE: "ghcr.io/example/uci-runner@sha256:" + "a".repeat(64)
 };
 
@@ -35,6 +36,7 @@ test("validates a worker with a digest-pinned runner and a single installation",
   const config = validateHostedProcessConfig("worker", common);
   assert.equal(config.installationId, 9876);
   assert.equal(config.workerId, "worker-a");
+  assert.deepEqual(Object.keys(config.grantPublicKeys), ["grant-2026"]);
   assert.equal(config.apiBaseUrl, "https://uci.example.test");
   assert.match(config.runnerImage, /@sha256:[a-f0-9]{64}$/);
   assert.equal(Object.hasOwn(config, "UCI_WORKER_HMAC_SECRET"), false);
@@ -56,6 +58,7 @@ test("rejects PostgreSQL URLs without verified TLS mode", () => {
 test("rejects malformed IDs, weak secrets, non-HTTPS API origins and mutable runner tags", () => {
   rejectsCode(() => validateHostedProcessConfig("worker", { ...common, UCI_INSTALLATION_ID: "0" }), "HOSTED_INTEGER_INVALID");
   rejectsCode(() => validateHostedProcessConfig("worker", { ...common, UCI_WORKER_HMAC_SECRET: "short" }), "HOSTED_SECRET_TOO_SHORT");
+  rejectsCode(() => validateHostedProcessConfig("worker", { ...common, UCI_GRANT_PUBLIC_KEYS: "[]" }), "HOSTED_GRANT_KEYS_INVALID");
   rejectsCode(() => validateHostedProcessConfig("worker", { ...common, UCI_API_BASE_URL: "http://uci.example.test" }), "HOSTED_API_URL_INVALID");
   rejectsCode(() => validateHostedProcessConfig("worker", { ...common, UCI_RUNNER_IMAGE: "ghcr.io/example/uci-runner:latest" }), "HOSTED_RUNNER_IMAGE_NOT_PINNED");
 });
