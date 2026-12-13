@@ -177,7 +177,7 @@ test("fails closed if the monotonic clock regresses", async () => {
   const clock = {
     monotonicNow() {
       reads++;
-      return reads <= 2 ? 0 : -1;
+      return reads === 1 ? 0 : -1;
     },
     sleep: async () => {}
   };
