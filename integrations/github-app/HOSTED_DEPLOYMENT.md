@@ -26,7 +26,7 @@ The deployment composition root must provide all of the following:
 - PostgreSQL pool with TLS, bounded connection acquisition, bounded query/statement timeouts, connection limits, and secret-manager-backed credentials.
 - Migrations applied in order before webhook traffic is enabled. Never run migrations implicitly from every web process.
 - Probot configured with the GitHub App ID, private key and webhook secret through a secret manager. The outbox role needs the App ID/private key for installation-token minting but does not receive or require the webhook secret.
-- Installation-scoped token minting and invalidation, plus an authenticated Octokit-compatible client factory.
+- Installation-scoped token minting and invalidation, plus an authenticated Octokit-compatible client factory. For the outbox role, `createProbotPostgresInstallationCheckRunOutbox({ app, pool, installationId })` now composes these from the configured Probot instance and the trusted PostgreSQL repository registry; the host must still supervise `runCheckRunOutboxLoop` and close the pool on shutdown.
 - A trusted resolver for the selected repository/installation relationship. The PostgreSQL registry populated by verified installation lifecycle events is authoritative.
 - A worker identity, signing key for execution grants, public-key resolver, HMAC/worker authentication secret, and HTTPS API base URL.
 - A Vercel Sandbox SDK adapter and an immutable runner image reference pinned by digest.
