@@ -66,7 +66,7 @@ function builder(now = () => Date.parse("2026-12-13T12:00:02.000Z")) {
 
 test("parses trusted runner JSON and evaluates the signed policy on the host", async () => {
   const build = builder();
-  const artifact = await build({ dispatched: dispatched(), job, outcome: outcome([]) });
+  const artifact = await build({ grant: dispatched().grant, job, outcome: outcome([]) });
   assert.equal(artifact.gate.validPolicy, true);
   assert.equal(artifact.gate.passed, true);
   assert.deepEqual(artifact.diagnostics, []);
@@ -75,7 +75,7 @@ test("parses trusted runner JSON and evaluates the signed policy on the host", a
 
 test("blocks guest diagnostics according to the signed host policy", async () => {
   const build = builder();
-  const artifact = await build({ dispatched: dispatched(), job, outcome: outcome([diagnostic("error")]) });
+  const artifact = await build({ grant: dispatched().grant, job, outcome: outcome([diagnostic("error")]) });
   assert.equal(artifact.gate.passed, false);
   assert.equal(artifact.gate.blockingFindings.length, 1);
   assert.equal(validateTrustedQualityGateArtifact(artifact, { job, terminalState: "failure" }).valid, true);
@@ -85,7 +85,7 @@ test("turns malformed guest JSON into a host-generated blocking diagnostic", asy
   const build = builder();
   const result = outcome([]);
   result.result.result.capabilityOutputs[0].stdout = "{malformed";
-  const artifact = await build({ dispatched: dispatched(), job, outcome: result });
+  const artifact = await build({ grant: dispatched().grant, job, outcome: result });
   assert.equal(artifact.gate.passed, false);
   assert.equal(artifact.diagnostics[0].ruleId, "CAPABILITY_OUTPUT_INVALID_JSON");
 });
@@ -94,7 +94,7 @@ test("fails closed when the runner omits a signed capability output", async () =
   const build = builder();
   const result = outcome([]);
   result.result.result.capabilityOutputs = [];
-  const artifact = await build({ dispatched: dispatched(), job, outcome: result });
+  const artifact = await build({ grant: dispatched().grant, job, outcome: result });
   assert.equal(artifact.gate.passed, false);
   assert.equal(artifact.diagnostics[0].ruleId, "CAPABILITY_OUTPUT_MISSING");
 });
@@ -105,7 +105,7 @@ test("rejects a policy that differs from the digest bound into the grant", async
     now: () => Date.parse("2026-12-13T12:00:02.000Z")
   });
   await assert.rejects(
-    () => build({ dispatched: dispatched(), job, outcome: outcome([]) }),
+    () => build({ grant: dispatched().grant, job, outcome: outcome([]) }),
     /does not match the signed execution grant/
   );
 });
@@ -116,7 +116,7 @@ test("rejects capability output with an envelope exit code mismatch", async () =
   result.result.result.capabilityOutputs[0].stdout = JSON.stringify({
     schemaVersion: "1.0", capability: "lint", exitCode: 1, diagnostics: []
   });
-  const artifact = await build({ dispatched: dispatched(), job, outcome: result });
+  const artifact = await build({ grant: dispatched().grant, job, outcome: result });
   assert.equal(artifact.gate.passed, false);
   assert.equal(artifact.diagnostics[0].ruleId, "CAPABILITY_OUTPUT_INVALID_ENVELOPE");
 });
@@ -126,7 +126,7 @@ test("fails closed when a successful runner omits a later signed capability", as
   twoCapabilityDispatch.grant.allowedCapabilities = ["lint", "test"];
   const build = builder();
   const artifact = await build({
-    dispatched: twoCapabilityDispatch,
+    grant: twoCapabilityDispatch.grant,
     job,
     outcome: outcome([])
   });
@@ -152,7 +152,7 @@ test("snapshots the trusted policy so caller mutation cannot change evaluation",
     now: () => Date.parse("2026-12-13T12:00:02.000Z")
   });
   mutablePolicy.qualityGate.blockOn = ["warning"];
-  const artifact = await build({ dispatched: dispatched(), job, outcome: outcome([diagnostic("warning")]) });
+  const artifact = await build({ grant: dispatched().grant, job, outcome: outcome([diagnostic("warning")]) });
   assert.equal(artifact.gate.passed, true);
 });
 
@@ -162,7 +162,7 @@ test("rejects guest-provided suppressions even when their expiry is in the futur
     ...diagnostic("error"),
     suppression: { reason: "guest claims approved", expiresAt: "2099-01-01T00:00:00.000Z" }
   };
-  const artifact = await build({ dispatched: dispatched(), job, outcome: outcome([finding]) });
+  const artifact = await build({ grant: dispatched().grant, job, outcome: outcome([finding]) });
   assert.equal(artifact.gate.passed, false);
   assert.equal(artifact.gate.suppressedCount, 0);
   assert.ok(artifact.diagnostics.some(item => item.ruleId === "CAPABILITY_DIAGNOSTIC_SUPPRESSION_UNTRUSTED"));

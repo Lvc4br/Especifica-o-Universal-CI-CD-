@@ -5,7 +5,7 @@ import {
   type QualityDiagnostic,
   type QualityGatePolicy
 } from "@universal-cicd/contracts";
-import { executionPolicyDigest, type ExecutionCapability } from "./execution-grant.js";
+import { executionPolicyDigest, type ExecutionCapability, type ExecutionGrantClaims } from "./execution-grant.js";
 import type { DispatchedWorkerJob } from "./worker-dispatcher.js";
 import type { WorkerJobOutcome } from "./worker-service.js";
 import type { IsolatedRunnerOutcome } from "./isolated-runner.js";
@@ -37,7 +37,7 @@ export interface TrustedQualityGateArtifactBuilderOptions {
 export function createTrustedQualityGateArtifactBuilder(
   options: TrustedQualityGateArtifactBuilderOptions
 ): (input: {
-  dispatched: DispatchedWorkerJob;
+  grant: ExecutionGrantClaims;
   job: DispatchedWorkerJob["job"];
   outcome: WorkerJobOutcome<IsolatedRunnerOutcome>;
 }) => Promise<TrustedQualityGateArtifact> {
@@ -55,8 +55,7 @@ export function createTrustedQualityGateArtifactBuilder(
       initialPolicyCheck.issues.map(issue => issue.code).join(", "));
   }
 
-  return async ({ dispatched, job, outcome }) => {
-    const grant = dispatched?.grant;
+  return async ({ grant, job, outcome }) => {
     if (!grant || grant.jobId !== job.id || grant.workerId !== job.leaseOwner ||
         grant.leaseGeneration !== job.leaseGeneration ||
         grant.repository.toLowerCase() !== job.repository.toLowerCase() ||
