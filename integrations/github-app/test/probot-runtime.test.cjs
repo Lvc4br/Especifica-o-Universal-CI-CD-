@@ -107,6 +107,9 @@ test("composes Probot PR ingress with the injected PostgreSQL orchestration stor
       return {
         async query(sql, values = []) {
           statements.push(sql.trim().split(/\s+/).slice(0, 3).join(" "));
+          if (sql.includes("SELECT TRUE AS authorized")) {
+            return { rows: [{ authorized: true }], rowCount: 1 };
+          }
           if (sql.includes("INSERT INTO uci_cd_deliveries")) {
             return { rows: [{ delivery_id: values[0] }], rowCount: 1 };
           }
@@ -148,6 +151,10 @@ test("pull request events never recreate an installation repository link after r
       async activate(link) { calls.push(["activate", link]); },
       async deactivate(installationId, repositoryIds) {
         calls.push(["deactivate", installationId, repositoryIds]);
+      },
+      async isActive(link) {
+        calls.push(["isActive", link]);
+        return false;
       }
     }
   })(app);
@@ -161,8 +168,11 @@ test("pull request events never recreate an installation repository link after r
   ctx.payload.installation = { id: 11 };
   ctx.payload.repository.id = 22;
   await app.handlers.get("pull_request.opened")(ctx);
-  assert.equal(store.jobs.size, 1);
-  assert.deepEqual(calls, [["deactivate", 11, [22]]]);
+  assert.equal(store.jobs.size, 0);
+  assert.deepEqual(calls, [
+    ["deactivate", 11, [22]],
+    ["isActive", { installationId: 11, repositoryId: 22, repositoryFullName: "owner/repo" }]
+  ]);
 });
 
 test("tracks installation repository additions, removals and deletion", async () => {
