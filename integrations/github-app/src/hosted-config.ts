@@ -1,4 +1,4 @@
-import { createPublicKey } from "node:crypto";
+import { createPrivateKey, createPublicKey } from "node:crypto";
 export type HostedProcessRole = "webhook-api" | "worker" | "outbox";
 
 export interface HostedProcessConfig {
@@ -54,8 +54,17 @@ export function validateHostedProcessConfig(
   if (role === "webhook-api" || role === "outbox") {
     config.githubAppId = positiveInteger(required(env, "GITHUB_APP_ID"), "GITHUB_APP_ID");
     const privateKey = required(env, "GITHUB_APP_PRIVATE_KEY");
-    if (!privateKey.includes("-----BEGIN ") || !privateKey.includes("PRIVATE KEY-----")) {
-      throw new HostedConfigurationError("HOSTED_GITHUB_PRIVATE_KEY_INVALID", "GITHUB_APP_PRIVATE_KEY must contain a PEM private key.");
+    try {
+      const parsedPrivateKey = createPrivateKey(privateKey);
+      if (parsedPrivateKey.asymmetricKeyType !== "rsa" ||
+          (parsedPrivateKey.asymmetricKeyDetails?.modulusLength ?? 0) < 2048) {
+        throw new Error("GitHub App keys must be RSA with at least 2048 bits.");
+      }
+    } catch {
+      throw new HostedConfigurationError(
+        "HOSTED_GITHUB_PRIVATE_KEY_INVALID",
+        "GITHUB_APP_PRIVATE_KEY must be a valid RSA PEM private key with at least 2048 bits."
+      );
     }
   }
   if (role === "webhook-api") {
