@@ -126,7 +126,11 @@ export async function runLeasedWorkerTask<T>(
       // A failed heartbeat loop means lease ownership can no longer be proven.
       // Fence execution and finalization exactly as for an expired lease.
       taskController.abort();
-      options.onLeaseLost?.("lease-expired");
+      try {
+        options.onLeaseLost?.("lease-expired");
+      } catch {
+        // Observability cannot prevent fencing after heartbeat failure.
+      }
       await options.terminate?.("lease-expired");
       return { status: "lease-lost", reason: "lease-expired" };
     }
