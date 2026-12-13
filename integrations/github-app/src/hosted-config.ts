@@ -1,0 +1,120 @@
+export type HostedProcessRole = "webhook-api" | "worker" | "outbox";
+
+export interface HostedProcessConfig {
+  role: HostedProcessRole;
+  databaseUrl: string;
+  installationId?: number;
+  workerId?: string;
+  apiBaseUrl?: string;
+  runnerImage?: string;
+  githubAppId?: number;
+}
+
+export class HostedConfigurationError extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = "HostedConfigurationError";
+    this.code = code;
+  }
+}
+
+/**
+ * Validate host-provided configuration before a hosted process starts.
+ * The returned object contains secrets only where the host must pass them to
+ * a dependency; callers must never serialize or log it.
+ */
+export function validateHostedProcessConfig(
+  role: HostedProcessRole,
+  env: Readonly<Record<string, string | undefined>>
+): HostedProcessConfig {
+  if (!["webhook-api", "worker", "outbox"].includes(role)) {
+    throw new HostedConfigurationError("HOSTED_ROLE_INVALID", "Unsupported hosted process role.");
+  }
+
+  const databaseUrl = required(env, "DATABASE_URL");
+  let database: URL;
+  try { database = new URL(databaseUrl); } catch {
+    throw new HostedConfigurationError("HOSTED_DATABASE_URL_INVALID", "DATABASE_URL must be a valid PostgreSQL URL.");
+  }
+  if (!["postgres:", "postgresql:"].includes(database.protocol) ||
+      !database.hostname || !database.pathname || database.pathname === "/") {
+    throw new HostedConfigurationError("HOSTED_DATABASE_URL_INVALID", "DATABASE_URL must identify a PostgreSQL database.");
+  }
+  if (!["require", "verify-ca", "verify-full"].includes(database.searchParams.get("sslmode") ?? "")) {
+    throw new HostedConfigurationError("HOSTED_DATABASE_TLS_REQUIRED", "DATABASE_URL must require TLS with sslmode=require, verify-ca or verify-full.");
+  }
+
+  const config: HostedProcessConfig = { role, databaseUrl };
+
+  if (role === "webhook-api" || role === "outbox") {
+    config.githubAppId = positiveInteger(required(env, "GITHUB_APP_ID"), "GITHUB_APP_ID");
+    const privateKey = required(env, "GITHUB_APP_PRIVATE_KEY");
+    if (!privateKey.includes("-----BEGIN ") || !privateKey.includes("PRIVATE KEY-----")) {
+      throw new HostedConfigurationError("HOSTED_GITHUB_PRIVATE_KEY_INVALID", "GITHUB_APP_PRIVATE_KEY must contain a PEM private key.");
+    }
+    requireSecret(env, "GITHUB_WEBHOOK_SECRET", 32);
+  }
+
+  if (role === "worker" || role === "outbox") {
+    config.installationId = positiveInteger(required(env, "UCI_INSTALLATION_ID"), "UCI_INSTALLATION_ID");
+  }
+
+  if (role === "worker") {
+    const workerId = required(env, "UCI_WORKER_ID");
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(workerId)) {
+      throw new HostedConfigurationError("HOSTED_WORKER_ID_INVALID", "UCI_WORKER_ID has an invalid format.");
+    }
+    config.workerId = workerId;
+
+    const apiBaseUrl = required(env, "UCI_API_BASE_URL");
+    let api: URL;
+    try { api = new URL(apiBaseUrl); } catch {
+      throw new HostedConfigurationError("HOSTED_API_URL_INVALID", "UCI_API_BASE_URL must be a valid HTTPS origin.");
+    }
+    if (api.protocol !== "https:" || api.username || api.password ||
+        api.pathname !== "/" || api.search || api.hash) {
+      throw new HostedConfigurationError("HOSTED_API_URL_INVALID", "UCI_API_BASE_URL must be an HTTPS origin without credentials, path, query or fragment.");
+    }
+    config.apiBaseUrl = api.origin;
+
+    requireSecret(env, "UCI_WORKER_HMAC_SECRET", 32);
+    const runnerImage = required(env, "UCI_RUNNER_IMAGE");
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9./:_-]*@sha256:[a-f0-9]{64}$/.test(runnerImage)) {
+      throw new HostedConfigurationError("HOSTED_RUNNER_IMAGE_NOT_PINNED", "UCI_RUNNER_IMAGE must be an immutable OCI image reference pinned by SHA-256 digest.");
+    }
+    config.runnerImage = runnerImage;
+  }
+
+  return config;
+}
+
+function required(env: Readonly<Record<string, string | undefined>>, key: string): string {
+  const value = env[key];
+  if (typeof value !== "string" || value.trim() !== value || value.length === 0) {
+    throw new HostedConfigurationError("HOSTED_CONFIG_REQUIRED", key + " is required and must not contain surrounding whitespace.");
+  }
+  return value;
+}
+
+function requireSecret(
+  env: Readonly<Record<string, string | undefined>>,
+  key: string,
+  minimumLength: number
+): void {
+  const value = required(env, key);
+  if (Buffer.byteLength(value, "utf8") < minimumLength) {
+    throw new HostedConfigurationError("HOSTED_SECRET_TOO_SHORT", key + " does not meet the minimum secret length.");
+  }
+}
+
+function positiveInteger(value: string, key: string): number {
+  if (!/^[1-9]\d*$/.test(value)) {
+    throw new HostedConfigurationError("HOSTED_INTEGER_INVALID", key + " must be a positive integer.");
+  }
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed)) {
+    throw new HostedConfigurationError("HOSTED_INTEGER_INVALID", key + " exceeds the safe integer range.");
+  }
+  return parsed;
+}
