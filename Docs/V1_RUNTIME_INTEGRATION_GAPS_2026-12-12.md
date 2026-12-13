@@ -1,5 +1,11 @@
 
 
+### Worker grant consumption — cancelamento entre autorização e execução
+- O worker revalida o sinal de shutdown depois da operação assíncrona de consumo do grant durável e antes do callback de execução. Isso cobre o intervalo em que PostgreSQL pode responder depois do encerramento do host.
+- Um grant eventualmente consumido nesse cenário não autoriza iniciar código do projeto após shutdown; o job permanece sem finalização pelo worker cancelado e segue a recuperação durável por expiração/dispatcher.
+- Teste de regressão adicionado com grant pendente e cancelamento concorrente; ainda não executado. Não há validação CI no HEAD desta alteração.
+
+
 ### Worker shutdown — prevenção de início tardio após cancelamento
 - `runLeasedWorkerTask` agora verifica o `AbortSignal` dentro da microtask imediatamente antes de chamar o executor. Cancelamento ocorrido após dispatch, mas antes do início efetivo da tarefa, não entra no callback de consumo do grant nem em execução não confiável.
 - O caminho de cancelamento continua aguardando `terminate("cancelled")` e não finaliza o job.
