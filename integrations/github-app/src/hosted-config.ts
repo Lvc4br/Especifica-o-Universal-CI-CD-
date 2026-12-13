@@ -21,8 +21,10 @@ export class HostedConfigurationError extends Error {
 
 /**
  * Validate host-provided configuration before a hosted process starts.
- * The returned object contains secrets only where the host must pass them to
- * a dependency; callers must never serialize or log it.
+ * The returned object retains DATABASE_URL for pool construction. Treat the
+ * entire object as secret-bearing: never serialize it or write it to logs.
+ * App private keys, webhook secrets and worker HMAC secrets are validated but
+ * deliberately not copied into the returned object.
  */
 export function validateHostedProcessConfig(
   role: HostedProcessRole,
