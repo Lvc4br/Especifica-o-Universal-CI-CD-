@@ -1,3 +1,8 @@
+
+
+## Auditoria incremental — corrida de shutdown antes do início do executor
+
+Foi corrigida uma janela de corrida no `runLeasedWorkerTask`: o processo podia receber cancelamento externo depois do dispatch e antes da microtask do executor, mas ainda invocar o callback com `AbortSignal` já abortado. Agora a execução verifica o sinal imediatamente antes de entrar no callback; nesse caso, não inicia consumo de grant nem execução e aguarda o hook de encerramento do host. Foi adicionado teste de regressão para o cancelamento síncrono nessa janela. O teste foi adicionado, mas não executado; CI não foi iniciado manualmente.
 # Relatório de estado do projeto — Universal CI/CD
 
 **Data da auditoria:** 12/12/2026  
