@@ -21,14 +21,14 @@ function request(body = { jobId: "job-1", leaseGeneration: 4 }) {
   };
 }
 
-function fakePool({ stale = false } = {}) {
+function fakePool({ stale = false, serverNowMs = now } = {}) {
   const seen = new Set();
   const statements = [];
   const client = {
     async query(sql, values = []) {
       statements.push({ sql, values });
       if (sql === "SELECT clock_timestamp()::text AS server_now") {
-        return { rows: [{ server_now: new Date(now).toISOString() }], rowCount: 1 };
+        return { rows: [{ server_now: new Date(serverNowMs).toISOString() }], rowCount: 1 };
       }
       if (sql === "BEGIN" || sql === "COMMIT" || sql === "ROLLBACK") return { rows: [], rowCount: null };
       if (sql.includes("INSERT INTO uci_cd_worker_nonces")) {
@@ -121,4 +121,28 @@ test("rejects an invalid PostgreSQL authentication clock and does not start a tr
     leaseDurationSeconds: 120
   }), /invalid authentication clock/);
   assert.equal(released, 1);
+});
+
+test("accepts bounded API-to-PostgreSQL clock skew in either direction", async () => {
+  for (const offsetMs of [-120000, 120000]) {
+    const fake = fakePool({ serverNowMs: now + offsetMs });
+    const result = await renewWorkerHeartbeat(request(), {
+      pool: fake.pool,
+      credentials: { getActiveSecret: async () => secret },
+      maxClockSkewSeconds: 300,
+      leaseDurationSeconds: 120
+    });
+    assert.equal(result.status, "renewed");
+  }
+});
+
+test("rejects a worker timestamp outside the PostgreSQL clock window", async () => {
+  const fake = fakePool({ serverNowMs: now + 301000 });
+  await assert.rejects(() => renewWorkerHeartbeat(request(), {
+    pool: fake.pool,
+    credentials: { getActiveSecret: async () => secret },
+    maxClockSkewSeconds: 300,
+    leaseDurationSeconds: 120
+  }), /outside the accepted clock window/);
+  assert.equal(fake.statements.some(x => x.sql === "BEGIN"), false);
 });
