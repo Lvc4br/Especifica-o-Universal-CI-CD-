@@ -6,18 +6,19 @@ const secret = "worker-runtime-test-secret".padEnd(40, "x");
 const start = Date.parse("2026-12-09T12:00:00.000Z");
 
 function clockHarness() {
-  let now = start;
+  let monotonic = 0;
   const sleeps = [];
   return {
     sleeps,
     clock: {
-      now: () => now,
+      monotonicNow: () => monotonic,
       sleep: async milliseconds => {
         sleeps.push(milliseconds);
-        now += milliseconds;
+        monotonic += milliseconds;
       }
     },
-    advance: milliseconds => { now += milliseconds; }
+    advance: milliseconds => { monotonic += milliseconds; },
+    serverNow: () => new Date(start + monotonic).toISOString()
   };
 }
 
@@ -28,6 +29,7 @@ function baseOptions(harness, controller, transport, extra = {}) {
     jobId: "job-runtime-1",
     leaseGeneration: 9,
     initialLeaseExpiresAt: new Date(start + 10_000).toISOString(),
+    serverTimeAnchor: { serverNow: new Date(start).toISOString(), monotonicNow: 0 },
     transport,
     signal: controller.signal,
     heartbeatIntervalMs: 2_000,
@@ -52,7 +54,7 @@ test("renews the same fenced lease and stops on cooperative abort", async () => 
       controller.abort();
       return {
         status: "renewed",
-        leaseExpiresAt: new Date(harness.clock.now() + 10_000).toISOString(),
+        leaseExpiresAt: new Date(Date.parse(harness.serverNow()) + 10_000).toISOString(),
         leaseGeneration: 9
       };
     }
