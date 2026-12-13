@@ -342,3 +342,12 @@ Foi corrigida a precedência do estado de lease no `Promise.race`: quando a perd
 **Escopo da evidência:** isso valida o snapshot de código e as integrações automatizadas executadas no CI; não comprova deployment hospedado, instalação real da GitHub App, publicação de Check Run em repositório externo, runner image publicada, sandbox Vercel real nem E2E de produção.
 
 PR #127 continua aberta/Draft, sem merge. Nenhuma alteração em `main`, permissões ou secrets foi feita.
+ 
+## Continuidade técnica — heartbeat e runner image (13/12/2026)
+
+- O heartbeat passou a repetir somente falhas explicitamente classificadas como `WorkerHeartbeatTransportError`. O transporte HTTP classifica falhas de rede e HTTP 408/429/5xx como retryáveis, limitadas pela janela segura restante da lease.
+- Erros de protocolo, respostas desconhecidas, status inesperados, payloads inválidos e falhas locais do relógio monotônico não são tratados como falhas transitórias. O supervisor de tarefa aplica fencing, aborta a execução e aguarda o hook de terminação.
+- Foram adicionados testes para relógio regressivo, exceção local após resposta, estado desconhecido, erro não classificado, falha de rede e HTTP 503.
+- Foi criada a definição inicial de imagem em `integrations/github-app/runner/Dockerfile`, com base PowerShell obrigatoriamente fixada por digest, engine confiável read-only, entrypoint fixo e usuário não-root. O script `build-runner-image.ps1` apenas constrói localmente; não publica nem envia imagens.
+- Teste estático cobre o contrato da imagem. Build Docker real, escolha/validação do digest base, publicação e teste em Vercel Sandbox permanecem pendentes.
+- CI automático do HEAD mais recente está aguardando execução/conclusão. Não iniciar workflows manuais nem publicação de imagem.
