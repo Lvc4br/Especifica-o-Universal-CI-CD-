@@ -575,3 +575,8 @@
 - Se o loop de heartbeat rejeitar inesperadamente, a tarefa agora é abortada e tratada como lease perdida (`lease-expired`); o host recebe o hook de terminação antes do retorno.
 - Callback de observabilidade isolado e teste de regressão para exceção do relógio monotônico.
 - Testes e typecheck ainda não executados.
+
+## Unreleased — prioridade de lease loss no Promise.race
+
+- Evitar que o cancelamento da tarefa provocado pelo próprio heartbeat masque uma perda de lease já registrada; a saída e o hook de terminação preservam a razão `lease-lost`.
+- O teste existente de lease stale cobre a interrupção cooperativa; execução local/CI ainda pendente.
