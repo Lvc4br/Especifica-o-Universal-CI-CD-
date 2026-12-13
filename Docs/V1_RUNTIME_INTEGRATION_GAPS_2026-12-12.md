@@ -1,5 +1,11 @@
 
 
+### Lease fencing — relógio do banco como autoridade
+- `PostgresJobLeaseStore.renewJobLease` e `completeJob` agora usam `clock_timestamp()` no PostgreSQL para validade e expiração, em vez de comparar a validade com o timestamp informado pelo host.
+- A geração da lease continua sendo a barreira de fencing; o relógio do banco passa a ser a autoridade temporal coerente com o dispatcher PostgreSQL.
+- Testes de contrato SQL adicionados para renovação, conclusão e rejeição de lease expirado/supersedido. Ainda não executados; CI pendente.
+
+
 ### Worker grant consumption — cancelamento entre autorização e execução
 - O worker revalida o sinal de shutdown depois da operação assíncrona de consumo do grant durável e antes do callback de execução. Isso cobre o intervalo em que PostgreSQL pode responder depois do encerramento do host.
 - Um grant eventualmente consumido nesse cenário não autoriza iniciar código do projeto após shutdown; o job permanece sem finalização pelo worker cancelado e segue a recuperação durável por expiração/dispatcher.
