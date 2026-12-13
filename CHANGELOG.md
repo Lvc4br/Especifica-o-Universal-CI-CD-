@@ -569,3 +569,9 @@
 
 - Tipar explicitamente a união discriminada do resultado do executor e de `Promise.race`, evitando inferência que exclua `cancelled` e mantendo os ramos de heartbeat, cancelamento externo, conclusão e falha.
 - A correção está commitada; typecheck e testes ainda não foram executados. Nenhum workflow foi encontrado associado ao commit nas consultas passivas.
+
+## Unreleased — fail-closed em falha inesperada do heartbeat
+
+- Se o loop de heartbeat rejeitar inesperadamente, a tarefa agora é abortada e tratada como lease perdida (`lease-expired`); o host recebe o hook de terminação antes do retorno.
+- Callback de observabilidade isolado e teste de regressão para exceção do relógio monotônico.
+- Testes e typecheck ainda não executados.
