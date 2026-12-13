@@ -82,8 +82,9 @@ export class PostgresInstallationRepositoryStore {
     repositoryId: number;
     repositoryFullName: string;
   }): Promise<boolean> {
-    assertPositiveId(link?.installationId, "installationId");
-    assertPositiveId(link?.repositoryId, "repositoryId");
+    if (!link || typeof link !== "object") throw new TypeError("installation repository link is required");
+    assertPositiveId(link.installationId, "installationId");
+    assertPositiveId(link.repositoryId, "repositoryId");
     if (typeof link.repositoryFullName !== "string" ||
         !isRepositoryFullName(link.repositoryFullName)) {
       throw new TypeError("repositoryFullName must use owner/repository format");
