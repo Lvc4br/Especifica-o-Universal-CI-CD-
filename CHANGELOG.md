@@ -1,3 +1,9 @@
+## Unreleased — outbox durável para Quality Gate terminal
+- A transação de ingestão agora grava o artefato validado, finaliza o job e insere o evento `quality_gate_terminal` no outbox PostgreSQL atomicamente.
+- Migration `010_quality_gate_check_run_outbox.sql` amplia o constraint de eventos; o payload do outbox mantém somente worker e geração da lease, sem duplicar o artefato.
+- O consumidor valida payload e contexto confiável, invoca o finalizador Probot, e só confirma a entrega após publicação ou confirmação de PR superseded. Resultado ainda não disponível e falhas externas seguem retry com backoff.
+- A composição Probot do outbox agora injeta automaticamente o finalizador terminal. A execução segue opt-in e depende do host executar o loop, aplicar migrations e conceder `Checks: write`; CI e E2E real ainda não foram executados para este HEAD.
+
 ## Unreleased — composição Probot do finalizador Quality Gate
 - Adicionada `createProbotPostgresQualityGateFinalizer`: compõe leitor PostgreSQL de artefato terminal, autenticação de instalação Probot, cliente Octokit Checks/Repositories/Pull Requests e publisher PostgreSQL idempotente.
 - O finalizador resolve o ID real do repositório e reconsulta o head da PR imediatamente antes da publicação; o publisher continua verificando a autorização durável da lease e a correspondência do artefato terminal.
