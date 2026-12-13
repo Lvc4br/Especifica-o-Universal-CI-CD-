@@ -17,6 +17,7 @@ function job(overrides = {}) {
       leaseGeneration: 3,
       attemptCount: 1
     },
+    serverTimeAnchor: { serverNow: new Date().toISOString(), monotonicNow: performance.now() },
     grantToken: "signed-grant-token",
     grant: {},
     ...overrides
@@ -28,7 +29,7 @@ function baseOptions(overrides = {}) {
     workerId: "worker-a",
     workerSecret: "w".repeat(48),
     dispatcher: { async dispatchNext() { return job(); } },
-    heartbeatTransport: { async post() { return { status: "renewed", leaseExpiresAt: new Date(Date.now() + 120_000).toISOString(), leaseGeneration: 3 }; } },
+    heartbeatTransport: { async post() { return { status: "renewed", leaseExpiresAt: new Date(Date.now() + 120_000).toISOString(), serverNow: new Date().toISOString(), leaseGeneration: 3 }; } },
     consumeGrant: async () => true,
     execute: async () => ({ passed: true }),
     finalize: async () => {},
