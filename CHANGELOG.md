@@ -1,3 +1,8 @@
+## Unreleased — revogação de instalação suspensa
+- O webhook `installation.suspend` agora desativa todos os vínculos da instalação usando o mesmo caminho atômico de cancelamento de jobs e revogação de grants não consumidos.
+- `installation.unsuspend` não restaura permissões automaticamente: o registry permanece fechado até reconciliação confiável da seleção de repositórios.
+- Adicionado teste de regressão para suspensão e retomada sem reativação implícita. CI automático pendente para este HEAD.
+
 ## Unreleased — integração PostgreSQL para isolamento e revogação
 - Adicionado teste de integração PostgreSQL real (quando `DATABASE_URL` está configurado): dois workers de instalações distintas só reivindicam seus próprios jobs; remover um repositório cancela seu job, revoga o grant não consumido e faz a renovação da lease falhar, sem afetar o worker da outra instalação.
 - O teste aplica migrations 001–009 necessárias em banco de teste e limpa os registros criados ao terminar. CI automático pendente para este incremento.
