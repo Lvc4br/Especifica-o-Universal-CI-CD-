@@ -1,0 +1,76 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+const {
+  createProbotInstallationTokenMinter,
+  createProbotInstallationChecksClientFactory
+} = require("../dist/probot-installation-auth.js");
+
+test("Probot token minter requests a scoped installation grant", async () => {
+  const calls = [];
+  const app = {
+    auth: async (...args) => {
+      calls.push(args);
+      return {
+        auth: async (options) => {
+          calls.push(options);
+          return {
+            token: "installation-token",
+            expiresAt: "2030-01-01T00:00:00.000Z"
+          };
+        }
+      };
+    }
+  };
+
+  const mint = createProbotInstallationTokenMinter(app);
+  const grant = await mint(42);
+
+  assert.deepEqual(calls, [[], { type: "installation", installationId: 42 }]);
+  assert.deepEqual(grant, {
+    token: "installation-token",
+    expiresAt: "2030-01-01T00:00:00.000Z"
+  });
+});
+
+test("Probot client factory creates a token-authenticated Checks and Pulls client", async () => {
+  class FakeOctokit {
+    constructor(options) {
+      this.authToken = options.auth;
+      this.rest = { checks: {}, pulls: {} };
+    }
+  }
+
+  let appAuthCalls = 0;
+  const app = {
+    auth: async () => {
+      appAuthCalls += 1;
+      return { constructor: FakeOctokit };
+    }
+  };
+
+  const createClient = createProbotInstallationChecksClientFactory(app);
+  const [first, second] = await Promise.all([
+    createClient("token-one", 42),
+    createClient("token-two", 42)
+  ]);
+
+  assert.equal(appAuthCalls, 1);
+  assert.equal(first.authToken, "token-one");
+  assert.equal(second.authToken, "token-two");
+  assert.notEqual(first, second);
+});
+
+test("Probot client factory rejects malformed credentials before client creation", async () => {
+  let appAuthCalls = 0;
+  const createClient = createProbotInstallationChecksClientFactory({
+    auth: async () => {
+      appAuthCalls += 1;
+      return { constructor: class {} };
+    }
+  });
+
+  await assert.rejects(() => createClient("bad token", 42), /valid installation token/);
+  await assert.rejects(() => createClient("valid-token", 0), /positive safe integer/);
+  assert.equal(appAuthCalls, 0);
+});
