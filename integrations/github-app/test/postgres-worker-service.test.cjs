@@ -17,6 +17,7 @@ function fixture(overrides = {}) {
       finalize: async () => { throw new Error("must not finalize"); },
       pool: { async connect() { connections += 1; throw new Error("database must not be touched"); } },
       dispatch: {
+        installationId: 11,
         keyId: "worker-signing-key",
         privateKey,
         policy: { profile: "strict" },
