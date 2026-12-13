@@ -322,3 +322,7 @@ Commit: `2928f3e15c35cc6b2f26c11ab78e7885f3a130f7`. A consulta passiva não enco
 ### Continuidade — falha inesperada do heartbeat (13/12/2026)
 
 `runLeasedWorkerTask` agora trata rejeições inesperadas do loop de heartbeat como perda de lease, aborta a execução e aguarda o hook de terminação antes de devolver `lease-lost`. A notificação de observabilidade não pode impedir o fencing. Foi adicionado teste para exceção do relógio monotônico. Commits: `c1b7a4c`, `a65346c`, `c9b1115`. Testes/typecheck continuam pendentes.
+
+### Continuidade — precedência de lease loss em corrida de cancelamento (13/12/2026)
+
+O resultado `lease-lost` agora tem precedência sobre o resultado `cancelled` do executor quando a perda da lease já foi registrada pelo heartbeat. A terminação recebe a razão correta e a tarefa não é confundida com shutdown externo. Commit `b16dbc5ef3ed5f002f00fce04df15bce1dfb8bff`. Validação de execução permanece pendente.
