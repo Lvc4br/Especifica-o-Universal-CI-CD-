@@ -371,3 +371,7 @@ A revisão adicional identificou que uma rejeição inesperada de `runWorkerHear
 Foi corrigida uma corrida no `runLeasedWorkerTask`: ao detectar perda de lease, o heartbeat aborta a tarefa; a tarefa pode então resolver como `cancelled` antes de o resultado `lease-lost` do heartbeat vencer o `Promise.race`. O wrapper agora verifica primeiro a razão de perda já registrada e devolve `lease-lost`, aguardando a terminação com a razão correta. Assim, cancelamento cooperativo não mascara perda de lease nem altera a contagem/telemetria do worker.
 
 **Validação:** commit `b16dbc5ef3ed5f002f00fce04df15bce1dfb8bff`. O teste existente de lease stale já exercita executor abortado; testes ainda não executados.
+
+### Prioridade de lease loss sobre cancelamento cooperativo (13/12/2026)
+
+A revisão do wrapper encontrou a corrida em que o callback de perda de lease abortava a tarefa, e a tarefa podia resolver como `cancelled` antes da promessa de heartbeat resolver como `lease-lost`. O wrapper passou a consultar `leaseLossReason` antes de classificar o primeiro resultado da corrida. Isso preserva a razão de fencing e impede que a perda de lease seja reportada como shutdown comum. Commit `b16dbc5ef3ed5f002f00fce04df15bce1dfb8bff`. O teste de lease stale existente cobre a interrupção cooperativa, mas não foi executado nesta sessão.
