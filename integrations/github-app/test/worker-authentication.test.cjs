@@ -180,3 +180,27 @@ test("verifies a signed request without consuming its nonce for a later atomic t
   assert.equal(verified.nonceExpiresAt, "2026-12-06T18:05:00.000Z");
   assert.equal(store.seen.size, 0);
 });
+
+test("checks the timestamp window only after verifying the HMAC", async () => {
+  const { verifyWorkerRequest } = await modulePromise;
+  const request = await signedRequest();
+  let clockCalls = 0;
+  await assert.rejects(() => verifyWorkerRequest(
+    { ...request, signature: "v1=" + "0".repeat(64) },
+    {
+      credentials: { async getActiveSecret() { return secret; } },
+      now: async () => { clockCalls += 1; return now; }
+    }
+  ), /signature verification failed/);
+  assert.equal(clockCalls, 0);
+});
+
+test("supports an asynchronous authoritative authentication clock", async () => {
+  const { verifyWorkerRequest } = await modulePromise;
+  const request = await signedRequest();
+  const result = await verifyWorkerRequest(request, {
+    credentials: { async getActiveSecret() { return secret; } },
+    now: async () => now
+  });
+  assert.equal(result.nonceExpiresAt, "2026-12-06T18:05:00.000Z");
+});
