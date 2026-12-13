@@ -557,3 +557,10 @@
 - A renovação do PostgreSQL devolve `serverNow`; o transporte HTTP valida o timestamp canônico e o runtime recalibra conservadoramente a âncora em cada resposta válida.
 - Testes atualizados para dispatch anchor, resposta do banco, alteração do relógio de parede, regressão monotônica e ausência de horário autoritativo.
 - Implementação ainda não validada por execução local/CI; PostgreSQL real e revisão do relógio usado pela autenticação HMAC do endpoint continuam pendentes.
+
+
+## Unreleased — alinhamento HMAC com relógio PostgreSQL
+
+- O endpoint de heartbeat agora obtém clock_timestamp() do PostgreSQL como relógio padrão para validar a janela do timestamp HMAC, evitando divergência entre o relógio do host da API e a autoridade de lease.
+- A conexão do relógio é liberada mesmo quando a consulta ou a validação falha; relógio injetado continua disponível para testes determinísticos.
+- Adicionados testes para o caminho PostgreSQL padrão e timestamp inválido. Execução dos testes e integração PostgreSQL real continuam pendentes.
