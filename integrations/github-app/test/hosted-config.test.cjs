@@ -23,7 +23,7 @@ function rejectsCode(fn, code) {
   assert.throws(fn, error => error instanceof HostedConfigurationError && error.code === code);
 }
 
-test("validates webhook API configuration and returns no secret material", () => {
+test("validates webhook API configuration without copying App credentials", () => {
   const config = validateHostedProcessConfig("webhook-api", common);
   assert.equal(config.githubAppId, 12345);
   assert.equal(config.role, "webhook-api");
