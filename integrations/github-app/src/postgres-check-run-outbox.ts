@@ -5,7 +5,7 @@ import type { CheckRunPublisher } from "./check-run-publisher.js";
 export interface CheckRunOutboxRecord {
   id: number;
   jobId: string;
-  eventType: "job_queued" | "job_running" | "lease_expired" | "quality_gate_terminal";
+  eventType: "job_queued" | "job_running" | "job_cancelled" | "lease_expired" | "quality_gate_terminal";
   workerId?: string;
   leaseGeneration?: number;
   attempts: number;
@@ -161,6 +161,20 @@ export class PostgresCheckRunOutbox {
           continue;
         }
 
+        if (record.eventType === "job_cancelled") {
+          if (record.job.state !== "cancelled") {
+            await this.acknowledge(record); result.delivered++; result.stale++; continue;
+          }
+          await this.options.publisher.publish({
+            job: record.job, installationId: context.installationId,
+            repositoryId: context.repositoryId, currentHeadSha: context.currentHeadSha,
+            now: context.now, terminalReason: "job_cancelled"
+          });
+          await this.acknowledge(record); result.delivered++;
+          if (context.currentHeadSha.toLowerCase() !== record.job.headSha.toLowerCase()) result.stale++;
+          continue;
+        }
+
         if (record.eventType === "quality_gate_terminal") {
           if (!record.workerId || !record.leaseGeneration || !this.options.finalizeQualityGate) {
             throw new Error("Terminal Quality Gate outbox event has no configured finalizer");
@@ -253,7 +267,7 @@ export class PostgresCheckRunOutbox {
       return result.rows.map(row => {
         const eventType = row.event_type;
         const payload = typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload;
-        if ((eventType !== "job_queued" && eventType !== "job_running" && eventType !== "lease_expired" && eventType !== "quality_gate_terminal") ||
+        if ((eventType !== "job_queued" && eventType !== "job_running" && eventType !== "job_cancelled" && eventType !== "lease_expired" && eventType !== "quality_gate_terminal") ||
             (eventType === "job_queued" && row.state !== "queued") ||
             (eventType === "job_running" && (row.state !== "running" ||
               typeof (payload as Record<string, unknown>).workerId !== "string" ||
@@ -261,6 +275,7 @@ export class PostgresCheckRunOutbox {
               !Number.isSafeInteger((payload as Record<string, unknown>).leaseGeneration) ||
               Number((payload as Record<string, unknown>).leaseGeneration) < 1)) ||
             (eventType === "lease_expired" && row.state !== "failure") ||
+            (eventType === "job_cancelled" && row.state !== "cancelled") ||
             (eventType === "quality_gate_terminal" && row.state !== "success" && row.state !== "failure") ||
             !Number.isSafeInteger(Number(row.id)) || !Number.isSafeInteger(row.attempts) ||
             !/^[a-f0-9]{40}$/i.test(row.head_sha) || !row.claim_token ||

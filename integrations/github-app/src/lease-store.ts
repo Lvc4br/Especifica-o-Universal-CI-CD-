@@ -197,21 +197,45 @@ export class PostgresJobLeaseStore implements JobLeaseStore {
     if (input.errorCode !== undefined && !/^[a-z0-9_.-]{1,80}$/.test(input.errorCode)) {
       throw new TypeError("errorCode must be a safe code identifier");
     }
-    const result = await this.poolQuery(
-      `UPDATE uci_cd_jobs
-       SET state = $1,
-           lease_owner = NULL,
-           lease_expires_at = NULL,
-           last_error_code = $2,
-           updated_at = clock_timestamp()
-       WHERE id = $3
-         AND state = 'running'
-         AND lease_owner = $4
-         AND lease_generation = $5
-         AND lease_expires_at > clock_timestamp()`,
-      [input.state, input.errorCode ?? null, input.jobId, input.workerId, input.leaseGeneration]
-    );
-    return result.rowCount === 1;
+    if (input.state !== "cancelled") {
+      const result = await this.poolQuery(
+        `UPDATE uci_cd_jobs
+         SET state = $1, lease_owner = NULL, lease_expires_at = NULL,
+             last_error_code = $2, updated_at = clock_timestamp()
+         WHERE id = $3 AND state = 'running' AND lease_owner = $4
+           AND lease_generation = $5 AND lease_expires_at > clock_timestamp()`,
+        [input.state, input.errorCode ?? null, input.jobId, input.workerId, input.leaseGeneration]
+      );
+      return result.rowCount === 1;
+    }
+    const client = await this.pool.connect();
+    let transactionOpen = false;
+    try {
+      await client.query("BEGIN");
+      transactionOpen = true;
+      const completed = await client.query(
+        `UPDATE uci_cd_jobs
+         SET state = 'cancelled', lease_owner = NULL, lease_expires_at = NULL,
+             last_error_code = $1, updated_at = clock_timestamp()
+         WHERE id = $2 AND state = 'running' AND lease_owner = $3
+           AND lease_generation = $4 AND lease_expires_at > clock_timestamp()`,
+        [input.errorCode ?? null, input.jobId, input.workerId, input.leaseGeneration]
+      );
+      if (completed.rowCount !== 1) {
+        await client.query("ROLLBACK"); transactionOpen = false; return false;
+      }
+      await client.query(
+        `INSERT INTO uci_cd_check_run_outbox
+           (job_id, event_type, payload, created_at, available_at)
+         VALUES ($1, 'job_cancelled', $2::jsonb, clock_timestamp(), clock_timestamp())
+         ON CONFLICT (job_id, event_type) DO NOTHING`,
+        [input.jobId, JSON.stringify({ workerId: input.workerId, leaseGeneration: input.leaseGeneration })]
+      );
+      await client.query("COMMIT"); transactionOpen = false; return true;
+    } catch (error) {
+      if (transactionOpen) { try { await client.query("ROLLBACK"); } catch { /* preserve original error */ } }
+      throw error;
+    } finally { client.release(); }
   }
 
 

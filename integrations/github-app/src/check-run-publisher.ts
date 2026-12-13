@@ -57,7 +57,7 @@ export interface CheckRunPublicationAuthorizer {
     intent: "queued" | "running" | "terminal";
     workerId?: string;
     leaseGeneration?: number;
-    terminalReason?: "lease_expired";
+    terminalReason?: "lease_expired" | "job_cancelled";
     now: string;
   }): Promise<boolean>;
 }
@@ -76,7 +76,7 @@ export interface PublishCheckRunInput {
     output: CheckRunLifecyclePayload["output"];
   };
   /** Operational terminal state written by the trusted dispatcher, without a Quality Gate artifact. */
-  terminalReason?: "lease_expired";
+  terminalReason?: "lease_expired" | "job_cancelled";
 }
 
 /**
@@ -99,7 +99,7 @@ export class CheckRunPublisher {
       now: input.now
     });
     if (input.terminalReason !== undefined &&
-        (input.terminalReason !== "lease_expired" || job.state !== "failure" || input.qualityGate !== undefined)) {
+        (!((input.terminalReason === "lease_expired" && job.state === "failure") || (input.terminalReason === "job_cancelled" && job.state === "cancelled")) || input.qualityGate !== undefined)) {
       throw new Error("Operational terminal reason must match a failed job without Quality Gate output");
     }
     if (input.qualityGate) {

@@ -16,7 +16,7 @@ export class PostgresCheckRunPublicationAuthorizer implements CheckRunPublicatio
     intent: "queued" | "running" | "terminal";
     workerId?: string;
     leaseGeneration?: number;
-    terminalReason?: "lease_expired";
+    terminalReason?: "lease_expired" | "job_cancelled";
     now: string;
   }): Promise<boolean> {
     if (!input || !input.job || !/^[a-f0-9]{40}$/i.test(input.job.headSha) ||
@@ -37,6 +37,18 @@ export class PostgresCheckRunPublicationAuthorizer implements CheckRunPublicatio
            WHERE id = $1 AND repository = $2 AND pull_request_number = $3
              AND lower(head_sha) = lower($4) AND state = 'queued'
            LIMIT 1`,
+          [input.job.id, input.job.repository, input.job.pullRequestNumber, input.job.headSha]
+        );
+        return result.rows.length === 1;
+      }
+
+      if (input.intent === "terminal" && input.terminalReason === "job_cancelled") {
+        if (input.job.state !== "cancelled") return false;
+        const result = await client.query<{ id: string }>(
+          `SELECT id FROM uci_cd_jobs
+           WHERE id = $1 AND repository = $2 AND pull_request_number = $3
+             AND lower(head_sha) = lower($4) AND state = 'cancelled'
+             AND lease_owner IS NULL AND lease_expires_at IS NULL LIMIT 1`,
           [input.job.id, input.job.repository, input.job.pullRequestNumber, input.job.headSha]
         );
         return result.rows.length === 1;
