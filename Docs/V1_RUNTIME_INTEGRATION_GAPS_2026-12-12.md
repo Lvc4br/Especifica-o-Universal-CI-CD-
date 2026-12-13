@@ -359,3 +359,9 @@ A revisão identificou que verifyWorkerRequest usava Date.now() por padrão, emb
 A falha observada no Monorepo CI apontou inferência inconsistente da união discriminada retornada por `taskOutcome` e pela composição de `Promise.race`. O código agora declara explicitamente `TaskOutcome` (`cancelled`, `completed`, `failed`) e `FirstOutcome` (incluindo heartbeat e cancelamento externo), tipa a promessa do executor e a lista de resultados concorrentes, preservando o narrowing de `kind` sem remover caminhos de cancelamento ou propagação de erro.
 
 **Validação:** correção commitada em `2928f3e15c35cc6b2f26c11ab78e7885f3a130f7`. Nenhum workflow foi encontrado para esse SHA nos eventos `push` e `pull_request`; testes/typecheck não foram executados. A correção é uma resposta estática ao erro reportado, ainda não comprovada por execução. Não iniciar Actions manualmente enquanto a restrição de credenciais estiver vigente.
+
+### Falha inesperada do heartbeat — fail-closed (13/12/2026)
+
+A revisão adicional identificou que uma rejeição inesperada de `runWorkerHeartbeatLoop` poderia rejeitar o `Promise.race` sem abortar/terminar a tarefa executora. O wrapper agora converte falha inesperada do heartbeat em perda de lease (`lease-expired`), aborta a tarefa, notifica a perda de forma isolada e aguarda a terminação do host. Foi adicionado teste de regressão com relógio monotônico que lança exceção.
+
+**Validação:** commits `c1b7a4c`, `a65346c` e `c9b1115`. Teste e typecheck ainda não executados; o tratamento é fail-closed por revisão estática e permanece pendente de execução.
