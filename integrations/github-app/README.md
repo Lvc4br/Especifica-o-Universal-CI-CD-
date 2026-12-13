@@ -6,17 +6,21 @@ The GitHub App uses Probot 14.3.x as a native ESM application. Its runtime requi
 
 The Probot 14 dependency line replaces the older Probot 13 / `@probot/pino@3` chain. That older chain pulled `@sentry/node@8` and vulnerable OpenTelemetry 1.x packages into the application dependency tree. Probot 14 uses `@probot/pino@5`, which no longer installs Sentry as a production dependency. Keep the workspace lockfile in sync with the root manifest and verify the complete monorepo with `npm audit --workspaces --include-workspace-root`.
 
-## Current behavior
+## Current behavior and activation boundary
 
-The Probot entry point observes these events:
+The default module entry point in `src/index.ts` remains passive and only logs the observed `pull_request.opened`, `pull_request.synchronize`, and `installation.created` events. It is intentionally not a production deployment entry point.
 
-- `pull_request.opened`
-- `pull_request.synchronize`
-- `installation.created`
+The library also exports opt-in compositions:
 
-The handlers only log repository, pull request, head SHA, and installation metadata. They do not execute repository code, dispatch workflows, create deployments, or write comments.
+- `createPostgresGitHubApp` connects Probot-verified pull-request and installation webhooks to the PostgreSQL orchestration store and installation/repository registry.
+- `runPostgresWorkerService` composes PostgreSQL dispatch, one-use execution-grant consumption, and the HTTPS heartbeat transport for one worker process.
+- `runPostgresInstallationCheckRunOutboxWorker` composes the PostgreSQL outbox, installation/repository registry, durable Check Run publisher, and an installation-scoped authenticated API client.
+- `handleWorkerHttpRequest` exposes the worker heartbeat and artifact routes as a Fetch handler for a deployment adapter.
+- `createGitHubVercelSandboxProvider` and `createVercelSandboxApprovedExecutor` compose trusted GitHub source resolution with an ephemeral, deny-network sandbox and a fixed image-owned runner entrypoint.
 
-Probot's webhook adapter is responsible for validating GitHub webhook signatures. Keep the webhook secret configured through the deployment secret manager; never commit it or log it.
+These are composable library entry points, not an automatically running hosted service. The host must still provide and supervise the Probot process, PostgreSQL pool and migrations, HTTPS route registration, installation token minting and authenticated API client, worker identity and signing/HMAC keys, public-key resolution, sandbox image digest, execution/finalization callbacks, shutdown handling, and deployment configuration. Do not infer that any of these resources is configured merely because a factory exists.
+
+Probot's webhook adapter is responsible for validating GitHub webhook signatures. Keep the webhook secret configured through the deployment secret manager; never commit it or log it. No repository code is executed in the Probot web process.
 
 ## Check Run foundation
 
