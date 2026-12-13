@@ -202,4 +202,7 @@ test("fails closed when verified installation webhook identity is malformed", as
   await assert.rejects(() => app.handlers.get("installation_repositories.added")({
     payload: { installation: { id: 11 }, repositories_added: [{ id: 0, full_name: "owner/repo" }] }
   }), /malformed repository metadata/);
+  await assert.rejects(() => app.handlers.get("installation_repositories.added")({
+    payload: { installation: { id: 11 }, repositories_added: [{ id: 22, full_name: "../repo" }] }
+  }), /malformed repository metadata/);
 });
