@@ -543,3 +543,10 @@
 - A persistência revalida atomicamente a lease, exige que a expiração assinada não ultrapasse a lease e rejeita um `issuedAt` futuro em relação ao banco.
 - A verificação/consumo do grant durável também obtém o horário autoritativo do PostgreSQL, evitando rejeições/aceitações indevidas por clock skew do processo. Revogação e consumo gravam timestamps com `clock_timestamp()`.
 - Testes de serviço simulam relógio local em 1999 e relógio do banco em 2026; integração PostgreSQL verifica que o grant não ultrapassa a lease. Ainda não executados.
+
+
+## Unreleased — auditoria temporal do worker heartbeat
+
+- Identificada lacuna entre o relógio autoritativo do PostgreSQL e o runtime: o dispatcher não propaga `database_now` como âncora temporal, a resposta de renovação não devolve `serverNow`, e o worker ainda usa `Date.now()` para validade da lease e timestamp HMAC.
+- A correção exige âncora de horário do servidor + relógio monotônico, recalibração em cada heartbeat e falha fechada para respostas temporais inválidas; trocar apenas para `performance.now()` seria incorreto para timestamp HMAC.
+- Auditoria documentada em `Docs/V1_RUNTIME_INTEGRATION_GAPS_2026-12-12.md`. Nenhuma correção parcial foi aplicada; testes e CI permanecem pendentes.
