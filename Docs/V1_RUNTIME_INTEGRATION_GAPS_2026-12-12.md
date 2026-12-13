@@ -375,3 +375,9 @@ Foi corrigida uma corrida no `runLeasedWorkerTask`: ao detectar perda de lease, 
 ### Prioridade de lease loss sobre cancelamento cooperativo (13/12/2026)
 
 A revisão do wrapper encontrou a corrida em que o callback de perda de lease abortava a tarefa, e a tarefa podia resolver como `cancelled` antes da promessa de heartbeat resolver como `lease-lost`. O wrapper passou a consultar `leaseLossReason` antes de classificar o primeiro resultado da corrida. Isso preserva a razão de fencing e impede que a perda de lease seja reportada como shutdown comum. Commit `b16dbc5ef3ed5f002f00fce04df15bce1dfb8bff`. O teste de lease stale existente cobre a interrupção cooperativa, mas não foi executado nesta sessão.
+
+### Validação CI do worker e GitHub App (13/12/2026)
+
+A rodada final no HEAD `c2d70095f7c299210541df6774a3295c74c115a3` concluiu com Monorepo CI verde. Typecheck, contratos compartilhados, adaptador VS Code, 351 testes da GitHub App (incluindo integração PostgreSQL), smoke test PowerShell e build geral passaram. O VS Code Extension CI também concluiu com sucesso em Ubuntu, Windows e empacotamento VSIX. Runs: `49057395421` e `49057395423`.
+
+A falha anterior de 14 testes da GitHub App foi eliminada; a suíte final registrou 351/351 aprovados. Permanecem fora do escopo dessa validação o deployment real do worker/control plane, instalação real da GitHub App, sandbox provisionado, runner image publicada e E2E em PR externa.
