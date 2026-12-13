@@ -312,3 +312,9 @@ Foram atualizados os testes unitários de dispatcher, worker service, runtime, e
 A autenticação HMAC do endpoint agora usa PostgreSQL clock_timestamp() como relógio padrão, alinhando a janela de aceitação do timestamp assinado com a mesma autoridade temporal que controla as leases. verifyWorkerRequest verifica primeiro o HMAC e só então consulta o relógio assíncrono; assim, tráfego não autenticado não abre conexão PostgreSQL apenas para consultar a hora. A conexão é liberada em finally e options.now continua disponível para testes e injeção explícita.
 
 Foram adicionados testes para skew à frente/atrás, limite excedido, autenticação sem relógio injetado, timestamp inválido, liberação de conexão e rejeição de HMAC inválido sem consulta ao banco. **Não executados**: testes locais, typecheck ou CI. A implementação segue não validada e depende de integração PostgreSQL real.
+
+## Continuidade — correção de tipos em leased worker task (13/12/2026)
+
+A falha de typecheck reportada no Monorepo CI em `integrations/github-app/src/leased-worker-task.ts` foi tratada com tipos explícitos para os resultados concorrentes do executor, heartbeat e cancelamento externo. A união discriminada preserva `cancelled`, `completed`, `failed`, `heartbeat` e `external-abort`, mantendo a terminação do host e a propagação de erros.
+
+Commit: `2928f3e15c35cc6b2f26c11ab78e7885f3a130f7`. A consulta passiva não encontrou workflow associado ao SHA para `push` nem `pull_request`; nenhum teste ou typecheck foi executado nesta etapa. Status: correção implementada, validação pendente.
