@@ -15,12 +15,20 @@ interface ProbotAppOctokitAuth {
   auth(options: {
     type: "installation";
     installationId: number;
+    refresh: true;
   }): Promise<ProbotInstallationAuthResult>;
 }
 
 type ProbotInstallationClientConstructor = new (options: {
   auth: string;
+  log: unknown;
+  throttle: { enabled: false };
 }) => InstallationCheckRunApiClient;
+
+interface ProbotOctokitBase {
+  constructor: ProbotInstallationClientConstructor;
+  log: { child(bindings: Record<string, string>): unknown };
+}
 
 /**
  * Use Probot's own App-authenticated Octokit strategy to mint installation
@@ -42,7 +50,10 @@ export function createProbotInstallationTokenMinter(
     const appOctokit = await appOctokitPromise as unknown as ProbotAppOctokitAuth;
     const grant = await appOctokit.auth({
       type: "installation",
-      installationId
+      installationId,
+      // Bypass Probot/auth-app's independent token cache after our provider
+      // has expired or invalidated its own cached credential.
+      refresh: true
     });
 
     if (!grant || typeof grant.token !== "string" || !grant.token ||
@@ -72,9 +83,23 @@ export function createProbotInstallationChecksClientFactory(
       throw new TypeError("installationId must be a positive safe integer");
     }
 
-    constructorPromise ??= app.auth().then((octokit) =>
-      octokit.constructor as unknown as ProbotInstallationClientConstructor
-    );
+    constructorPromise ??= app.auth().then((octokit) => {
+      const base = octokit as unknown as ProbotOctokitBase;
+      if (!base.log || typeof base.log.child !== "function") {
+        throw new TypeError("Probot Octokit base client does not expose its configured logger");
+      }
+      // Preserve Probot request logging, but disable per-client throttling;
+      // the outbox already owns bounded retries and serial processing.
+      const configuredConstructor = base.constructor;
+      const logger = base.log.child({ name: "github-installation" });
+      return class extends (configuredConstructor as new (options: {
+        auth: string; log: unknown; throttle: { enabled: false };
+      }) => InstallationCheckRunApiClient) {
+        constructor(options: { auth: string }) {
+          super({ ...options, log: logger, throttle: { enabled: false } });
+        }
+      };
+    });
     const Octokit = await constructorPromise;
     const client = new Octokit({ auth: token });
 
