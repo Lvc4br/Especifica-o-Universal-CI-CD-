@@ -199,6 +199,42 @@ test("terminates the active sandbox on external worker shutdown without finalizi
   assert.deepEqual(result, { status: "stopped", jobsCompleted: 0, jobsFailed: 0, leasesLost: 0 });
 });
 
+test("does not start untrusted execution when shutdown races with durable grant consumption", async () => {
+  const { runWorkerService } = await workerModule;
+  const controller = new AbortController();
+  let markGrantStarted;
+  const grantStarted = new Promise(resolve => { markGrantStarted = resolve; });
+  let resolveGrant;
+  const grantPending = new Promise(resolve => { resolveGrant = resolve; });
+  let executed = false;
+  let finalized = false;
+  const terminated = [];
+
+  const resultPromise = runWorkerService(baseOptions({
+    signal: controller.signal,
+    consumeGrant: async () => {
+      markGrantStarted();
+      return grantPending;
+    },
+    execute: async () => { executed = true; return "unsafe"; },
+    terminate: async reason => { terminated.push(reason); },
+    finalize: async () => { finalized = true; }
+  }));
+
+  await grantStarted;
+  controller.abort();
+  resolveGrant(true);
+  const result = await resultPromise;
+  // Let the continuation after the pending PostgreSQL grant consume settle.
+  await Promise.resolve();
+  await Promise.resolve();
+
+  assert.equal(executed, false);
+  assert.equal(finalized, false);
+  assert.deepEqual(terminated, ["cancelled"]);
+  assert.deepEqual(result, { status: "stopped", jobsCompleted: 0, jobsFailed: 0, leasesLost: 0 });
+});
+
 test("continues controlled shutdown when the error-reporting callback throws", async () => {
   const { runWorkerService } = await workerModule;
   const controller = new AbortController();
