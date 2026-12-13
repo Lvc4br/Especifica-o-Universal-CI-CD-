@@ -114,3 +114,9 @@ The outbox and terminal-result paths use the same Probot App credentials but rem
 - Use `createProbotPostgresQualityGateFinalizer({ app, pool, installationId })` after authenticated worker artifact ingress has committed a terminal artifact.
 - Invoke the returned finalizer with `{ jobId, workerId, leaseGeneration }`; it revalidates the stored terminal artifact, resolves repository identity using the installation API, fetches the PR head again, and publishes through the PostgreSQL-serialized Check Run publisher.
 - The host remains responsible for scheduling/retrying this finalizer, recording operational failures, graceful shutdown, and confirming the App's `Checks: write` permission. It is not automatically invoked by Probot or by the worker service.
+
+### Durable terminal Check Run events
+
+Apply migration `010_quality_gate_check_run_outbox.sql` after the existing outbox migration. Worker artifact ingress commits the terminal Quality Gate artifact, job completion and `quality_gate_terminal` outbox event atomically. The outbox process then resolves the trusted installation/PR context and invokes the configured Probot finalizer. It acknowledges only a published or confirmed superseded result; missing artifacts and publication failures are retried.
+
+Do not call the finalizer directly from the worker's HTTP request as the only delivery mechanism: the durable outbox is the retry boundary. The host must still run the outbox loop, supervise it, and grant the GitHub App the reviewed `Checks: write` permission.
