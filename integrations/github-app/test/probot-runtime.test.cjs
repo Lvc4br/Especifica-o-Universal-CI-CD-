@@ -137,27 +137,32 @@ test("composes Probot PR ingress with the injected PostgreSQL orchestration stor
   assert.equal(released, true);
 });
 
-test("records installation and repository identity from verified pull request events", async () => {
+test("pull request events never recreate an installation repository link after removal", async () => {
   const { createGitHubApp } = await runtimeModule;
   const store = fakeStore();
-  const links = [];
+  const calls = [];
   const app = fakeApp();
   createGitHubApp({
     orchestrationStore: store,
     installationRepositoryStore: {
-      async activate(link) { links.push(["activate", link]); },
-      async deactivate(...args) { links.push(["deactivate", ...args]); }
-    },
-    now: () => new Date("2026-12-12T20:00:00.000Z")
+      async activate(link) { calls.push(["activate", link]); },
+      async deactivate(installationId, repositoryIds) {
+        calls.push(["deactivate", installationId, repositoryIds]);
+      }
+    }
   })(app);
+  await app.handlers.get("installation_repositories.removed")({
+    payload: {
+      installation: { id: 11 },
+      repositories_removed: [{ id: 22, full_name: "owner/repo" }]
+    }
+  });
   const ctx = context("opened", "link-delivery");
   ctx.payload.installation = { id: 11 };
   ctx.payload.repository.id = 22;
   await app.handlers.get("pull_request.opened")(ctx);
-  assert.deepEqual(links, [["activate", {
-    installationId: 11, repositoryId: 22, repositoryFullName: "owner/repo",
-    updatedAt: "2026-12-12T20:00:00.000Z"
-  }]]);
+  assert.equal(store.jobs.size, 1);
+  assert.deepEqual(calls, [["deactivate", 11, [22]]]);
 });
 
 test("tracks installation repository additions, removals and deletion", async () => {
