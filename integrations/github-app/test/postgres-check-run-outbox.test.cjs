@@ -217,3 +217,23 @@ test("terminal Quality Gate outbox fails closed when no finalizer is configured"
   const retry = h.statements.find(statement => statement.sql.includes("SET available_at"));
   assert.equal(retry.values[3], "check_run_publication_failed");
 });
+
+test("malformed terminal Quality Gate payload is retried instead of poisoning the claimed batch", async () => {
+  const { PostgresCheckRunOutbox } = await modulePromise;
+  const terminalRow = {
+    ...row,
+    event_type: "quality_gate_terminal",
+    state: "success",
+    payload: { workerId: "worker-42", leaseGeneration: 0 }
+  };
+  const h = harness({ rows: [terminalRow] });
+  const consumer = new PostgresCheckRunOutbox({
+    ...h,
+    finalizeQualityGate: async () => ({ status: "published" })
+  });
+  const result = await consumer.processBatch();
+  assert.equal(result.retried, 1);
+  assert.equal(result.delivered, 0);
+  const retry = h.statements.find(statement => statement.sql.includes("SET available_at"));
+  assert.equal(retry.values[3], "check_run_publication_failed");
+});
