@@ -856,6 +856,23 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
     $skippedGateReport = Get-Content -LiteralPath $skippedGateReportFile.FullName -Raw | ConvertFrom-Json
     Assert-True (-not $skippedGateReport.qualityGate.evaluated -and $skippedGateReport.qualityGate.status -eq "SKIPPED") "absence of producers must never be represented as a passed gate"
 
+    # The sandbox runner consumes a single strict JSON document, not human-oriented console text.
+    $jsonCapabilityProject = Join-Path $tempRoot "json-capability-project"
+    New-Item -ItemType Directory -Path $jsonCapabilityProject | Out-Null
+    & pwsh -NoProfile -File $scriptPath init -ProjectPath $jsonCapabilityProject | Out-Null
+    Set-Content -LiteralPath (Join-Path $jsonCapabilityProject "README.md") -Value "runner JSON fixture" -Encoding utf8
+    $jsonCapabilityOutput = & pwsh -NoProfile -File $scriptPath execute-capability -Capability lint -Approve -OutputFormat Json -ProjectPath $jsonCapabilityProject 2>$null | Out-String
+    $jsonCapabilityExitCode = $LASTEXITCODE
+    try {
+        $jsonCapabilityEnvelope = $jsonCapabilityOutput | ConvertFrom-Json -ErrorAction Stop
+    } catch {
+        throw "execute-capability -OutputFormat Json must emit exactly one valid JSON envelope: $jsonCapabilityOutput"
+    }
+    Assert-True ($jsonCapabilityExitCode -eq 1) "an unconfigured capability must fail closed instead of reporting success"
+    Assert-True ($jsonCapabilityEnvelope.schemaVersion -eq "1.0" -and $jsonCapabilityEnvelope.capability -eq "lint") "runner JSON envelope must identify schema and capability"
+    Assert-True ($jsonCapabilityEnvelope.exitCode -eq 1) "runner JSON envelope must preserve the non-zero execution result"
+    Assert-True (@($jsonCapabilityEnvelope.diagnostics | Where-Object { $_.ruleId -eq "CAPABILITY_NOT_EXECUTED" -and $_.severity -eq "error" }).Count -eq 1) "runner JSON envelope must include a blocking diagnostic when no allowlisted step ran"
+
     Write-Host "Smoke tests: PASSED"
 } finally {
     if (Test-Path -LiteralPath $tempRoot) { Remove-Item -LiteralPath $tempRoot -Recurse -Force }

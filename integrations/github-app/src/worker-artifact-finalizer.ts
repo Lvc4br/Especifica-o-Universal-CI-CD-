@@ -17,6 +17,7 @@ export interface WorkerArtifactFinalizerOptions<T> {
   transport: WorkerArtifactTransport;
   /** Trusted host-side adapter; must normalize and validate guest output before constructing the artifact. */
   buildArtifact(input: {
+    dispatched: DispatchedWorkerJob;
     job: DispatchedWorkerJob["job"];
     outcome: WorkerJobOutcome<T>;
   }): Promise<TrustedQualityGateArtifact>;
@@ -47,7 +48,7 @@ export function createWorkerArtifactFinalizer<T>(
         !Number.isSafeInteger(job.leaseGeneration) || job.leaseGeneration < 1) {
       throw new TypeError("artifact finalizer received a job outside this worker's lease");
     }
-    const artifact = await options.buildArtifact({ job, outcome });
+    const artifact = await options.buildArtifact({ dispatched, job, outcome });
     if (!artifact || artifact.provenance?.jobId !== job.id ||
         artifact.provenance.repository?.toLowerCase() !== job.repository.toLowerCase() ||
         artifact.provenance.pullRequestNumber !== job.pullRequestNumber ||

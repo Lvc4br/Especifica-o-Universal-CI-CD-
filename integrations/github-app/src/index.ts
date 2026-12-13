@@ -266,3 +266,6 @@ export type { WorkerArtifactFinalizerOptions } from "./worker-artifact-finalizer
 
 export { runPostgresSandboxWorkerService } from "./postgres-sandbox-worker-service.js";
 export type { PostgresSandboxWorkerServiceOptions } from "./postgres-sandbox-worker-service.js";
+
+export { createTrustedQualityGateArtifactBuilder } from "./quality-gate-output-parser.js";
+export type { CapabilityJsonEnvelope, TrustedQualityGateArtifactBuilderOptions } from "./quality-gate-output-parser.js";

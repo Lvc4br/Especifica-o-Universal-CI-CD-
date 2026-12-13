@@ -69,7 +69,8 @@ try {
         "-Capability", $Capability,
         "-ProjectPath", $workspacePath,
         "-Approve",
-        "-TimeoutSeconds", [string]$timeoutSeconds
+        "-TimeoutSeconds", [string]$timeoutSeconds,
+        "-OutputFormat", "Json"
     )) {
         [void]$startInfo.ArgumentList.Add([string]$argument)
     }

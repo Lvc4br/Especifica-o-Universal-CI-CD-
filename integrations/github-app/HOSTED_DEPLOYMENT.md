@@ -120,3 +120,36 @@ The outbox and terminal-result paths use the same Probot App credentials but rem
 Apply migration `010_quality_gate_check_run_outbox.sql` after the existing outbox migration. Worker artifact ingress commits the terminal Quality Gate artifact, job completion and `quality_gate_terminal` outbox event atomically. The outbox process then resolves the trusted installation/PR context and invokes the configured Probot finalizer. It acknowledges only a published or confirmed superseded result; missing artifacts and publication failures are retried.
 
 Do not call the finalizer directly from the worker's HTTP request as the only delivery mechanism: the durable outbox is the retry boundary. The Probot-backed outbox composition wires the terminal finalizer automatically. The host can run the supervised loop through `runProbotPostgresInstallationCheckRunOutbox`; it must still apply migration `010_quality_gate_check_run_outbox.sql`, start Probot, close the pool on shutdown, and grant the GitHub App the reviewed `Checks: write` permission.
+
+
+### Trusted capability JSON and host-side Quality Gate
+
+The sandbox runner now invokes the engine with `-OutputFormat Json`. Standard output must contain exactly one JSON object:
+
+```json
+{
+  "schemaVersion": "1.0",
+  "capability": "lint",
+  "exitCode": 0,
+  "diagnostics": []
+}
+```
+
+The envelope is deliberately limited to those four fields. Each diagnostic must satisfy the shared `QualityDiagnostic` contract and its capability must match the envelope. The worker rejects malformed JSON, unknown envelope fields, mismatched capability/exit code, incomplete output sequences and unauthorized capability results. Empty diagnostic arrays are valid only when the allowlisted capability actually executed; an unconfigured or skipped capability is represented by a host-generated blocking diagnostic.
+
+The host-side artifact builder does not trust a guest-provided `passed` value or policy. `dispatch.policy` must include the policy object under `qualityGate`, for example:
+
+```json
+{
+  "profile": "strict",
+  "qualityGate": {
+    "schemaVersion": "1.0",
+    "blockOn": ["error"],
+    "failOnInvalidDiagnostics": true
+  }
+}
+```
+
+The complete execution-policy object is hashed into the Ed25519 Execution Grant. Before evaluating findings, the worker recomputes that digest and requires an exact match with the grant. The host then runs the shared `evaluateQualityGate` implementation and constructs the provenance-bound artifact. The PR workspace cannot supply or override the policy, the gate decision, provenance, or artifact builder. An invalid/missing signed policy prevents artifact publication and is retried through the durable lease path; it must be fixed in trusted host configuration.
+
+Do not inject a custom `buildArtifact` callback into `runPostgresSandboxWorkerService`; that composition now owns the parser and evaluator. Direct lower-level finalizer factories remain generic for other trusted host compositions.

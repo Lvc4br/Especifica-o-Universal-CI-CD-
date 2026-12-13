@@ -16,6 +16,7 @@
     "test": "npm run build && node --test --test-concurrency=1 test/*.test.cjs"
   },
   "dependencies": {
+    "@universal-cicd/contracts": "0.1.0",
     "probot": "^14.3.7"
   },
   "devDependencies": {

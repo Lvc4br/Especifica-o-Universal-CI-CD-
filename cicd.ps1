@@ -7,6 +7,7 @@ param(
     [ValidateRange(1, 86400)][int]$TimeoutSeconds = 600,
     [string]$ProjectPath = ".",
     [ValidateSet("lint", "code-analysis", "build", "test", "security")][string]$Capability,
+    [ValidateSet("Text", "Json")][string]$OutputFormat = "Text",
     [string]$ReportPath,
     [string]$UpsPath = ".cicd/pipeline.ups.json",
     [string]$StructureRulesPath = ".cicd/structure.rules.json",
@@ -179,7 +180,36 @@ function Invoke-Capability {
     $config.pipeline.build = $Capability -eq "build"
     $config.pipeline.security = $Capability -eq "security"
     $config.pipeline.delivery = $false
-    $execution = Invoke-CicdPipeline -ProjectRoot $script:ProjectRoot -Config $config -Approve:$Approve -EnableQualityGate:$false -CapabilityFilter @($Capability) -TimeoutSeconds $TimeoutSeconds
+    # Host integrations request a strict JSON envelope. Suppress PowerShell's
+    # information stream so stdout contains exactly one machine-readable document.
+    $execution = Invoke-CicdPipeline -ProjectRoot $script:ProjectRoot -Config $config -Approve:$Approve -EnableQualityGate:$false -CapabilityFilter @($Capability) -TimeoutSeconds $TimeoutSeconds 6>$null
+    if ($OutputFormat -eq "Json") {
+        $capabilityResults = @($execution.results | Where-Object { $_.capability -eq $Capability })
+        $performedResults = @($capabilityResults | Where-Object { $_.status -in @("PASSED", "FAILED", "BLOCKED", "NOT_IMPLEMENTED") })
+        $diagnostics = @(Get-CicdPipelineQualityDiagnostics -Results @($execution.results) -PlanSteps @($execution.plan.steps) |
+            Where-Object { $_.capability -eq $Capability })
+        $exitCode = [int]$execution.exitCode
+        if (-not $execution.approved -or $performedResults.Count -eq 0) {
+            $exitCode = 1
+            $diagnostics = @($diagnostics) + @([pscustomobject]@{
+                schemaVersion = "1.0"
+                capability = $Capability
+                ruleId = if (-not $execution.approved) { "EXECUTION_NOT_APPROVED" } else { "CAPABILITY_NOT_EXECUTED" }
+                severity = "error"
+                message = if (-not $execution.approved) { "Capability execution was not approved." } else { "No allowlisted step for this capability was executed." }
+                tool = "universal-cicd"
+            })
+        }
+        $payload = [ordered]@{
+            schemaVersion = "1.0"
+            capability = $Capability
+            exitCode = $exitCode
+            diagnostics = @($diagnostics)
+        }
+        [Console]::Out.WriteLine(($payload | ConvertTo-Json -Depth 12 -Compress))
+        if ($exitCode -ne 0) { exit $exitCode }
+        return
+    }
     Write-Host ("Universal CI/CD — capability: {0}" -f $Capability)
     if (-not $execution.approved) {
         Write-CicdLog -Level WARN -Message "Plano somente leitura: nenhuma ferramenta foi executada. Revise e use -Approve para executar."

@@ -423,3 +423,14 @@ A suíte do Monorepo executou typecheck de todos os workspaces, testes de contra
 **Não confundir CI verde com release operacional.** Permanecem pendentes: composition root hospedado e supervisionado, provisionamento PostgreSQL/TLS e migrations, secrets e credenciais reais da GitHub App, aprovação explícita de `Checks: write`, imagem runner construída e publicada por digest, execução real em Vercel Sandbox, dependências reproduzíveis/offline e E2E de PR externa até Check Run terminal com evidência de cleanup.
 
 Nenhuma Action foi iniciada manualmente nesta etapa. Não houve alteração de workflows, permissões, secrets, publicação de imagem, deploy, merge ou alteração da `main`.
+
+## Incremento — contrato JSON do runner e avaliação Quality Gate no worker (13/12/2026)
+
+- O entrypoint `uci-runner.ps1` passa `-OutputFormat Json` ao engine. O comando `execute-capability` emite um envelope único e estrito com schemaVersion, capability, exitCode e diagnostics; execução não aprovada ou sem etapa allowlisted executada gera diagnóstico bloqueante e exit code 1.
+- `runPostgresSandboxWorkerService` deixou de aceitar um `buildArtifact` arbitrário. A composição usa o novo `createTrustedQualityGateArtifactBuilder`, que valida o envelope JSON, valida cada diagnóstico com o contrato compartilhado, limita tamanho/quantidade, verifica a ordem/allowlist assinada e gera falhas do lado do host para JSON inválido, saída ausente ou execução incompleta.
+- A política é obtida de `dispatch.policy.qualityGate`. O digest de todo o objeto de política é recalculado e comparado com `grant.policySha256` antes da avaliação; o worker executa `evaluateQualityGate` compartilhado. O guest não define `gate.passed`, política ou proveniência.
+- O finalizer passa o objeto dispatch completo ao builder para validar binding e digest, além da lease ativa. Testes de parser cobrem aprovação, finding bloqueante, JSON inválido, saída ausente, política divergente e envelope com exit code inconsistente.
+- Smoke PowerShell foi ampliado para verificar que uma capability não configurada gera somente JSON válido e falha fechada.
+- Dependência do pacote de contratos compartilhados adicionada ao workspace GitHub App e ao lockfile.
+- **Validação pendente neste commit:** CI automático ainda precisa executar typecheck, suíte GitHub App, smoke PowerShell e build. Não houve execução local nem E2E real. A configuração operacional do worker deve incluir `qualityGate` dentro de `dispatch.policy`; sem isso, o worker não publica artefato e a lease segue a recuperação durável.
+- Continuam externos: PostgreSQL hospedado, credenciais GitHub App, sandbox Vercel real, imagem runner construída/publicada por digest e E2E em PR externa.

@@ -4,7 +4,6 @@ import type { IsolatedRunnerProvider, IsolatedRunnerOutcome, RunnerResourceLimit
 import { runIsolatedWorkerJob } from "./isolated-runner.js";
 import type { WorkerArtifactTransport } from "./worker-http-client.js";
 import type { TrustedQualityGateArtifact } from "./quality-gate-artifact.js";
-import type { WorkerJobOutcome } from "./worker-service.js";
 import { createWorkerArtifactFinalizer } from "./worker-artifact-finalizer.js";
 
 export interface PostgresSandboxWorkerServiceOptions

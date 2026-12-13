@@ -149,6 +149,7 @@ test("automatically composes the fixed image-owned runner when no custom executo
   assert.equal(commands[0].args[5], "-TimeoutMs");
   const remainingTimeoutMs = Number(commands[0].args[6]);
   assert.ok(Number.isSafeInteger(remainingTimeoutMs) && remainingTimeoutMs > 0 && remainingTimeoutMs <= 60_000);
+  assert.deepEqual(commands[0].args.slice(7), ["-OutputFormat", "Json"]);
   assert.equal(commands[0].commandOptions.cwd, "/vercel/sandbox/workspace");
   assert.ok(events.includes("run-command"));
   await handle.dispose();
