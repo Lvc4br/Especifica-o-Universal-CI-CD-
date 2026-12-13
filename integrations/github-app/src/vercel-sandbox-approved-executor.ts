@@ -69,6 +69,12 @@ export function createVercelSandboxApprovedExecutor(
     if (!Number.isSafeInteger(startedMs) || startedMs < 0) throw new TypeError("clock returned an invalid timestamp");
     const startedAt = new Date(startedMs).toISOString();
     let exitCode = 0;
+    const capabilityOutputs: Array<{
+      capability: ExecutionCapability;
+      exitCode: number;
+      stdout: string;
+      stderr: string;
+    }> = [];
 
     for (const capability of request.allowedCapabilities as readonly ExecutionCapability[]) {
       if (signal.aborted) throw new Error("approved capability execution cancelled");
@@ -100,6 +106,7 @@ export function createVercelSandboxApprovedExecutor(
         throw new RangeError("trusted runner output exceeded the configured limit");
       }
       exitCode = result.exitCode;
+      capabilityOutputs.push({ capability, exitCode, stdout, stderr });
       if (exitCode !== 0) break;
     }
 
@@ -111,7 +118,8 @@ export function createVercelSandboxApprovedExecutor(
     return {
       exitCode,
       startedAt,
-      completedAt: new Date(completedMs).toISOString()
+      completedAt: new Date(completedMs).toISOString(),
+      capabilityOutputs
     };
   };
 }

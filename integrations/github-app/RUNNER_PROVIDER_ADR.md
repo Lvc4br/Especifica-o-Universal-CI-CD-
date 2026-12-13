@@ -65,9 +65,15 @@ credentials.
    `/opt/uci/bin/uci-runner`, include the engine/modules under
    `/opt/uci/engine`, and provide reviewed capability handlers and a
    preinstalled toolchain before production activation.
-8. Stream bounded logs and collect bounded outputs. Treat all output, generated
-   files, annotations, and artifacts as untrusted until validated by the
-   control plane.
+8. Stream bounded logs and collect bounded outputs. The approved executor now
+   retains each capability's bounded stdout/stderr and exit code in the
+   supervisor result, preserving capability identity and execution order.
+   This is raw guest-controlled text only: it is not a normalized diagnostic,
+   trusted Quality Gate artifact, or publication payload. A host-side parser
+   must validate a documented machine-readable format before creating an
+   artifact; never infer a passing gate from missing or unparsable output.
+   Treat all output, generated files, annotations, and artifacts as untrusted
+   until validated by the control plane.
 9. On cancellation, timeout, lease expiry, or fencing-generation change,
    terminate the VM from the supervisor and wait for confirmed shutdown.
 10. Persist a trusted result/artifact bound to the original job and lease.

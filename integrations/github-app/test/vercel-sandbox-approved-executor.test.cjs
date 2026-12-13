@@ -55,6 +55,10 @@ test("runs only the fixed image-owned entrypoint with signed capabilities as arg
   assert.equal(result.exitCode, 0);
   assert.equal(result.startedAt, "1970-01-01T00:00:01.100Z");
   assert.equal(result.completedAt, "1970-01-01T00:00:01.400Z");
+  assert.deepEqual(result.capabilityOutputs, [
+    { capability: "lint", exitCode: 0, stdout: "", stderr: "" },
+    { capability: "test", exitCode: 0, stdout: "", stderr: "" }
+  ]);
 });
 
 test("stops on the first failed capability and propagates its exit code", async () => {
@@ -63,6 +67,9 @@ test("stops on the first failed capability and propagates its exit code", async 
   const result = await execute({ sandbox: vm, request: request({ allowedCapabilities: ["lint", "test", "build"] }), signal: new AbortController().signal });
   assert.equal(result.exitCode, 23);
   assert.equal(vm.calls.length, 2);
+  assert.deepEqual(result.capabilityOutputs.map(item => [item.capability, item.exitCode]), [
+    ["lint", 0], ["test", 23]
+  ]);
 });
 
 test("rejects delivery, unknown and duplicate capabilities before running commands", async () => {

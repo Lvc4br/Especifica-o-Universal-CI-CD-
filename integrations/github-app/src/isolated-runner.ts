@@ -18,10 +18,20 @@ export interface IsolatedRunnerRequest extends ExecutionGrantBinding {
   resources: Readonly<RunnerResourceLimits>;
 }
 
+export interface IsolatedRunnerCapabilityOutput {
+  capability: ExecutionCapability;
+  exitCode: number;
+  /** Untrusted, bounded guest output. Never treat it as a validated diagnostic or artifact. */
+  stdout: string;
+  stderr: string;
+}
+
 export interface IsolatedRunnerResult {
   exitCode: number;
   startedAt: string;
   completedAt: string;
+  /** Bounded raw output retained for a trusted host-side parser; guest output is always untrusted. */
+  capabilityOutputs?: readonly IsolatedRunnerCapabilityOutput[];
   /** Provider-defined opaque identifier; never include credentials or workspace paths. */
   executionId: string;
 }
