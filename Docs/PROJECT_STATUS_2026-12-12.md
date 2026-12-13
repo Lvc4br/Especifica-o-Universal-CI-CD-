@@ -228,3 +228,13 @@ Foram adicionadas as factories `createPostgresInstallationCheckRunOutbox` e `run
 Foi adicionado teste de regressão que simula vínculo ausente e verifica que a operação é reagendada sem emitir token ou construir cliente GitHub.
 
 **Limites:** composição de biblioteca, não deployment; ainda requer pool/migrations PostgreSQL, token minter seguro, client factory autenticado e supervisor externo. Testes adicionados, não executados. Nenhuma permissão ou secret foi alterada.
+
+## Atualização de continuidade — HEAD 095de688 (12/12/2026)
+
+- HEAD atual da PR #127: `095de688e425c10bd5131c820bab25b4a0019f22`; PR permanece aberta, Draft e não mesclada.
+- A inspeção dos logs do Monorepo CI no HEAD anterior `d54610023d7a54043e20dd93c12be08ef2fa8f4a` identificou erro de sintaxe TypeScript em `github-check-run-outbox-context.ts:100`: a regex de owner/repository tinha escape duplicado. O parser falhou durante typecheck; os testes seguintes foram ignorados.
+- Corrigida a regex para reconhecer literalmente o separador `/` e preservar a validação de segmentos, limites de tamanho e rejeição de `.`/`..`.
+- Revisado o callback de perda de lease: falhas em notificações/telemetria não podem sobrescrever o resultado autoritativo `lease-lost` nem impedir o hook de terminação da tarefa. Adicionados testes de regressão no heartbeat e no worker acoplado.
+- O HEAD `095de688...` foi consultado e não apresentava workflow runs associados no momento da consulta. Não declarar validação aprovada. Os testes novos ainda não foram executados localmente.
+- A falha do CI ocorreu em execução automática da PR; nenhuma reexecução manual foi solicitada. A restrição de credenciais/tokens informada pelo mantenedor permanece registrada: não iniciar Actions manualmente, não contornar credenciais e não alterar permissões/orçamento.
+- Próxima validação: quando a janela de CI autorizada/credenciais estiver disponível, executar typecheck completo primeiro; depois suíte integral, incluindo os dois testes novos de isolamento de callback. Até lá, continuar revisão estática e não declarar V1.0.0.
