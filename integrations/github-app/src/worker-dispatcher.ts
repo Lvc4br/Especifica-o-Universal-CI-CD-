@@ -85,7 +85,7 @@ export class PostgresWorkerDispatcher {
         [maxAttempts]
       );
 
-      const claimed = await client.query<Record<string, unknown>>(
+      // Anchor before the round trip: pairing the later PostgreSQL timestamp with\n      // this earlier monotonic instant intentionally overestimates server time,\n      // which is conservative for lease-expiry decisions.\n      const claimStartedMonotonic = performance.now();\n      if (!Number.isFinite(claimStartedMonotonic)) {\n        throw new Error("Worker monotonic clock returned an invalid dispatch anchor");\n      }\n      const claimed = await client.query<Record<string, unknown>>(
         `WITH candidate AS (
            SELECT id
            FROM uci_cd_jobs
@@ -114,7 +114,7 @@ export class PostgresWorkerDispatcher {
       const row = claimed.rows[0];
       const serverTimeAnchor = row ? {
         serverNow: new Date(String(row.database_now)).toISOString(),
-        monotonicNow: performance.now()
+        monotonicNow: claimStartedMonotonic
       } : undefined;
       if (serverTimeAnchor && !Number.isFinite(serverTimeAnchor.monotonicNow)) {
         throw new Error("Worker monotonic clock returned an invalid dispatch anchor");
