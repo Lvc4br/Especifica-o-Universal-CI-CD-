@@ -312,3 +312,19 @@ A factory ainda recebe token provider e client factory autenticado do host; não
 - A gravação do digest valida novamente a lease com `FOR UPDATE`, confirma `expiresAt <= lease_expires_at` e `issuedAt <= clock_timestamp()`. O caminho de consumo verifica assinatura usando o relógio do banco e revalida lease/consumo atomicamente.
 - Teste de serviço cobre host clock em 1999 versus database clock em 2026 e lease com tempo insuficiente; teste de integração PostgreSQL verifica o limite de validade.
 - Resta executar a suíte e integração em PostgreSQL real, além de validar os demais consumidores/implementações da interface `ExecutionGrantPersistence`. Nenhuma Actions iniciada manualmente.
+
+
+## Auditoria incremental — relógio do worker heartbeat ainda não sincronizado
+
+A revisão cruzada de `worker-dispatcher.ts`, `worker-service.ts`, `worker-runtime.ts`, `worker-heartbeat.ts` e `worker-http-client.ts` identificou uma lacuna distinta do uso de `clock_timestamp()` no PostgreSQL:
+
+- O dispatcher recebe `database_now` no claim e usa esse valor para assinar o Execution Grant, mas não transmite uma âncora temporal ao runtime.
+- O endpoint renova a lease usando `clock_timestamp()`, porém a resposta contém somente `leaseExpiresAt` e `leaseGeneration`; não devolve o horário autoritativo da renovação.
+- O heartbeat runtime compara a expiração com `Date.now()` local e assina a requisição com o mesmo relógio local. Um worker com relógio adiantado pode declarar uma lease expirada prematuramente; um relógio atrasado pode continuar tentando operar quando a margem real já acabou. Uma alteração do relógio de parede durante a tarefa também altera essas decisões.
+- Trocar isoladamente `Date.now()` por `performance.now()` não resolve, pois o timestamp HMAC e a expiração são horários de parede/servidor, não durações monotônicas.
+
+**Correção necessária antes de considerar o heartbeat robusto:** propagar do claim uma âncora formada pelo `database_now` e pelo instante monotônico capturado imediatamente após a resposta do PostgreSQL; calcular o horário estimado do servidor por tempo monotônico decorrido; incluir `serverNow` autoritativo na resposta de cada renovação; recalibrar a âncora a cada resposta válida; e falhar fechado diante de âncora inválida, relógio monotônico regressivo ou resposta temporal inconsistente. A assinatura HMAC e o cálculo da janela de segurança devem usar o horário estimado do servidor, nunca `Date.now()`.
+
+**Cobertura obrigatória:** relógio de parede do worker muito adiantado/atrasado; alteração do relógio de parede durante a execução; atraso entre claim e início do runtime; recalibração após heartbeat; resposta sem `serverNow`, timestamp não canônico ou expiração anterior ao horário do servidor; relógio monotônico inválido/regressivo. Atualizar fixtures e contratos de dispatcher, runtime, endpoint e Fetch transport em conjunto.
+
+**Estado desta auditoria:** problema confirmado por leitura estática. Nenhuma correção parcial foi aplicada, para não mascarar a divergência entre timestamp HMAC e validade da lease. Testes não executados; CI não consultado/iniciado nesta etapa. PR #127 permanece Draft e sem merge.
