@@ -1,11 +1,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { generateKeyPairSync } = require("node:crypto");
 const {
   validateHostedProcessConfig,
   HostedConfigurationError
 } = require("../dist/hosted-config.js");
 
-const pem = "-----BEGIN PRIVATE KEY-----\\nfixture\\n-----END PRIVATE KEY-----";
+const pem = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" });
 const common = {
   DATABASE_URL: "postgresql://uci:secret@db.example.test/uci?sslmode=verify-full",
   GITHUB_APP_ID: "12345",
@@ -70,9 +71,11 @@ test("rejects malformed IDs, weak secrets, non-HTTPS API origins and mutable run
   rejectsCode(() => validateHostedProcessConfig("worker", { ...common, UCI_RUNNER_IMAGE: "ghcr.io/example/uci-runner:latest" }), "HOSTED_RUNNER_IMAGE_NOT_PINNED");
 });
 
-test("rejects missing GitHub credentials and malformed private keys", () => {
+test("rejects missing GitHub credentials, malformed PEM and non-RSA App keys", () => {
   rejectsCode(() => validateHostedProcessConfig("webhook-api", { ...common, GITHUB_WEBHOOK_SECRET: undefined }), "HOSTED_CONFIG_REQUIRED");
   rejectsCode(() => validateHostedProcessConfig("outbox", { ...common, GITHUB_APP_PRIVATE_KEY: "not-a-key" }), "HOSTED_GITHUB_PRIVATE_KEY_INVALID");
+  const ed25519 = generateKeyPairSync("ed25519").privateKey.export({ type: "pkcs8", format: "pem" });
+  rejectsCode(() => validateHostedProcessConfig("outbox", { ...common, GITHUB_APP_PRIVATE_KEY: ed25519 }), "HOSTED_GITHUB_PRIVATE_KEY_INVALID");
 });
 
 test("rejects path-bearing or credential-bearing worker API URLs", () => {
