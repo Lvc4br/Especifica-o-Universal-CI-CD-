@@ -37,7 +37,7 @@ Therefore, do not invite friends to install an app or promise automated analysis
 
 - [ ] A registered GitHub App has a verified webhook endpoint and secret-managed credentials.
 - [ ] A friend can install it on one selected test repository without granting unrelated access.
-- [ ] Installation created/added/removed/deleted events update the durable registry correctly.
+- [ ] Installation created/added/removed/deleted/suspend events update or revoke the durable registry correctly; unsuspend alone never restores repository authorization.
 - [ ] A PR opened or synchronized by that friend is associated with the correct installation, repository ID, PR number, and exact head SHA.
 - [ ] A repository removed from the installation cannot be resolved for token minting or source checkout.
 - [ ] A private repository cannot be read without a valid installation-scoped token.
@@ -46,7 +46,7 @@ Therefore, do not invite friends to install an app or promise automated analysis
 - [ ] Cancellation, timeout, lease loss, superseded PR heads, and cleanup failures are tested.
 - [ ] A terminal result is published to the correct PR head only after the Checks permission review and explicit approval.
 - [ ] A second owner can install the app independently without sharing credentials or seeing another owner's repositories.
-- [ ] Uninstalling the app or removing a repository prevents subsequent access and processing.
+- [ ] Uninstalling or suspending the app, or removing a repository, prevents subsequent access and processing; unsuspend requires trusted repository-selection reconciliation.
 
 ## Test sequence
 
