@@ -298,3 +298,10 @@ A factory ainda recebe token provider e client factory autenticado do host; não
 - O contrato de entrada ainda valida `now` para rejeitar timestamps inválidos, mas esse valor não é mais usado para conceder tempo adicional, invalidar uma lease válida ou aceitar uma conclusão após expiração.
 - Cobertura adicionada para o caso de worker com relógio divergente durante o claim. A cobertura SQL é estática/contratual; ainda falta executar a suíte com PostgreSQL real e testar concorrência/relógio sob transação.
 - Estado: código e teste commitados; execução local e CI pendentes. A PR permanece Draft; nenhuma mudança em `main`, permissões, secrets ou workflows.
+
+## Auditoria incremental — validade do Execution Grant (13/12/2026)
+
+- O `PostgresWorkerDispatcher` agora deriva `issuedAt` do `clock_timestamp()` retornado no claim, e não de `Date.now()`/relógio configurável do host.
+- O TTL efetivo do grant é o menor entre o TTL solicitado e o tempo restante da lease medido pelo banco. Se a margem cair abaixo dos 30 segundos mínimos do protocolo, a transação reverte o claim e não grava o grant. Lease configurável mínima: 60 segundos.
+- Teste de regressão atualiza o fake PostgreSQL para devolver o relógio autoritativo e uma lease com apenas 50 segundos restantes; o grant precisa expirar exatamente no limite da lease. Outro cenário exige rollback com apenas 20 segundos.
+- Os testes foram escritos/atualizados, mas ainda não executados. Falta validação com PostgreSQL real e concorrência sob carga; não declarar CI verde.
