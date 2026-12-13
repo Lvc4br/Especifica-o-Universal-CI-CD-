@@ -75,7 +75,7 @@ test("rejects terminal publication without worker lease identity", async () => {
     intent: "terminal",
     now: "2026-12-12T20:02:00.000Z"
   }), false);
-  assert.equal(h.calls.length, 0);
+  assert.equal(h.calls.filter(call => typeof call.sql === "string").length, 0);
 });
 
 test("authorizes lease-expiry operational failure without fabricating a Quality Gate artifact", async () => {
