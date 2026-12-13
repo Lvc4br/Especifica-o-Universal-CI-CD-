@@ -67,7 +67,7 @@ export async function ingestProbotVerifiedWebhook(
   }
 
   const payload = webhook.payload as ProbotPullRequestPayload;
-  if (payload.action !== "opened" && payload.action !== "synchronize" && payload.action !== "reopened") {
+  if (payload.action !== "opened" && payload.action !== "synchronize") {
     return { status: "ignored", reason: "unsupported-action" };
   }
 
