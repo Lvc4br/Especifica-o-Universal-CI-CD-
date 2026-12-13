@@ -41,7 +41,7 @@ test("heartbeat transport posts the exact signed bytes to the fixed HTTPS route"
   assert.equal(called.init.redirect, "error");
   assert.equal(called.init.cache, "no-store");
   assert.equal(called.init.signal, controller.signal);
-  assert.deepEqual(Buffer.from(called.init.body), request.rawBody);
+  assert.ok(called.init.body instanceof ArrayBuffer);\n  assert.deepEqual(Buffer.from(called.init.body), request.rawBody);
   assert.equal(called.init.headers["x-uci-worker-signature"], request.signature);
 });
 
@@ -74,7 +74,7 @@ test("artifact transport returns accepted/duplicate and fenced conflict statuses
       assert.equal(String(url), "https://worker.example/api/v1/worker/artifacts");
       assert.equal(init.redirect, "error");
       assert.equal(init.signal, controller.signal);
-      assert.deepEqual(Buffer.from(init.body), request.rawBody);
+      assert.ok(init.body instanceof ArrayBuffer);\n      assert.deepEqual(Buffer.from(init.body), request.rawBody);
       return response(status, { status: status === 202 ? "accepted" : "superseded" });
     }
   });
