@@ -53,3 +53,12 @@ test("installation repository registry migration enforces durable installation a
   assert.ok(sql.includes("CHECK (repository_full_name"));
   assert.ok(sql.includes("PRIMARY KEY (installation_id, repository_id)"));
 });
+
+
+test("installation-scoped worker dispatch has a matching active-link index", () => {
+  const file = path.join(__dirname, "..", "migrations", "009_installation_worker_dispatch_index.sql");
+  const sql = fs.readFileSync(file, "utf8");
+  assert.ok(sql.includes("uci_cd_installation_repositories_worker_dispatch_idx"));
+  assert.ok(sql.includes("(installation_id, lower(repository_full_name))"));
+  assert.ok(sql.includes("WHERE active = TRUE"));
+});
