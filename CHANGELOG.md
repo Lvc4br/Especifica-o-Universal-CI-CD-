@@ -1,3 +1,8 @@
+## Unreleased — worker shutdown during durable grant consumption
+- The worker now rechecks both task and host shutdown signals after the asynchronous durable Execution Grant consumption and immediately before entering the untrusted executor. A shutdown racing with PostgreSQL can no longer allow project code to start after cancellation.
+- Added a regression test with a deliberately pending grant-consumption promise; it requests shutdown, resolves the grant, and asserts that execution and finalization never begin.
+- Test added but not executed in this environment. No Actions run was started manually.
+
 ## Unreleased — worker shutdown startup race
 - Fixed a race where an external shutdown arriving after dispatch but before the executor microtask could still invoke the task callback with an already-aborted signal. The task now checks cancellation immediately before invoking the executor; cancelled work does not enter grant consumption/execution and still awaits the host termination hook.
 - Added a regression test that aborts synchronously after starting the leased-task function and proves the executor callback is never entered.
