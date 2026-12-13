@@ -561,6 +561,6 @@
 
 ## Unreleased — alinhamento HMAC com relógio PostgreSQL
 
-- O endpoint de heartbeat agora obtém clock_timestamp() do PostgreSQL como relógio padrão para validar a janela do timestamp HMAC, evitando divergência entre o relógio do host da API e a autoridade de lease.
-- A conexão do relógio é liberada mesmo quando a consulta ou a validação falha; relógio injetado continua disponível para testes determinísticos.
-- Adicionados testes para o caminho PostgreSQL padrão e timestamp inválido. Execução dos testes e integração PostgreSQL real continuam pendentes.
+- O endpoint de heartbeat usa clock_timestamp() do PostgreSQL como relógio padrão para validar a janela do timestamp HMAC.
+- A verificação criptográfica ocorre antes da consulta assíncrona ao relógio do banco, evitando consultas PostgreSQL por requisições com HMAC inválido; conexões são liberadas mesmo em falhas.
+- verifyWorkerRequest aceita relógio assíncrono; testes cobrem skew nos dois sentidos, limite, timestamp inválido e ausência de consulta ao banco para assinatura inválida. Execução dos testes e integração PostgreSQL real continuam pendentes.
