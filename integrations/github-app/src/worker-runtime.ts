@@ -7,8 +7,8 @@ export interface WorkerHeartbeatTransport {
 
 /** Marks a heartbeat transport failure that is safe to retry within the lease window. */
 export class WorkerHeartbeatTransportError extends Error {
-  constructor(message: string, options?: ErrorOptions) {
-    super(message, options);
+  constructor(message: string) {
+    super(message);
     this.name = "WorkerHeartbeatTransportError";
   }
 }
