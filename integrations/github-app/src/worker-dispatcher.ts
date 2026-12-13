@@ -27,7 +27,7 @@ export interface WorkerDispatchOptions {
 export interface WorkerServerTimeAnchor {
   /** PostgreSQL timestamp returned by the lease-claim statement. */
   serverNow: string;
-  /** Process-monotonic timestamp captured immediately after that query resolves. */
+  /** Process-monotonic timestamp captured immediately before the claim query (conservative upper-bound anchor). */
   monotonicNow: number;
 }
 
