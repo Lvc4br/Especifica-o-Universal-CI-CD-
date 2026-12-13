@@ -564,3 +564,8 @@
 - O endpoint de heartbeat usa clock_timestamp() do PostgreSQL como relógio padrão para validar a janela do timestamp HMAC.
 - A verificação criptográfica ocorre antes da consulta assíncrona ao relógio do banco, evitando consultas PostgreSQL por requisições com HMAC inválido; conexões são liberadas mesmo em falhas.
 - verifyWorkerRequest aceita relógio assíncrono; testes cobrem skew nos dois sentidos, limite, timestamp inválido e ausência de consulta ao banco para assinatura inválida. Execução dos testes e integração PostgreSQL real continuam pendentes.
+
+## Unreleased — tipagem explícita dos resultados de leased worker task
+
+- Tipar explicitamente a união discriminada do resultado do executor e de `Promise.race`, evitando inferência que exclua `cancelled` e mantendo os ramos de heartbeat, cancelamento externo, conclusão e falha.
+- A correção está commitada; typecheck e testes ainda não foram executados. Nenhum workflow foi encontrado associado ao commit nas consultas passivas.
