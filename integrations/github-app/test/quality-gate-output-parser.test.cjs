@@ -155,3 +155,15 @@ test("snapshots the trusted policy so caller mutation cannot change evaluation",
   const artifact = await build({ dispatched: dispatched(), job, outcome: outcome([diagnostic("warning")]) });
   assert.equal(artifact.gate.passed, true);
 });
+
+test("rejects guest-provided suppressions even when their expiry is in the future", async () => {
+  const build = builder();
+  const finding = {
+    ...diagnostic("error"),
+    suppression: { reason: "guest claims approved", expiresAt: "2099-01-01T00:00:00.000Z" }
+  };
+  const artifact = await build({ dispatched: dispatched(), job, outcome: outcome([finding]) });
+  assert.equal(artifact.gate.passed, false);
+  assert.equal(artifact.gate.suppressedCount, 0);
+  assert.ok(artifact.diagnostics.some(item => item.ruleId === "CAPABILITY_DIAGNOSTIC_SUPPRESSION_UNTRUSTED"));
+});

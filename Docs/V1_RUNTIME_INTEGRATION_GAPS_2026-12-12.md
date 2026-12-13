@@ -451,3 +451,8 @@ Nenhuma Action foi iniciada manualmente nesta etapa. Não houve alteração de w
 A política Quality Gate é validada e copiada para snapshot privado na criação do builder; configuração ausente/inválida impede a inicialização do worker antes de polling/claim. O JSON de saída agregado é limitado a 4 MiB, para manter o artefato resultante abaixo do limite de transporte de 5 MiB.
 
 **Limites da evidência:** não houve build Docker, push de imagem, execução real Vercel Sandbox, PostgreSQL hospedado, GitHub App instalada em produção ou E2E com PR externa. A PR #127 continua Draft e não mergeada.
+
+
+### Hardening adicional — supressões de diagnóstico não confiáveis (13/12/2026)
+
+A revisão do parser encontrou uma tentativa de bypass possível se um processo do PR pudesse enviar `suppression.expiresAt` no próprio diagnóstico: o avaliador compartilhado honra supressões válidas no futuro. O parser do worker agora rejeita toda supressão fornecida pelo guest e gera um diagnóstico de erro host-side `CAPABILITY_DIAGNOSTIC_SUPPRESSION_UNTRUSTED`. Apenas fontes de política/configuração confiáveis do host podem fornecer supressões. Teste regressivo garante que um finding error com expiração em 2099 continua bloqueante e mantém `suppressedCount=0`. Validação CI pendente para este commit.

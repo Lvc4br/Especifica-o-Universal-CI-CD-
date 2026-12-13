@@ -140,9 +140,12 @@ export function createTrustedQualityGateArtifactBuilder(
           }
           for (const candidate of envelope.diagnostics) {
             const validation = validateQualityDiagnostic(candidate);
-            if (!validation.valid || !isRecord(candidate) || candidate.capability !== output.capability) {
-              addFailure("CAPABILITY_DIAGNOSTIC_INVALID", output.capability,
-                "Runner emitted a malformed diagnostic or one attributed to another capability.");
+            if (!validation.valid || !isRecord(candidate) || candidate.capability !== output.capability ||
+                candidate.suppression !== undefined) {
+              addFailure(candidate && isRecord(candidate) && candidate.suppression !== undefined
+                ? "CAPABILITY_DIAGNOSTIC_SUPPRESSION_UNTRUSTED"
+                : "CAPABILITY_DIAGNOSTIC_INVALID", output.capability,
+              "Runner emitted a malformed diagnostic, an untrusted suppression, or a diagnostic attributed to another capability.");
               continue;
             }
             diagnostics.push(candidate as unknown as QualityDiagnostic);
