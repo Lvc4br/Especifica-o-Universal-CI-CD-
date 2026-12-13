@@ -244,3 +244,12 @@ Foi adicionado teste de regressão que simula vínculo ausente e verifica que a 
 - Revisão adicional de `runWorkerService` identificou que `onError` era chamado diretamente em caminhos de polling, lease-owner mismatch, execução/terminação e finalização. Um logger que lançasse exceção poderia derrubar o loop ou interromper recuperação.
 - Centralizada a notificação em `reportError`, que trata callbacks de observabilidade como best-effort. Isso não altera a decisão operacional de lease, execução ou finalização. Adicionado teste de regressão para falha de polling junto com `onError` que também lança exceção.
 - O último caminho de lease-owner mismatch também foi migrado para o helper após revisão de todos os call sites.
+
+## Continuidade — typecheck do GitHub App (13/12/2026)
+
+- A execução automática do Monorepo CI no HEAD `1ee96fd3d51a5894f8a593c27be2205d8b9cbd09` passou pelos workspaces contracts e VS Code, mas falhou no typecheck do GitHub App em dois pontos: narrowing do estado terminal no finalizer e uso de Node Buffer como Fetch BodyInit.
+- `quality-gate-check-run-finalizer.ts`: agora exige explicitamente `success` ou `failure` do reader antes de validar e publicar; estados não terminais retornam `not-ready`.
+- `worker-http-client.ts`: os corpos assinados de heartbeat e artifact são copiados para ArrayBuffer independente antes de chamar Fetch. A cópia preserva os bytes assinados e resolve a incompatibilidade de tipagem Buffer/BodyInit.
+- Testes de regressão adicionados para reader não terminal e igualdade byte-a-byte dos corpos HTTP.
+- HEAD após correções: `fccbbdeb451511c54a9ee11775884b4520399619`. A consulta de workflows para esse HEAD não retornou execuções. Não declarar typecheck aprovado; testes não executados localmente.
+- Nenhuma Actions foi iniciada manualmente. As execuções descritas foram automáticas, disparadas por atualizações da PR. Respeitar a restrição de credenciais/tokens informada pelo mantenedor.
