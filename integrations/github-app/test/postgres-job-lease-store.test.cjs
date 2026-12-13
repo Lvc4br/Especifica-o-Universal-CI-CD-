@@ -67,3 +67,27 @@ test("expired or superseded lease cannot be renewed or completed", async () => {
     errorCode: "sandbox_failed"
   }), false);
 });
+
+test("lease claims and retry exhaustion use the PostgreSQL clock, not worker time", async () => {
+  const h = harness();
+  const store = new PostgresJobLeaseStore(h.pool);
+  await store.claimNextQueuedJob({
+    workerId: identity.workerId,
+    now: "1999-01-01T00:00:00.000Z",
+    leaseDurationSeconds: 120,
+    maxAttempts: 3
+  });
+
+  const expiry = h.calls[1];
+  assert.match(expiry.sql, /lease_expires_at <= clock_timestamp\(\)/);
+  assert.match(expiry.sql, /updated_at = clock_timestamp\(\)/);
+  assert.doesNotMatch(expiry.sql, /lease_expires_at <= \$1/);
+  assert.deepEqual(expiry.values, [3]);
+
+  const claim = h.calls[2];
+  assert.match(claim.sql, /lease_expires_at <= clock_timestamp\(\)/);
+  assert.match(claim.sql, /lease_expires_at = clock_timestamp\(\) \+ \(\$2 \* INTERVAL '1 second'\)/);
+  assert.match(claim.sql, /updated_at = clock_timestamp\(\)/);
+  assert.doesNotMatch(claim.sql, /\$1::timestamptz/);
+  assert.deepEqual(claim.values, [identity.workerId, 120, 3]);
+});
