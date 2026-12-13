@@ -3,7 +3,8 @@ const assert = require("node:assert/strict");
 
 const {
   createProbotInstallationTokenMinter,
-  createProbotInstallationChecksClientFactory
+  createProbotInstallationChecksClientFactory,
+  createProbotPostgresQualityGateFinalizer
 } = require("../dist/probot-installation-auth.js");
 
 test("Probot token minter requests a scoped installation grant", async () => {
