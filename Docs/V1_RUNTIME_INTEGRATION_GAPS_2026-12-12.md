@@ -434,3 +434,20 @@ Nenhuma Action foi iniciada manualmente nesta etapa. Não houve alteração de w
 - Dependência do pacote de contratos compartilhados adicionada ao workspace GitHub App e ao lockfile.
 - **Validação pendente neste commit:** CI automático ainda precisa executar typecheck, suíte GitHub App, smoke PowerShell e build. Não houve execução local nem E2E real. A configuração operacional do worker deve incluir `qualityGate` dentro de `dispatch.policy`; sem isso, o worker não publica artefato e a lease segue a recuperação durável.
 - Continuam externos: PostgreSQL hospedado, credenciais GitHub App, sandbox Vercel real, imagem runner construída/publicada por digest e E2E em PR externa.
+
+
+## Validação automática — runner JSON e Quality Gate host-side (13/12/2026)
+
+**HEAD validado:** `b8b087d70cfb1c32d3eefba1dec59696d433a981`.
+
+- Typecheck de todos os workspaces: sucesso.
+- Contratos compartilhados: 132/132 testes.
+- Adaptador VS Code: 206/206 testes.
+- GitHub App: 413/413 testes, incluindo parser JSON do runner, binding do digest de política, falha fechada para saída ausente/inválida e snapshot da política.
+- Smoke PowerShell: `Smoke tests: PASSED`, incluindo o runner chamando engine com `-OutputFormat Json` e o CLI emitindo envelope JSON fail-closed quando não há etapa configurada.
+- Build de todos os workspaces: sucesso.
+- VS Code Extension CI: Ubuntu, Windows e empacotamento VSIX aprovados.
+
+A política Quality Gate é validada e copiada para snapshot privado na criação do builder; configuração ausente/inválida impede a inicialização do worker antes de polling/claim. O JSON de saída agregado é limitado a 4 MiB, para manter o artefato resultante abaixo do limite de transporte de 5 MiB.
+
+**Limites da evidência:** não houve build Docker, push de imagem, execução real Vercel Sandbox, PostgreSQL hospedado, GitHub App instalada em produção ou E2E com PR externa. A PR #127 continua Draft e não mergeada.

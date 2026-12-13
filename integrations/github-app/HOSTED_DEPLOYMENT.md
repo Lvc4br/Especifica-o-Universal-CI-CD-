@@ -135,7 +135,7 @@ The sandbox runner now invokes the engine with `-OutputFormat Json`. Standard ou
 }
 ```
 
-The envelope is deliberately limited to those four fields. Each diagnostic must satisfy the shared `QualityDiagnostic` contract and its capability must match the envelope. The worker rejects malformed JSON, unknown envelope fields, mismatched capability/exit code, incomplete output sequences and unauthorized capability results. Empty diagnostic arrays are valid only when the allowlisted capability actually executed; an unconfigured or skipped capability is represented by a host-generated blocking diagnostic.
+The envelope is deliberately limited to those four fields. Each diagnostic must satisfy the shared `QualityDiagnostic` contract and its capability must match the envelope. The worker rejects malformed JSON, unknown envelope fields, mismatched capability/exit code, incomplete output sequences and unauthorized capability results. The combined JSON output is bounded to 4 MiB before host-side parsing, in addition to per-capability runner limits. Empty diagnostic arrays are valid only when the allowlisted capability actually executed; an unconfigured or skipped capability is represented by a host-generated blocking diagnostic.
 
 The host-side artifact builder does not trust a guest-provided `passed` value or policy. `dispatch.policy` must include the policy object under `qualityGate`, for example:
 
@@ -150,6 +150,6 @@ The host-side artifact builder does not trust a guest-provided `passed` value or
 }
 ```
 
-The complete execution-policy object is hashed into the Ed25519 Execution Grant. Before evaluating findings, the worker recomputes that digest and requires an exact match with the grant. The host then runs the shared `evaluateQualityGate` implementation and constructs the provenance-bound artifact. The PR workspace cannot supply or override the policy, the gate decision, provenance, or artifact builder. An invalid/missing signed policy prevents artifact publication and is retried through the durable lease path; it must be fixed in trusted host configuration.
+The complete execution-policy object is hashed into the Ed25519 Execution Grant. Before evaluating findings, the worker recomputes that digest and requires an exact match with the grant. The host then runs the shared `evaluateQualityGate` implementation and constructs the provenance-bound artifact. The PR workspace cannot supply or override the policy, the gate decision, provenance, or artifact builder. The builder snapshots and validates the policy at worker composition/startup, before the polling loop can claim a job. Missing or invalid policy therefore prevents the worker from starting; fix trusted host configuration before enabling that role.
 
 Do not inject a custom `buildArtifact` callback into `runPostgresSandboxWorkerService`; that composition now owns the parser and evaluator. Direct lower-level finalizer factories remain generic for other trusted host compositions.
