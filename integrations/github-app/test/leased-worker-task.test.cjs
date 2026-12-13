@@ -6,13 +6,14 @@ const start = Date.parse("2026-12-09T12:00:00.000Z");
 const secret = "leased-worker-task-secret".padEnd(40, "x");
 
 function harness() {
-  let now = start;
+  let monotonic = 0;
   return {
     clock: {
-      now: () => now,
-      sleep: async ms => { await new Promise(resolve => setTimeout(resolve, 1)); now += ms; }
+      monotonicNow: () => monotonic,
+      sleep: async ms => { await new Promise(resolve => setTimeout(resolve, 1)); monotonic += ms; }
     },
-    now: () => now
+    serverNow: () => new Date(start + monotonic).toISOString(),
+    monotonicNow: () => monotonic
   };
 }
 
@@ -23,6 +24,7 @@ function heartbeat(h, transport, signal) {
     jobId: "job-task-1",
     leaseGeneration: 3,
     initialLeaseExpiresAt: new Date(start + 5_000).toISOString(),
+    serverTimeAnchor: { serverNow: new Date(start).toISOString(), monotonicNow: h.monotonicNow() },
     transport,
     signal,
     heartbeatIntervalMs: 100,
