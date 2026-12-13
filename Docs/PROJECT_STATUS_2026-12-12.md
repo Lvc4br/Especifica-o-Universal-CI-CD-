@@ -309,6 +309,6 @@ Foram atualizados os testes unitários de dispatcher, worker service, runtime, e
 
 ## Continuidade — relógio HMAC do endpoint de heartbeat (12/12/2026)
 
-A autenticação HMAC do endpoint agora usa PostgreSQL clock_timestamp() como relógio padrão, alinhando a janela de aceitação do timestamp assinado com a mesma autoridade temporal que controla as leases. O horário é obtido antes da verificação e a conexão é sempre liberada; options.now continua disponível para testes e injeção explícita.
+A autenticação HMAC do endpoint agora usa PostgreSQL clock_timestamp() como relógio padrão, alinhando a janela de aceitação do timestamp assinado com a mesma autoridade temporal que controla as leases. verifyWorkerRequest verifica primeiro o HMAC e só então consulta o relógio assíncrono; assim, tráfego não autenticado não abre conexão PostgreSQL apenas para consultar a hora. A conexão é liberada em finally e options.now continua disponível para testes e injeção explícita.
 
-Foram adicionados testes para autenticação sem relógio injetado e para resposta temporal inválida com liberação de conexão. **Não executados**: testes locais, typecheck ou CI. A implementação segue não validada e depende de integração PostgreSQL real e testes de skew.
+Foram adicionados testes para skew à frente/atrás, limite excedido, autenticação sem relógio injetado, timestamp inválido, liberação de conexão e rejeição de HMAC inválido sem consulta ao banco. **Não executados**: testes locais, typecheck ou CI. A implementação segue não validada e depende de integração PostgreSQL real.
