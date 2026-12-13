@@ -45,12 +45,10 @@ export async function renewWorkerHeartbeat(
     throw new TypeError("server leaseDurationSeconds must be between 15 and 3600");
   }
 
-  // PostgreSQL is the lease authority, so it must also be the default
-  // authentication clock. This avoids rejecting valid workers when the API
-  // host clock drifts from the database clock. The injectable clock remains
-  // available for deterministic tests and explicitly controlled deployments.
-  let authenticationNow = options.now;
-  if (!authenticationNow) {
+  // Resolve PostgreSQL time lazily: verifyWorkerRequest invokes this only
+  // after the request HMAC has passed, so unauthenticated traffic cannot
+  // consume database connections merely by supplying a heartbeat-shaped body.
+  const authenticationNow = options.now ?? (async () => {
     const clockClient = await options.pool.connect();
     try {
       const clock = await clockClient.query<{ server_now: string }>(
@@ -61,11 +59,11 @@ export async function renewWorkerHeartbeat(
       if (!Number.isSafeInteger(serverNowMs) || serverNowMs < 0) {
         throw new TypeError("PostgreSQL returned an invalid authentication clock");
       }
-      authenticationNow = () => serverNowMs;
+      return serverNowMs;
     } finally {
       clockClient.release();
     }
-  }
+  });
 
   const verified = await verifyWorkerRequest(input, {
     credentials: options.credentials,
