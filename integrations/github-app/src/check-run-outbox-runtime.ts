@@ -42,17 +42,27 @@ export async function runCheckRunOutboxLoop(
   };
 
   while (!options.signal?.aborted) {
+    let batch: CheckRunOutboxBatchResult | undefined;
     try {
-      const batch = await options.processor.processBatch();
+      batch = await options.processor.processBatch();
       result.batches++;
       result.claimed += batch.claimed;
       result.delivered += batch.delivered;
       result.retried += batch.retried;
       result.stale += batch.stale;
-      await options.onBatch?.(batch);
     } catch (error) {
       result.errors++;
-      await options.onError?.(error);
+      reportError(options, error);
+    }
+
+    // Observability callbacks are best-effort. A broken logger/metrics sink
+    // must never terminate the outbox loop or change delivery accounting.
+    if (batch) {
+      try {
+        await options.onBatch?.(batch);
+      } catch (error) {
+        reportError(options, error);
+      }
     }
     if (options.signal?.aborted) break;
     try {
@@ -62,6 +72,19 @@ export async function runCheckRunOutboxLoop(
     }
   }
   return result;
+}
+
+function reportError(options: CheckRunOutboxRuntimeOptions, error: unknown): void {
+  try {
+    const reported = options.onError?.(error);
+    if (reported && typeof (reported as Promise<void>).then === "function") {
+      void Promise.resolve(reported).catch(() => {
+        // Telemetry failures are deliberately isolated from queue processing.
+      });
+    }
+  } catch {
+    // A synchronous telemetry failure must not stop queue processing.
+  }
 }
 
 function abortableSleep(milliseconds: number, signal?: AbortSignal): Promise<void> {
