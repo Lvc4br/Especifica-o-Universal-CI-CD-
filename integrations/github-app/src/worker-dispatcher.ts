@@ -212,7 +212,7 @@ export class PostgresWorkerDispatcher {
       await client.query(
         `INSERT INTO uci_cd_check_run_outbox
            (job_id, event_type, payload, created_at, available_at)
-         VALUES ($1, 'job_running', jsonb_build_object('workerId', $2, 'leaseGeneration', $3),
+         VALUES ($1, 'job_running', jsonb_build_object('workerId', $2::text, 'leaseGeneration', $3::bigint),
                  clock_timestamp(), clock_timestamp())
          ON CONFLICT (job_id, event_type) DO UPDATE
          SET payload = EXCLUDED.payload,
