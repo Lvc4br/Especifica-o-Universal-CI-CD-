@@ -40,6 +40,12 @@ async function fixture(overrides = {}) {
   const tokenSha256 = createHash("sha256").update(token).digest("hex");
   let consumed = 0;
   const persistence = {
+    async getActiveLeaseWindow() {
+      return {
+        databaseNow: "2026-12-12T20:00:30.000Z",
+        leaseExpiresAt: job.leaseExpiresAt
+      };
+    },
     async getGrant(grantId) {
       if (grantId !== claims.grantId) return undefined;
       return {
