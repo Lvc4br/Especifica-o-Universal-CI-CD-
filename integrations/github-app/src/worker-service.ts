@@ -100,7 +100,7 @@ export async function runWorkerService<T>(
           secret: options.workerSecret,
           jobId: dispatched.job.id,
           leaseGeneration: dispatched.job.leaseGeneration,
-          initialLeaseExpiresAt: dispatched.job.leaseExpiresAt,
+          initialLeaseExpiresAt: dispatched.job.leaseExpiresAt,\n          serverTimeAnchor: dispatched.serverTimeAnchor,
           transport: options.heartbeatTransport,
           ...(options.heartbeatIntervalMs === undefined ? {} : { heartbeatIntervalMs: options.heartbeatIntervalMs }),
           ...(options.retryIntervalMs === undefined ? {} : { retryIntervalMs: options.retryIntervalMs }),
