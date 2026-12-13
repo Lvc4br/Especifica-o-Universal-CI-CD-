@@ -1,3 +1,4 @@
+import { createPublicKey } from "node:crypto";
 export type HostedProcessRole = "webhook-api" | "worker" | "outbox";
 
 export interface HostedProcessConfig {
@@ -143,6 +144,13 @@ function parseGrantPublicKeys(value: string): Readonly<Record<string, string>> {
         !publicKey.includes("-----END PUBLIC KEY-----") ||
         publicKey.length > 16_384) {
       throw new HostedConfigurationError("HOSTED_GRANT_KEYS_INVALID", "UCI_GRANT_PUBLIC_KEYS contains an invalid key ID or PEM public key.");
+    }
+    try {
+      if (createPublicKey(publicKey).asymmetricKeyType !== "ed25519") {
+        throw new Error("unexpected key algorithm");
+      }
+    } catch {
+      throw new HostedConfigurationError("HOSTED_GRANT_KEYS_INVALID", "Execution grant public keys must be valid Ed25519 PEM keys.");
     }
     result[keyId] = publicKey;
   }
