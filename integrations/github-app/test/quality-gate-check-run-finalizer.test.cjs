@@ -229,7 +229,7 @@ test("rejects a reader result for a different requested job ID", async () => {
         repositoryId: 2
       }
     ),
-    /failed validation/
+    /does not match the terminal fenced job/
   );
   assert.equal(published, false);
 });
