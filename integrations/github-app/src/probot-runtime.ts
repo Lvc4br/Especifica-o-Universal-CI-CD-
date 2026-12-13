@@ -86,10 +86,6 @@ export function registerGitHubAppHandlers(
     await handlePullRequest(context);
   });
 
-  app.on("pull_request.reopened", async (context) => {
-    await handlePullRequest(context);
-  });
-
   app.on("installation.created", async (context) => {
     if (dependencies.installationRepositoryStore) {
       await recordInstallationRepositories(context.payload, dependencies.installationRepositoryStore,
