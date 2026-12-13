@@ -135,11 +135,17 @@ export function createProbotPostgresInstallationCheckRunOutbox(
   const tokenProvider = new InstallationTokenProvider(
     createProbotInstallationTokenMinter(options.app)
   );
+  const finalizeQualityGate = createProbotPostgresQualityGateFinalizer({
+    app: options.app,
+    pool: options.pool,
+    installationId: options.installationId
+  });
   return createPostgresInstallationCheckRunOutbox({
     pool: options.pool,
     installationId: options.installationId,
     tokenProvider,
-    createClient: createProbotInstallationChecksClientFactory(options.app)
+    createClient: createProbotInstallationChecksClientFactory(options.app),
+    finalizeQualityGate
   });
 }
 
