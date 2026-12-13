@@ -282,3 +282,10 @@ Foi adicionado teste de regressão que simula vínculo ausente e verifica que a 
 - O claim agora retorna `clock_timestamp() AS database_now`; o dispatcher assina o grant com esse instante e limita o TTL ao tempo restante até `lease_expires_at` retornado pelo banco. Com menos de 30 segundos restantes, a transação faz rollback sem persistir grant.
 - O mínimo configurável de lease passou a 60 segundos, preservando margem operacional acima do TTL mínimo de 30 segundos. A opção `now` foi mantida por compatibilidade, mas não influencia o relógio autoritativo.
 - Testes do dispatcher atualizados para usar relógio do host em 1999 enquanto o banco retorna 2026, verificar TTL de 50 segundos e garantir rollback quando restam apenas 20 segundos. Ainda não executados.
+
+## Continuidade — caminho alternativo de Execution Grant durável (13/12/2026)
+
+- A auditoria encontrou que `issueDurableExecutionGrant` ainda usava `input.now`/`options.now`/`Date.now()` para assinar tokens, mesmo após o dispatcher principal ter sido corrigido. Isso poderia gerar grants no futuro/passado em relação ao PostgreSQL ou válidos além da lease.
+- `ExecutionGrantPersistence` agora expõe `getActiveLeaseWindow`, que obtém `clock_timestamp()` e `lease_expires_at` para a binding exata. O serviço assina usando o relógio do banco e limita o TTL à lease, recusando janela inferior a 30 segundos.
+- `persistIfLeaseActive` trava e revalida a lease, rejeitando grant que expire depois dela ou `issuedAt` futuro segundo o banco. O consumo/verificação usa o relógio do PostgreSQL e revogação/consumo persistem timestamps com `clock_timestamp()`.
+- Testes de serviço foram ajustados para relógio local em 1999 e banco em 2026, incluindo janela curta; integração PostgreSQL verifica a expiração do grant contra a lease. Não executados neste ambiente.
