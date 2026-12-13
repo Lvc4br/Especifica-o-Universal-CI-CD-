@@ -221,3 +221,31 @@ test("fails closed when verified installation webhook identity is malformed", as
     payload: { installation: { id: 11 }, repositories_added: [{ id: 22, full_name: "../repo" }] }
   }), /malformed repository metadata/);
 });
+
+
+test("suspending an installation revokes all repository links; unsuspend does not reactivate them", async () => {
+  const { createGitHubApp } = await runtimeModule;
+  const calls = [];
+  const logs = [];
+  const app = fakeApp();
+  createGitHubApp({
+    installationRepositoryStore: {
+      async activate(link) { calls.push(["activate", link]); },
+      async deactivate(...args) { calls.push(["deactivate", ...args]); }
+    },
+    now: () => new Date("2026-12-13T12:00:00.000Z")
+  })(app);
+
+  const context = {
+    payload: { installation: { id: 55 } },
+    log: { info(data, message) { logs.push([data, message]); } }
+  };
+  await app.handlers.get("installation.suspend")(context);
+  await app.handlers.get("installation.unsuspend")(context);
+
+  assert.deepEqual(calls, [[
+    "deactivate", 55, undefined, "2026-12-13T12:00:00.000Z"
+  ]]);
+  assert.equal(logs.length, 1);
+  assert.match(logs[0][1], /requires reconciliation/);
+});
