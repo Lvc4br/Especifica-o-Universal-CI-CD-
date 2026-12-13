@@ -7,6 +7,7 @@ export interface HostedProcessConfig {
   workerId?: string;
   apiBaseUrl?: string;
   runnerImage?: string;
+  grantPublicKeys?: Readonly<Record<string, string>>;
   githubAppId?: number;
 }
 
@@ -81,6 +82,7 @@ export function validateHostedProcessConfig(
     config.apiBaseUrl = api.origin;
 
     requireSecret(env, "UCI_WORKER_HMAC_SECRET", 32);
+    config.grantPublicKeys = parseGrantPublicKeys(required(env, "UCI_GRANT_PUBLIC_KEYS"));
     const runnerImage = required(env, "UCI_RUNNER_IMAGE");
     if (!/^[a-zA-Z0-9][a-zA-Z0-9./:_-]*@sha256:[a-f0-9]{64}$/.test(runnerImage)) {
       throw new HostedConfigurationError("HOSTED_RUNNER_IMAGE_NOT_PINNED", "UCI_RUNNER_IMAGE must be an immutable OCI image reference pinned by SHA-256 digest.");
@@ -119,4 +121,30 @@ function positiveInteger(value: string, key: string): number {
     throw new HostedConfigurationError("HOSTED_INTEGER_INVALID", key + " exceeds the safe integer range.");
   }
   return parsed;
+}
+
+function parseGrantPublicKeys(value: string): Readonly<Record<string, string>> {
+  let parsed: unknown;
+  try { parsed = JSON.parse(value); } catch {
+    throw new HostedConfigurationError("HOSTED_GRANT_KEYS_INVALID", "UCI_GRANT_PUBLIC_KEYS must be a JSON object of key IDs to PEM public keys.");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new HostedConfigurationError("HOSTED_GRANT_KEYS_INVALID", "UCI_GRANT_PUBLIC_KEYS must be a JSON object.");
+  }
+  const entries = Object.entries(parsed as Record<string, unknown>);
+  if (entries.length < 1 || entries.length > 16) {
+    throw new HostedConfigurationError("HOSTED_GRANT_KEYS_INVALID", "UCI_GRANT_PUBLIC_KEYS must contain between 1 and 16 keys.");
+  }
+  const result: Record<string, string> = {};
+  for (const [keyId, publicKey] of entries) {
+    if (!/^[A-Za-z0-9._-]{1,64}$/.test(keyId) ||
+        typeof publicKey !== "string" ||
+        !publicKey.startsWith("-----BEGIN PUBLIC KEY-----") ||
+        !publicKey.includes("-----END PUBLIC KEY-----") ||
+        publicKey.length > 16_384) {
+      throw new HostedConfigurationError("HOSTED_GRANT_KEYS_INVALID", "UCI_GRANT_PUBLIC_KEYS contains an invalid key ID or PEM public key.");
+    }
+    result[keyId] = publicKey;
+  }
+  return Object.freeze(result);
 }
