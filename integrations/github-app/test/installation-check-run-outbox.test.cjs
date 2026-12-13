@@ -66,7 +66,7 @@ test("does not allow an outbox record to switch the worker to another installati
           statements.push(sql);
           if (sql === "BEGIN" || sql === "COMMIT" || sql === "ROLLBACK") return { rows: [], rowCount: null };
           if (sql.includes("WITH candidates AS")) return { rows: [{
-            id: 9, job_id: "owner/repo:7:" + "a".repeat(40), event_type: "lease_expired",
+            id: 9, job_id: "owner/repo:7:" + "a".repeat(40), event_type: "lease_expired", payload: {},
             attempts: 1, claim_token: "claim", repository: "owner/repo", pull_request_number: 7,
             head_sha: "a".repeat(40), state: "failure",
             created_at: new Date("2026-12-12T12:00:00Z"), updated_at: new Date("2026-12-12T12:01:00Z")
@@ -128,7 +128,7 @@ test("composes one complete operational delivery through trusted installation AP
   const headSha = "a".repeat(40);
   const jobId = "owner/repo:7:" + headSha;
   const claimRow = {
-    id: "9", job_id: jobId, event_type: "lease_expired", attempts: 1,
+    id: "9", job_id: jobId, event_type: "lease_expired", payload: {}, attempts: 1,
     claim_token: "11111111-1111-4111-8111-111111111111",
     repository: "owner/repo", pull_request_number: 7, head_sha: headSha,
     state: "failure", created_at: new Date("2026-12-12T12:00:00Z"),
@@ -236,7 +236,7 @@ test("PostgreSQL registry-backed composition fails closed when repository owners
           statements.push(sql);
           if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return { rows: [], rowCount: null };
           if (sql.includes("WITH candidates AS")) return { rows: [{
-            id: "19", job_id: jobId, event_type: "lease_expired", attempts: 1,
+            id: "19", job_id: jobId, event_type: "lease_expired", payload: {}, attempts: 1,
             claim_token: "22222222-2222-4222-8222-222222222222",
             repository: "owner/repo", pull_request_number: 8, head_sha: headSha,
             state: "failure", created_at: new Date("2026-12-12T12:00:00Z"),
