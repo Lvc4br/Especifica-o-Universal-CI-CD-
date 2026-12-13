@@ -43,7 +43,7 @@ The following names are a **proposed host configuration contract**, not currentl
 | --- | --- | --- |
 | `GITHUB_APP_ID` | Webhook API / token minter | Positive integer |
 | `GITHUB_APP_PRIVATE_KEY` | Webhook API / token minter | Secret; never log |
-| `GITHUB_WEBHOOK_SECRET` | Webhook API | Secret; never log |
+| `GITHUB_WEBHOOK_SECRET` | Webhook API only | Secret; not required by worker/outbox |
 | `DATABASE_URL` | All database roles | PostgreSQL URL; TLS required in production |
 | `UCI_INSTALLATION_ID` | Worker / outbox publisher | Positive integer; one installation per process |
 | `UCI_WORKER_ID` | Worker | Stable, unique process identity |
