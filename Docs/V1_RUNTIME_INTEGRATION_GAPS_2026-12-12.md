@@ -456,3 +456,8 @@ A política Quality Gate é validada e copiada para snapshot privado na criaçã
 ### Hardening adicional — supressões de diagnóstico não confiáveis (13/12/2026)
 
 A revisão do parser encontrou uma tentativa de bypass possível se um processo do PR pudesse enviar `suppression.expiresAt` no próprio diagnóstico: o avaliador compartilhado honra supressões válidas no futuro. O parser do worker agora rejeita toda supressão fornecida pelo guest e gera um diagnóstico de erro host-side `CAPABILITY_DIAGNOSTIC_SUPPRESSION_UNTRUSTED`. Apenas fontes de política/configuração confiáveis do host podem fornecer supressões. Teste regressivo garante que um finding error com expiração em 2099 continua bloqueante e mantém `suppressedCount=0`. Validação CI pendente para este commit.
+
+
+### Redação de exceções do provider no artefato público (13/12/2026)
+
+A revisão identificou que `Error.message` de SDK/HTTP pode incluir bearer tokens, signed URLs ou corpos de resposta. O parser agora publica apenas o nome de classe validado (regex limitada) e uma mensagem genérica; detalhes de exceção permanecem restritos aos logs protegidos do host. Regressão cobre mensagem contendo token e URL assinada e garante que nenhum fragmento seja publicado. **CI no commit 471336a:** 414/414 testes GitHub App, 132/132 contratos, 206/206 testes VS Code, Smoke PowerShell e build integral passaram; Ubuntu, Windows e VSIX também passaram.

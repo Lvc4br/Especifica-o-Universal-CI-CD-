@@ -227,3 +227,8 @@ This is not yet a release artifact: no verified base-image digest has been selec
 ### Host-side Quality Gate acceptance status (13/12/2026)
 
 The runner JSON contract and the trusted host parser are implemented. The parser snapshots and validates `dispatch.policy.qualityGate` before the worker begins polling, compares the canonical digest of the full policy object with `grant.policySha256`, validates each bounded envelope/diagnostic and computes the gate decision on the host. The current CI run passed 413 GitHub App tests and the PowerShell smoke test. This closes the earlier missing-parser dependency, but does not prove the VM boundary or a production run. The immutable image still has no selected base digest, local Docker build, registry publication or live sandbox evidence.
+
+
+### Public artifact redaction
+
+Worker/provider exceptions are not copied verbatim into Quality Gate diagnostics or GitHub Check Run output. The trusted parser publishes only a bounded, syntax-validated error class name and a generic support message; raw exception messages remain in protected host logs because SDK/HTTP errors can contain bearer tokens, signed URLs or response bodies. Regression coverage verifies that a token-bearing error message is absent from the artifact.
