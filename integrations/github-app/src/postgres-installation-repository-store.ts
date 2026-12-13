@@ -60,7 +60,7 @@ export class PostgresInstallationRepositoryStore {
 
   async resolveInstallationId(repositoryFullName: string): Promise<number | undefined> {
     if (typeof repositoryFullName !== "string" ||
-        !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repositoryFullName)) {
+        !isRepositoryFullName(repositoryFullName)) {
       throw new TypeError("repositoryFullName must use owner/repository format");
     }
     const client = await this.pool.connect();
@@ -97,7 +97,7 @@ function validateLink(link: InstallationRepositoryLink): void {
   assertPositiveId(link.installationId, "installationId");
   assertPositiveId(link.repositoryId, "repositoryId");
   if (typeof link.repositoryFullName !== "string" ||
-      !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(link.repositoryFullName)) {
+      !isRepositoryFullName(link.repositoryFullName)) {
     throw new TypeError("repositoryFullName must use owner/repository format");
   }
   if (typeof link.updatedAt !== "string" || !Number.isFinite(Date.parse(link.updatedAt))) {
@@ -107,4 +107,16 @@ function validateLink(link: InstallationRepositoryLink): void {
 
 function assertPositiveId(value: number, field: string): void {
   if (!Number.isSafeInteger(value) || value <= 0) throw new TypeError(field + " must be a positive safe integer");
+}
+
+function isRepositoryFullName(value: string): boolean {
+  if (typeof value !== "string" || value.length > 140) return false;
+  const parts = value.split("/");
+  if (parts.length !== 2) return false;
+  const [owner, repository] = parts;
+  return owner.length >= 1 && owner.length <= 39 &&
+    /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(owner) &&
+    repository.length >= 1 && repository.length <= 100 &&
+    repository !== "." && repository !== ".." &&
+    /^[A-Za-z0-9_.-]+$/.test(repository);
 }
