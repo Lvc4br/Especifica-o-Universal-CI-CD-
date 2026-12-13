@@ -525,3 +525,15 @@ The host must still provide the PostgreSQL pool, installation-scoped token provi
 ### Heartbeat retry and protocol-failure classification
 
 The heartbeat runtime retries only failures explicitly marked as WorkerHeartbeatTransportError. The built-in fetch transport classifies network-level request failures and HTTP 408, 429 and 5xx responses as retryable, subject to the remaining lease safety window. Unexpected HTTP statuses, malformed/non-JSON payloads, invalid lease timestamps, unknown response states, fencing-generation mismatches and local monotonic-clock failures are not retried as transport failures; they fail closed or propagate to the leased-task supervisor, which aborts and terminates execution. Custom transports may throw the exported WorkerHeartbeatTransportError only when retry is safe. This classification does not extend a lease without a verified renewal.
+
+### Isolated runner image build contract
+
+The initial runner image definition is in `runner/Dockerfile`. It packages the trusted PowerShell engine (entrypoint, Core, Modules and Schemas) separately from PR-controlled workspace content, installs the fixed `/opt/uci/bin/uci-runner` entrypoint, makes the engine tree read-only and runs as UID/GID 10001. The base image must be supplied as an immutable official PowerShell reference in the form `mcr.microsoft.com/powershell@sha256:<64 lowercase hex>`; mutable tags are rejected.
+
+Build locally from the repository root with:
+
+```powershell
+pwsh ./integrations/github-app/runner/build-runner-image.ps1 -BaseImage "mcr.microsoft.com/powershell@sha256:<verified-digest>" -Tag "uci-runner:local"
+```
+
+The script builds only; it does not log in, push, publish or alter registry permissions. A local Docker image ID is not a registry digest. Before enabling Vercel Sandbox, an authorized release process must verify the official base digest, build and test the image, publish it to an approved registry, record the resulting immutable registry digest, and validate the exact runtime image in a disposable sandbox. No runner image has been built or published by this commit.
