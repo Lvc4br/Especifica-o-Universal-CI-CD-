@@ -65,7 +65,7 @@ export async function runWorkerService<T>(
     try {
       dispatched = await options.dispatcher.dispatchNext();
     } catch (error) {
-      options.onError?.(error, "poll");
+      reportError(options, error, "poll");
       await sleep(options.pollIntervalMs ?? 5_000, options.signal);
       continue;
     }
@@ -119,7 +119,7 @@ export async function runWorkerService<T>(
       } else {
         executionError = error;
       }
-      options.onError?.(error, leaseLossReason ? "terminate" : "execute");
+      reportError(options, error, leaseLossReason ? "terminate" : "execute");
     }
 
     if (options.signal.aborted || taskResult?.status === "cancelled" ||
@@ -140,7 +140,7 @@ export async function runWorkerService<T>(
       if (outcome.status === "success") jobsCompleted += 1;
       else jobsFailed += 1;
     } catch (error) {
-      options.onError?.(error, "finalize");
+      reportError(options, error, "finalize");
       // Do not attempt a second terminal write here. The durable lease expiry
       // and dispatcher retry policy own recovery from a failed finalization.
     }
@@ -182,6 +182,15 @@ function validateOptions<T>(options: WorkerServiceOptions<T>): void {
   }
   if (options.sleep !== undefined && typeof options.sleep !== "function") {
     throw new TypeError("sleep must be a function");
+  }
+}
+
+function reportError<T>(options: WorkerServiceOptions<T>, error: unknown, phase: "poll" | "execute" | "terminate" | "finalize"): void {
+  // Observability must not stop polling or alter lease/finalization decisions.
+  try {
+    options.onError?.(error, phase);
+  } catch {
+    // The host's reporting callback is best-effort and cannot own worker control flow.
   }
 }
 
