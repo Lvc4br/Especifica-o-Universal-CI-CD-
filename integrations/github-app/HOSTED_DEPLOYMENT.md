@@ -69,6 +69,18 @@ Do not place private keys, webhook secrets, installation tokens, database creden
 
 A worker must not claim jobs for a repository unless the registry has exactly one active link and it belongs to that worker's installation. An installation suspend, uninstall, or repository removal must revoke authorization and invalidate active leases through the existing registry/lease paths.
 
+### Migration runner contract
+
+The package exports `applyPostgresMigrations(pool, migrations)` for a one-shot deployment migration process. The deployment adapter must load the reviewed SQL files from the release artifact and pass the complete ordered set as `{ version, name, sql }` entries. The runner:
+
+- Requires contiguous versions beginning at 1, unique names, non-empty SQL and a 5 MiB per-migration limit.
+- Acquires a PostgreSQL session advisory lock so concurrent release jobs cannot apply migrations simultaneously.
+- Creates `uci_cd_schema_migrations` and records SHA-256 checksums in the same transaction as each migration.
+- Treats unknown versions, missing migration files, renamed migrations and checksum drift as fatal; it never silently skips or rewrites migration history.
+- Releases the advisory lock and connection on success or failure.
+
+The function does not discover SQL files, provision the pool, retry transient database outages, or run automatically from Probot/worker processes. The release job must load every migration in the repository's migration directory, invoke the runner once, and fail the deployment if it rejects the migration set. Keep migration SQL immutable after release; add a new numbered migration for schema changes.
+
 ## 5. GitHub App permission and event rollout
 
 Keep the App in a restricted test installation initially. Use **Only select repositories** and a disposable repository.
