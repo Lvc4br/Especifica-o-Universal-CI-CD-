@@ -169,6 +169,12 @@ export async function applyPostgresMigrations(
     };
   });
 
+  for (let index = 0; index < prepared.length; index += 1) {
+    if (prepared[index]?.version !== index + 1) {
+      throw new TypeError("Migration versions must be contiguous and start at 1");
+    }
+  }
+
   const client = await pool.connect();
   let locked = false;
   try {
@@ -186,6 +192,14 @@ export async function applyPostgresMigrations(
     const existing = await client.query<{ version: number; name: string; checksum: string }>(
       "SELECT version, name, checksum FROM uci_cd_schema_migrations ORDER BY version"
     );
+    const preparedByVersion = new Map(prepared.map((migration) => [migration.version, migration]));
+    for (const row of existing.rows) {
+      const version = Number(row.version);
+      const migration = preparedByVersion.get(version);
+      if (!migration || migration.name !== row.name || row.checksum.trim() !== migration.checksum) {
+        throw new Error("Database migration history contains an unknown or modified migration at version " + version);
+      }
+    }
     const appliedByVersion = new Map(existing.rows.map((row) => [Number(row.version), row]));
     const knownNames = new Map(existing.rows.map((row) => [row.name, Number(row.version)]));
     const applied: number[] = [];
