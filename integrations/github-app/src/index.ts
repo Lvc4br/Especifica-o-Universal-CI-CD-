@@ -258,6 +258,9 @@ export type {
   CheckRunOutboxRuntimeResult
 } from "./check-run-outbox-runtime.js";
 
+export { applyPostgresMigrations } from "./postgres-store.js";
+export type { PostgresMigration, PostgresMigrationResult } from "./postgres-store.js";
+
 export { validateHostedProcessConfig, HostedConfigurationError } from "./hosted-config.js";
 export type { HostedProcessRole, HostedProcessConfig } from "./hosted-config.js";
 
