@@ -146,8 +146,8 @@ export async function applyPostgresMigrations(
   pool: PgPoolLike,
   migrations: readonly PostgresMigration[]
 ): Promise<PostgresMigrationResult> {
-  if (!pool || typeof pool.connect !== "function" || !Array.isArray(migrations)) {
-    throw new TypeError("A PostgreSQL pool and migration list are required");
+  if (!pool || typeof pool.connect !== "function" || !Array.isArray(migrations) || migrations.length === 0) {
+    throw new TypeError("A PostgreSQL pool and a non-empty migration list are required");
   }
 
   const ordered = [...migrations].sort((a, b) => a.version - b.version);

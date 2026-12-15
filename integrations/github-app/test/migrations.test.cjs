@@ -128,6 +128,17 @@ test("PostgreSQL migration runner fails closed on checksum drift and releases it
   assert.equal(statements.includes("SELECT 1;"), false);
 });
 
+test("PostgreSQL migration runner rejects an empty migration set before connecting", async () => {
+  const { applyPostgresMigrations } = await import("../dist/postgres-store.js");
+  let connects = 0;
+  const pool = { async connect() { connects += 1; throw new Error("must not connect"); } };
+  await assert.rejects(
+    applyPostgresMigrations(pool, []),
+    /non-empty migration list/
+  );
+  assert.equal(connects, 0);
+});
+
 test("PostgreSQL migration runner rejects duplicate or malformed migrations before connecting", async () => {
   const { applyPostgresMigrations } = await import("../dist/postgres-store.js");
   let connects = 0;
