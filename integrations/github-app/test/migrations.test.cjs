@@ -64,7 +64,7 @@ test("installation-scoped worker dispatch has a matching active-link index", () 
 });
 
 
-test("PostgreSQL migration runner serializes, applies once and records checksums", async () => {
+test("PostgreSQL migration runner applies once under advisory lock and records checksums", async () => {
   const { applyPostgresMigrations } = await import("../dist/postgres-store.js");
   const records = [];
   const statements = [];
@@ -155,4 +155,38 @@ test("PostgreSQL migration runner rejects gaps in the reviewed migration sequenc
     /contiguous and start at 1/
   );
   assert.equal(connects, 0);
+});
+
+
+test("PostgreSQL migration runner rejects gaps in the database migration ledger", async () => {
+  const { applyPostgresMigrations } = await import("../dist/postgres-store.js");
+  let released = false;
+  const pool = {
+    async connect() {
+      return {
+        async query(sql) {
+          if (sql.startsWith("SELECT version, name, checksum")) {
+            return {
+              rows: [
+                { version: 1, name: "initial", checksum: "0".repeat(64) },
+                { version: 3, name: "third", checksum: "0".repeat(64) }
+              ],
+              rowCount: 2
+            };
+          }
+          return { rows: [], rowCount: 0 };
+        },
+        release() { released = true; }
+      };
+    }
+  };
+  await assert.rejects(
+    applyPostgresMigrations(pool, [
+      { version: 1, name: "initial", sql: "SELECT 1;" },
+      { version: 2, name: "second", sql: "SELECT 2;" },
+      { version: 3, name: "third", sql: "SELECT 3;" }
+    ]),
+    /not contiguous from version 1/
+  );
+  assert.equal(released, true);
 });
