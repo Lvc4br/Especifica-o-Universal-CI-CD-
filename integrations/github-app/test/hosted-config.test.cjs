@@ -106,7 +106,7 @@ test("rejects prototype-sensitive execution grant key IDs", () => {
 });
 
 test("bounds the serialized execution grant public-key ring before parsing", () => {
-  const oversized = "{\\"key\\":\\"" + "x".repeat(256 * 1024) + "\\"}";
+  const oversized = '{"key":"' + "x".repeat(256 * 1024) + '"}';
   rejectsCode(
     () => validateHostedProcessConfig("worker", { ...common, UCI_GRANT_PUBLIC_KEYS: oversized }),
     "HOSTED_GRANT_KEYS_INVALID"
