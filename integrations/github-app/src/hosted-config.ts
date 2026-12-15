@@ -137,6 +137,11 @@ function positiveInteger(value: string, key: string): number {
 }
 
 function parseGrantPublicKeys(value: string): Readonly<Record<string, string>> {
+  // Bound parsing work before JSON.parse; the key ring is deployment config,
+  // not an unbounded request payload.
+  if (Buffer.byteLength(value, "utf8") > 256 * 1024) {
+    throw new HostedConfigurationError("HOSTED_GRANT_KEYS_INVALID", "UCI_GRANT_PUBLIC_KEYS exceeds the 256 KiB configuration limit.");
+  }
   let parsed: unknown;
   try { parsed = JSON.parse(value); } catch {
     throw new HostedConfigurationError("HOSTED_GRANT_KEYS_INVALID", "UCI_GRANT_PUBLIC_KEYS must be a JSON object of key IDs to PEM public keys.");
@@ -148,9 +153,12 @@ function parseGrantPublicKeys(value: string): Readonly<Record<string, string>> {
   if (entries.length < 1 || entries.length > 16) {
     throw new HostedConfigurationError("HOSTED_GRANT_KEYS_INVALID", "UCI_GRANT_PUBLIC_KEYS must contain between 1 and 16 keys.");
   }
-  const result: Record<string, string> = {};
+  // A null-prototype map prevents special JSON property names from mutating
+  // the keyring object's prototype or shadowing inherited object methods.
+  const result = Object.create(null) as Record<string, string>;
   for (const [keyId, publicKey] of entries) {
     if (!/^[A-Za-z0-9._-]{1,64}$/.test(keyId) ||
+        Object.prototype.hasOwnProperty.call(Object.prototype, keyId) ||
         typeof publicKey !== "string" ||
         !publicKey.startsWith("-----BEGIN PUBLIC KEY-----") ||
         !publicKey.includes("-----END PUBLIC KEY-----") ||
