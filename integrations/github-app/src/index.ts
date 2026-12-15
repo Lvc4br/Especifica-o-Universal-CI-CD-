@@ -276,3 +276,5 @@ export type { CapabilityJsonEnvelope, TrustedQualityGateArtifactBuilderOptions }
 
 export { runPostgresSandboxWorkerHost } from "./postgres-sandbox-worker-host.js";
 export type { PostgresSandboxWorkerHostOptions, PostgresSandboxWorkerHostResult } from "./postgres-sandbox-worker-host.js";
+
+export { verifyPostgresMigrationState, PostgresMigrationReadinessError } from "./postgres-migration-readiness.js";

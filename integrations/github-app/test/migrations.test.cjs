@@ -211,3 +211,60 @@ test("PostgreSQL migration loader reads the complete contiguous release set", as
   assert.equal(migrations[12].name, "job_cancelled_check_run_outbox");
   assert.ok(migrations.every(item => typeof item.sql === "string" && item.sql.trim().length > 0));
 });
+
+test("PostgreSQL migration readiness requires the exact reviewed ledger and releases its shared lock", async () => {
+  const { verifyPostgresMigrationState } = await import("../dist/postgres-migration-readiness.js");
+  const { createHash } = require("node:crypto");
+  const migrations = [
+    { version: 1, name: "initial", sql: "CREATE TABLE initial (id INTEGER);" },
+    { version: 2, name: "second", sql: "CREATE TABLE second (id INTEGER);" }
+  ];
+  const rows = migrations.map(item => ({
+    version: item.version,
+    name: item.name,
+    checksum: createHash("sha256").update(item.sql, "utf8").digest("hex")
+  }));
+  const statements = [];
+  let releases = 0;
+  const pool = {
+    async connect() {
+      return {
+        async query(sql) {
+          statements.push(sql);
+          if (sql.startsWith("SELECT version, name, checksum")) return { rows, rowCount: rows.length };
+          return { rows: [], rowCount: 0 };
+        },
+        release() { releases += 1; }
+      };
+    }
+  };
+  assert.deepEqual(await verifyPostgresMigrationState(pool, migrations), {
+    appliedVersion: 2,
+    migrationCount: 2
+  });
+  assert.equal(statements.some(sql => sql.includes("pg_advisory_lock_shared")), true);
+  assert.equal(statements.some(sql => sql.includes("pg_advisory_unlock_shared")), true);
+  assert.equal(releases, 1);
+});
+
+test("PostgreSQL migration readiness fails closed on missing or modified migration history", async () => {
+  const { verifyPostgresMigrationState } = await import("../dist/postgres-migration-readiness.js");
+  const migration = { version: 1, name: "initial", sql: "SELECT 1;" };
+  const pool = {
+    async connect() {
+      return {
+        async query(sql) {
+          if (sql.startsWith("SELECT version, name, checksum")) {
+            return { rows: [{ version: 1, name: "initial", checksum: "0".repeat(64) }], rowCount: 1 };
+          }
+          return { rows: [], rowCount: 0 };
+        },
+        release() {}
+      };
+    }
+  };
+  await assert.rejects(
+    verifyPostgresMigrationState(pool, [migration]),
+    error => error.code === "MIGRATION_HISTORY_MISMATCH"
+  );
+});
