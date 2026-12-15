@@ -192,6 +192,11 @@ export async function applyPostgresMigrations(
     const existing = await client.query<{ version: number; name: string; checksum: string }>(
       "SELECT version, name, checksum FROM uci_cd_schema_migrations ORDER BY version"
     );
+    for (let index = 0; index < existing.rows.length; index += 1) {
+      if (Number(existing.rows[index]?.version) !== index + 1) {
+        throw new Error("Database migration history is not contiguous from version 1");
+      }
+    }
     const preparedByVersion = new Map(prepared.map((migration) => [migration.version, migration]));
     for (const row of existing.rows) {
       const version = Number(row.version);
