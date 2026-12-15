@@ -121,7 +121,7 @@ test("PostgreSQL migration runner fails closed on checksum drift and releases it
   };
   await assert.rejects(
     applyPostgresMigrations(pool, [{ version: 1, name: "initial", sql: "SELECT 1;" }]),
-    /differs from the reviewed migration set/
+    /unknown or modified migration/
   );
   assert.equal(statements.some(sql => sql.startsWith("SELECT pg_advisory_unlock")), true);
   assert.equal(releases, 1);
@@ -138,6 +138,21 @@ test("PostgreSQL migration runner rejects duplicate or malformed migrations befo
       { version: 1, name: "other", sql: "SELECT 2;" }
     ]),
     /invalid or duplicate/
+  );
+  assert.equal(connects, 0);
+});
+
+
+test("PostgreSQL migration runner rejects gaps in the reviewed migration sequence", async () => {
+  const { applyPostgresMigrations } = await import("../dist/postgres-store.js");
+  let connects = 0;
+  const pool = { async connect() { connects += 1; throw new Error("must not connect"); } };
+  await assert.rejects(
+    applyPostgresMigrations(pool, [
+      { version: 1, name: "initial", sql: "SELECT 1;" },
+      { version: 3, name: "third", sql: "SELECT 3;" }
+    ]),
+    /contiguous and start at 1/
   );
   assert.equal(connects, 0);
 });
