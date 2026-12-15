@@ -95,6 +95,24 @@ test("rejects missing GitHub credentials, malformed PEM and non-RSA App keys", (
   rejectsCode(() => validateHostedProcessConfig("outbox", { ...common, GITHUB_APP_PRIVATE_KEY: ed25519 }), "HOSTED_GITHUB_PRIVATE_KEY_INVALID");
 });
 
+test("rejects prototype-sensitive execution grant key IDs", () => {
+  for (const keyId of ["__proto__", "constructor", "toString", "hasOwnProperty"]) {
+    const keyRing = JSON.stringify({ [keyId]: grantPublicKey });
+    rejectsCode(
+      () => validateHostedProcessConfig("worker", { ...common, UCI_GRANT_PUBLIC_KEYS: keyRing }),
+      "HOSTED_GRANT_KEYS_INVALID"
+    );
+  }
+});
+
+test("bounds the serialized execution grant public-key ring before parsing", () => {
+  const oversized = "{\\"key\\":\\"" + "x".repeat(256 * 1024) + "\\"}";
+  rejectsCode(
+    () => validateHostedProcessConfig("worker", { ...common, UCI_GRANT_PUBLIC_KEYS: oversized }),
+    "HOSTED_GRANT_KEYS_INVALID"
+  );
+});
+
 test("rejects path-bearing or credential-bearing worker API URLs", () => {
   for (const UCI_API_BASE_URL of [
     "https://user:pass@uci.example.test",
