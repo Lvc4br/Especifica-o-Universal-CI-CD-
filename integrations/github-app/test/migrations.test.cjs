@@ -201,3 +201,13 @@ test("PostgreSQL migration runner rejects gaps in the database migration ledger"
   );
   assert.equal(released, true);
 });
+
+test("PostgreSQL migration loader reads the complete contiguous release set", async () => {
+  const { loadPostgresMigrations } = await import("../dist/postgres-migration-loader.js");
+  const migrations = await loadPostgresMigrations();
+  assert.equal(migrations.length, 13);
+  assert.deepEqual(migrations.map(item => item.version), Array.from({ length: 13 }, (_, index) => index + 1));
+  assert.equal(migrations[0].name, "orchestration");
+  assert.equal(migrations[12].name, "job_cancelled_check_run_outbox");
+  assert.ok(migrations.every(item => typeof item.sql === "string" && item.sql.trim().length > 0));
+});
