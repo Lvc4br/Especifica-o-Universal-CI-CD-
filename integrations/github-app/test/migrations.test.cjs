@@ -62,3 +62,82 @@ test("installation-scoped worker dispatch has a matching active-link index", () 
   assert.ok(sql.includes("(installation_id, lower(repository_full_name))"));
   assert.ok(sql.includes("WHERE active = TRUE"));
 });
+
+
+test("PostgreSQL migration runner serializes, applies once and records checksums", async () => {
+  const { applyPostgresMigrations } = await import("../dist/postgres-store.js");
+  const records = [];
+  const statements = [];
+  let releases = 0;
+  const pool = {
+    async connect() {
+      return {
+        async query(sql, values = []) {
+          statements.push(sql);
+          if (sql.startsWith("SELECT version, name, checksum")) return { rows: [...records], rowCount: records.length };
+          if (sql.startsWith("INSERT INTO uci_cd_schema_migrations")) {
+            records.push({ version: values[0], name: values[1], checksum: values[2] });
+          }
+          return { rows: [], rowCount: 0 };
+        },
+        release() { releases += 1; }
+      };
+    }
+  };
+  const migrations = [
+    { version: 2, name: "second_step", sql: "CREATE TABLE second_step (id INTEGER);" },
+    { version: 1, name: "first_step", sql: "CREATE TABLE first_step (id INTEGER);" }
+  ];
+
+  const first = await applyPostgresMigrations(pool, migrations);
+  assert.deepEqual(first, { applied: [1, 2], alreadyApplied: [] });
+  const second = await applyPostgresMigrations(pool, migrations);
+  assert.deepEqual(second, { applied: [], alreadyApplied: [1, 2] });
+  assert.equal(records.length, 2);
+  assert.equal(releases, 2);
+  assert.equal(statements.filter(sql => sql.startsWith("SELECT pg_advisory_lock")).length, 2);
+  assert.equal(statements.filter(sql => sql.startsWith("SELECT pg_advisory_unlock")).length, 2);
+  assert.equal(statements.filter(sql => sql.startsWith("CREATE TABLE first_step")).length, 1);
+  assert.equal(statements.filter(sql => sql.startsWith("CREATE TABLE second_step")).length, 1);
+});
+
+test("PostgreSQL migration runner fails closed on checksum drift and releases its lock", async () => {
+  const { applyPostgresMigrations } = await import("../dist/postgres-store.js");
+  const statements = [];
+  let releases = 0;
+  const pool = {
+    async connect() {
+      return {
+        async query(sql) {
+          statements.push(sql);
+          if (sql.startsWith("SELECT version, name, checksum")) {
+            return { rows: [{ version: 1, name: "initial", checksum: "0".repeat(64) }], rowCount: 1 };
+          }
+          return { rows: [], rowCount: 0 };
+        },
+        release() { releases += 1; }
+      };
+    }
+  };
+  await assert.rejects(
+    applyPostgresMigrations(pool, [{ version: 1, name: "initial", sql: "SELECT 1;" }]),
+    /differs from the reviewed migration set/
+  );
+  assert.equal(statements.some(sql => sql.startsWith("SELECT pg_advisory_unlock")), true);
+  assert.equal(releases, 1);
+  assert.equal(statements.includes("SELECT 1;"), false);
+});
+
+test("PostgreSQL migration runner rejects duplicate or malformed migrations before connecting", async () => {
+  const { applyPostgresMigrations } = await import("../dist/postgres-store.js");
+  let connects = 0;
+  const pool = { async connect() { connects += 1; throw new Error("must not connect"); } };
+  await assert.rejects(
+    applyPostgresMigrations(pool, [
+      { version: 1, name: "same", sql: "SELECT 1;" },
+      { version: 1, name: "other", sql: "SELECT 2;" }
+    ]),
+    /invalid or duplicate/
+  );
+  assert.equal(connects, 0);
+});
