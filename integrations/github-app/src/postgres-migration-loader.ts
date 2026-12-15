@@ -25,7 +25,7 @@ export async function loadPostgresMigrations(
   }
 
   const named = sqlEntries.map(entry => {
-    const match = /^(\\d{3})_([a-z0-9_-]+)\\.sql$/.exec(entry.name);
+    const match = /^(\d{3})_([a-z0-9_-]+)\.sql$/.exec(entry.name);
     if (!match || !entry.isFile()) {
       throw new Error("Invalid PostgreSQL migration file: " + entry.name);
     }
