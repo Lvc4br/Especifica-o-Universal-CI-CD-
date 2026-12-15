@@ -469,3 +469,13 @@ A revisão identificou que `Error.message` de SDK/HTTP pode incluir bearer token
 - Static regression test covers offline networking, tmpfs ownership, JSON parsing and expected blocking diagnostic.
 - CI on HEAD `8d13e32d1969577129ef74d1a02e03f65a49b0fa`: Monorepo CI run `49175787711` and VS Code Extension CI run `49175787584` both succeeded. Test counts: 132 contracts + 206 VS Code + 417 GitHub App = 755; Smoke PowerShell and all-workspace build passed; Ubuntu, Windows and VSIX passed.
 - This does **not** mean a Docker image was built: the current session has no Docker CLI and no official base digest has been selected. Registry publication, full toolchain manifest, real Vercel VM, hosted PostgreSQL and external E2E remain pending.
+
+
+## Supervisor de runtime — worker sandbox e Check Run outbox (14/12/2026)
+
+- Adicionado `runPostgresSandboxWorkerHost` para iniciar e supervisionar o worker e o consumidor da outbox na mesma unidade de processo.
+- Compartilha pool PostgreSQL, instalação GitHub App e sinal de shutdown; valida a igualdade da instalação antes de iniciar os loops.
+- Falha/retorno inesperado de um loop aborta o outro e aguarda ambos. O helper não assume handlers de sinal do processo, lifecycle do Probot ingress, migrations, readiness/health, secrets ou fechamento do pool; essas responsabilidades permanecem explicitamente no host de deployment.
+- Testes no Monorepo CI passaram no HEAD `275acc9`, mas exercitam shutdown pre-abortado e falha controlada com pool fake, não uma implantação integrada.
+- CI: 759 testes (132 contratos, 206 VS Code, 421 GitHub App), Smoke PowerShell e build geral aprovados; VS Code Ubuntu/Windows e VSIX aprovados.
+- Bloqueios externos/infra: Docker build e smoke em container ainda não executados; base image digest não fixado; imagem não publicada; Vercel Sandbox real não provisionado; PostgreSQL hospedado e GitHub App de produção não configurados; E2E com PR externa ausente.

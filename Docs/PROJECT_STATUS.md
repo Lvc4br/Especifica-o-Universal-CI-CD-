@@ -1,14 +1,14 @@
 # Estado consolidado do projeto
 
-> **Snapshot atualizado em 13 de dezembro de 2026.** PR #127 permanece aberta/Draft, empilhada sobre PR #99 (base `feat/docker-node-sandbox-image-build-v1`). HEAD de código validado: `8d13e32d1969577129ef74d1a02e03f65a49b0fa`.
+> **Snapshot atualizado em 14 de dezembro de 2026.** PR #127 permanece aberta/Draft, sobre a base `feat/docker-node-sandbox-image-build-v1`. HEAD de código: `275acc95656ee8162e1702328c818994d4755d6d`.
 >
-> **CI integral aprovada no HEAD:** Monorepo CI run `49175787711` e VS Code Extension CI run `49175787584` concluídos com sucesso. 132 testes de contratos compartilhados, 206 testes do adaptador VS Code e 417 testes GitHub App aprovados (755 no total); Smoke PowerShell e build de todos os workspaces aprovados; Ubuntu, Windows e empacotamento VSIX aprovados.
+> **CI aprovada no HEAD:** Monorepo CI `49176766217` e VS Code Extension CI `49176766247`, ambos concluídos com sucesso. 132 testes de contratos, 206 do adaptador VS Code e 421 GitHub App: **759 testes aprovados, zero falhas**. Smoke PowerShell, build de todos os workspaces, Ubuntu, Windows e empacotamento VSIX aprovados.
 >
-> **Funcionalidades adicionadas nesta sequência:** runner JSON estrito, parser host-side com política Quality Gate vinculada ao digest do Execution Grant, rejeição de supressões guest, redação de exceções do provider, limitação agregada de saída a 4 MiB e smoke offline do entrypoint no script de build da imagem.
+> **Integração adicionada:** `runPostgresSandboxWorkerHost` supervisiona worker sandbox e consumidor Probot da Check Run outbox com pool/instalação/sinal compartilhados; valida identidade da instalação e aborta o peer se um loop falhar ou encerrar inesperadamente. Testes cobrem shutdown pre-abortado, instalação divergente, opções obrigatórias e falha de inicialização.
 >
-> **Ainda não pronto para beta externo/produção:** Docker build real não executado, digest base não selecionado, imagem não publicada, sandbox Vercel real não provisionado, PostgreSQL hospedado ausente, GitHub App/Checks: write sem configuração operacional e E2E com PR externa pendente. Nenhuma alteração foi integrada à `main`; nenhuma publicação externa foi realizada.
+> **Limite de prontidão:** continua não pronto para beta externo/produção. Não há evidência de Docker build real, digest base selecionado, imagem publicada, sandbox Vercel provisionado, PostgreSQL hospedado, GitHub App operacional com secrets/permissões ou E2E com PR externa. O smoke Docker foi adicionado ao script de build, mas não foi executado. Nenhuma alteração foi integrada à `main`.
 >
-> Consulte o [relatório de lacunas operacionais](./V1_RUNTIME_INTEGRATION_GAPS_2026-12-12.md), o [relatório técnico consolidado](./PROJECT_STATUS_2026-12-12.md), o [roadmap](./ROADMAP.md) e a [matriz de adaptadores](./ADAPTERS.md).
+> Veja [lacunas operacionais](./V1_RUNTIME_INTEGRATION_GAPS_2026-12-12.md), [relatório técnico](./PROJECT_STATUS_2026-12-12.md), [roadmap](./ROADMAP.md) e [matriz de adaptadores](./ADAPTERS.md).
 >
 > As seções abaixo são registros históricos e não substituem este snapshot.
 

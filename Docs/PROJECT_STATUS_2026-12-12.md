@@ -415,3 +415,15 @@ PR permanece Draft e não mergeada. `main` permanece intacta; não houve deploy,
 - `build-runner-image.ps1` agora executa, após o build local, um smoke do entrypoint real em container descartável sem rede, com workspace tmpfs não-root. O teste estático do script passou no CI.
 - **Não confundir smoke do script com build real:** Docker CLI não está disponível nesta sessão; o script ainda não foi executado com Docker. Base digest, Docker build real, toolchain completa, push GHCR, sandbox Vercel, PostgreSQL hospedado e E2E externo permanecem bloqueios.
 - PR #127 continua Draft e não mergeada; `main` intacta.
+
+
+## Atualização — supervisor integrado worker + Check Run outbox (14/12/2026)
+
+**HEAD validado:** `275acc95656ee8162e1702328c818994d4755d6d`.
+
+- Novo `runPostgresSandboxWorkerHost` em `integrations/github-app/src/postgres-sandbox-worker-host.ts`, exportado por `src/index.ts`.
+- Executa worker sandbox e outbox Probot no mesmo processo, usando um único pool PostgreSQL e AbortSignal interno compartilhado; exige mesma instalação GitHub App.
+- Se qualquer loop falhar ou terminar antes do shutdown do host, aborta o peer, aguarda ambos e propaga erros agregados. O host continua responsável por Probot ingress, migrations, health/readiness, secrets e encerramento do pool.
+- Testes dedicados cobrem shutdown pré-abortado, identidade divergente, argumentos obrigatórios e falha de inicialização com cancelamento do peer.
+- CI do HEAD: Monorepo `49176766217` e VS Code Extension `49176766247` aprovados; 132 + 206 + 421 = **759 testes**, Smoke PowerShell e build de workspaces aprovados, Ubuntu/Windows/VSIX aprovados.
+- O teste do supervisor ainda não é E2E com PostgreSQL real + GitHub App + VM real. Não há prova de deploy ou de operação com credenciais de produção.
