@@ -194,3 +194,10 @@ The package exports `createHostedPostgresPool(databaseUrl, Pool, options?)` for 
 ### Hosted worker composition helper
 
 The package exports `runHostedPostgresSandboxWorkerHost({ env, Pool, app, worker, signal, ... })` for the worker role. It opens and verifies the bounded TLS pool and complete migration ledger before starting work, derives the outbox installation ID from validated `UCI_INSTALLATION_ID`, and requires the injected worker ID, installation ID, HTTPS API origin and HMAC secret to match the validated deployment environment. Worker and outbox share one pool and one shutdown signal; the helper closes the pool only after both loops stop. The host still supplies the sandbox provider, digest-pinned image configuration, grant signing key, public-key resolver, artifact transport, Probot instance, and OS-level signal/readiness integration. It does not start a webhook HTTP server or apply migrations.
+
+
+### Hosted Probot webhook process composition
+
+The package exports `runHostedProbotWebhookProcess({ env, Pool, app, signal, run, onReady? })`. It validates the `webhook-api` role, opens the bounded TLS PostgreSQL pool, verifies the complete migration ledger, registers `createPostgresGitHubApp` handlers backed by the durable orchestration and installation/repository registry, and only then invokes the host's readiness and HTTP lifecycle callbacks. The pool closes in a `finally` path after the host callback settles.
+
+The supplied Probot instance must already be configured with the same GitHub App ID, private key and webhook secret present in the validated environment. The callback `run(runtime, signal)` must start and supervise the actual Probot HTTP server and settle only after graceful shutdown. The composition does not call `app.start()`, open a listener, install OS signal handlers, or claim that a webhook endpoint is reachable. Keep the HTTP adapter and Probot server startup explicit in the deployment entry point.
