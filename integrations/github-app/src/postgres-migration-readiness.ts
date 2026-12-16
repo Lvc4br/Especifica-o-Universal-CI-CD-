@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { PgPoolLike, PostgresMigration } from "./postgres-store.js";
 
 const MIGRATION_ADVISORY_LOCK = 1948327411;
+const MAX_MIGRATION_BYTES = 5 * 1024 * 1024;
 
 export class PostgresMigrationReadinessError extends Error {
   readonly code: "MIGRATIONS_NOT_READY" | "MIGRATION_HISTORY_MISMATCH";
@@ -31,7 +32,7 @@ export async function verifyPostgresMigrationState(
     if (!migration || migration.version !== index + 1 ||
         typeof migration.name !== "string" || !/^[a-z0-9_-]{1,100}$/.test(migration.name) ||
         typeof migration.sql !== "string" || migration.sql.trim().length === 0 ||
-        Buffer.byteLength(migration.sql, "utf8") > 5 * 1024 * 1024) {
+        Buffer.byteLength(migration.sql, "utf8") > MAX_MIGRATION_BYTES) {
       throw new TypeError("Migration set is invalid or not contiguous from version 1");
     }
     return {
@@ -54,12 +55,28 @@ export async function verifyPostgresMigrationState(
       const result = await client.query<{ version: number; name: string; checksum: string }>(
         "SELECT version, name, checksum FROM uci_cd_schema_migrations ORDER BY version"
       );
+      if (!result || !Array.isArray(result.rows)) {
+        throw new TypeError("Migration ledger query returned an invalid row set");
+      }
       rows = result.rows;
     } catch {
       throw new PostgresMigrationReadinessError(
         "MIGRATIONS_NOT_READY",
         "PostgreSQL migration ledger is unavailable; apply the reviewed migrations before starting this role."
       );
+    }
+
+    for (let index = 0; index < rows.length; index += 1) {
+      const actual = rows[index];
+      if (!actual || !Number.isSafeInteger(Number(actual.version)) ||
+          Number(actual.version) <= 0 ||
+          typeof actual.name !== "string" || !/^[a-z0-9_-]{1,100}$/.test(actual.name) ||
+          typeof actual.checksum !== "string" || !/^[a-f0-9]{64}$/.test(actual.checksum.trim())) {
+        throw new PostgresMigrationReadinessError(
+          "MIGRATION_HISTORY_MISMATCH",
+          "PostgreSQL migration history contains a malformed ledger entry."
+        );
+      }
     }
 
     if (rows.length !== expected.length) {
