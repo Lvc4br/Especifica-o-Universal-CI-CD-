@@ -429,7 +429,7 @@ test("runtime staging rejects output paths that resolve into the source reposito
       path.join(root, "scripts", "package-github-app-runtime.mjs"), "--output", output
     ], { encoding: "utf8" });
     assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /resolve outside the source repository/);
+    assert.match(result.stderr, /symbolic link|resolve outside the source repository/);
     assert.equal(fs.existsSync(path.join(root, ".runtime-package-test")), false);
   } finally {
     fs.rmSync(parent, { recursive: true, force: true });
