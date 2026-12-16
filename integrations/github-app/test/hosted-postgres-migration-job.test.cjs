@@ -20,7 +20,7 @@ function fakePoolClass() {
             ledger.set(version, { version, name, checksum });
             return { rows: [], rowCount: 1 };
           }
-          if (sql.startsWith("CREATE TABLE uci_cd_schema_migrations") || sql === "BEGIN" || sql === "COMMIT" ||
+          if (sql.startsWith("CREATE TABLE IF NOT EXISTS uci_cd_schema_migrations") || sql === "BEGIN" || sql === "COMMIT" ||
               sql === "ROLLBACK" || sql.startsWith("SELECT pg_advisory_")) {
             return { rows: [], rowCount: 0 };
           }
@@ -73,4 +73,5 @@ test("migration job rejects App-only configuration requirements and closes on DB
   await assert.rejects(runHostedPostgresMigrationJob({
     env: { DATABASE_URL }, Pool: FailingPool
   }), /database unavailable/);
+  assert.equal(ended(), 1);
 });
