@@ -179,3 +179,8 @@ The package also exports `verifyPostgresMigrationState(pool, migrations)`. Each 
 ### Bounded PostgreSQL pool factory
 
 The package exports `createHostedPostgresPool(databaseUrl, Pool, options?)` for a host that supplies a node-postgres-compatible Pool constructor. It rejects non-PostgreSQL URLs, missing/duplicate/insecure TLS modes and out-of-range pool/timeouts before constructing the pool. It removes the `sslmode` query parameter before passing the connection string and supplies an explicit TLS configuration with certificate verification enabled, bounded connection/query/statement/lock timeouts, a bounded connection count and TCP keepalive. The host must call `pool.end()` during graceful shutdown. The factory does not import or bundle a database driver, provision credentials, run migrations, or create a deployment; the host must provide a compatible `pg` Pool constructor and call migration readiness before marking the process ready.
+
+
+### Hosted PostgreSQL startup composition
+
+`openHostedPostgresRuntime({ role, env, Pool, poolOptions? })` composes the role-specific configuration validator, bounded TLS pool factory, database connectivity probe, packaged migration loader and read-only migration readiness check. It returns the validated config, pool, reviewed migration set, migration state and an idempotent `close()` function. If any startup check fails, it attempts to close the pool before rethrowing the original error. This is a database bootstrap primitive, not a complete webhook/worker/outbox process: the host still supplies the PostgreSQL driver, registers the role handlers or loops only after this function resolves, supervises shutdown, and calls `close()`.
