@@ -20,7 +20,7 @@ function fakePoolClass() {
             ledger.set(version, { version, name, checksum });
             return { rows: [], rowCount: 1 };
           }
-          if (sql.startsWith("CREATE TABLE") || sql === "BEGIN" || sql === "COMMIT" ||
+          if (sql.startsWith("CREATE TABLE uci_cd_schema_migrations") || sql === "BEGIN" || sql === "COMMIT" ||
               sql === "ROLLBACK" || sql.startsWith("SELECT pg_advisory_")) {
             return { rows: [], rowCount: 0 };
           }
