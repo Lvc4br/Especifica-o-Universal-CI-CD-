@@ -189,3 +189,8 @@ The package exports `createHostedPostgresPool(databaseUrl, Pool, options?)` for 
 ### Hosted process lifecycle wrapper
 
 `runHostedPostgresProcess({ role, env, Pool, signal, run, onReady? })` provides a host-owned lifecycle boundary. It opens the validated PostgreSQL runtime first, invokes the optional readiness callback only after connectivity and migration checks pass, runs the role callback with the host's AbortSignal, and closes the pool in a `finally` path. It deliberately does not install OS signal handlers, expose health routes, start Probot or worker/outbox loops by itself, or provision credentials. The deployment entry point remains responsible for wiring the role-specific callback and translating platform shutdown/readiness events into the supplied signal and callback.
+
+
+### Hosted worker composition helper
+
+The package exports `runHostedPostgresSandboxWorkerHost({ env, Pool, app, worker, signal, ... })` for the worker role. It opens and verifies the bounded TLS pool and complete migration ledger before starting work, derives the outbox installation ID from validated `UCI_INSTALLATION_ID`, and requires the injected worker ID, installation ID, HTTPS API origin and HMAC secret to match the validated deployment environment. Worker and outbox share one pool and one shutdown signal; the helper closes the pool only after both loops stop. The host still supplies the sandbox provider, digest-pinned image configuration, grant signing key, public-key resolver, artifact transport, Probot instance, and OS-level signal/readiness integration. It does not start a webhook HTTP server or apply migrations.

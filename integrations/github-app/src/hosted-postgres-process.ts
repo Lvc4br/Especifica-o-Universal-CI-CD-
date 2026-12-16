@@ -4,7 +4,7 @@ import {
   type OpenHostedPostgresRuntimeOptions
 } from "./hosted-postgres-runtime.js";
 
-export interface RunHostedPostgresProcessOptions extends OpenHostedPostgresRuntimeOptions {
+export interface RunHostedPostgresProcessOptions<T = void> extends OpenHostedPostgresRuntimeOptions {
   /** Host-owned signal; this helper never installs process signal handlers. */
   signal: AbortSignal;
   /** Start and supervise the selected role after database readiness succeeds. */

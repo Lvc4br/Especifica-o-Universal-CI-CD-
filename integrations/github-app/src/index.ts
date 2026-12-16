@@ -284,3 +284,6 @@ export { openHostedPostgresRuntime } from "./hosted-postgres-runtime.js";
 export type { OpenHostedPostgresRuntimeOptions, HostedPostgresRuntime } from "./hosted-postgres-runtime.js";
 export { runHostedPostgresProcess } from "./hosted-postgres-process.js";
 export type { RunHostedPostgresProcessOptions } from "./hosted-postgres-process.js";
+
+export { runHostedPostgresSandboxWorkerHost } from "./hosted-postgres-worker-host.js";
+export type { RunHostedPostgresSandboxWorkerHostOptions } from "./hosted-postgres-worker-host.js";
