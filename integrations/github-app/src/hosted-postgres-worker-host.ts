@@ -2,6 +2,7 @@ import type { Probot } from "probot";
 import type { OpenHostedPostgresRuntimeOptions } from "./hosted-postgres-runtime.js";
 import { runHostedPostgresProcess } from "./hosted-postgres-process.js";
 import type { RunHostedPostgresProcessOptions } from "./hosted-postgres-process.js";
+import type { PostgresSandboxWorkerServiceOptions } from "./postgres-sandbox-worker-service.js";
 import type { PostgresSandboxWorkerHostOptions, PostgresSandboxWorkerHostResult } from "./postgres-sandbox-worker-host.js";
 import { runPostgresSandboxWorkerHost } from "./postgres-sandbox-worker-host.js";
 
@@ -9,7 +10,7 @@ export interface RunHostedPostgresSandboxWorkerHostOptions
   extends Omit<OpenHostedPostgresRuntimeOptions, "role"> {
   env: Readonly<Record<string, string | undefined>>;
   app: Pick<Probot, "auth">;
-  worker: Omit<PostgresSandboxWorkerHostOptions, "pool" | "signal" | "outbox">;
+  worker: Omit<PostgresSandboxWorkerServiceOptions, "pool" | "signal">;
   outbox?: Pick<PostgresSandboxWorkerHostOptions["outbox"], "pollIntervalMs" | "onBatch" | "onError">;
   signal: AbortSignal;
   onReady?: RunHostedPostgresProcessOptions<PostgresSandboxWorkerHostResult>["onReady"];
