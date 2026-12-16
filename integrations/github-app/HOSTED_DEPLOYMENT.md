@@ -174,3 +174,8 @@ After a successful local Docker build, `runner/build-runner-image.ps1` now runs 
 ### Startup migration readiness
 
 The package also exports `verifyPostgresMigrationState(pool, migrations)`. Each hosted role should load the complete reviewed migration set with `loadPostgresMigrations()` and call this read-only check before becoming ready. It takes a shared session advisory lock (the migration runner takes the corresponding exclusive lock), verifies every version, name and SHA-256 checksum, and rejects missing, extra or modified migration history. It does not apply migrations. The deployment must run the one-shot migration job first; a role must remain unready if this check fails.
+
+
+### Bounded PostgreSQL pool factory
+
+The package exports `createHostedPostgresPool(databaseUrl, Pool, options?)` for a host that supplies a node-postgres-compatible Pool constructor. It rejects non-PostgreSQL URLs, missing/duplicate/insecure TLS modes and out-of-range pool/timeouts before constructing the pool. It removes the `sslmode` query parameter before passing the connection string and supplies an explicit TLS configuration with certificate verification enabled, bounded connection/query/statement/lock timeouts, a bounded connection count and TCP keepalive. The host must call `pool.end()` during graceful shutdown. The factory does not import or bundle a database driver, provision credentials, run migrations, or create a deployment; the host must provide a compatible `pg` Pool constructor and call migration readiness before marking the process ready.

@@ -278,3 +278,5 @@ export { runPostgresSandboxWorkerHost } from "./postgres-sandbox-worker-host.js"
 export type { PostgresSandboxWorkerHostOptions, PostgresSandboxWorkerHostResult } from "./postgres-sandbox-worker-host.js";
 
 export { verifyPostgresMigrationState, PostgresMigrationReadinessError } from "./postgres-migration-readiness.js";
+export { createHostedPostgresPool } from "./hosted-postgres-pool.js";
+export type { HostedPostgresPool, HostedPostgresPoolConfig, HostedPostgresPoolOptions, PostgresPoolDriver } from "./hosted-postgres-pool.js";
