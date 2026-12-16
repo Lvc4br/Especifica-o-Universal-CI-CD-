@@ -268,3 +268,30 @@ test("PostgreSQL migration readiness fails closed on missing or modified migrati
     error => error.code === "MIGRATION_HISTORY_MISMATCH"
   );
 });
+
+test("compiled release layout loads SQL migrations from the sibling migrations directory", async () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const { pathToFileURL } = require("node:url");
+  const packageRoot = fs.mkdtempSync(path.join(os.tmpdir(), "uci-github-app-release-"));
+  const stagedDist = path.join(packageRoot, "dist");
+  const stagedMigrations = path.join(packageRoot, "migrations");
+
+  try {
+    fs.cpSync(path.join(__dirname, "..", "dist"), stagedDist, { recursive: true });
+    fs.cpSync(path.join(__dirname, "..", "migrations"), stagedMigrations, { recursive: true });
+
+    const stagedLoaderUrl = pathToFileURL(path.join(stagedDist, "postgres-migration-loader.js")).href;
+    const { loadPostgresMigrations } = await import(stagedLoaderUrl);
+    const migrations = await loadPostgresMigrations();
+
+    assert.equal(migrations.length, 13);
+    assert.deepEqual(
+      migrations.map(item => item.version),
+      Array.from({ length: 13 }, (_, index) => index + 1)
+    );
+    assert.ok(migrations.every(item => item.sql.trim().length > 0));
+  } finally {
+    fs.rmSync(packageRoot, { recursive: true, force: true });
+  }
+});
