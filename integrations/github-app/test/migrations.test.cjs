@@ -295,3 +295,46 @@ test("compiled release layout loads SQL migrations from the sibling migrations d
     fs.rmSync(packageRoot, { recursive: true, force: true });
   }
 });
+
+test("compiled GitHub App package resolves its shared contracts dependency from a staged release tree", async () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const { pathToFileURL } = require("node:url");
+  const root = path.resolve(__dirname, "..", "..", "..", "..");
+  const packageRoot = fs.mkdtempSync(path.join(os.tmpdir(), "uci-github-app-runtime-"));
+  const appRoot = path.join(packageRoot, "integrations", "github-app");
+  const contractsRoot = path.join(packageRoot, "shared", "contracts");
+
+  try {
+    fs.mkdirSync(path.join(appRoot, "node_modules", "@universal-cicd"), { recursive: true });
+    fs.cpSync(path.join(__dirname, "..", "dist"), path.join(appRoot, "dist"), { recursive: true });
+    fs.cpSync(path.join(__dirname, "..", "migrations"), path.join(appRoot, "migrations"), { recursive: true });
+    fs.copyFileSync(
+      path.join(__dirname, "..", "package.json"),
+      path.join(appRoot, "package.json")
+    );
+    fs.mkdirSync(contractsRoot, { recursive: true });
+    fs.cpSync(path.join(root, "shared", "contracts", "dist"), path.join(contractsRoot, "dist"), { recursive: true });
+    fs.copyFileSync(
+      path.join(root, "shared", "contracts", "package.json"),
+      path.join(contractsRoot, "package.json")
+    );
+    fs.cpSync(
+      contractsRoot,
+      path.join(appRoot, "node_modules", "@universal-cicd", "contracts"),
+      { recursive: true }
+    );
+
+    const stagedEntry = pathToFileURL(path.join(appRoot, "dist", "index.js")).href;
+    const stagedLoader = pathToFileURL(path.join(appRoot, "dist", "postgres-migration-loader.js")).href;
+    const runtime = await import(stagedEntry);
+    const { loadPostgresMigrations } = await import(stagedLoader);
+
+    assert.equal(typeof runtime.runHostedPostgresMigrationJob, "function");
+    assert.equal(typeof runtime.runHostedProbotWebhookProcess, "function");
+    assert.equal(typeof runtime.runHostedPostgresSandboxWorkerHost, "function");
+    assert.equal((await loadPostgresMigrations()).length, 13);
+  } finally {
+    fs.rmSync(packageRoot, { recursive: true, force: true });
+  }
+});
