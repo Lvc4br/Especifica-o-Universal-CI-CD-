@@ -338,3 +338,46 @@ test("compiled GitHub App package resolves its shared contracts dependency from 
     fs.rmSync(packageRoot, { recursive: true, force: true });
   }
 });
+
+
+test("runtime staging creates an isolated npm workspace with compiled app, contracts and migrations", () => {
+  const { spawnSync } = require("node:child_process");
+  const os = require("node:os");
+  const root = path.resolve(__dirname, "..", "..", "..");
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), "uci-runtime-stage-test-"));
+  const output = path.join(parent, "runtime");
+  try {
+    const result = spawnSync(process.execPath, [
+      path.join(root, "scripts", "package-github-app-runtime.mjs"), "--output", output
+    ], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    const manifest = JSON.parse(fs.readFileSync(path.join(output, "package.json"), "utf8"));
+    assert.deepEqual(manifest.workspaces, ["packages/contracts", "packages/github-app"]);
+    const appRoot = path.join(output, "packages", "github-app");
+    const contractsRoot = path.join(output, "packages", "contracts");
+    const appManifest = JSON.parse(fs.readFileSync(path.join(appRoot, "package.json"), "utf8"));
+    const contractsManifest = JSON.parse(fs.readFileSync(path.join(contractsRoot, "package.json"), "utf8"));
+    assert.equal(appManifest.dependencies["@universal-cicd/contracts"], contractsManifest.version);
+    assert.equal(appManifest.dependencies.probot, "^14.3.7");
+    assert.equal(appManifest.devDependencies, undefined);
+    assert.equal(fs.existsSync(path.join(appRoot, "dist", "index.js")), true);
+    assert.equal(fs.existsSync(path.join(contractsRoot, "dist", "index.js")), true);
+    assert.equal(fs.existsSync(path.join(appRoot, "migrations", "013_job_cancelled_check_run_outbox.sql")), true);
+    assert.equal(fs.existsSync(path.join(appRoot, "HOSTED_DEPLOYMENT.md")), true);
+    assert.equal(fs.existsSync(path.join(appRoot, "src")), false);
+    assert.equal(fs.existsSync(path.join(output, "package-lock.json")), false);
+  } finally {
+    fs.rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+test("runtime staging refuses to write inside the source repository", () => {
+  const { spawnSync } = require("node:child_process");
+  const root = path.resolve(__dirname, "..", "..", "..");
+  const result = spawnSync(process.execPath, [
+    path.join(root, "scripts", "package-github-app-runtime.mjs"), "--output",
+    path.join(root, ".runtime-package-test")
+  ], { encoding: "utf8" });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /outside the source repository/);
+});
