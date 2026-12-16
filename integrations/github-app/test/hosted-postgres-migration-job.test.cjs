@@ -54,7 +54,7 @@ test("one-shot migration job applies the full ledger and is idempotent", async (
   });
   assert.deepEqual(second.applied, []);
   assert.equal(second.alreadyApplied.length, expectedMigrationCount);
-  assert.equal(appliedSql(), 13);
+  assert.equal(appliedSql(), expectedMigrationCount);
   assert.equal(ended(), 2);
 });
 
