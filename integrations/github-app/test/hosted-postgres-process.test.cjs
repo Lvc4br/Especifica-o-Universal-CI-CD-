@@ -7,7 +7,7 @@ function env() {
   return {
     DATABASE_URL: "postgresql://user:password@db.example.test/uci?sslmode=verify-full",
     GITHUB_APP_ID: "123",
-    GITHUB_APP_PRIVATE_KEY: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+    GITHUB_APP_PRIVATE_KEY: privateKey.export({ type: "pkcs8", format: "pem" }).toString().trim(),
     GITHUB_WEBHOOK_SECRET: "w".repeat(32)
   };
 }
