@@ -282,3 +282,5 @@ export { createHostedPostgresPool } from "./hosted-postgres-pool.js";
 export type { HostedPostgresPool, HostedPostgresPoolConfig, HostedPostgresPoolOptions, PostgresPoolDriver } from "./hosted-postgres-pool.js";
 export { openHostedPostgresRuntime } from "./hosted-postgres-runtime.js";
 export type { OpenHostedPostgresRuntimeOptions, HostedPostgresRuntime } from "./hosted-postgres-runtime.js";
+export { runHostedPostgresProcess } from "./hosted-postgres-process.js";
+export type { RunHostedPostgresProcessOptions } from "./hosted-postgres-process.js";

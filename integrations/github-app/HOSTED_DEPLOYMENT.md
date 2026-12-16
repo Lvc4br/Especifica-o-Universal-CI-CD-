@@ -184,3 +184,8 @@ The package exports `createHostedPostgresPool(databaseUrl, Pool, options?)` for 
 ### Hosted PostgreSQL startup composition
 
 `openHostedPostgresRuntime({ role, env, Pool, poolOptions? })` composes the role-specific configuration validator, bounded TLS pool factory, database connectivity probe, packaged migration loader and read-only migration readiness check. It returns the validated config, pool, reviewed migration set, migration state and an idempotent `close()` function. If any startup check fails, it attempts to close the pool before rethrowing the original error. This is a database bootstrap primitive, not a complete webhook/worker/outbox process: the host still supplies the PostgreSQL driver, registers the role handlers or loops only after this function resolves, supervises shutdown, and calls `close()`.
+
+
+### Hosted process lifecycle wrapper
+
+`runHostedPostgresProcess({ role, env, Pool, signal, run, onReady? })` provides a host-owned lifecycle boundary. It opens the validated PostgreSQL runtime first, invokes the optional readiness callback only after connectivity and migration checks pass, runs the role callback with the host's AbortSignal, and closes the pool in a `finally` path. It deliberately does not install OS signal handlers, expose health routes, start Probot or worker/outbox loops by itself, or provision credentials. The deployment entry point remains responsible for wiring the role-specific callback and translating platform shutdown/readiness events into the supplied signal and callback.
