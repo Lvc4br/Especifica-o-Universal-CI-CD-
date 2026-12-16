@@ -300,7 +300,7 @@ test("compiled GitHub App package resolves its shared contracts dependency from 
   const fs = require("node:fs");
   const os = require("node:os");
   const { pathToFileURL } = require("node:url");
-  const root = path.resolve(__dirname, "..", "..", "..", "..");
+  const root = path.resolve(__dirname, "..", "..", "..");
   const packageRoot = fs.mkdtempSync(path.join(os.tmpdir(), "uci-github-app-runtime-"));
   const appRoot = path.join(packageRoot, "integrations", "github-app");
   const contractsRoot = path.join(packageRoot, "shared", "contracts");
