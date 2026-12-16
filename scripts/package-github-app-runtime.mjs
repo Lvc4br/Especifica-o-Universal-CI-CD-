@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, readFile, realpath, readdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -13,6 +13,36 @@ function outputArg(args) {
   return path.resolve(args[index + 1]);
 }
 
+async function assertOutputOutsideRepository(output) {
+  const repository = await realpath(root);
+  let existing = output;
+  const missing = [];
+  let outputStat;
+
+  while (true) {
+    try {
+      outputStat = await lstat(existing);
+      break;
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
+      const parent = path.dirname(existing);
+      if (parent === existing) throw new Error("Unable to resolve runtime output path");
+      missing.unshift(path.basename(existing));
+      existing = parent;
+    }
+  }
+
+  if (outputStat.isSymbolicLink()) {
+    throw new Error("Runtime output must not be a symbolic link");
+  }
+
+  const resolved = path.resolve(await realpath(existing), ...missing);
+  const relative = path.relative(repository, resolved);
+  if (relative === "" || (!relative.startsWith(".." + path.sep) && relative !== ".." && !path.isAbsolute(relative))) {
+    throw new Error("Runtime output must resolve outside the source repository");
+  }
+}
+
 async function requireEmptyOrMissing(directory) {
   try {
     if ((await readdir(directory)).length !== 0) throw new Error("Output directory must be empty");
@@ -23,9 +53,7 @@ async function requireEmptyOrMissing(directory) {
 
 async function main() {
   const output = outputArg(process.argv.slice(2));
-  if (output.startsWith(root + path.sep) || root.startsWith(output + path.sep) || output === root) {
-    throw new Error("Runtime output must be outside the source repository");
-  }
+  await assertOutputOutsideRepository(output);
   await requireEmptyOrMissing(output);
 
   const appDist = path.join(app, "dist");

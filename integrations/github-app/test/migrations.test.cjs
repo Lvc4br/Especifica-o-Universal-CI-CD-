@@ -411,3 +411,27 @@ test("staged runtime installs production dependencies and imports the compiled G
     fs.rmSync(parent, { recursive: true, force: true });
   }
 });
+
+
+test("runtime staging rejects output paths that resolve into the source repository through a symlink", {
+  skip: process.platform === "win32"
+}, () => {
+  const { spawnSync } = require("node:child_process");
+  const os = require("node:os");
+  const root = path.resolve(__dirname, "..", "..", "..");
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), "uci-runtime-symlink-test-"));
+  const link = path.join(parent, "repository-link");
+  const output = path.join(link, ".runtime-package-test");
+
+  try {
+    fs.symlinkSync(root, link, "dir");
+    const result = spawnSync(process.execPath, [
+      path.join(root, "scripts", "package-github-app-runtime.mjs"), "--output", output
+    ], { encoding: "utf8" });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /resolve outside the source repository/);
+    assert.equal(fs.existsSync(path.join(root, ".runtime-package-test")), false);
+  } finally {
+    fs.rmSync(parent, { recursive: true, force: true });
+  }
+});
