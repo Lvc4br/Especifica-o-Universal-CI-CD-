@@ -381,3 +381,33 @@ test("runtime staging refuses to write inside the source repository", () => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /outside the source repository/);
 });
+
+
+test("staged runtime installs production dependencies and imports the compiled GitHub App outside the monorepo", { timeout: 240_000 }, () => {
+  const { spawnSync } = require("node:child_process");
+  const os = require("node:os");
+  const root = path.resolve(__dirname, "..", "..", "..");
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), "uci-runtime-install-test-"));
+  const output = path.join(parent, "runtime");
+
+  try {
+    const stage = spawnSync(process.execPath, [
+      path.join(root, "scripts", "package-github-app-runtime.mjs"), "--output", output
+    ], { encoding: "utf8" });
+    assert.equal(stage.status, 0, stage.stderr || stage.stdout);
+
+    const install = spawnSync("npm", [
+      "install", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund"
+    ], { cwd: output, encoding: "utf8", timeout: 180_000 });
+    assert.equal(install.status, 0, install.stderr || install.stdout);
+    assert.equal(fs.existsSync(path.join(output, "package-lock.json")), true);
+
+    const imported = spawnSync(process.execPath, [
+      "--input-type=module", "-e",
+      "const app = await import('@universal-cicd/github-app'); if (typeof app.runHostedPostgresMigrationJob !== 'function' || typeof app.runHostedProbotWebhookProcess !== 'function' || typeof app.runHostedPostgresSandboxWorkerHost !== 'function') process.exit(9);"
+    ], { cwd: output, encoding: "utf8", timeout: 30_000 });
+    assert.equal(imported.status, 0, imported.stderr || imported.stdout);
+  } finally {
+    fs.rmSync(parent, { recursive: true, force: true });
+  }
+});
