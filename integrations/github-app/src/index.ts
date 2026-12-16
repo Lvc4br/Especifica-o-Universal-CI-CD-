@@ -290,6 +290,3 @@ export type { RunHostedPostgresSandboxWorkerHostOptions } from "./hosted-postgre
 
 export { runHostedProbotWebhookProcess } from "./hosted-probot-webhook-process.js";
 export type { RunHostedProbotWebhookProcessOptions } from "./hosted-probot-webhook-process.js";
-
-export { runHostedPostgresMigrationJob } from "./hosted-postgres-migration-job.js";
-export type { RunHostedPostgresMigrationJobOptions } from "./hosted-postgres-migration-job.js";

@@ -1,5 +1,5 @@
 import { createPrivateKey, createPublicKey } from "node:crypto";
-export type HostedProcessRole = "webhook-api" | "worker" | "outbox" | "migration";
+export type HostedProcessRole = "webhook-api" | "worker" | "outbox";
 
 export interface HostedProcessConfig {
   role: HostedProcessRole;
@@ -32,7 +32,7 @@ export function validateHostedProcessConfig(
   role: HostedProcessRole,
   env: Readonly<Record<string, string | undefined>>
 ): HostedProcessConfig {
-  if (!["webhook-api", "worker", "outbox", "migration"].includes(role)) {
+  if (!["webhook-api", "worker", "outbox"].includes(role)) {
     throw new HostedConfigurationError("HOSTED_ROLE_INVALID", "Unsupported hosted process role.");
   }
 

@@ -1,6 +1,5 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createHash } = require("node:crypto");
 
 const DATABASE_URL = "postgresql://user:password@db.example.test/uci?sslmode=verify-full";
 
@@ -38,21 +37,23 @@ function fakePoolClass() {
 
 test("one-shot migration job applies the full ledger and is idempotent", async () => {
   const { runHostedPostgresMigrationJob } = await import("../dist/hosted-postgres-migration-job.js");
+  const { loadPostgresMigrations } = await import("../dist/postgres-migration-loader.js");
+  const expectedMigrationCount = (await loadPostgresMigrations()).length;
   const { FakePool, ended, ledger, appliedSql } = fakePoolClass();
   const first = await runHostedPostgresMigrationJob({
     env: { DATABASE_URL }, Pool: FakePool
   });
-  assert.equal(first.applied.length, 13);
+  assert.equal(first.applied.length, expectedMigrationCount);
   assert.deepEqual(first.alreadyApplied, []);
-  assert.equal(ledger.size, 13);
-  assert.equal(appliedSql(), 13);
+  assert.equal(ledger.size, expectedMigrationCount);
+  assert.equal(appliedSql(), expectedMigrationCount);
   assert.equal(ended(), 1);
 
   const second = await runHostedPostgresMigrationJob({
     env: { DATABASE_URL }, Pool: FakePool
   });
   assert.deepEqual(second.applied, []);
-  assert.equal(second.alreadyApplied.length, 13);
+  assert.equal(second.alreadyApplied.length, expectedMigrationCount);
   assert.equal(appliedSql(), 13);
   assert.equal(ended(), 2);
 });
