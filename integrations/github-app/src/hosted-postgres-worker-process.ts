@@ -19,6 +19,7 @@ export type RunHostedPostgresSandboxWorkerProcessOptions =
     healthPort?: number;
     healthPath?: string;
     readinessPath?: string;
+    shutdownTimeoutMs?: number;
     onReady?(runtime: HostedPostgresRuntime): void | Promise<void>;
     onListening?(address: HostedWorkerHealthAddress): void;
   };
@@ -37,7 +38,7 @@ export async function runHostedPostgresSandboxWorkerProcess(
   }
   const {
     source, healthEnabled = false, healthHost, healthPort, healthPath,
-    readinessPath, onReady, onListening, ...workerOptions
+    readinessPath, shutdownTimeoutMs, onReady, onListening, ...workerOptions
   } = options;
   return runWithProcessSignals({
     ...(source ? { source } : {}),
@@ -80,6 +81,7 @@ export async function runHostedPostgresSandboxWorkerProcess(
               ...(healthPort !== undefined ? { port: healthPort } : {}),
               ...(healthPath !== undefined ? { healthPath } : {}),
               ...(readinessPath !== undefined ? { readinessPath } : {}),
+              ...(shutdownTimeoutMs !== undefined ? { shutdownTimeoutMs } : {}),
               onListening: address => {
                 try {
                   onListening?.(address);

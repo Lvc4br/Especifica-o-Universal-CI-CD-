@@ -573,3 +573,8 @@ This validates the code snapshot and static runner-image contract only. The Dock
 The worker artifact transaction now inserts a `quality_gate_terminal` event into `uci_cd_check_run_outbox` in the same PostgreSQL transaction that stores the validated artifact and marks the job terminal. Migration `010_quality_gate_check_run_outbox.sql` extends the event constraint. The event payload contains only the fenced worker ID and lease generation; the artifact itself remains in the trusted artifact table.
 
 The PostgreSQL outbox validates the event payload, confirms the repository/installation/PR context, invokes the Probot-backed finalizer, and acknowledges only after a successful publication or confirmed superseded PR head. Missing finalizer, unavailable artifact and GitHub failures remain retryable with bounded backoff. The lease-expired event path remains separate and does not fabricate a Quality Gate result.
+
+
+### Bounded worker probe shutdown
+
+The optional worker health listener drains accepted connections for at most 10 seconds by default after SIGINT/SIGTERM, then force-closes remaining HTTP connections so a stalled probe client cannot keep the worker process and PostgreSQL pool alive indefinitely. Set `shutdownTimeoutMs` (1–300000 ms) on `runHostedPostgresSandboxWorkerProcess` to tune this bound. The listener is still closed before worker/outbox loops are aborted; the database pool is closed only after both loops stop. This timeout applies to probe connections, not to arbitrary in-flight GitHub API calls inside the worker loops.

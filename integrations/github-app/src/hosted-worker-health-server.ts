@@ -13,6 +13,8 @@ export interface RunHostedWorkerHealthServerOptions {
   port?: number;
   healthPath?: string;
   readinessPath?: string;
+  /** Maximum time to drain accepted probe connections after shutdown. */
+  shutdownTimeoutMs?: number;
   onListening?(address: HostedWorkerHealthAddress): void;
 }
 
@@ -32,11 +34,13 @@ export async function runHostedWorkerHealthServer(
   const port = options.port ?? 3001;
   const healthPath = options.healthPath ?? "/healthz";
   const readinessPath = options.readinessPath ?? "/readyz";
+  const shutdownTimeoutMs = options.shutdownTimeoutMs ?? 10_000;
   const validPath = (value: string): boolean =>
     typeof value === "string" && value.startsWith("/") &&
     !value.includes("?") && !value.includes("#") && value.length <= 256;
   if (typeof host !== "string" || host.length === 0 ||
       !Number.isInteger(port) || port < 0 || port > 65535 ||
+      !Number.isInteger(shutdownTimeoutMs) || shutdownTimeoutMs < 1 || shutdownTimeoutMs > 300_000 ||
       !validPath(healthPath) || !validPath(readinessPath) ||
       healthPath === readinessPath) {
     throw new TypeError("worker health host, port or probe paths are invalid");
@@ -74,11 +78,21 @@ export async function runHostedWorkerHealthServer(
     let listening = false;
     let closeStarted = false;
     let address: HostedWorkerHealthAddress | undefined;
+    let shutdownTimer: ReturnType<typeof setTimeout> | undefined;
+    const clearShutdownTimer = (): void => {
+      if (shutdownTimer) clearTimeout(shutdownTimer);
+      shutdownTimer = undefined;
+    };
     const removeAbort = (): void => options.signal.removeEventListener("abort", onAbort);
     const close = (): void => {
       if (!listening || closeStarted) return;
       closeStarted = true;
+      shutdownTimer = setTimeout(() => {
+        server.closeAllConnections();
+      }, shutdownTimeoutMs);
+      shutdownTimer.unref?.();
       server.close(error => {
+        clearShutdownTimer();
         removeAbort();
         if (error) reject(error);
         else resolve(address);
@@ -95,8 +109,13 @@ export async function runHostedWorkerHealthServer(
     const onRuntimeError = (error: Error): void => {
       if (closeStarted) return;
       closeStarted = true;
+      shutdownTimer = setTimeout(() => server.closeAllConnections(), shutdownTimeoutMs);
+      shutdownTimer.unref?.();
       removeAbort();
-      server.close(() => reject(error));
+      server.close(() => {
+        clearShutdownTimer();
+        reject(error);
+      });
     };
 
     options.signal.addEventListener("abort", onAbort, { once: true });

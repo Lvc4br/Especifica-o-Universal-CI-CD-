@@ -652,3 +652,10 @@
 - Hosted webhook/outbox configuration now parses the supplied PEM key and rejects non-RSA keys or RSA keys below 2048 bits before startup.
 - Replaced the placeholder key fixture with a generated RSA key and added a regression test rejecting Ed25519 App keys.
 - The validator still never copies the private key into the returned runtime configuration.
+
+
+## Unreleased — bounded worker health-listener shutdown
+
+- Added a configurable 10-second default drain bound to the optional worker health/readiness HTTP listener. After the bound, remaining accepted connections are force-closed so stalled probe clients cannot indefinitely delay worker-loop shutdown and PostgreSQL pool closure.
+- Exposed `shutdownTimeoutMs` through the hosted worker process, validated to 1–300000 ms, and added regression coverage for an idle TCP connection and invalid timeout values.
+- This is a bounded probe-server shutdown only; it does not impose an overall deadline on worker execution, GitHub API calls or database queries.
