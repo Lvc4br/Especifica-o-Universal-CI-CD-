@@ -1,6 +1,5 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { once } = require("node:events");
 
 test("worker health server exposes liveness and readiness and closes on shutdown", async () => {
   const { runHostedWorkerHealthServer } = await import("../dist/hosted-worker-health-server.js");
@@ -12,7 +11,7 @@ test("worker health server exposes liveness and readiness and closes on shutdown
     port: 0,
     onListening(value) { address = value; }
   });
-  while (!address) await once(setImmediate, "callback").catch(() => undefined);
+  while (!address) await new Promise(resolve => setImmediate(resolve));
   const base = "http://127.0.0.1:" + address.port;
   const health = await fetch(base + "/healthz");
   assert.equal(health.status, 200);

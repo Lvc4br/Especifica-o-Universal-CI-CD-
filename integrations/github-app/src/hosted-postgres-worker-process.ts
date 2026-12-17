@@ -54,49 +54,38 @@ export async function runHostedPostgresSandboxWorkerProcess(
           onReady: async runtime => {
             await onReady?.(runtime);
             if (controller.signal.aborted) return;
+
+            let resolveReady!: () => void;
+            let rejectReady!: (error: unknown) => void;
+            const readyPromise = new Promise<void>((resolve, reject) => {
+              resolveReady = resolve;
+              rejectReady = reject;
+            });
             healthPromise = runHostedWorkerHealthServer({
               signal: controller.signal,
               ...(healthHost !== undefined ? { host: healthHost } : {}),
               ...(healthPort !== undefined ? { port: healthPort } : {}),
               ...(healthPath !== undefined ? { healthPath } : {}),
               ...(readinessPath !== undefined ? { readinessPath } : {}),
-              ...(onListening ? { onListening } : {})
-            });
-            // The listener's bind callback is the readiness barrier. Do not
-            // start worker/outbox loops until the health port is listening.
-            await new Promise<void>((resolve, reject) => {
-              let settled = false;
-              const ready = (): void => {
-                if (settled) return;
-                settled = true;
-                resolve();
-              };
-              try {
-                // onListening is synchronous and may itself be the platform's
-                // readiness notification. The health server binds asynchronously.
-                const original = onListening;
-                void original;
-              } catch (error) {
-                reject(error);
-              }
-              const probe = runHostedWorkerHealthServer;
-              void probe;
-              // Resolve on the next microtask only when health is intentionally
-              // disabled by an already-aborted shutdown signal.
-              if (controller.signal.aborted) ready();
-              else {
-                const check = (): void => {
-                  if (controller.signal.aborted) ready();
-                };
-                controller.signal.addEventListener("abort", check, { once: true });
-                // Health server startup is surfaced by the wrapper callback below.
-                const marker = healthPromise as Promise<HostedWorkerHealthAddress | undefined> & { listening?: boolean };
-                if (marker.listening) ready();
-                else queueMicrotask(() => {
-                  if (controller.signal.aborted) ready();
-                });
+              onListening: address => {
+                try {
+                  onListening?.(address);
+                  resolveReady();
+                } catch (error) {
+                  rejectReady(error);
+                  throw error;
+                }
               }
             });
+            void healthPromise.then(
+              () => {
+                if (!controller.signal.aborted) {
+                  rejectReady(new Error("worker health listener stopped before host shutdown"));
+                }
+              },
+              rejectReady
+            );
+            await readyPromise;
           }
         });
         const result = await workerPromise;
