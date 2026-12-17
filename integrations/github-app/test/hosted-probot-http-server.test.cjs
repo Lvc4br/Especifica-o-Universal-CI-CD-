@@ -21,7 +21,14 @@ test("hosted Probot HTTP server serves middleware and closes on AbortSignal", as
     onListening: listening
   });
   const address = await addressReady;
-  const response = await fetch(`http://127.0.0.1:${address.port}/api/github/webhooks`);
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+  const health = await fetch(`${baseUrl}/healthz`);
+  assert.equal(health.status, 200);
+  assert.deepEqual(await health.json(), { status: "alive" });
+  const ready = await fetch(`${baseUrl}/readyz`);
+  assert.equal(ready.status, 200);
+  assert.deepEqual(await ready.json(), { status: "ready" });
+  const response = await fetch(`${baseUrl}/api/github/webhooks`);
   assert.equal(response.status, 202);
   assert.equal(await response.text(), "webhook adapter ready");
   controller.abort();
@@ -48,6 +55,17 @@ test("hosted Probot HTTP server rejects invalid port before creating middleware"
     app: { async getNodeMiddleware() { initialized = true; return () => true; } },
     signal: new AbortController().signal,
     port: 65536
+  }), /HTTP host and port are invalid/);
+  assert.equal(initialized, false);
+});
+
+test("hosted Probot HTTP server rejects invalid health paths before listening", async () => {
+  const { runHostedProbotHttpServer } = await import("../dist/hosted-probot-http-server.js");
+  let initialized = false;
+  await assert.rejects(runHostedProbotHttpServer({
+    app: { async getNodeMiddleware() { initialized = true; return () => true; } },
+    signal: new AbortController().signal,
+    healthPath: "/healthz?secret=1"
   }), /HTTP host and port are invalid/);
   assert.equal(initialized, false);
 });
