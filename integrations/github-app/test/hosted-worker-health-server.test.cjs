@@ -52,9 +52,10 @@ test("worker health server bounds shutdown when a probe client keeps a connectio
     socket.once("connect", resolve);
     socket.once("error", reject);
   });
+  const socketClosed = new Promise(resolve => socket.once("close", resolve));
   controller.abort();
   await Promise.race([
-    running,
+    Promise.all([running, socketClosed]),
     new Promise((_, reject) => setTimeout(() => reject(new Error("health server shutdown exceeded its bound")), 1000))
   ]);
   assert.equal(socket.destroyed, true);
