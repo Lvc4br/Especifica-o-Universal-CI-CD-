@@ -43,7 +43,7 @@ export async function runHostedProbotHttpServer(
   if (options.signal.aborted) return undefined;
 
   const server: Server = createServer((request, response) => {
-    void Promise.resolve(middleware(request, response, () => {
+    void Promise.resolve().then(() => middleware(request, response, () => {
       if (!response.headersSent) response.writeHead(404);
       response.end();
     })).catch(() => {
@@ -76,12 +76,19 @@ export async function runHostedProbotHttpServer(
       removeAbortListener();
       reject(error);
     };
+    const onRuntimeError = (error: Error): void => {
+      if (closeStarted) return;
+      closeStarted = true;
+      removeAbortListener();
+      server.close(() => reject(error));
+    };
 
     options.signal.addEventListener("abort", onAbort, { once: true });
     server.once("error", onListenError);
     server.once("listening", () => {
       listening = true;
       server.removeListener("error", onListenError);
+      server.on("error", onRuntimeError);
       const bound = server.address();
       if (!bound || typeof bound === "string") {
         removeAbortListener();

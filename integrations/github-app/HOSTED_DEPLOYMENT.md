@@ -217,7 +217,7 @@ The package exports `runWithProcessSignals({ run, source? })` for Node-hosted ro
 Wrap the hosted role at the executable entry point:
 
 ```ts
-import { runWithProcessSignals, runHostedProbotWebhookProcess } from "@universal-cicd/github-app";
+import { runWithProcessSignals, runHostedProbotWebhookProcess, runHostedProbotHttpServer } from "@universal-cicd/github-app";
 
 await runWithProcessSignals({
   run: signal => runHostedProbotWebhookProcess({
@@ -226,12 +226,13 @@ await runWithProcessSignals({
     app,
     signal,
     run: async (runtime, shutdownSignal) => {
-      const server = await startConfiguredProbotHttpServer(app, shutdownSignal);
-      try {
-        await server.waitForShutdown(shutdownSignal);
-      } finally {
-        await server.close();
-      }
+      await runHostedProbotHttpServer({
+        app,
+        signal: shutdownSignal,
+        host: process.env.HOST ?? "0.0.0.0",
+        port: Number(process.env.PORT ?? "3000"),
+        webhooksPath: process.env.WEBHOOK_PATH
+      });
     }
   })
 });
