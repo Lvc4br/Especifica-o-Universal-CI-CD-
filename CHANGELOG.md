@@ -1,3 +1,8 @@
+## Unreleased — baseline obrigatório de engenharia de privacidade inspirado em lgpd-skills
+- Estabelecida em AGENTS.md a regra permanente para colaboradores e agentes aplicarem privacy-by-design, minimização, least privilege, redaction, retenção controlada, rastreabilidade e checkpoints humanos conforme o escopo.
+- Criado Docs/ENGINEERING-BASELINE-LGPD-SKILLS.md com gatilhos de avaliação para dados pessoais, webhooks, logs, telemetria, tokens, relatórios e artefatos, incluindo testes e limites explícitos de claims de conformidade.
+- Referência upstream atribuída: https://github.com/goul4rt/lgpd-skills (MIT). Não foram copiados skills ou artefatos normativos; conteúdo local é baseline adaptado ao Universal CI/CD. Revisão/validação de CI pendente.
+
 ## Unreleased — integridade de retry do Check Run terminal
 - O publisher agora compara título e resumo retornados pelo GitHub com o conteúdo terminal solicitado, tanto após `update` quanto ao recuperar um Check Run já concluído.
 - Uma conclusão coincidente não é mais suficiente para confirmar entrega: conteúdo terminal antigo/divergente falha fechado, evitando que o outbox confirme uma publicação cujo resumo visível não corresponde ao resultado atual.

@@ -97,3 +97,8 @@ Este projeto é distribuído sob a licença [MIT](LICENSE). Consulte o arquivo `
 - [Arquitetura do motor](Docs/ARCHITECTURE.md)
 
 > A matriz de linguagens representa adaptadores em diferentes níveis de maturidade. Adaptador implementado não equivale a suporte validado em todos os projetos.
+
+
+## Base de engenharia de privacidade (regra do projeto)
+
+A criação e evolução do Universal CI/CD seguem um baseline obrigatório de privacy-by-design inspirado no [goul4rt/lgpd-skills](https://github.com/goul4rt/lgpd-skills). A regra se aplica a agentes e colaboradores; os critérios, gatilhos de revisão, evidências e limites de conformidade estão em [AGENTS.md](AGENTS.md) e [Docs/ENGINEERING-BASELINE-LGPD-SKILLS.md](Docs/ENGINEERING-BASELINE-LGPD-SKILLS.md). Isso não constitui certificação nem parecer jurídico.
