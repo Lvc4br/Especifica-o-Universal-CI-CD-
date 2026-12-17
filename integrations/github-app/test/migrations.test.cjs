@@ -348,8 +348,8 @@ test("runtime staging creates an isolated npm workspace with compiled app, contr
   const output = path.join(parent, "runtime");
   try {
     const result = spawnSync(process.execPath, [
-      path.join(root, "scripts", "package-github-app-runtime.mjs"), "--output", output, "--lockfile"
-    ], { encoding: "utf8", timeout: 210_000 });
+      path.join(root, "scripts", "package-github-app-runtime.mjs"), "--output", output
+    ], { encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const manifest = JSON.parse(fs.readFileSync(path.join(output, "package.json"), "utf8"));
     assert.deepEqual(manifest.workspaces, ["packages/contracts", "packages/github-app"]);
@@ -392,8 +392,8 @@ test("staged runtime installs production dependencies and imports the compiled G
 
   try {
     const stage = spawnSync(process.execPath, [
-      path.join(root, "scripts", "package-github-app-runtime.mjs"), "--output", output
-    ], { encoding: "utf8" });
+      path.join(root, "scripts", "package-github-app-runtime.mjs"), "--output", output, "--lockfile"
+    ], { encoding: "utf8", timeout: 210_000 });
     assert.equal(stage.status, 0, stage.stderr || stage.stdout);
 
     const install = spawnSync("npm", [
