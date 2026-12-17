@@ -6,12 +6,16 @@ import { WORKER_HEARTBEAT_PATH } from "./worker-heartbeat.js";
 
 const DEFAULT_MAX_RESPONSE_BYTES = 16 * 1024;
 const MAX_RESPONSE_BYTES = 64 * 1024;
+const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
+const MAX_REQUEST_TIMEOUT_MS = 300_000;
 
 export interface WorkerHttpClientOptions {
   /** HTTPS origin only; route paths are fixed by this package. */
   baseUrl: string;
   fetch?: typeof fetch;
   maxResponseBytes?: number;
+  /** Hard deadline for the complete request and bounded response read. */
+  requestTimeoutMs?: number;
 }
 
 export interface WorkerArtifactTransport {
@@ -33,6 +37,7 @@ export function createFetchWorkerHeartbeatTransport(
           !(request.rawBody instanceof Uint8Array)) {
         throw new TypeError("signed heartbeat request is invalid");
       }
+      const requestSignal = createRequestSignal(signal, config.requestTimeoutMs);
       let response: Response;
       try {
         response = await config.fetchImpl(buildEndpoint(config.baseUrl, WORKER_HEARTBEAT_PATH), {
@@ -41,17 +46,29 @@ export function createFetchWorkerHeartbeatTransport(
           body: copyRequestBody(request.rawBody),
           redirect: "error",
           cache: "no-store",
-          ...(signal ? { signal } : {})
+          signal: requestSignal.signal
         });
       } catch (error) {
         if (signal?.aborted) throw error;
-        throw new WorkerHeartbeatTransportError("Worker heartbeat request failed at the transport layer");
+        if (requestSignal.timeoutSignal.aborted || !signal?.aborted) {
+          throw new WorkerHeartbeatTransportError("Worker heartbeat request failed at the transport layer");
+        }
+        throw error;
       }
       if (response.status === 408 || response.status === 429 || response.status >= 500) {
         try { await response.body?.cancel(); } catch { /* preserve retry classification */ }
         throw new WorkerHeartbeatTransportError("Worker heartbeat endpoint returned a retryable HTTP status (" + response.status + ")");
       }
-      const payload = await readJsonResponse(response, config.maxResponseBytes);
+      let payload: unknown;
+      try {
+        payload = await readJsonResponse(response, config.maxResponseBytes);
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        if (requestSignal.timeoutSignal.aborted) {
+          throw new WorkerHeartbeatTransportError("Worker heartbeat response timed out at the transport layer");
+        }
+        throw error;
+      }
       if (response.status === 200 && isRecord(payload) && payload.status === "renewed" &&
           isCanonicalIsoTimestamp(payload.leaseExpiresAt) &&
           isCanonicalIsoTimestamp(payload.serverNow) &&
@@ -87,15 +104,30 @@ export function createFetchWorkerArtifactTransport(
           !(request.rawBody instanceof Uint8Array)) {
         throw new TypeError("signed artifact request is invalid");
       }
-      const response = await config.fetchImpl(buildEndpoint(config.baseUrl, WORKER_ARTIFACT_INGRESS_PATH), {
+      const requestSignal = createRequestSignal(signal, config.requestTimeoutMs);
+      let response: Response;
+      try {
+        response = await config.fetchImpl(buildEndpoint(config.baseUrl, WORKER_ARTIFACT_INGRESS_PATH), {
         method: "POST",
         headers: request.headers,
         body: copyRequestBody(request.rawBody),
         redirect: "error",
         cache: "no-store",
-        ...(signal ? { signal } : {})
-      });
-      const payload = await readJsonResponse(response, config.maxResponseBytes);
+          signal: requestSignal.signal
+        });
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        if (requestSignal.timeoutSignal.aborted) throw new Error("Worker artifact request timed out");
+        throw error;
+      }
+      let payload: unknown;
+      try {
+        payload = await readJsonResponse(response, config.maxResponseBytes);
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        if (requestSignal.timeoutSignal.aborted) throw new Error("Worker artifact response timed out");
+        throw error;
+      }
       if ((response.status === 202 || response.status === 200) && isRecord(payload) &&
           (payload.status === "accepted" || payload.status === "duplicate")) {
         return payload.status;
@@ -113,6 +145,7 @@ function validateOptions(options: WorkerHttpClientOptions): {
   baseUrl: URL;
   fetchImpl: typeof fetch;
   maxResponseBytes: number;
+  requestTimeoutMs: number;
 } {
   if (!options || typeof options.baseUrl !== "string") {
     throw new TypeError("worker API baseUrl is required");
@@ -131,7 +164,22 @@ function validateOptions(options: WorkerHttpClientOptions): {
   if (!Number.isSafeInteger(maxResponseBytes) || maxResponseBytes < 1 || maxResponseBytes > MAX_RESPONSE_BYTES) {
     throw new RangeError("maxResponseBytes must be between 1 byte and 64 KiB");
   }
-  return { baseUrl, fetchImpl, maxResponseBytes };
+  const requestTimeoutMs = options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+  if (!Number.isSafeInteger(requestTimeoutMs) || requestTimeoutMs < 100 || requestTimeoutMs > MAX_REQUEST_TIMEOUT_MS) {
+    throw new RangeError("requestTimeoutMs must be between 100 and 300000 milliseconds");
+  }
+  return { baseUrl, fetchImpl, maxResponseBytes, requestTimeoutMs };
+}
+
+function createRequestSignal(externalSignal: AbortSignal | undefined, timeoutMs: number): {
+  signal: AbortSignal;
+  timeoutSignal: AbortSignal;
+} {
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  return {
+    timeoutSignal,
+    signal: externalSignal ? AbortSignal.any([externalSignal, timeoutSignal]) : timeoutSignal
+  };
 }
 
 function copyRequestBody(bytes: Uint8Array): ArrayBuffer {

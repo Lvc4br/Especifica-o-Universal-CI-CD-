@@ -42,7 +42,8 @@ test("heartbeat transport posts the exact signed bytes to the fixed HTTPS route"
   assert.equal(called.init.method, "POST");
   assert.equal(called.init.redirect, "error");
   assert.equal(called.init.cache, "no-store");
-  assert.equal(called.init.signal, controller.signal);
+  assert.ok(called.init.signal instanceof AbortSignal);
+  assert.notEqual(called.init.signal, controller.signal);
   assert.ok(called.init.body instanceof ArrayBuffer);
   assert.deepEqual(Buffer.from(called.init.body), request.rawBody);
   assert.equal(called.init.headers["x-uci-worker-signature"], request.signature);
@@ -76,7 +77,8 @@ test("artifact transport returns accepted/duplicate and fenced conflict statuses
     fetch: async (url, init) => {
       assert.equal(String(url), "https://worker.example/api/v1/worker/artifacts");
       assert.equal(init.redirect, "error");
-      assert.equal(init.signal, controller.signal);
+      assert.ok(init.signal instanceof AbortSignal);
+      assert.notEqual(init.signal, controller.signal);
       assert.ok(init.body instanceof ArrayBuffer);
       assert.deepEqual(Buffer.from(init.body), request.rawBody);
       return response(status, { status: status === 202 ? "accepted" : "superseded" });
@@ -206,4 +208,46 @@ test("heartbeat transport classifies network and retryable HTTP failures separat
     !(error instanceof WorkerHeartbeatTransportError) &&
     /unexpected HTTP response/.test(error.message)
   );
+});
+
+
+test("worker HTTP transports enforce bounded request deadlines and preserve caller cancellation", async () => {
+  const [{ createFetchWorkerHeartbeatTransport }, { signWorkerHeartbeatRequest }] =
+    await Promise.all([clientModule, heartbeatModule]);
+  const request = signWorkerHeartbeatRequest({
+    workerId: "worker-a", secret: "s".repeat(48), jobId: "job-1", leaseGeneration: 2
+  });
+  assert.throws(() => createFetchWorkerHeartbeatTransport({
+    baseUrl: "https://worker.example", requestTimeoutMs: 99
+  }), /requestTimeoutMs/);
+  assert.throws(() => createFetchWorkerHeartbeatTransport({
+    baseUrl: "https://worker.example", requestTimeoutMs: 300001
+  }), /requestTimeoutMs/);
+
+  let requestSignal;
+  const controller = new AbortController();
+  const transport = createFetchWorkerHeartbeatTransport({
+    baseUrl: "https://worker.example", requestTimeoutMs: 100,
+    fetch: async (_url, init) => {
+      requestSignal = init.signal;
+      return await new Promise((_resolve, reject) => {
+        init.signal.addEventListener("abort", () => reject(init.signal.reason), { once: true });
+      });
+    }
+  });
+  const { WorkerHeartbeatTransportError } = await import("../dist/worker-runtime.js");
+  await assert.rejects(() => transport.post(request, controller.signal), WorkerHeartbeatTransportError);
+  assert.equal(requestSignal.aborted, true);
+  assert.equal(controller.signal.aborted, false);
+
+  const cancelled = new AbortController();
+  const cancelTransport = createFetchWorkerHeartbeatTransport({
+    baseUrl: "https://worker.example", requestTimeoutMs: 5_000,
+    fetch: async (_url, init) => await new Promise((_resolve, reject) => {
+      init.signal.addEventListener("abort", () => reject(init.signal.reason), { once: true });
+    })
+  });
+  const pending = cancelTransport.post(request, cancelled.signal);
+  cancelled.abort();
+  await assert.rejects(pending);
 });
