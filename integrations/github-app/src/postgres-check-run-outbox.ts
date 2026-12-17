@@ -263,9 +263,10 @@ export class PostgresCheckRunOutbox {
            job.lease_owner, job.lease_generation`,
         [this.batchSize, this.claimTtlSeconds]
       );
-      await client.query("COMMIT");
-      open = false;
-      return result.rows.map(row => {
+      // Validate and materialize every claimed row before committing the
+      // claim. A malformed payload must roll back the claim rather than leave
+      // an unusable row locked until its TTL expires.
+      const records = result.rows.map(row => {
         const eventType = row.event_type;
         const payload = typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload;
         if ((eventType !== "job_queued" && eventType !== "job_running" && eventType !== "job_cancelled" && eventType !== "lease_expired" && eventType !== "quality_gate_terminal") ||
@@ -311,6 +312,9 @@ export class PostgresCheckRunOutbox {
           }
         };
       });
+      await client.query("COMMIT");
+      open = false;
+      return records;
     } catch (error) {
       if (open) {
         try { await client.query("ROLLBACK"); } catch { /* preserve original error */ }

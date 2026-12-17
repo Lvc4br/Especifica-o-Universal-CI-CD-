@@ -497,7 +497,7 @@ This closes the in-process wiring gap for dispatch → durable grant consumption
  
 ### Durable operational Check Run outbox consumer
 
-`PostgresCheckRunOutbox` in `src/postgres-check-run-outbox.ts` consumes the dispatcher's `lease_expired` publication intents. It claims a bounded batch using PostgreSQL `FOR UPDATE SKIP LOCKED`, commits the claim before any GitHub request, and uses a UUID claim token plus `locked_until` to fence stale workers. Expired claims are reclaimable. Delivery is acknowledged only by the current claim token; transient failures are rescheduled with bounded exponential backoff and a sanitized error code.
+`PostgresCheckRunOutbox` in `src/postgres-check-run-outbox.ts` consumes the dispatcher's `lease_expired` publication intents. It claims a bounded batch using PostgreSQL `FOR UPDATE SKIP LOCKED`, commits the claim before any GitHub request, and uses a UUID claim token plus `locked_until` to fence stale workers. Expired claims are reclaimable. Delivery is acknowledged only by the current claim token; transient failures are rescheduled with bounded exponential backoff and a sanitized error code. Claimed rows are fully validated before the claim transaction commits, so malformed durable payloads roll back atomically instead of remaining locked until claim expiry.
 
 The consumer delegates to the existing `CheckRunPublisher` using `terminalReason: "lease_expired"`; it does not invent a Quality Gate artifact. The host must inject a `CheckRunOutboxContextResolver` that resolves the installation ID, repository ID and current PR head from authenticated GitHub state, plus an installation-scoped Checks transport through the publisher. The outbox payload is not an authority for installation identity.
 

@@ -93,6 +93,18 @@ test("claims with SKIP LOCKED, recovers expired locks and acknowledges only its 
   assert.deepEqual(ack.values, [9, row.claim_token]);
 });
 
+test("rolls back a malformed claimed row before committing its claim", async () => {
+  const { PostgresCheckRunOutbox } = await modulePromise;
+  const malformed = { ...row, head_sha: "not-a-commit-sha" };
+  const h = harness({ rows: [malformed] });
+  const consumer = new PostgresCheckRunOutbox(h);
+
+  await assert.rejects(() => consumer.processBatch(), /Claimed Check Run outbox row is malformed/);
+  assert.ok(h.statements.some(statement => statement.sql === "ROLLBACK"));
+  assert.equal(h.statements.some(statement => statement.sql === "COMMIT"), false);
+  assert.equal(h.published.length, 0);
+});
+
 test("uses bounded exponential retry and never stores transport error text", async () => {
   const { PostgresCheckRunOutbox } = await modulePromise;
   const h = harness({ publishError: true });
