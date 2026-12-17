@@ -208,3 +208,33 @@ The supplied Probot instance must already be configured with the same GitHub App
 The package exports `runHostedPostgresMigrationJob({ env, Pool, poolOptions?, migrationsDirectory? })` for a separately supervised, one-shot release job. It validates only the `migration` role and the PostgreSQL TLS URL, creates the bounded TLS pool, checks connectivity, loads the complete packaged SQL migration set, and applies it through the advisory-locked, checksum-verifying runner. The pool is closed in a `finally` path on success or failure. This role does not require GitHub App credentials, installation IDs, worker secrets, or runner image configuration, and it does not start webhook, worker, or outbox loops.
 
 Run this job once as a release/deployment step and require a successful exit before enabling webhook or worker traffic. The host must provide the PostgreSQL Pool driver and secret-backed `DATABASE_URL`, include the reviewed migration SQL files in the release artifact, and treat any rejected migration set or database error as a failed release. The helper does not schedule deployments, retry migrations, install OS signal handlers, or create a database.
+
+
+## 8. OS signal handling and graceful shutdown
+
+The package exports `runWithProcessSignals({ run, source? })` for Node-hosted roles. It installs `SIGINT` and `SIGTERM` listeners only when called, converts the first signal into one shared `AbortSignal`, and removes both listeners after the role promise settles (including failure). It does not call `process.exit()`, start a server, or decide how active work is drained.
+
+Wrap the hosted role at the executable entry point:
+
+```ts
+import { runWithProcessSignals, runHostedProbotWebhookProcess } from "@universal-cicd/github-app";
+
+await runWithProcessSignals({
+  run: signal => runHostedProbotWebhookProcess({
+    env: process.env,
+    Pool,
+    app,
+    signal,
+    run: async (runtime, shutdownSignal) => {
+      const server = await startConfiguredProbotHttpServer(app, shutdownSignal);
+      try {
+        await server.waitForShutdown(shutdownSignal);
+      } finally {
+        await server.close();
+      }
+    }
+  })
+});
+```
+
+For the worker role, pass the same signal to `runHostedPostgresSandboxWorkerHost`; its worker and outbox loops share it and the pool is closed only after both settle. A role callback must not resolve immediately on signal receipt: it must stop accepting new work and await its own graceful shutdown. A second signal is intentionally idempotent rather than forcing an unsafe immediate process exit. The optional `source` is an EventEmitter-compatible signal source for tests; production defaults to Node's `process`.

@@ -293,3 +293,6 @@ export type { RunHostedProbotWebhookProcessOptions } from "./hosted-probot-webho
 
 export { runHostedPostgresMigrationJob } from "./hosted-postgres-migration-job.js";
 export type { RunHostedPostgresMigrationJobOptions } from "./hosted-postgres-migration-job.js";
+
+export { runWithProcessSignals } from "./hosted-process-signals.js";
+export type { HostedProcessSignal, ProcessSignalSource, RunWithProcessSignalsOptions } from "./hosted-process-signals.js";
