@@ -14,6 +14,7 @@ import type { HostedPostgresRuntime } from "./hosted-postgres-runtime.js";
 export type RunHostedPostgresSandboxWorkerProcessOptions =
   Omit<RunHostedPostgresSandboxWorkerHostOptions, "signal" | "onReady"> & {
     source?: ProcessSignalSource;
+    healthEnabled?: boolean;
     healthHost?: string;
     healthPort?: number;
     healthPath?: string;
@@ -23,10 +24,10 @@ export type RunHostedPostgresSandboxWorkerProcessOptions =
   };
 
 /**
- * Complete Node worker process lifecycle, including OS signals and optional
- * HTTP liveness/readiness probes. The health listener is bound only after
- * PostgreSQL connectivity and migration readiness succeed, and is drained
- * before the hosted worker closes its shared database pool.
+ * Complete Node worker process lifecycle. Optional HTTP probes are bound only
+ * after database/migration readiness. On OS shutdown, readiness is withdrawn
+ * and the probe listener is drained before worker/outbox loops are aborted;
+ * PostgreSQL is closed only after those loops have stopped.
  */
 export async function runHostedPostgresSandboxWorkerProcess(
   options: RunHostedPostgresSandboxWorkerProcessOptions
@@ -35,25 +36,37 @@ export async function runHostedPostgresSandboxWorkerProcess(
     throw new TypeError("hosted worker options, Probot app and worker configuration are required");
   }
   const {
-    source, healthHost, healthPort, healthPath, readinessPath,
-    onReady, onListening, ...workerOptions
+    source, healthEnabled = false, healthHost, healthPort, healthPath,
+    readinessPath, onReady, onListening, ...workerOptions
   } = options;
   return runWithProcessSignals({
     ...(source ? { source } : {}),
     run: async processSignal => {
-      const controller = new AbortController();
-      const forwardShutdown = (): void => controller.abort(processSignal.reason);
+      const workerController = new AbortController();
+      const healthController = new AbortController();
+      let healthPromise: Promise<HostedWorkerHealthAddress | undefined> | undefined;
+      let shutdownPromise: Promise<void> | undefined;
+
+      const forwardShutdown = (): void => {
+        if (shutdownPromise) return;
+        healthController.abort(processSignal.reason);
+        shutdownPromise = (async () => {
+          // Keep the worker loops and DB alive until probes have withdrawn and
+          // the health listener has drained all accepted connections.
+          if (healthPromise) await healthPromise.catch(() => undefined);
+          workerController.abort(processSignal.reason);
+        })();
+      };
       if (processSignal.aborted) forwardShutdown();
       else processSignal.addEventListener("abort", forwardShutdown, { once: true });
 
-      let healthPromise: Promise<HostedWorkerHealthAddress | undefined> | undefined;
       try {
-        const workerPromise = runHostedPostgresSandboxWorkerHost({
+        const result = await runHostedPostgresSandboxWorkerHost({
           ...workerOptions,
-          signal: controller.signal,
+          signal: workerController.signal,
           onReady: async runtime => {
             await onReady?.(runtime);
-            if (controller.signal.aborted) return;
+            if (processSignal.aborted || !healthEnabled) return;
 
             let resolveReady!: () => void;
             let rejectReady!: (error: unknown) => void;
@@ -62,7 +75,7 @@ export async function runHostedPostgresSandboxWorkerProcess(
               rejectReady = reject;
             });
             healthPromise = runHostedWorkerHealthServer({
-              signal: controller.signal,
+              signal: healthController.signal,
               ...(healthHost !== undefined ? { host: healthHost } : {}),
               ...(healthPort !== undefined ? { port: healthPort } : {}),
               ...(healthPath !== undefined ? { healthPath } : {}),
@@ -79,25 +92,27 @@ export async function runHostedPostgresSandboxWorkerProcess(
             });
             void healthPromise.then(
               () => {
-                if (!controller.signal.aborted) {
-                  rejectReady(new Error("worker health listener stopped before host shutdown"));
-                }
+                if (processSignal.aborted) resolveReady();
+                else rejectReady(new Error("worker health listener stopped before host shutdown"));
               },
               rejectReady
             );
             await readyPromise;
           }
         });
-        const result = await workerPromise;
+        if (shutdownPromise) await shutdownPromise;
         if (healthPromise) await healthPromise;
         return result;
       } catch (error) {
-        if (!controller.signal.aborted) controller.abort(error);
+        healthController.abort(error);
         if (healthPromise) await healthPromise.catch(() => undefined);
+        workerController.abort(error);
         throw error;
       } finally {
         processSignal.removeEventListener("abort", forwardShutdown);
-        if (!controller.signal.aborted) controller.abort();
+        healthController.abort();
+        if (!workerController.signal.aborted) workerController.abort();
+        if (healthPromise) await healthPromise.catch(() => undefined);
       }
     }
   });

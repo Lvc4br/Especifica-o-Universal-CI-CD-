@@ -264,3 +264,8 @@ For a conventional Node worker service, the package exports `runHostedPostgresSa
 ### Worker health and readiness listener
 
 The hosted worker process now supports an optional lightweight HTTP probe listener on port 3001 by default. Configure `healthHost`, `healthPort`, `healthPath` and `readinessPath` on `runHostedPostgresSandboxWorkerProcess`. The listener starts only after PostgreSQL connectivity and migration readiness pass, before worker/outbox loops begin. `GET /healthz` reports process liveness; `GET /readyz` reports readiness until shutdown begins. On SIGINT/SIGTERM, readiness is withdrawn and the listener drains/closes before the hosted worker closes PostgreSQL. Bind only to an interface reachable by the platform's internal probes; the listener does not provide authentication or TLS termination and must not be exposed as a public application API.
+
+
+### Optional worker health probes and shutdown ordering
+
+Set `healthEnabled: true` on `runHostedPostgresSandboxWorkerProcess` to bind an internal probe listener (default `0.0.0.0:3001`; override with `healthHost`/`healthPort`). It starts only after PostgreSQL connectivity and migration readiness pass. `GET /healthz` reports liveness and `GET /readyz` reports readiness. The feature is disabled by default to preserve existing deployments and avoid unexpected port binding. On SIGINT/SIGTERM, the adapter first withdraws readiness and drains/closes the health listener, then aborts worker/outbox loops; the shared PostgreSQL pool closes only after those loops stop. The probe listener is an internal operational endpoint, not a public API, and does not provide TLS termination or authentication.
