@@ -175,6 +175,7 @@ export class CheckRunPublisher {
         if (lifecycle.status !== "completed" || current.conclusion !== lifecycle.conclusion) {
           throw new Error("Refusing to modify an already completed Check Run");
         }
+        assertPublishedOutput(current, lifecycle);
         return current;
       }
 
@@ -216,6 +217,18 @@ function assertPublishedLifecycle(
   if (actual.status !== expected.status ||
       (expected.status === "completed" && actual.conclusion !== expected.conclusion)) {
     throw new Error("GitHub Check Run update response does not match the requested lifecycle");
+  }
+  assertPublishedOutput(actual, expected);
+}
+
+/** Verify the visible summary as well as status so retries cannot accept stale terminal content. */
+function assertPublishedOutput(
+  actual: RemoteCheckRun,
+  expected: CheckRunLifecyclePayload
+): void {
+  if (actual.output.title !== expected.output.title ||
+      actual.output.summary !== expected.output.summary) {
+    throw new Error("GitHub Check Run output does not match the requested publication");
   }
 }
 

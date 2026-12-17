@@ -578,3 +578,8 @@ The PostgreSQL outbox validates the event payload, confirms the repository/insta
 ### Bounded worker probe shutdown
 
 The optional worker health listener drains accepted connections for at most 10 seconds by default after SIGINT/SIGTERM, then force-closes remaining HTTP connections so a stalled probe client cannot keep the worker process and PostgreSQL pool alive indefinitely. Set `shutdownTimeoutMs` (1–300000 ms) on `runHostedPostgresSandboxWorkerProcess` to tune this bound. The listener is still closed before worker/outbox loops are aborted; the database pool is closed only after both loops stop. This timeout applies to probe connections, not to arbitrary in-flight GitHub API calls inside the worker loops.
+
+
+### Check Run publication retry integrity
+
+The publisher verifies the returned Check Run status/conclusion and visible output title/summary after an update. When recovering an already completed Check Run after an ambiguous acknowledgement, it accepts the retry only if the terminal conclusion and visible output match the requested lifecycle. A matching conclusion with stale or different summary content is treated as a publication conflict; completed Check Runs are never rewritten.

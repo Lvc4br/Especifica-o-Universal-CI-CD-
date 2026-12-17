@@ -1,3 +1,8 @@
+## Unreleased — integridade de retry do Check Run terminal
+- O publisher agora compara título e resumo retornados pelo GitHub com o conteúdo terminal solicitado, tanto após `update` quanto ao recuperar um Check Run já concluído.
+- Uma conclusão coincidente não é mais suficiente para confirmar entrega: conteúdo terminal antigo/divergente falha fechado, evitando que o outbox confirme uma publicação cujo resumo visível não corresponde ao resultado atual.
+- Adicionados testes para retry idempotente com conteúdo correspondente e rejeição de conteúdo terminal divergente. A validação automatizada deste novo HEAD permanece pendente.
+
 ## Unreleased — outbox durável para Quality Gate terminal
 - A transação de ingestão agora grava o artefato validado, finaliza o job e insere o evento `quality_gate_terminal` no outbox PostgreSQL atomicamente.
 - Migration `010_quality_gate_check_run_outbox.sql` amplia o constraint de eventos; o payload do outbox mantém somente worker e geração da lease, sem duplicar o artefato.

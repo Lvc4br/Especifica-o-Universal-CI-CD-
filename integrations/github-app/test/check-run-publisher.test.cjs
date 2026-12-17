@@ -130,6 +130,50 @@ test("does not regress an already completed Check Run", async () => {
   assert.equal(h.calls.some((call) => call[0] === "update"), false);
 });
 
+test("accepts an already completed Check Run only when its visible output matches the retry", async () => {
+  const h = harness({
+    current: {
+      id: 322,
+      name: "Universal CI/CD",
+      head_sha: sha,
+      external_id: "universal-cicd:11:22:7:" + sha,
+      status: "completed",
+      conclusion: "success",
+      output: {
+        title: "Completed successfully",
+        summary: "The orchestration job completed successfully."
+      }
+    }
+  });
+  const publisher = await h.publisher;
+  const result = await publisher.publish(input("success"));
+  assert.equal(result.status, "completed");
+  assert.equal(h.calls.some(call => call[0] === "update"), false);
+});
+
+test("rejects an already completed Check Run with the same conclusion but stale output", async () => {
+  const h = harness({
+    current: {
+      id: 323,
+      name: "Universal CI/CD",
+      head_sha: sha,
+      external_id: "universal-cicd:11:22:7:" + sha,
+      status: "completed",
+      conclusion: "success",
+      output: {
+        title: "Old Quality Gate result",
+        summary: "This is a different terminal result."
+      }
+    }
+  });
+  const publisher = await h.publisher;
+  await assert.rejects(
+    () => publisher.publish(input("success")),
+    /output does not match the requested publication/
+  );
+  assert.equal(h.calls.some(call => call[0] === "update"), false);
+});
+
 test("refuses publication when the trusted authorizer denies it", async () => {
   const h = harness({ authorized: false });
   const publisher = await h.publisher;
