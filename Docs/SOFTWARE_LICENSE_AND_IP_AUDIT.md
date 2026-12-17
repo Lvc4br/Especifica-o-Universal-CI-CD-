@@ -1,31 +1,37 @@
-# Auditoria de licenças, cadeia de suprimentos e titularidade (IP)
+# Auditoria de licença e titularidade (IP) — extensão VS Code
 
-**Status: NÃO EXECUTADA / BLOQUEADOR PARA DISTRIBUIÇÃO COMERCIAL.**
-Este arquivo define a auditoria requerida; não declara que a auditoria já foi feita.
+**Status: NÃO EXECUTADA — BLOQUEADOR para venda ou distribuição comercial.** Documento de processo, não parecer jurídico nem certificação.
 
-## Objetivo e escopo
-Antes de vender, empacotar, hospedar ou sublicenciar Universal CI/CD, determinar o direito de distribuição comercial de cada componente do commit e artefato de release. A presença de arquivo LICENSE (atualmente MIT no repositório) não comprova direitos sobre cada contribuição, dependência, ferramenta, marca ou trabalho criado em contexto de terceiros.
+## Escopo e item comercial
 
-## Auditoria requerida
-- [ ] Registrar commit/tag e artefatos exatos sob avaliação.
-- [ ] Inventariar fontes, contributors, autoria, forks, código copiado/adaptado, snippets, templates, workflows, docs, imagens, ícones, modelos e dados.
-- [ ] Confirmar titularidade/cessão/licença de cada contribuição e verificar contratos aplicáveis (emprego, aprendizagem, estágio, consultoria, NDA, cessão de IP e projetos de clientes).
-- [ ] Identificar material criado para empregadores/clientes ou sob recursos/tempo de terceiros e obter autorização escrita ou remover antes de qualquer uso comercial.
-- [ ] Gerar SBOM de dependências diretas e transitivas por pacote/artefato (SPDX ou CycloneDX); incluir npm/pnpm, PowerShell modules, imagens OCI/Docker, runner toolchains e ferramentas distribuídas.
-- [ ] Identificar licença e versão de cada dependência; revisar incompatibilidades, copyleft, obrigações de oferta de fonte, avisos, attribution, patentes, marcas e restrições de redistribuição.
-- [ ] Revisar dependências vendorizadas, lockfiles, binários, plugins, extensões e optional/peer dependencies; distinguir ferramentas que só são invocadas no host das que são empacotadas.
-- [ ] Verificar vulnerabilidades conhecidas (OSV/Dependabot ou ferramentas equivalentes), end-of-life e política de atualização.
-- [ ] Produzir notices/THIRD_PARTY_NOTICES e preservar avisos exigidos; validar conteúdo da distribuição.
-- [ ] Documentar exceções com componente, licença, análise, responsável, mitigação e aprovação jurídica quando necessário.
-- [ ] Revisar licença do projeto, marcas e nome comercial; não confundir MIT com autorização de uso de marcas de terceiros.
-- [ ] Repetir auditoria por release e após mudanças de dependências relevantes.
+A unidade principal a auditar é o VSIX produzido a partir de `integrations/vscode`, incluindo código compilado, recursos, arquivos de documentação e dependências que o pacote contém. Incluir o motor PowerShell e quaisquer binários, templates, workflows ou componentes externos quando forem distribuídos, bundled ou entregues como parte da oferta. Componentes GitHub App/worker/cloud entram apenas se comercializados, hospedados ou empacotados no escopo do contrato.
 
-## Evidências a arquivar
-1. SBOM versionado/associado ao release.
-2. Relatório de licenças e exceções aprovado.
-3. Inventário de autoria/contribuições e documentos de cessão/autorização em local privado apropriado (não inserir contratos ou dados pessoais no repositório público).
-4. THIRD_PARTY_NOTICES correspondente ao pacote distribuído.
-5. Registro de revisão e decisão do mantenedor/assessoria.
+A licença MIT exibida pelo repositório e no manifesto da extensão não prova, por si só, titularidade de todas as contribuições, dependências, marca ou assets.
 
-## Decisão
-A auditoria só pode ser marcada como PASS quando os documentos/evidências foram analisados por responsável autorizado. Até lá, status é **não verificado** e comercialização permanece bloqueada por este gate.
+## Lista de auditoria
+- [ ] Congelar commit/tag, versão VS Code extension e VSIX exato; registrar hashes e arquivo `vsix` inspecionado.
+- [ ] Inventariar autoria, commits/contributors, arquivos originais, código copiado/adaptado, snippets, assets, logos, fontes, screenshots, templates e documentação do pacote.
+- [ ] Validar direitos/cessões/licenças de todos os contribuidores; verificar contratos de emprego/aprendizagem, estágio, consultoria, NDA, cessão de IP e trabalho para clientes/empregadores/terceiros. Excluir ou obter autorização escrita para qualquer item cuja titularidade esteja em dúvida.
+- [ ] Revisar licença do produto (MIT atual), cópia de LICENSE no pacote e consistência com `package.json` (`license` e engines); determinar se modelo de venda será distribuição MIT, serviços, suporte, dual licensing ou outro, sem supor que MIT impeça comercialização.
+- [ ] Gerar SBOM SPDX/CycloneDX para as dependências realmente contidas no VSIX (direct/transitive); diferenciar dependências de desenvolvimento que não são embarcadas e ferramentas invocadas no host.
+- [ ] Identificar licença/versão e condições de cada dependency; revisar copyleft, source-offer, notices, attribution, patent, marca, redistribuição e compatibilidade comercial. Gerar `THIRD_PARTY_NOTICES` quando aplicável.
+- [ ] Revisar lockfiles, bundled JS, assets, icons, fonts, PowerShell modules, executáveis e optional dependencies. Conferir vulnerabilidades conhecidas e manutenção/EOL.
+- [ ] Verificar permissões de uso do nome/publisher/branding “Universal CI/CD” e ausência de material que sugira endosso Microsoft.
+- [ ] Revisão profissional qualificada em dúvidas jurídicas ou conflitos de licença; armazenar contratos e dados pessoais em local privado, nunca em repo público.
+- [ ] Arquivar aprovação do mantenedor com pessoa responsável, data, commit e escopo do pacote.
+
+## Evidências
+1. Hash do VSIX, commit/tag e versão.
+2. SBOM e relatório de dependências/licenças.
+3. `THIRD_PARTY_NOTICES`/attributions conforme exigidos.
+4. Inventário de autoria e autorizações, mantido privadamente.
+5. Relatório de vulnerability/SCA scans e exceções aprovadas.
+6. Decisão humana, qualificada quando necessário, associada à release.
+
+## Regras de status
+- **PASS:** evidências revisadas e autorizadas por responsáveis.
+- **NOT VERIFIED:** não há evidência suficiente.
+- **BLOCKED:** risco ou pendência impede distribuição.
+- **N/A:** somente com justificativa explícita de escopo.
+
+Auditar novamente a cada release e após alterações relevantes em código, assets, publisher, dependências ou formato de distribuição. Até o encerramento, a comercialização permanece bloqueada por este gate.
