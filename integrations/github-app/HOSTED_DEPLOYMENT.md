@@ -259,3 +259,8 @@ For a conventional Node service, the package also exports `runHostedProbotWebhoo
 ### One-call hosted sandbox worker process
 
 For a conventional Node worker service, the package exports `runHostedPostgresSandboxWorkerProcess({ env, Pool, app, worker, outbox?, source?, poolOptions?, onReady? })`. It installs SIGINT/SIGTERM handling and passes the resulting single AbortSignal into the hosted worker host, which shares it across the sandbox execution loop and installation-scoped Check Run outbox. PostgreSQL remains open until both loops have stopped; only then are signal listeners removed. The worker configuration must still provide the trusted sandbox provider, digest-pinned image, grant keys, artifact transport and installation-scoped Probot credentials. This helper does not provision infrastructure, publish runner images, apply migrations, or deploy the service.
+
+
+### Worker health and readiness listener
+
+The hosted worker process now supports an optional lightweight HTTP probe listener on port 3001 by default. Configure `healthHost`, `healthPort`, `healthPath` and `readinessPath` on `runHostedPostgresSandboxWorkerProcess`. The listener starts only after PostgreSQL connectivity and migration readiness pass, before worker/outbox loops begin. `GET /healthz` reports process liveness; `GET /readyz` reports readiness until shutdown begins. On SIGINT/SIGTERM, readiness is withdrawn and the listener drains/closes before the hosted worker closes PostgreSQL. Bind only to an interface reachable by the platform's internal probes; the listener does not provide authentication or TLS termination and must not be exposed as a public application API.

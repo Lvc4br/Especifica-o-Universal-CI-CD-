@@ -305,3 +305,6 @@ export type { RunHostedProbotWebhookHttpProcessOptions } from "./hosted-probot-w
 
 export { runHostedPostgresSandboxWorkerProcess } from "./hosted-postgres-worker-process.js";
 export type { RunHostedPostgresSandboxWorkerProcessOptions } from "./hosted-postgres-worker-process.js";
+
+export { runHostedWorkerHealthServer } from "./hosted-worker-health-server.js";
+export type { RunHostedWorkerHealthServerOptions, HostedWorkerHealthAddress } from "./hosted-worker-health-server.js";
