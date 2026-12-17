@@ -3,6 +3,16 @@ import type { CheckRunAnnotation, CheckRunLifecyclePayload } from "./check-run-l
 import type { PendingCheckRunPayload } from "./check-runs.js";
 import { withGitHubApiRetry, type GitHubApiRetryOptions } from "./github-api-retry.js";
 
+interface GitHubCheckRunAnnotationRecord {
+  path?: unknown;
+  start_line?: unknown;
+  end_line?: unknown;
+  start_column?: unknown;
+  end_column?: unknown;
+  annotation_level?: unknown;
+  title?: unknown;
+  message?: unknown;
+}
 interface GitHubCheckRunRecord {
   id?: unknown;
   name?: unknown;
@@ -23,6 +33,9 @@ export interface GitHubChecksApi {
         Promise<GitHubResponse<GitHubCheckRunRecord>>;
       get(input: { owner: string; repo: string; check_run_id: number }):
         Promise<GitHubResponse<GitHubCheckRunRecord>>;
+      listAnnotations(input: {
+        owner: string; repo: string; check_run_id: number; per_page: 100; page: number;
+      }): Promise<GitHubResponse<GitHubCheckRunAnnotationRecord[]>>;
       update(input: {
         owner: string; repo: string; check_run_id: number;
         status: CheckRunLifecyclePayload["status"];
@@ -100,7 +113,8 @@ export class GitHubCheckRunHttpTransport implements CheckRunTransport {
       () => this.client.rest.checks.get({ owner, repo, check_run_id: input.checkRunId }),
       this.retryOptions
     );
-    return toRemoteCheckRun(response.data);
+    const remote = toRemoteCheckRun(response.data);
+    return this.withAnnotations(input.repository, input.checkRunId, remote);
   }
 
   async update(input: {
@@ -119,7 +133,35 @@ export class GitHubCheckRunHttpTransport implements CheckRunTransport {
       }),
       this.retryOptions
     );
-    return toRemoteCheckRun(response.data);
+    const remote = toRemoteCheckRun(response.data);
+    return this.withAnnotations(input.repository, input.checkRunId, remote);
+  }
+
+  private async withAnnotations(
+    repository: string,
+    checkRunId: number,
+    remote: RemoteCheckRun
+  ): Promise<RemoteCheckRun> {
+    const { owner, repo } = splitRepository(repository);
+    const annotations: CheckRunAnnotation[] = [];
+    for (let page = 1; page <= 1_000; page += 1) {
+      const response = await withGitHubApiRetry(
+        () => this.client.rest.checks.listAnnotations({
+          owner, repo, check_run_id: checkRunId, per_page: 100, page
+        }),
+        this.retryOptions
+      );
+      const parsed = parseCheckRunAnnotations(response.data);
+      if (!parsed) throw new TypeError("GitHub returned malformed Check Run annotations");
+      annotations.push(...parsed);
+      if (annotations.length > 50) {
+        throw new TypeError("GitHub returned more Check Run annotations than the publication limit");
+      }
+      if (response.data.length < 100) {
+        return { ...remote, output: { ...remote.output, annotations } };
+      }
+    }
+    throw new Error("GitHub Check Run annotation pagination exceeded the 1000-page safety limit");
   }
 }
 
