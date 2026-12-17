@@ -69,3 +69,15 @@ test("hosted Probot HTTP server rejects invalid health paths before listening", 
   }), /HTTP host and port are invalid/);
   assert.equal(initialized, false);
 });
+
+
+test("hosted Probot HTTP server closes the listener when the listening callback throws", async () => {
+  const { runHostedProbotHttpServer } = await import("../dist/hosted-probot-http-server.js");
+  await assert.rejects(runHostedProbotHttpServer({
+    app: { async getNodeMiddleware() { return () => true; } },
+    signal: new AbortController().signal,
+    host: "127.0.0.1",
+    port: 0,
+    onListening() { throw new Error("readiness publisher failed"); }
+  }), /readiness publisher failed/);
+});

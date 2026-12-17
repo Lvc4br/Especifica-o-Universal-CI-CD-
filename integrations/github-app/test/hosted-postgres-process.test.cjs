@@ -57,3 +57,31 @@ test("hosted process closes its pool when the role runner fails", async () => {
   }), /role failed/);
   assert.equal(ended(), 1);
 });
+
+
+test("hosted process closes the pool when the readiness callback fails", async () => {
+  const { runHostedPostgresProcess } = await import("../dist/hosted-postgres-process.js");
+  const { FakePool, ended } = fakePoolClass();
+  await assert.rejects(runHostedPostgresProcess({
+    role: "webhook-api", env: env(), Pool: FakePool,
+    signal: new AbortController().signal,
+    onReady: async () => { throw new Error("readiness observer failed"); },
+    run: async () => { throw new Error("role must not start"); }
+  }), /readiness observer failed/);
+  assert.equal(ended(), 1);
+});
+
+test("hosted process skips role startup when shutdown arrives during readiness callback", async () => {
+  const { runHostedPostgresProcess } = await import("../dist/hosted-postgres-process.js");
+  const { FakePool, ended } = fakePoolClass();
+  const controller = new AbortController();
+  let roleStarted = false;
+  const result = await runHostedPostgresProcess({
+    role: "webhook-api", env: env(), Pool: FakePool, signal: controller.signal,
+    onReady: async () => { controller.abort(new Error("shutdown during readiness")); },
+    run: async () => { roleStarted = true; }
+  });
+  assert.equal(result, undefined);
+  assert.equal(roleStarted, false);
+  assert.equal(ended(), 1);
+});
