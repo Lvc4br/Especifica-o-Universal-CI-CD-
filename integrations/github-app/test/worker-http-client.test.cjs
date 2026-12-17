@@ -236,7 +236,14 @@ test("worker HTTP transports enforce bounded request deadlines and preserve call
     }
   });
   const { WorkerHeartbeatTransportError } = await import("../dist/worker-runtime.js");
-  await assert.rejects(() => transport.post(request, controller.signal), WorkerHeartbeatTransportError);
+  // AbortSignal.timeout uses an unref timer; keep this isolated test process alive
+  // until the deadline fires, as a real worker host does via its runtime handles.
+  const timeoutKeepAlive = setTimeout(() => {}, 250);
+  try {
+    await assert.rejects(() => transport.post(request, controller.signal), WorkerHeartbeatTransportError);
+  } finally {
+    clearTimeout(timeoutKeepAlive);
+  }
   assert.equal(requestSignal.aborted, true);
   assert.equal(controller.signal.aborted, false);
 
