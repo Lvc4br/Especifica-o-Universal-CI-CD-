@@ -52,6 +52,20 @@ test("findByExternalId scans every page and matches full correlation", async () 
   assert.equal(h.calls[0][1].per_page, 100);
 });
 
+test("findByExternalId rejects duplicate exact correlations across pages", async () => {
+  const duplicate = row({ id: 999 });
+  const h = harness([
+    Array.from({ length: 100 }, (_, i) => i === 0 ? row() : row({ id: i + 1, external_id: "other" })),
+    [duplicate]
+  ]);
+  const { GitHubCheckRunHttpTransport } = await transportModule;
+  const transport = new GitHubCheckRunHttpTransport(h.client);
+  await assert.rejects(() => transport.findByExternalId({
+    repository: "owner/repo", headSha: sha, name: "Universal CI/CD", externalId: row().external_id
+  }), /Multiple GitHub Check Runs share the same publication correlation/);
+  assert.deepEqual(h.calls.map(call => call[1].page), [1, 2]);
+});
+
 test("findByExternalId returns undefined when no exact SHA and external ID match", async () => {
   const h = harness([[row({ head_sha: "b".repeat(40) })]]);
   const { GitHubCheckRunHttpTransport } = await transportModule;

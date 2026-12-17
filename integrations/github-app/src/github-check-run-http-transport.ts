@@ -49,6 +49,7 @@ export class GitHubCheckRunHttpTransport implements CheckRunTransport {
     repository: string; headSha: string; name: string; externalId: string;
   }): Promise<RemoteCheckRun | undefined> {
     const { owner, repo } = splitRepository(input.repository);
+    let match: RemoteCheckRun | undefined;
     for (let page = 1; page <= 1_000; page += 1) {
       const response = await withGitHubApiRetry(
         () => this.client.rest.checks.listForRef({
@@ -62,9 +63,17 @@ export class GitHubCheckRunHttpTransport implements CheckRunTransport {
           item.external_id === input.externalId &&
           typeof item.head_sha === "string" &&
           item.head_sha.toLowerCase() === input.headSha.toLowerCase()
-        ) return toRemoteCheckRun(item);
+        ) {
+          // external_id is the idempotency key for recovering an ambiguous
+          // create. Multiple exact matches mean remote state is ambiguous;
+          // never select one arbitrarily or create another Check Run.
+          if (match) {
+            throw new Error("Multiple GitHub Check Runs share the same publication correlation");
+          }
+          match = toRemoteCheckRun(item);
+        }
       }
-      if (response.data.check_runs.length < 100) return undefined;
+      if (response.data.check_runs.length < 100) return match;
     }
     throw new Error("GitHub Check Run pagination exceeded the 1000-page safety limit");
   }
