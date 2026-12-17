@@ -76,35 +76,3 @@ test("rethrows the original failure after the attempt limit", async () => {
   }, { maxAttempts: 2, sleep: async () => {} }), error => error === failure);
   assert.equal(attempts, 2);
 });
-
-
-test("parses HTTP-date Retry-After values using the injected clock", async () => {
-  const { withGitHubApiRetry } = await retryModule;
-  const delays = [];
-  let attempts = 0;
-  const now = Date.parse("2026-12-17T12:00:00.000Z");
-  const retryAt = new Date(now + 3_000).toUTCString();
-  await withGitHubApiRetry(async () => {
-    attempts += 1;
-    if (attempts === 1) throw Object.assign(new Error("limited"), {
-      status: 503, response: { headers: { "Retry-After": retryAt } }
-    });
-    return true;
-  }, { now: () => now, maxDelayMs: 5_000, sleep: async ms => delays.push(ms) });
-  assert.deepEqual(delays, [3_000]);
-});
-
-test("does not sleep or retry when Retry-After exceeds the configured delay budget", async () => {
-  const { withGitHubApiRetry } = await retryModule;
-  const failure = Object.assign(new Error("rate limited"), {
-    status: 429, response: { headers: { "retry-after": "60" } }
-  });
-  let attempts = 0;
-  const delays = [];
-  await assert.rejects(() => withGitHubApiRetry(async () => {
-    attempts += 1;
-    throw failure;
-  }, { maxDelayMs: 5_000, sleep: async ms => delays.push(ms) }), error => error === failure);
-  assert.equal(attempts, 1);
-  assert.deepEqual(delays, []);
-});

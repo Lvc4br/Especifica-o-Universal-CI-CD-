@@ -183,6 +183,10 @@ export class CheckRunPublisher {
         checkRunId,
         payload: lifecycle
       });
+      // Treat the remote response as untrusted: never report publication success
+      // unless GitHub returned the same run and lifecycle we requested.
+      assertCorrelatedCheckRun(updated, correlation.head_sha, correlation.external_id);
+      assertPublishedLifecycle(updated, lifecycle);
       return updated;
     });
   }
@@ -202,6 +206,16 @@ function assertCorrelatedCheckRun(
     checkRun.name !== "Universal CI/CD"
   ) {
     throw new Error("Remote Check Run correlation does not match this job");
+  }
+}
+
+function assertPublishedLifecycle(
+  actual: RemoteCheckRun,
+  expected: CheckRunLifecyclePayload
+): void {
+  if (actual.status !== expected.status ||
+      (expected.status === "completed" && actual.conclusion !== expected.conclusion)) {
+    throw new Error("GitHub Check Run update response does not match the requested lifecycle");
   }
 }
 

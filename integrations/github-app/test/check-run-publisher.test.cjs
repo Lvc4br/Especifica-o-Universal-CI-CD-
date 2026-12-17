@@ -283,3 +283,58 @@ test("rejects operational lease-expiry reason on a success or with Quality Gate 
   }), /Operational terminal reason/);
   assert.equal(h.calls.some(call => call[0] === "create"), false);
 });
+
+
+test("rejects a Check Run update response with mismatched remote correlation", async () => {
+  const transport = {
+    async findByExternalId() { return undefined; },
+    async create({ payload }) {
+      return { id: 701, name: payload.name, head_sha: payload.head_sha,
+        external_id: payload.external_id, status: "queued" };
+    },
+    async getById() {
+      return { id: 701, name: "Universal CI/CD", head_sha: sha,
+        external_id: "universal-cicd:11:22:7:" + sha, status: "queued" };
+    },
+    async update({ checkRunId, payload }) {
+      return { id: checkRunId, name: "Universal CI/CD", head_sha: "b".repeat(40),
+        external_id: "universal-cicd:11:22:7:" + sha, ...payload };
+    }
+  };
+  const store = {
+    async withPublicationLock(_key, work) { return work(); },
+    async getCheckRunId() { return undefined; },
+    async saveCheckRunId() {}
+  };
+  const authorizer = { async canPublish() { return true; } };
+  const { CheckRunPublisher } = await publisherModule;
+  const strictPublisher = new CheckRunPublisher(transport, store, authorizer);
+  await assert.rejects(() => strictPublisher.publish(input()), /correlation does not match/);
+});
+
+test("rejects a Check Run update response that does not reach the requested lifecycle", async () => {
+  const transport = {
+    async findByExternalId() { return undefined; },
+    async create({ payload }) {
+      return { id: 702, name: payload.name, head_sha: payload.head_sha,
+        external_id: payload.external_id, status: "queued" };
+    },
+    async getById() {
+      return { id: 702, name: "Universal CI/CD", head_sha: sha,
+        external_id: "universal-cicd:11:22:7:" + sha, status: "queued" };
+    },
+    async update({ checkRunId }) {
+      return { id: checkRunId, name: "Universal CI/CD", head_sha: sha,
+        external_id: "universal-cicd:11:22:7:" + sha, status: "queued" };
+    }
+  };
+  const store = {
+    async withPublicationLock(_key, work) { return work(); },
+    async getCheckRunId() { return undefined; },
+    async saveCheckRunId() {}
+  };
+  const authorizer = { async canPublish() { return true; } };
+  const { CheckRunPublisher } = await publisherModule;
+  const strictPublisher = new CheckRunPublisher(transport, store, authorizer);
+  await assert.rejects(() => strictPublisher.publish(input("success")), /does not match the requested lifecycle/);
+});
