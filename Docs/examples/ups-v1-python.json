@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "universal-pipeline",
+  "project": { "name": "python-api" },
+  "steps": [
+    { "id": "python-lint", "name": "Verificar qualidade com Ruff", "adapter": "python-lint", "workingDirectory": "." },
+    { "id": "python-tests", "name": "Executar testes com pytest", "adapter": "python-tests", "dependsOn": ["python-lint"], "workingDirectory": "." },
+    { "id": "python-build", "name": "Construir pacote Python", "adapter": "python-build", "dependsOn": ["python-tests"], "workingDirectory": "." }
+  ]
+}
