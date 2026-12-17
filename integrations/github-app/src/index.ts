@@ -299,3 +299,6 @@ export type { HostedProcessSignal, ProcessSignalSource, RunWithProcessSignalsOpt
 
 export { runHostedProbotHttpServer } from "./hosted-probot-http-server.js";
 export type { RunHostedProbotHttpServerOptions, HostedProbotHttpServerAddress } from "./hosted-probot-http-server.js";
+
+export { runHostedProbotWebhookHttpProcess } from "./hosted-probot-webhook-http-process.js";
+export type { RunHostedProbotWebhookHttpProcessOptions } from "./hosted-probot-webhook-http-process.js";
