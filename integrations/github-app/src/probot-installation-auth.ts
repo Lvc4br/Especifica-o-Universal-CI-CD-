@@ -33,6 +33,7 @@ type ProbotInstallationClientConstructor = new (options: {
   auth: { token: string };
   log: unknown;
   throttle: { enabled: false };
+  request: { timeout: number };
 }) => InstallationCheckRunApiClient;
 
 interface ProbotOctokitBase {
@@ -109,7 +110,14 @@ export function createProbotInstallationChecksClientFactory(
     const { Octokit, log } = await clientConfigurationPromise;
     // Preserve Probot request logging, but disable per-client throttling;
     // the outbox already owns bounded retries and serial processing.
-    const client = new Octokit({ auth: { token }, log, throttle: { enabled: false } });
+    const client = new Octokit({
+      auth: { token },
+      log,
+      throttle: { enabled: false },
+      // Octokit request timeout bounds installation API calls (repo/PR lookups,
+      // Checks pagination, and create/get/update) without retrying ambiguous POSTs.
+      request: { timeout: 30_000 }
+    });
 
     if (!client?.rest?.checks || !client?.rest?.pulls || !client?.rest?.repos) {
       throw new TypeError("Probot Octokit constructor does not expose Checks, Pull Requests and Repositories APIs");

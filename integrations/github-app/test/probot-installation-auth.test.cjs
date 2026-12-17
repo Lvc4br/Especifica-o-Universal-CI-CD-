@@ -42,6 +42,7 @@ test("Probot client factory creates a token-authenticated Checks and Pulls clien
       this.authToken = options.auth.token;
       this.log = options.log;
       this.throttle = options.throttle;
+      this.request = options.request;
       this.rest = { checks: {}, pulls: {}, repos: {} };
     }
   }
@@ -67,6 +68,7 @@ test("Probot client factory creates a token-authenticated Checks and Pulls clien
   assert.equal(first.authToken, "token-one");
   assert.equal(second.authToken, "token-two");
   assert.deepEqual(first.throttle, { enabled: false });
+  assert.deepEqual(first.request, { timeout: 30_000 });
   assert.deepEqual(first.log, { bindings: { name: "github-installation" } });
   assert.notEqual(first, second);
 });
