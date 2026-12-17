@@ -1,73 +1,85 @@
-# Gate obrigatório de prontidão comercial
+# Gate de prontidão comercial — extensão VS Code Universal CI/CD
 
-**Status atual: BLOQUEADO — avaliação inicial em 2026-12-17.** Este documento define critérios para uma versão comercial. Não representa certificação, parecer jurídico, auditoria externa nem afirma que os critérios já foram satisfeitos.
+**Status: BLOQUEADO / NÃO APROVADO PARA VENDA OU PUBLICAÇÃO COMERCIAL (avaliação inicial em 17/12/2026).** Checklist de evidências, não certificação, parecer jurídico ou garantia de ausência de problemas.
 
-## Regra permanente
+## Escopo do produto
 
-Nenhuma versão pode ser anunciada, marcada ou distribuída como **commercial-ready**, produção estável, serviço gerenciado ou SaaS antes de todos os gates aplicáveis serem fechados com evidências atuais, revisões humanas identificadas e aprovação do mantenedor. Um checklist preenchido sem evidência não é aprovação.
+O produto principal aqui avaliado é a **extensão para Visual Studio Code** (manifesto em `integrations/vscode/package.json`, versão observada 0.9.2, engine declarada VS Code `^1.90.0`) e os arquivos efetivamente incluídos no VSIX. O motor PowerShell local e outros componentes só entram no gate conforme forem distribuídos, invocados ou anunciados junto da extensão.
 
-A decisão de lançamento deve estar registrada em uma issue/PR/release checklist com versão, escopo (self-hosted, desktop/local, hosted/SaaS), commit/tag, responsáveis, datas, links de evidência, riscos aceitos e decisão final. Um escopo de distribuição não pode herdar aprovação de outro.
+O GitHub App, PostgreSQL, worker, sandbox Docker/Vercel e execução remota são **componentes auxiliares condicionais**: aplicar os gates específicos somente se forem ativados, vendidos, hospedados ou incluídos no pacote/oferta. Não presumir que a extensão seja SaaS. A avaliação por extensão local/VSIX não autoriza a oferta de serviço remoto.
 
-## Gates e critérios
+## Critério de decisão
 
-### G0 — Titularidade, licenças e direitos
-- [ ] Inventário de código próprio, contributors, commits e acordos de contribuição; confirmar direito de licenciar comercialmente cada componente.
-- [ ] Revisar contratos de emprego, estágio, consultoria, cessão de IP e contribuições realizadas no contexto de terceiros; excluir trabalho que não esteja autorizado.
-- [ ] Gerar SBOM (formatos SPDX ou CycloneDX) para cada artefato distribuído e inventariar dependências diretas/transitivas, extensões, imagens de runner e toolchains.
-- [ ] Analisar licenças, avisos, NOTICE/attribution, obrigações de distribuição de fonte, copyleft, patentes e marcas; aprovar exceções.
-- [ ] Confirmar a licença do produto e dos componentes distribuídos, incluindo conteúdos, modelos e imagens. Não inferir titularidade pelo fato de o código estar no GitHub.
-- [ ] Revisão por profissional qualificado quando houver ambiguidade ou material de terceiros.
+A venda/publicação comercial requer evidência para cada item aplicável, associada ao commit/tag, versão do VSIX, responsável e data. Status permitidos: **PASS (evidência revisada), BLOCKED, NOT APPLICABLE (com justificativa), NOT VERIFIED**. Não basta marcar checkbox. Aprovação final exige mantenedor e revisão humana qualificada onde há interpretação jurídica.
 
-### G1 — Segurança do produto e execução não confiável
-- [ ] Threat model atualizado para control plane, GitHub App, webhooks, tokens, outbox, banco, worker, artifacts, tenants e fornecedores.
-- [ ] Runner não confiável isolado em ambiente efêmero comprovado por testes adversariais; deny-by-default de rede, filesystem e credenciais; não confiar em controles apenas declarativos.
-- [ ] Checkout exato do SHA aprovado; prevenir troca de head/TOCTOU; proteger forks e submodules/symlinks.
-- [ ] Limites enforceados de CPU, memória, tempo, processos, armazenamento, output, concorrência, fila e custo; cancellation e limpeza de recursos órfãos testadas.
-- [ ] Segredos de control plane nunca acessíveis ao código do PR; tokens curtos, escopados, rotação/revogação e logs redigidos.
-- [ ] Testes de abuso, SSRF/egress, escape de sandbox, cross-installation/tenant, replay, privilege escalation e injection; revisão independente/penetration test proporcional antes do SaaS/execução remota pública.
-- [ ] Permissões GitHub App mínimas e justificadas; revisar permissões de escrita antes da ativação, com aprovação expressa.
+## E0 — Titularidade, licença e direitos de distribuição (BLOCKER)
+- [ ] Confirmar autoria e direitos de cada arquivo do código da extensão, engine incluída/distribuída, assets, ícones, screenshots, documentação, snippets e templates.
+- [ ] Revisar contribuições e contratos de trabalho/aprendizagem, estágio, consultoria, NDA, cessão de IP e possíveis obras produzidas para empregadores/clientes ou em contexto de terceiros. Obter autorização escrita ou excluir material não autorizado.
+- [ ] Verificar licença do repo e pacote VSIX; conferir texto MIT, notices e se cada dependência distribuída permite a forma comercial planejada.
+- [ ] Gerar SBOM (SPDX/CycloneDX) do pacote efetivo, incluindo dependências transitivas e itens bundled; analisar licenças, vulnerabilidades, avisos, copyleft, patentes e atribuições. Produzir THIRD_PARTY_NOTICES quando requerido.
+- [ ] Validar direitos sobre marca/nome “Universal CI/CD”, publisher ID, logos e assets; checar colisões e não insinuar afiliação oficial Microsoft.
+- [ ] Revisão jurídica qualificada para dúvidas de titularidade, licença ou contratos. Arquivar evidências fora do repositório público quando houver documentos pessoais/contratuais.
 
-### G2 — Privacidade e LGPD
-- [ ] Mapa de dados e finalidades, categorias de titulares, papéis (controlador/operador conforme contexto), subprocessadores e transferências internacionais, validados por responsáveis.
-- [ ] Minimização, base legal e transparência definidas por responsável e assessoria; aviso de privacidade e contratos pertinentes.
-- [ ] Política de retenção e descarte para banco, logs, reports, artifacts, backups e telemetria; fluxo de solicitações de titulares e resposta a incidentes definido conforme aplicabilidade.
-- [ ] Testes de redaction e controle de acesso; sem tokens/segredos/dados pessoais excessivos em logs ou artefatos.
-- [ ] DPA/contrato de tratamento e avaliação de fornecedores, se aplicável.
-- [ ] Revisão do Encarregado/DPO e assessoria jurídica. Não declarar “LGPD compliant” somente por checklist.
+## E1 — Requisitos de distribuição VS Code / Marketplace
+- [ ] Manifesto completo e correto: name, publisher, version SemVer, engines.vscode não wildcard, comandos/activation events e licença coerentes; versão mínima declarada testada.
+- [ ] VSIX limpo: inspecionar conteúdo final, arquivos excluídos/incluídos, ausência de secrets, .env, tokens, dumps, dados pessoais e artefatos de desenvolvimento.
+- [ ] Validar `vsce package`, instalação limpa via VSIX, atualização de versão, desinstalação e comportamento pós-reinstalação.
+- [ ] README, CHANGELOG, LICENSE e SUPPORT (ou canal claro de suporte) preparados para o pacote e Marketplace; instruções, limitações, compatibilidade e screenshots são verdadeiros.
+- [ ] Conferir requisitos atuais do Marketplace, imagens/ícones/badges, publisher identity e políticas aplicáveis. Publicação não deve ser automatizada sem autorização expressa.
+- [ ] Credenciais de publicação: preferir Trusted Publishing/federação quando suportada; não armazenar PAT/token de longa duração no repo, logs ou workflows. Restrição de acesso, rotação/revogação e processo de incidente documentados.
+- [ ] Definir processo de lançamento, versionamento, rollback/unpublish, correção de vulnerabilidades e resposta a remoção do Marketplace.
 
-### G3 — Qualidade, confiabilidade e compatibilidade
-- [ ] Campanha completa e reproduzível de testes unitários, integração, E2E e adversariais na versão exata.
-- [ ] CI requerida está verde; typecheck, lint, builds e testes em matriz de OS/versões suportadas com evidências arquivadas.
-- [ ] Instalação limpa, upgrade, downgrade/rollback, migration, uninstall e recovery verificados nos modelos de distribuição anunciados.
-- [ ] Compatibilidade de ecossistemas anunciada apenas para fixtures reais aprovadas; limitações conhecidas publicadas.
-- [ ] Sem defeitos críticos/altos abertos; exceções documentadas, mitigadas e aceitas pelo responsável.
-- [ ] Testes de performance, capacidade, concorrência, timeouts, backpressure e failover apropriados ao escopo.
+## E2 — Segurança e permissões da extensão (BLOCKER)
+- [ ] Threat model da extensão-host VS Code: filesystem (workspace e fora dele), processos externos, shell/PowerShell, rede, webviews, configurações, relatórios e arquivos gerados.
+- [ ] Auditar cada comando, activation event, configuração e chamada VS Code API; documentar finalidade e confirmar que não há privilégio/side effect não anunciado.
+- [ ] Execução: default seguro, aprovação explícita para ações mutáveis/execução, apresentação do plano, prevenção de command injection, caminhos traversal, symlink/junction, workspace não confiável e cancelamento/timeouts. Confirmar quais controles são reais versus apenas UX.
+- [ ] Extensão não pode ser descrita como sandbox por si só: extensão host tem permissões similares ao VS Code. Código de projeto executado deve ser tratado como não confiável; limites/isolamento precisam ser comprovados separadamente.
+- [ ] Revisar webviews (CSP, escaping, textContent, fontes locais, links externos), mensagens entre host e webview e caminhos de artefatos.
+- [ ] Auditar dependências e cadeia de build; scan de secrets, SCA, malware e integridade; remover dependências não necessárias.
+- [ ] Testes adversariais para secrets em output/report, arquivos grandes/malformados, symlinks, path traversal, processos interrompidos, concorrência, execução sem aprovação, workspace com dados sensíveis e permissões excessivas.
+- [ ] Canal de disclosure responsável, triagem e política de correção de vulnerabilidades publicados.
 
-### G4 — Operação e SaaS (quando aplicável)
-- [ ] Infraestrutura provisionada e observável; ambientes separados; configuração segura; gestão de secrets por secret manager.
-- [ ] Backups criptografados e restore drill demonstrado; RPO/RTO definidos sem promessas não comprovadas.
-- [ ] SLO/SLA, disponibilidade, suporte, manutenção, limites, pricing, faturamento, cancelamento e política de mudanças definidos.
-- [ ] Runbooks para incidentes, vulnerabilidades, indisponibilidade, perda de dados, rotação de credenciais e recuperação.
-- [ ] Monitoramento sem coleta excessiva, alertas, rate limits, quotas e prevenção de abuso/custos.
-- [ ] Fornecedores/subprocessadores, termos, localização dos dados e responsabilidade operacional revisados.
+## E3 — Privacidade, telemetria e LGPD (BLOCKER)
+- [ ] Inventariar dados processados pela extensão: nomes/caminhos de workspace, arquivos de configuração, saída de comandos, logs, relatórios, identificadores de repositório, credenciais e telemetria (se houver).
+- [ ] Confirmar em código e testes se existe transmissão de dados para rede, analytics, AI providers, GitHub, Vercel, Netlify ou outros; identificar endpoints, payloads, finalidades e controle do usuário. Se não há transmissão para determinado recurso, registrar evidência.
+- [ ] Definir minimização, finalidade, retenção, exclusão, consentimento/controle de opt-in e redaction; telemetria desligada por padrão ou disclosure e opt-out compatíveis com as regras aplicáveis.
+- [ ] Nunca incluir tokens, secrets, código privado ou conteúdo bruto de logs em analytics/support sem necessidade e consentimento explícitos.
+- [ ] Aviso de privacidade claro, canal para titulares/incidentes e revisão de papéis/controlador-operador conforme oferta. Assessoria/DPO quando aplicável.
+- [ ] Não afirmar “LGPD compliant” por checklist ou apenas por testes automatizados.
 
-### G5 — Contratos e comunicação comercial
-- [ ] Termos de serviço/licença, EULA (se pertinente), política de privacidade, política de suporte e política de segurança divulgadas.
-- [ ] Limites e responsabilidades, garantia/disclaimer, propriedade intelectual, uso aceitável, suspensão, cancelamento e tratamento de dados revisados juridicamente.
-- [ ] Claims de marketing, benchmarks, compatibilidade, segurança, sandbox, disponibilidade e conformidade são verdadeiros, atuais e vinculados a evidências.
-- [ ] Não prometer “sem risco”, “100% seguro”, “certificado” ou conformidade legal sem prova adequada.
-- [ ] Canal de suporte e divulgação responsável de vulnerabilidades operacional.
+## E4 — Qualidade, compatibilidade e experiência
+- [ ] CI requerida verde para o commit exato; testes extension host, unitários, integração, PowerShell engine e pacote VSIX repetíveis.
+- [ ] Matriz real de OS (Windows/Linux/macOS se anunciado), versões VS Code (incluindo mínimo `^1.90.0`), PowerShell 7.2+, Node/runtime e ferramentas de projeto suportadas. Não declarar plataformas sem testes.
+- [ ] Instalação/upgrade/uninstall, settings migration, workspace vazio, monorepo, erros de ferramenta ausente, timeout, cancelamento e recovery testados.
+- [ ] Matriz de adapters/linguagens indica nível de maturidade e limites; “universal” não deve prometer compatibilidade integral sem comprovação.
+- [ ] Sem bugs críticos/altos abertos não aceitos; performance e limites de output/path são testados e documentados.
+- [ ] Teste manual de UX para comandos, aprovações, dashboards, Problems panel, mensagens e acessibilidade básica.
 
-### G6 — Release control
-- [ ] Release notes, versão, artefatos hashados, assinatura/proveniência (quando implementada), SBOM e avisos de licença anexados.
-- [ ] Proveniência do build e workflow de publicação protegidos; credenciais de release separadas; artefato reproduzível/verificado quando possível.
-- [ ] Aprovação de mantenedor e revisores responsáveis registrada; critérios de rollback e comunicação prontos.
-- [ ] Gate apropriado ao escopo marcado PASS somente com evidências; não aplicável (N/A) exige justificativa e aprovação.
+## E5 — Informações comerciais e suporte
+- [ ] Decidir modelo (gratuito, pago, dual license ou venda de serviços) e esclarecer exatamente o que o comprador recebe: extensão, engine, updates, suporte, integrações e/ou serviços.
+- [ ] Termos/licença comercial, política de suporte, atualização, reembolso/cancelamento se houver, garantia/disclaimer e limites revisados juridicamente.
+- [ ] Página de produto descreve preço, versão, compatibilidade, dependências, limitações, coleta de dados e suporte com claims verificáveis.
+- [ ] Canal de suporte e SLA apenas se operacional e mensurável; política de segurança e disclosure vulnerabilidades acessíveis.
+- [ ] Não anunciar “100% seguro”, “sem risco”, “certificado”, “sandbox” ou conformidade legal sem evidência adequada.
 
-## Resultado
-- **BLOCKED:** qualquer gate crítico sem evidência ou aprovação.
-- **CONDITIONAL:** apenas distribuição limitada e não produtiva, com escopo, riscos e destinatários explicitados; não deve ser apresentada como comercial estável.
-- **PASS:** todos os gates aplicáveis fechados, evidências verificadas e aprovação humana registrada.
+## E6 — Componentes remotos/hosted (CONDICIONAL)
+Aplicável apenas se a oferta comercial habilitar GitHub App, PostgreSQL hospedado, worker, Docker/Vercel sandbox, runner remoto, armazenamento de artifacts ou SaaS:
+- [ ] Threat model e isolamento de tenant/installation, secrets, grant/leases, webhooks, tokens e artifacts; validação independente proporcional ao risco.
+- [ ] Provisionamento real, TLS, secret manager, mínimos privilégios, backup/restore drill, monitoramento, quotas, limites, retenção e runbooks demonstrados.
+- [ ] DPA, subprocessadores, transferências, termos, SLA/SLO, incidentes, faturamento e localização dos dados definidos/revisados conforme aplicabilidade.
+- [ ] E2E real com PR/fork e ambiente de sandbox; build e imagem verificáveis; egress/CPU/memória/tempo/cancelamento/cleanup comprovados.
+- [ ] Permissões GitHub App (incluindo Checks: write quando aplicável) justificadas, revisadas e aprovadas pelo mantenedor; não habilitar sem autorização.
+Se remoto não fizer parte da oferta inicial, marcar N/A com escopo explicitamente local/VSIX, sem transferir a aprovação para release hosted futura.
 
-## Limites e responsabilidades
-Este checklist é controle de engenharia/governança, não aconselhamento jurídico. Requisitos legais dependem de modelo de negócio, jurisdição, dados, contratos, fornecedores e operações reais. Consultar assessoria jurídica e Encarregado/DPO antes da venda/serviço. Nenhum documento elimina a possibilidade de incidentes ou disputas.
+## E7 — Release control
+- [ ] Tag/versão e commit congelados; release notes e known issues.
+- [ ] Hash do VSIX, SBOM, notices e relatório de scanners anexados ao registro de release.
+- [ ] Pipeline de build/publicação protegido, credenciais isoladas, aprovação humana e proveniência verificável.
+- [ ] Revisão de Marketplace e checklist pós-publicação, monitoramento de feedback e rollback/unpublish prontos.
+- [ ] Decisão final (PASS/BLOCKED) registrada; nenhuma publicação comercial automática ou merge decorre deste documento.
+
+## Estado observado nesta avaliação
+- Manifesto da extensão visto em `integrations/vscode/package.json`: versão 0.9.2, publisher `Lvc4br`, licença MIT, VS Code engine `^1.90.0`. Isto é inspeção de configuração, não validação Marketplace.
+- O repositório registra que a extensão CI tem matriz Windows/Ubuntu e VSIX packaging, mas o estado do CI deve ser consultado para o HEAD exato; não se presume sucesso.
+- O README declara que o executor local não é sandbox e que mascaramento de secrets é heurístico; esse limite deve permanecer claro nas mensagens comerciais.
+- Titularidade, SBOM/licenças do pacote, comportamento de transmissão/telemetria completo, instalação/update UX, avaliação jurídica e publicação Marketplace seguem **NOT VERIFIED/BLOCKED**.
