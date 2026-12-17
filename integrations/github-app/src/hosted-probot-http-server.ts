@@ -8,6 +8,7 @@ export interface RunHostedProbotHttpServerOptions {
   host?: string;
   port?: number;
   webhooksPath?: string;
+  onListening?(address: HostedProbotHttpServerAddress): void;
 }
 
 export interface HostedProbotHttpServerAddress {
@@ -90,6 +91,14 @@ export async function runHostedProbotHttpServer(
       }
       const info = bound as AddressInfo;
       address = { address: info.address, family: info.family, port: info.port };
+      try {
+        options.onListening?.(address);
+      } catch (error) {
+        shutdownRequested = true;
+        close();
+        reject(error);
+        return;
+      }
       if (shutdownRequested || options.signal.aborted) close();
     });
 

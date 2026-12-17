@@ -238,3 +238,8 @@ await runWithProcessSignals({
 ```
 
 For the worker role, pass the same signal to `runHostedPostgresSandboxWorkerHost`; its worker and outbox loops share it and the pool is closed only after both settle. A role callback must not resolve immediately on signal receipt: it must stop accepting new work and await its own graceful shutdown. A second signal is intentionally idempotent rather than forcing an unsafe immediate process exit. The optional `source` is an EventEmitter-compatible signal source for tests; production defaults to Node's `process`.
+
+
+### Concrete Probot HTTP listener
+
+The package exports `runHostedProbotHttpServer({ app, signal, host?, port?, webhooksPath?, onListening? })`. It obtains the registered Probot webhook middleware through `app.getNodeMiddleware()`, binds a Node HTTP server, and resolves only after the supplied AbortSignal closes the listener. The default bind is `0.0.0.0:3000`; set an explicit port (including `0` for an OS-assigned test port) and optionally override the webhook path. The optional synchronous `onListening(address)` callback is suitable for readiness/telemetry and tests; it must not expose secrets. Requests not handled by Probot receive 404. The adapter does not install OS signal handlers, terminate active database work, or close the PostgreSQL pool; compose it inside `runHostedProbotWebhookProcess` and pass the same signal. The host remains responsible for TLS termination/reverse proxy, health/readiness endpoints and deployment networking.

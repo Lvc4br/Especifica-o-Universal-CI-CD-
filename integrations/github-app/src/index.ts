@@ -296,3 +296,6 @@ export type { RunHostedPostgresMigrationJobOptions } from "./hosted-postgres-mig
 
 export { runWithProcessSignals } from "./hosted-process-signals.js";
 export type { HostedProcessSignal, ProcessSignalSource, RunWithProcessSignalsOptions } from "./hosted-process-signals.js";
+
+export { runHostedProbotHttpServer } from "./hosted-probot-http-server.js";
+export type { RunHostedProbotHttpServerOptions, HostedProbotHttpServerAddress } from "./hosted-probot-http-server.js";
