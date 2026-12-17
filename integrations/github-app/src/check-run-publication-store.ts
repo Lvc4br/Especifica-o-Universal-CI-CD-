@@ -15,19 +15,26 @@ export class PostgresCheckRunPublicationStore implements CheckRunPublicationStor
     if (!key.trim()) throw new TypeError("publication lock key is required");
     const client = await this.pool.connect();
     let locked = false;
+    let workFailed = false;
     try {
       await client.query("SELECT pg_advisory_lock(hashtextextended($1, 0))", [key]);
       locked = true;
       return await work();
+    } catch (error) {
+      workFailed = true;
+      throw error;
     } finally {
-      if (locked) {
+      if (!locked) {
+        client.release();
+      } else {
         try {
           await client.query("SELECT pg_advisory_unlock(hashtextextended($1, 0))", [key]);
-        } finally {
           client.release();
+        } catch (error) {
+          // Never return a session with a possibly-held advisory lock to the pool.
+          client.release(error instanceof Error ? error : new Error("Could not release publication advisory lock"));
+          if (!workFailed) throw error;
         }
-      } else {
-        client.release();
       }
     }
   }

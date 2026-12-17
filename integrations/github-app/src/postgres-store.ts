@@ -19,7 +19,7 @@ export interface PgQueryable {
 }
 
 export interface PgClientLike extends PgQueryable {
-  release(): void;
+  release(error?: Error | boolean): void;
 }
 
 export interface PgPoolLike {
@@ -245,10 +245,16 @@ export async function applyPostgresMigrations(
 
     return { applied, alreadyApplied };
   } finally {
+    let releaseError: Error | undefined;
     if (locked) {
-      try { await client.query("SELECT pg_advisory_unlock(1948327411)"); }
-      catch { /* connection release also releases a session advisory lock */ }
+      try {
+        await client.query("SELECT pg_advisory_unlock(1948327411)");
+      } catch (error) {
+        // node-postgres destroys a client released with an error. A normal
+        // release would return this session-level lock to the pool still held.
+        releaseError = error instanceof Error ? error : new Error("Could not release migration advisory lock");
+      }
     }
-    client.release();
+    client.release(releaseError);
   }
 }
