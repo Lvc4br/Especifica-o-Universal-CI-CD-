@@ -50,7 +50,9 @@ export async function runWithProcessSignals<T>(
   }
 
   try {
-    return await options.run(controller.signal);
+    // Defer role startup by one microtask so a signal already queued by the host
+    // can abort the controller before the role begins claiming work.
+    return await Promise.resolve().then(() => options.run(controller.signal));
   } finally {
     // Attempt both removals even if a custom source throws on one of them.
     try {
