@@ -50,10 +50,7 @@ export function createFetchWorkerHeartbeatTransport(
         });
       } catch (error) {
         if (signal?.aborted) throw error;
-        if (requestSignal.timeoutSignal.aborted || !signal?.aborted) {
-          throw new WorkerHeartbeatTransportError("Worker heartbeat request failed at the transport layer");
-        }
-        throw error;
+        throw new WorkerHeartbeatTransportError("Worker heartbeat request failed at the transport layer");
       }
       if (response.status === 408 || response.status === 429 || response.status >= 500) {
         try { await response.body?.cancel(); } catch { /* preserve retry classification */ }
@@ -108,11 +105,11 @@ export function createFetchWorkerArtifactTransport(
       let response: Response;
       try {
         response = await config.fetchImpl(buildEndpoint(config.baseUrl, WORKER_ARTIFACT_INGRESS_PATH), {
-        method: "POST",
-        headers: request.headers,
-        body: copyRequestBody(request.rawBody),
-        redirect: "error",
-        cache: "no-store",
+          method: "POST",
+          headers: request.headers,
+          body: copyRequestBody(request.rawBody),
+          redirect: "error",
+          cache: "no-store",
           signal: requestSignal.signal
         });
       } catch (error) {
