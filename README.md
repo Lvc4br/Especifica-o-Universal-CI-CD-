@@ -62,6 +62,8 @@ Os modelos pressupõem PowerShell 7 e executam o pipeline com aprovação no pr�
 
 ## Distribuição e beta
 
+**Gate comercial da extensão VS Code:** antes de vender ou publicar comercialmente, consulte [Docs/COMMERCIAL_RELEASE_GATE.md](Docs/COMMERCIAL_RELEASE_GATE.md) e [auditoria de licença e titularidade](Docs/SOFTWARE_LICENSE_AND_IP_AUDIT.md). O status é bloqueado até que as evidências aplicáveis sejam revisadas; critérios de SaaS/runner remoto são condicionais e não definem a extensão local.
+
 O projeto está em desenvolvimento e ainda não deve ser usado em produção. A PR #127 permanece Draft; a CI da extensão deve terminar e o fluxo remoto ainda não foi implantado. Consulte o relatório de estado antes de interpretar artefatos de avaliação. Consulte [DISTRIBUTION.md](DISTRIBUTION.md) para requisitos, instalação de avaliação, segurança, feedback e critérios para uma futura beta. Releases empacotadas são artefatos de avaliação, não uma declaração de estabilidade.
 
 
