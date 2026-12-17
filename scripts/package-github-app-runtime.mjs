@@ -52,7 +52,11 @@ async function requireEmptyOrMissing(directory) {
 }
 
 async function main() {
-  const output = outputArg(process.argv.slice(2));
+  const args = process.argv.slice(2);
+  const output = outputArg(args);
+  const unknownArgs = args.filter((arg, index) => arg !== "--lockfile" && arg !== "--output" && args[index - 1] !== "--output");
+  if (unknownArgs.length) throw new Error("Unknown argument: " + unknownArgs[0]);
+  const generateLockfile = args.includes("--lockfile");
   await assertOutputOutsideRepository(output);
   await requireEmptyOrMissing(output);
 
@@ -108,10 +112,27 @@ async function main() {
     "# Universal CI/CD GitHub App runtime package", "",
     "Staged npm workspace containing the compiled GitHub App, reviewed PostgreSQL migrations, and private shared contracts.",
     "",
-    "Run npm install --omit=dev from this directory to resolve production dependencies. The deployment host must provide the PostgreSQL driver (pg), secrets, Probot configuration, and any optional sandbox provider.",
+    "For a reproducible install, stage with --lockfile and run npm ci --omit=dev from this directory. Without --lockfile, run npm install --omit=dev to resolve production dependencies.",
+    "The deployment host must provide the PostgreSQL driver (pg), secrets, Probot configuration, and any optional sandbox provider.",
     "",
-    "This tool does not install dependencies, generate a lockfile, publish a package, build a container, or deploy a service."
+    "The optional --lockfile flag asks npm to resolve production dependencies and write package-lock.json during staging. This tool does not install dependencies, publish a package, build a container, or deploy a service."
   ].join("\n") + "\n");
+
+  if (generateLockfile) {
+    const { spawnSync } = await import("node:child_process");
+    const result = spawnSync("npm", [
+      "install", "--package-lock-only", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund"
+    ], { cwd: output, encoding: "utf8", timeout: 180_000, windowsHide: true });
+    if (result.error) throw result.error;
+    if (result.status !== 0) {
+      throw new Error("Unable to generate runtime package-lock.json: " + (result.stderr || result.stdout || "npm exited unsuccessfully"));
+    }
+    const lockfile = JSON.parse(await readFile(path.join(output, "package-lock.json"), "utf8"));
+    if (lockfile.lockfileVersion < 2 || !lockfile.packages?.["packages/github-app"] || !lockfile.packages?.["packages/contracts"]) {
+      throw new Error("Generated runtime package-lock.json is incomplete");
+    }
+  }
+
   process.stdout.write("Staged GitHub App runtime at " + output + "\n");
 }
 
