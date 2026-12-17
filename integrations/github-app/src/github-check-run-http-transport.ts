@@ -1,5 +1,5 @@
 import type { CheckRunTransport, RemoteCheckRun } from "./check-run-publisher.js";
-import type { CheckRunLifecyclePayload } from "./check-run-lifecycle.js";
+import type { CheckRunAnnotation, CheckRunLifecyclePayload } from "./check-run-lifecycle.js";
 import type { PendingCheckRunPayload } from "./check-runs.js";
 import { withGitHubApiRetry, type GitHubApiRetryOptions } from "./github-api-retry.js";
 
@@ -11,7 +11,7 @@ interface GitHubCheckRunRecord {
   status?: unknown;
   conclusion?: unknown;
   completed_at?: unknown;
-  output?: { title?: unknown; summary?: unknown } | null;
+  output?: { title?: unknown; summary?: unknown; annotations?: unknown } | null;
 }
 export interface GitHubResponse<T> { data: T; }
 export interface GitHubChecksApi {
@@ -153,13 +153,54 @@ function toRemoteCheckRun(value: GitHubCheckRunRecord): RemoteCheckRun {
     ...(typeof value.completed_at === "string" ? { completed_at: value.completed_at } : {}),
     output: {
       title: typeof output?.title === "string" ? output.title : "Universal CI/CD",
-      summary: typeof output?.summary === "string" ? output.summary : ""
+      summary: typeof output?.summary === "string" ? output.summary : "",
+      ...(parseCheckRunAnnotations(output?.annotations) === undefined
+        ? {}
+        : { annotations: parseCheckRunAnnotations(output?.annotations)! })
     }
   };
   return {
     id: value.id, name: value.name, head_sha: value.head_sha,
     external_id: value.external_id, ...lifecycle
   };
+}
+
+function parseCheckRunAnnotations(value: unknown): CheckRunAnnotation[] | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!Array.isArray(value) || value.length > 50) {
+    throw new TypeError("GitHub returned malformed Check Run annotations");
+  }
+  return value.map((item): CheckRunAnnotation => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      throw new TypeError("GitHub returned a malformed Check Run annotation");
+    }
+    const annotation = item as Record<string, unknown>;
+    const hasStartColumn = annotation.start_column !== undefined;
+    const hasEndColumn = annotation.end_column !== undefined;
+    if (typeof annotation.path !== "string" ||
+        !Number.isSafeInteger(annotation.start_line) || Number(annotation.start_line) < 1 ||
+        !Number.isSafeInteger(annotation.end_line) || Number(annotation.end_line) < Number(annotation.start_line) ||
+        (hasStartColumn !== hasEndColumn) ||
+        (hasStartColumn && (!Number.isSafeInteger(annotation.start_column) || Number(annotation.start_column) < 1 ||
+          !Number.isSafeInteger(annotation.end_column) || Number(annotation.end_column) < Number(annotation.start_column))) ||
+        (annotation.annotation_level !== "notice" && annotation.annotation_level !== "warning" &&
+          annotation.annotation_level !== "failure") ||
+        typeof annotation.title !== "string" || typeof annotation.message !== "string") {
+      throw new TypeError("GitHub returned a malformed Check Run annotation");
+    }
+    return {
+      path: annotation.path,
+      start_line: Number(annotation.start_line),
+      end_line: Number(annotation.end_line),
+      ...(hasStartColumn ? {
+        start_column: Number(annotation.start_column),
+        end_column: Number(annotation.end_column)
+      } : {}),
+      annotation_level: annotation.annotation_level,
+      title: annotation.title,
+      message: annotation.message
+    };
+  });
 }
 
 function assertConclusion(value: unknown): NonNullable<CheckRunLifecyclePayload["conclusion"]> {

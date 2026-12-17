@@ -200,3 +200,40 @@ test("rejects malformed GitHub response payloads", async () => {
   const transport = new GitHubCheckRunHttpTransport(h.client);
   await assert.rejects(() => transport.getById({ repository: "owner/repo", checkRunId: 123 }), /invalid completed Check Run conclusion/);
 });
+
+
+test("preserves Check Run annotations returned by GitHub", async () => {
+  const annotations = [{
+    path: "src/app.py",
+    start_line: 8,
+    end_line: 8,
+    annotation_level: "warning",
+    title: "STYLE001",
+    message: "Review this expression."
+  }];
+  const h = harness();
+  h.client.rest.checks.get = async () => ({ data: row({
+    status: "completed",
+    conclusion: "failure",
+    output: { title: "Quality Gate", summary: "One finding.", annotations }
+  }) });
+  const { GitHubCheckRunHttpTransport } = await transportModule;
+  const transport = new GitHubCheckRunHttpTransport(h.client);
+  const result = await transport.getById({ repository: "owner/repo", checkRunId: 123 });
+  assert.deepEqual(result.output.annotations, annotations);
+});
+
+test("rejects malformed Check Run annotations instead of silently discarding them", async () => {
+  const h = harness();
+  h.client.rest.checks.get = async () => ({ data: row({
+    status: "completed",
+    conclusion: "failure",
+    output: { title: "Quality Gate", summary: "One finding.", annotations: [{ path: "../escape" }] }
+  }) });
+  const { GitHubCheckRunHttpTransport } = await transportModule;
+  const transport = new GitHubCheckRunHttpTransport(h.client);
+  await assert.rejects(
+    () => transport.getById({ repository: "owner/repo", checkRunId: 123 }),
+    /malformed Check Run annotation/
+  );
+});

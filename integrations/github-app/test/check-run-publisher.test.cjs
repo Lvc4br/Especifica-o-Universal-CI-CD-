@@ -382,3 +382,125 @@ test("rejects a Check Run update response that does not reach the requested life
   const strictPublisher = new CheckRunPublisher(transport, store, authorizer);
   await assert.rejects(() => strictPublisher.publish(input("success")), /does not match the requested lifecycle/);
 });
+
+
+test("accepts a completed Check Run only when its annotations also match the retry", async () => {
+  const annotations = [{
+    path: "src/app.py",
+    start_line: 8,
+    end_line: 8,
+    annotation_level: "notice",
+    title: "STYLE001",
+    message: "Consider simplifying this expression."
+  }];
+  const h = harness({
+    current: {
+      id: 324,
+      name: "Universal CI/CD",
+      head_sha: sha,
+      external_id: "universal-cicd:11:22:7:" + sha,
+      status: "completed",
+      conclusion: "success",
+      output: {
+        title: "Quality Gate aprovado",
+        summary: "No blocking findings.",
+        annotations
+      }
+    }
+  });
+  const publisher = await h.publisher;
+  const result = await publisher.publish({
+    ...input("success"),
+    qualityGate: {
+      passed: true,
+      output: {
+        title: "Quality Gate aprovado",
+        summary: "No blocking findings.",
+        annotations
+      }
+    }
+  });
+  assert.equal(result.status, "completed");
+  assert.equal(h.calls.some(call => call[0] === "update"), false);
+});
+
+test("rejects a completed Check Run with matching summary but stale annotations", async () => {
+  const h = harness({
+    current: {
+      id: 325,
+      name: "Universal CI/CD",
+      head_sha: sha,
+      external_id: "universal-cicd:11:22:7:" + sha,
+      status: "completed",
+      conclusion: "success",
+      output: {
+        title: "Quality Gate aprovado",
+        summary: "No blocking findings.",
+        annotations: [{
+          path: "src/old.py",
+          start_line: 2,
+          end_line: 2,
+          annotation_level: "notice",
+          title: "OLD001",
+          message: "An outdated finding."
+        }]
+      }
+    }
+  });
+  const publisher = await h.publisher;
+  await assert.rejects(() => publisher.publish({
+    ...input("success"),
+    qualityGate: {
+      passed: true,
+      output: {
+        title: "Quality Gate aprovado",
+        summary: "No blocking findings.",
+        annotations: [{
+          path: "src/new.py",
+          start_line: 8,
+          end_line: 8,
+          annotation_level: "notice",
+          title: "NEW001",
+          message: "The current finding."
+        }]
+      }
+    }
+  }), /output does not match the requested publication/);
+  assert.equal(h.calls.some(call => call[0] === "update"), false);
+});
+
+test("rejects a completed Check Run when expected annotations are absent remotely", async () => {
+  const h = harness({
+    current: {
+      id: 326,
+      name: "Universal CI/CD",
+      head_sha: sha,
+      external_id: "universal-cicd:11:22:7:" + sha,
+      status: "completed",
+      conclusion: "success",
+      output: {
+        title: "Quality Gate aprovado",
+        summary: "No blocking findings."
+      }
+    }
+  });
+  const publisher = await h.publisher;
+  await assert.rejects(() => publisher.publish({
+    ...input("success"),
+    qualityGate: {
+      passed: true,
+      output: {
+        title: "Quality Gate aprovado",
+        summary: "No blocking findings.",
+        annotations: [{
+          path: "src/app.py",
+          start_line: 8,
+          end_line: 8,
+          annotation_level: "notice",
+          title: "STYLE001",
+          message: "Current finding."
+        }]
+      }
+    }
+  }), /output does not match the requested publication/);
+});

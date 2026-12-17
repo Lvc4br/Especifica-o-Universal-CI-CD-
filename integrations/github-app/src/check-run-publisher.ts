@@ -1,4 +1,5 @@
 import type { PipelineJob } from "./orchestration.js";
+import type { CheckRunAnnotation } from "./check-run-lifecycle.js";
 import {
   buildCheckRunLifecyclePayload,
   isCheckRunTerminal,
@@ -226,10 +227,26 @@ function assertPublishedOutput(
   actual: RemoteCheckRun,
   expected: CheckRunLifecyclePayload
 ): void {
+  const actualAnnotations = normalizeAnnotations(actual.output.annotations ?? []);
+  const expectedAnnotations = normalizeAnnotations(expected.output.annotations ?? []);
   if (actual.output.title !== expected.output.title ||
-      actual.output.summary !== expected.output.summary) {
+      actual.output.summary !== expected.output.summary ||
+      JSON.stringify(actualAnnotations) !== JSON.stringify(expectedAnnotations)) {
     throw new Error("GitHub Check Run output does not match the requested publication");
   }
+}
+
+function normalizeAnnotations(annotations: CheckRunAnnotation[]): CheckRunAnnotation[] {
+  return annotations.map(annotation => ({
+    path: annotation.path,
+    start_line: annotation.start_line,
+    end_line: annotation.end_line,
+    ...(annotation.start_column === undefined ? {} : { start_column: annotation.start_column }),
+    ...(annotation.end_column === undefined ? {} : { end_column: annotation.end_column }),
+    annotation_level: annotation.annotation_level,
+    title: annotation.title,
+    message: annotation.message
+  }));
 }
 
 function validateQualityGateOutput(output: CheckRunLifecyclePayload["output"]): void {
