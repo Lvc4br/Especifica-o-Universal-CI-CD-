@@ -1,3 +1,8 @@
+## Unreleased — gate comercial específico para extensão VS Code
+- Reestruturados os gates comerciais para avaliar a extensão VS Code e o VSIX como produto primário, incluindo manifesto/Marketplace, permissões de extensão host, comandos e execução local, privacidade/telemetria, testes de compatibilidade, distribuição, suporte e release control.
+- Escopo GitHub App, worker, sandbox remoto, PostgreSQL hosted e SaaS agora é condicional à sua inclusão na oferta, evitando tratar infraestrutura hospedada como requisito automático para comercializar a extensão local.
+- Especificada auditoria de titularidade/licenças baseada no pacote VSIX efetivo, SBOM, dependências bundled, notices, assets e direitos de contribuições. Status permanece bloqueado/não verificado; nenhuma certificação ou release foi declarada.
+
 ## Unreleased — baseline obrigatório de engenharia de privacidade inspirado em lgpd-skills
 - Estabelecida em AGENTS.md a regra permanente para colaboradores e agentes aplicarem privacy-by-design, minimização, least privilege, redaction, retenção controlada, rastreabilidade e checkpoints humanos conforme o escopo.
 - Criado Docs/ENGINEERING-BASELINE-LGPD-SKILLS.md com gatilhos de avaliação para dados pessoais, webhooks, logs, telemetria, tokens, relatórios e artefatos, incluindo testes e limites explícitos de claims de conformidade.
