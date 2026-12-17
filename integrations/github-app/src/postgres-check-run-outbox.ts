@@ -285,10 +285,11 @@ export class PostgresCheckRunOutbox {
         }
         const workerId = (payload as Record<string, unknown>).workerId;
         const leaseGeneration = (payload as Record<string, unknown>).leaseGeneration;
+        const typedEventType = eventType as CheckRunOutboxRecord["eventType"];
         return {
           id: Number(row.id),
           jobId: row.job_id,
-          eventType,
+          eventType: typedEventType,
           ...((eventType === "quality_gate_terminal" || eventType === "job_running" || eventType === "job_cancelled") && typeof workerId === "string" &&
               workerId.trim() && workerId.length <= 128
             ? { workerId }
