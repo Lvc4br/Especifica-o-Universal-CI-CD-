@@ -45,6 +45,7 @@ Scripts npm ausentes são marcados como `NOT_APPLICABLE`; eles nunca são tratad
 - Detecção e planejamento não executam código.
 - Aprovar npm, Maven, Gradle, Cargo, Go ou dotnet pode executar scripts/plugins do projeto. Revise manifests e dependências.
 - O executor não é sandbox. Para código não confiável, use VM/contêiner descartável sem credenciais. O ZIP local exclui diretórios comuns de dependências, caches e nomes de arquivos de credenciais/segredos; revise o conteúdo antes de distribuir.
+- A captura de `stdout` e `stderr` no executor local é incremental e limitada a 1.000.000 de caracteres combinados por processo; ao exceder o limite, o processo é encerrado e a etapa falha. Esse limite controla a memória da saída capturada, mas não é uma quota geral de CPU, memória ou disco.
 - Mascaramento de segredos é heurístico.
 - Scanners Gitleaks, Trivy, Semgrep e OSV-Scanner estão disponíveis via `pipeline.security`. `pipeline.delivery` cria um pacote ZIP local do código-fonte; publicação remota e deploy ainda não estão implementados. Cobertura consolidada, cache, paralelismo e isolamento de recursos do executor local continuam pendentes. A integração GitHub App contém migrations e stores PostgreSQL, mas ainda não há banco provisionado e operado em produção.
 
