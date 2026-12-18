@@ -22,6 +22,8 @@ A licença MIT exibida pelo repositório e no manifesto da extensão não prova,
 
 ## Evidência automatizada parcial
 
+A pipeline VS Code também executa `npm audit --omit=dev` no workspace da extensão e falha para advisories conhecidos a partir do nível `low`; o relatório JSON é retido quando gerado. Esse controle cobre apenas o grafo npm de produção e não substitui análise de código, binários, componentes não npm ou revisão manual.
+
 A pipeline VS Code foi alterada para gerar `universal-cicd-vscode.vsix.cdx.json` diretamente do VSIX já empacotado. O gerador verifica o manifesto da extensão, confirma a identidade/versão do contrato compartilhado bundled e inclui hashes SHA-256 de todos os arquivos sob `extension/` no VSIX e modela o contrato compartilhado como dependência runtime. O VSIX é empacotado com `--no-dependencies`, por isso o SBOM inclui o contrato local que é efetivamente staged e não presume que ferramentas de desenvolvimento sejam dependências de runtime. A geração do novo formato ainda aguarda CI verde e revisão do artefato produzido. O inventário de arquivos é intencionalmente selecionado, não exaustivo; componentes nativos, módulos PowerShell ou outros recursos devem ser acrescentados caso sejam distribuídos no VSIX.
 
 Status desta evidência: **GERADOR BASEADO NO VSIX IMPLEMENTADO; EXECUÇÃO/REVISÃO DO ARTEFATO NOVO PENDENTES; REVISÃO DE LICENÇAS NÃO EXECUTADA.** Não altera o status geral bloqueado.
