@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { buildEngineArgs } = require("../out/engineClient.js");
+const { buildEngineArgs, takeOutputBudget } = require("../out/engineClient.js");
 
 test("builds an argument vector without shell command concatenation", () => {
   const args = buildEngineArgs(
@@ -67,4 +67,20 @@ test("supports lint as an approval-gated quality command", () => {
 test("keeps structure inspection read-only even if caller passes approval", () => {
   const args = buildEngineArgs("/opt/engine/cicd.ps1", "inspect-structure", "/workspace", true);
   assert.equal(args.includes("-Approve"), false);
+});
+
+test("output budget accepts only the remaining prefix", () => {
+  assert.deepEqual(takeOutputBudget(4, "abcdef"), { accepted: "abcd", exceeded: true });
+});
+
+test("output budget allows exact fit without truncation", () => {
+  assert.deepEqual(takeOutputBudget(4, "abcd"), { accepted: "abcd", exceeded: false });
+});
+
+test("output budget rejects all data after exhaustion", () => {
+  assert.deepEqual(takeOutputBudget(0, "more"), { accepted: "", exceeded: true });
+});
+
+test("output budget preserves empty chunks", () => {
+  assert.deepEqual(takeOutputBudget(4, ""), { accepted: "", exceeded: false });
 });
