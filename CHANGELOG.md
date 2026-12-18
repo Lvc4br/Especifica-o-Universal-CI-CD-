@@ -1,3 +1,7 @@
+## Unreleased — auditoria de advisories de dependências npm
+- A CI executa `npm audit --omit=dev` no workspace da extensão, falhando para advisories conhecidos desde o nível low e retendo o relatório JSON quando disponível.
+- O gate cobre dependências npm de produção; não substitui análise de código próprio, binários, componentes não npm ou revisão manual.
+
 ## Unreleased — SBOM CycloneDX baseado no VSIX
 - A CI passa a gerar o SBOM depois do empacotamento, lendo o manifesto e componentes runtime diretamente do arquivo VSIX.
 - O gerador valida a versão do contrato compartilhado bundled e registra hashes SHA-256 de todos os arquivos sob `extension/` e modela o contrato compartilhado como dependência runtime; o SBOM é publicado como artefato separado, com retenção de 90 dias.
