@@ -387,9 +387,11 @@ function Invoke-CicdPipeline {
             $diagnosticOutputInvalid = -not $parsedNative.valid
         }
         $diagnosticOutputInvalid = $diagnosticOutputInvalid -or (@($nativeDiagnostics | Where-Object { $_.severity -eq "error" }).Count -gt 0)
-        $status = if ($processResult.timedOut -or $processResult.exitCode -ne 0 -or $diagnosticOutputInvalid) { "FAILED" } else { "PASSED" }
+        $status = if ($processResult.timedOut -or $processResult.outputLimitExceeded -or $processResult.exitCode -ne 0 -or $diagnosticOutputInvalid) { "FAILED" } else { "PASSED" }
         $summary = if ($processResult.timedOut) {
             "Tempo limite excedido após $TimeoutSeconds segundo(s)."
+        } elseif ($processResult.outputLimitExceeded) {
+            "Processo encerrado porque excedeu o limite combinado de $($processResult.outputLimitCharacters) caracteres de saída."
         } elseif ($diagnosticOutputInvalid) {
             "A saída estruturada do adaptador de lint é inválida ou contém caminhos inseguros."
         } elseif ($status -eq "PASSED") {
@@ -402,6 +404,8 @@ function Invoke-CicdPipeline {
         $result.startedAt = $processResult.startedAt
         $result.finishedAt = $processResult.finishedAt
         $result.durationMs = $processResult.durationMs
+        $result | Add-Member -NotePropertyName outputLimitExceeded -NotePropertyValue ([bool]$processResult.outputLimitExceeded)
+        $result | Add-Member -NotePropertyName outputLimitCharacters -NotePropertyValue ([int]$processResult.outputLimitCharacters)
         if ($nativeDiagnostics.Count -gt 0) { $result | Add-Member -NotePropertyName diagnostics -NotePropertyValue $nativeDiagnostics }
         $result | Add-Member -NotePropertyName stdout -NotePropertyValue (Protect-CicdOutput -Text $processResult.stdout)
         $result | Add-Member -NotePropertyName stderr -NotePropertyValue (Protect-CicdOutput -Text $processResult.stderr)
