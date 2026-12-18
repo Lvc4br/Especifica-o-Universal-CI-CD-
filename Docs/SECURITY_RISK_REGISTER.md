@@ -14,7 +14,7 @@ This register is a living planning artifact, not a security certification.
 | S-08 | AI data leakage or prompt injection | AI optional, planned opt-in and data minimization | threat model, provider controls, redaction and evals |
 | S-09 | Output/log leakage | bounded output documented in local adapter | secret scanning, redaction tests, retention policy |
 | S-10 | Dependency supply chain | CI and package foundations | lockfiles, SBOM, provenance, dependency scanning |
-| S-11 | Denial of service / resource exhaustion | VS Code adapter and PowerShell `Core/Process.ps1` enforce a combined 1,000,000-character stdout/stderr budget, drain both streams concurrently, and request child termination on overflow; the PowerShell smoke suite now includes a dual-stream flood test | confirm cross-platform stress-test CI; add broader CPU, memory, descendant-process and hosted queue quotas/abuse controls |
+| S-11 | Denial of service / resource exhaustion | VS Code adapter and PowerShell `Core/Process.ps1` enforce a combined 1,000,000-character stdout/stderr capture budget and drain both streams concurrently; the PowerShell smoke suite covers dual-stream flooding and direct-process timeout. This is not a CPU, memory, disk, or process-tree quota. | fix unbounded waits during process termination/pipe draining; test descendants that inherit stdout/stderr handles; add broader CPU, memory, descendant-process and hosted queue quotas/abuse controls |
 | S-12 | Tenant isolation (future) | hosted multi-tenant system not implemented | isolation model, authorization and penetration tests |
 | S-13 | Unverified marketing/security claims | docs mark incomplete capabilities | claim-review checklist before releases |
 
