@@ -1,3 +1,7 @@
+## Unreleased — SBOM CycloneDX na CI da extensão
+- A CI gera e publica um SBOM CycloneDX separado para o workspace npm da extensão, com retenção de 90 dias.
+- O artefato é explicitamente classificado como inventário do workspace/lockfile, não como SBOM final do VSIX; reconciliação com o conteúdo empacotado e revisão de licenças permanecem pendentes.
+
 ## Unreleased — gate comercial específico para extensão VS Code
 - Reestruturados os gates comerciais para avaliar a extensão VS Code e o VSIX como produto primário, incluindo manifesto/Marketplace, permissões de extensão host, comandos e execução local, privacidade/telemetria, testes de compatibilidade, distribuição, suporte e release control.
 - Escopo GitHub App, worker, sandbox remoto, PostgreSQL hosted e SaaS agora é condicional à sua inclusão na oferta, evitando tratar infraestrutura hospedada como requisito automático para comercializar a extensão local.
