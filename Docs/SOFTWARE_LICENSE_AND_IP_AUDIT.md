@@ -22,7 +22,7 @@ A licença MIT exibida pelo repositório e no manifesto da extensão não prova,
 
 ## Evidência automatizada parcial
 
-A pipeline VS Code gera `universal-cicd-vscode-workspace.cdx.json` em CycloneDX, selecionando o workspace npm da extensão e publicando-o como artefato separado do VSIX. O documento representa a árvore de dependências npm resolvida para o workspace, não deve ser apresentado como SBOM definitivo do conteúdo binário final. O VSIX é empacotado com `--no-dependencies` e recebe contratos compartilhados staged; portanto, ainda é necessário reconciliar a lista efetiva do arquivo VSIX com o SBOM, incluir componentes não npm quando aplicável e revisar licenças/atribuições manualmente.
+A pipeline VS Code gera `universal-cicd-vscode-workspace.cdx.json` em CycloneDX, selecionando dependências npm associadas ao workspace da extensão e publicando-o como artefato separado do VSIX. O artefato efetivamente inspecionado registra o monorepo como componente raiz e inclui o contrato compartilhado e ferramentas de desenvolvimento selecionadas; não deve ser apresentado como SBOM autônomo da extensão nem como SBOM definitivo do conteúdo binário final. O VSIX é empacotado com `--no-dependencies` e recebe contratos compartilhados staged; portanto, ainda é necessário reconciliar a lista efetiva do arquivo VSIX com o SBOM, incluir componentes não npm quando aplicável e revisar licenças/atribuições manualmente.
 
 Status desta evidência: **GERAÇÃO AUTOMATIZADA IMPLEMENTADA; RECONCILIAÇÃO E REVISÃO DE LICENÇAS NÃO EXECUTADAS.** Não altera o status geral bloqueado.
 
