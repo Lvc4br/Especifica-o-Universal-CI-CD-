@@ -20,6 +20,12 @@ A licença MIT exibida pelo repositório e no manifesto da extensão não prova,
 - [ ] Revisão profissional qualificada em dúvidas jurídicas ou conflitos de licença; armazenar contratos e dados pessoais em local privado, nunca em repo público.
 - [ ] Arquivar aprovação do mantenedor com pessoa responsável, data, commit e escopo do pacote.
 
+## Evidência automatizada parcial
+
+A pipeline VS Code gera `universal-cicd-vscode-workspace.cdx.json` em CycloneDX, selecionando o workspace npm da extensão e publicando-o como artefato separado do VSIX. O documento representa a árvore de dependências npm resolvida para o workspace, não deve ser apresentado como SBOM definitivo do conteúdo binário final. O VSIX é empacotado com `--no-dependencies` e recebe contratos compartilhados staged; portanto, ainda é necessário reconciliar a lista efetiva do arquivo VSIX com o SBOM, incluir componentes não npm quando aplicável e revisar licenças/atribuições manualmente.
+
+Status desta evidência: **GERAÇÃO AUTOMATIZADA IMPLEMENTADA; RECONCILIAÇÃO E REVISÃO DE LICENÇAS NÃO EXECUTADAS.** Não altera o status geral bloqueado.
+
 ## Evidências
 1. Hash do VSIX, commit/tag e versão.
 2. SBOM e relatório de dependências/licenças.
