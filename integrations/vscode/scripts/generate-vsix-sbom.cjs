@@ -33,13 +33,13 @@ if (contracts.version !== ext.dependencies?.['@universal-cicd/contracts']) throw
 
 const extRef = 'pkg:generic/universal-cicd-vscode@' + ext.version;
 const contractsRef = 'pkg:npm/%40universal-cicd/contracts@' + contracts.version;
-const files = [
-  'extension/package.json',
-  'extension/out/extension.js',
-  'extension/out/node_modules/@universal-cicd/contracts/package.json',
-  'extension/out/node_modules/@universal-cicd/contracts/dist/index.js',
-  'extension/out/node_modules/@universal-cicd/contracts/adapter-catalog.json'
-];
+// Hash every file actually shipped under extension/, not only the known runtime entrypoints.
+const files = [...entries]
+  .filter(entry => entry.startsWith('extension/') && !entry.endsWith('/'))
+  .sort();
+if (!files.includes('extension/package.json') || !files.includes('extension/out/extension.js')) {
+  throw new Error('VSIX archive is missing required extension files');
+}
 const bom = {
   bomFormat: 'CycloneDX',
   specVersion: '1.6',
@@ -54,7 +54,7 @@ const bom = {
     },
     properties: [
       { name: 'universal-cicd:sbom:source', value: path.basename(vsixPath) },
-      { name: 'universal-cicd:sbom:scope', value: 'Exact VSIX archive; bundled runtime package and selected runtime file hashes' }
+      { name: 'universal-cicd:sbom:scope', value: 'Exact VSIX archive; all extension/ file entries SHA-256 hashed; runtime dependency graph includes bundled contracts' }
     ]
   },
   components: [
