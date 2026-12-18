@@ -23,6 +23,21 @@ try {
     Assert-True ($parseErrors.Count -eq 0) ("PowerShell source must parse without errors: " + ($parseErrors -join " | "))
 
     New-Item -ItemType Directory -Path $tempRoot | Out-Null
+
+    # Process output is captured incrementally under one combined memory budget.
+    . (Join-Path $repoRoot "Core/Process.ps1")
+    $pwshCommand = Get-Command pwsh -CommandType Application | Select-Object -First 1
+    $outputFloodScript = Join-Path $tempRoot "output-flood.ps1"
+    @'
+for ($index = 0; $index -lt 200; $index++) {
+    [Console]::Out.Write(('o' * 1024))
+    [Console]::Error.Write(('e' * 1024))
+}
+'@ | Set-Content -LiteralPath $outputFloodScript -Encoding utf8
+    $boundedProcess = Invoke-CicdProcess -Executable $pwshCommand.Source -Arguments @("-NoProfile", "-File", $outputFloodScript) -WorkingDirectory $tempRoot -TimeoutSeconds 10 -MaxOutputCharacters 8192
+    Assert-True ($boundedProcess.outputLimitExceeded) "process output flood must report the combined output limit"
+    Assert-True (($boundedProcess.stdout.Length + $boundedProcess.stderr.Length) -le 8192) "combined captured process output must never exceed its configured character budget"
+    Assert-True ($boundedProcess.stdout.Length -gt 0 -and $boundedProcess.stderr.Length -gt 0) "both process streams must be drained concurrently before the limit is reached"
     Copy-Item -LiteralPath (Join-Path $repoRoot "cicd.ps1") -Destination $tempRoot
     foreach ($folder in @("Core", "Modules", "Schemas")) {
         Copy-Item -LiteralPath (Join-Path $repoRoot $folder) -Destination $tempRoot -Recurse
