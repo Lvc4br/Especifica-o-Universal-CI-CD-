@@ -204,6 +204,10 @@ test("composes one complete operational delivery through trusted installation AP
               apiCalls.push(["update", input]);
               checkRun = { ...checkRun, ...input };
               return { data: checkRun };
+            },
+            async listAnnotations(input) {
+              apiCalls.push(["annotations", input]);
+              return { data: [] };
             }
           }
         }
