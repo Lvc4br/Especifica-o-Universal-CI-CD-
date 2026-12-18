@@ -7,3 +7,5 @@ tsconfig.json
 node_modules/**
 !out/node_modules/**
 *.vsix
+npm-audit-production.json
+universal-cicd-vscode.vsix.cdx.json
