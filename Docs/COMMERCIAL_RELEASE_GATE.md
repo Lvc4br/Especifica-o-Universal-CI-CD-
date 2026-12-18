@@ -17,6 +17,8 @@ A venda/publicação comercial requer evidência para cada item aplicável, asso
 - [ ] Revisar contribuições e contratos de trabalho/aprendizagem, estágio, consultoria, NDA, cessão de IP e possíveis obras produzidas para empregadores/clientes ou em contexto de terceiros. Obter autorização escrita ou excluir material não autorizado.
 - [ ] Verificar licença do repo e pacote VSIX; conferir texto MIT, notices e se cada dependência distribuída permite a forma comercial planejada.
 - [ ] Gerar SBOM (SPDX/CycloneDX) do pacote efetivo, incluindo dependências transitivas e itens bundled; analisar licenças, vulnerabilidades, avisos, copyleft, patentes e atribuições. Produzir THIRD_PARTY_NOTICES quando requerido.
+
+**Evidência automatizada parcial:** a CI agora gera um SBOM CycloneDX do workspace npm `universal-cicd-vscode` a partir da árvore resolvida do monorepo e o publica como artefato de 90 dias. Esse inventário é evidência de dependências do workspace, não prova de composição exata do VSIX: a embalagem usa `vsce package --no-dependencies` e inclui contratos compartilhados staged. A reconciliação do conteúdo efetivo do VSIX, licenças/notices e dependências não npm continua pendente; este item permanece BLOCKED.
 - [ ] Validar direitos sobre marca/nome “Universal CI/CD”, publisher ID, logos e assets; checar colisões e não insinuar afiliação oficial Microsoft.
 - [ ] Revisão jurídica qualificada para dúvidas de titularidade, licença ou contratos. Arquivar evidências fora do repositório público quando houver documentos pessoais/contratuais.
 
