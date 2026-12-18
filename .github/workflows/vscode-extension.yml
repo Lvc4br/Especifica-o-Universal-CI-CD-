@@ -71,7 +71,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload workspace SBOM evidence
+      - name: Upload VSIX-derived SBOM evidence
         uses: actions/upload-artifact@v4
         with:
           name: universal-cicd-vscode-vsix-sbom
