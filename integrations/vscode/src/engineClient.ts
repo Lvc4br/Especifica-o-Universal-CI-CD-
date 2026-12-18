@@ -36,9 +36,11 @@ export interface EngineRunResult {
   stderr: string;
   timedOut: boolean;
   cancelled: boolean;
+  outputLimitExceeded: boolean;
 }
 
 const MAX_CAPTURE_CHARS = 1_000_000;
+const MAX_TOTAL_OUTPUT_CHARS = 1_000_000;
 
 function appendBounded(current: string, chunk: string): string {
   const remaining = MAX_CAPTURE_CHARS - current.length;
@@ -87,6 +89,9 @@ export function runEngineCommand(options: EngineRunOptions): Promise<EngineRunRe
     let settled = false;
     let timedOut = false;
     let cancelled = false;
+    let outputLimitExceeded = false;
+    let totalOutputChars = 0;
+    let terminationRequested = false;
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let cancellationPoll: ReturnType<typeof setInterval> | undefined;
 
@@ -129,14 +134,32 @@ export function runEngineCommand(options: EngineRunOptions): Promise<EngineRunRe
 
     child.stdout.on("data", (chunk: Buffer | string) => {
       const value = chunk.toString();
-      stdout = appendBounded(stdout, value);
-      options.onOutput?.("stdout", value);
+      const accepted = Math.max(0, Math.min(value.length, MAX_TOTAL_OUTPUT_CHARS - totalOutputChars));
+      if (accepted > 0) {
+        const bounded = value.slice(0, accepted);
+        stdout = appendBounded(stdout, bounded);
+        totalOutputChars += accepted;
+        options.onOutput?.("stdout", bounded);
+      }
+      if (accepted < value.length) {
+        outputLimitExceeded = true;
+        if (!terminationRequested) { terminationRequested = true; child.kill(); }
+      }
     });
 
     child.stderr.on("data", (chunk: Buffer | string) => {
       const value = chunk.toString();
-      stderr = appendBounded(stderr, value);
-      options.onOutput?.("stderr", value);
+      const accepted = Math.max(0, Math.min(value.length, MAX_TOTAL_OUTPUT_CHARS - totalOutputChars));
+      if (accepted > 0) {
+        const bounded = value.slice(0, accepted);
+        stderr = appendBounded(stderr, bounded);
+        totalOutputChars += accepted;
+        options.onOutput?.("stderr", bounded);
+      }
+      if (accepted < value.length) {
+        outputLimitExceeded = true;
+        if (!terminationRequested) { terminationRequested = true; child.kill(); }
+      }
     });
 
     child.once("error", (error: Error) => {
@@ -144,18 +167,18 @@ export function runEngineCommand(options: EngineRunOptions): Promise<EngineRunRe
     });
 
     child.once("close", (exitCode: number | null) => {
-      finish({ exitCode, stdout, stderr, timedOut, cancelled });
+      finish({ exitCode, stdout, stderr, timedOut, cancelled, outputLimitExceeded });
     });
 
     timeout = setTimeout(() => {
       timedOut = true;
-      child.kill();
+      if (!terminationRequested) { terminationRequested = true; child.kill(); }
     }, Math.max(1, options.timeoutMs));
 
     cancellationPoll = setInterval(() => {
       if (options.shouldCancel?.()) {
         cancelled = true;
-        child.kill();
+        if (!terminationRequested) { terminationRequested = true; child.kill(); }
       }
     }, 150);
   });
