@@ -139,8 +139,8 @@ function Protect-CicdOutput {
     if ([string]::IsNullOrEmpty($Text)) { return $Text }
     $safe = $Text
     $patterns = @(
-        '(?i)(authorization\\s*[:=]\\s*bearer\\s+)\\S+',
-        '(?i)((?:password|passwd|token|secret|api[_-]?key|client[_-]?secret)\\s*[:=]\\s*)[^\\s,;]+',
+        '(?i)(authorization\s*[:=]\s*bearer\s+)\S+',
+        '(?i)((?:password|passwd|token|secret|api[_-]?key|client[_-]?secret)\s*[:=]\s*)[^\s,;]+',
         '(?i)(gh[pousr]_[A-Za-z0-9_]{20,})',
         '(?i)(github_pat_[A-Za-z0-9_]{20,})'
     )
