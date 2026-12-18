@@ -48,6 +48,12 @@ function appendBounded(current: string, chunk: string): string {
   return current + chunk.slice(0, remaining);
 }
 
+/** Computes the accepted prefix while enforcing one shared stdout/stderr budget. */
+export function takeOutputBudget(remainingChars: number, chunk: string): { accepted: string; exceeded: boolean } {
+  const acceptedLength = Math.max(0, Math.min(chunk.length, remainingChars));
+  return { accepted: chunk.slice(0, acceptedLength), exceeded: acceptedLength < chunk.length };
+}
+
 /** Build an argument vector without shell interpolation. */
 export function buildEngineArgs(
   scriptPath: string,
@@ -134,14 +140,13 @@ export function runEngineCommand(options: EngineRunOptions): Promise<EngineRunRe
 
     child.stdout.on("data", (chunk: Buffer | string) => {
       const value = chunk.toString();
-      const accepted = Math.max(0, Math.min(value.length, MAX_TOTAL_OUTPUT_CHARS - totalOutputChars));
-      if (accepted > 0) {
-        const bounded = value.slice(0, accepted);
-        stdout = appendBounded(stdout, bounded);
-        totalOutputChars += accepted;
-        options.onOutput?.("stdout", bounded);
+      const budget = takeOutputBudget(MAX_TOTAL_OUTPUT_CHARS - totalOutputChars, value);
+      if (budget.accepted.length > 0) {
+        stdout = appendBounded(stdout, budget.accepted);
+        totalOutputChars += budget.accepted.length;
+        options.onOutput?.("stdout", budget.accepted);
       }
-      if (accepted < value.length) {
+      if (budget.exceeded) {
         outputLimitExceeded = true;
         if (!terminationRequested) { terminationRequested = true; child.kill(); }
       }
@@ -149,14 +154,13 @@ export function runEngineCommand(options: EngineRunOptions): Promise<EngineRunRe
 
     child.stderr.on("data", (chunk: Buffer | string) => {
       const value = chunk.toString();
-      const accepted = Math.max(0, Math.min(value.length, MAX_TOTAL_OUTPUT_CHARS - totalOutputChars));
-      if (accepted > 0) {
-        const bounded = value.slice(0, accepted);
-        stderr = appendBounded(stderr, bounded);
-        totalOutputChars += accepted;
-        options.onOutput?.("stderr", bounded);
+      const budget = takeOutputBudget(MAX_TOTAL_OUTPUT_CHARS - totalOutputChars, value);
+      if (budget.accepted.length > 0) {
+        stderr = appendBounded(stderr, budget.accepted);
+        totalOutputChars += budget.accepted.length;
+        options.onOutput?.("stderr", budget.accepted);
       }
-      if (accepted < value.length) {
+      if (budget.exceeded) {
         outputLimitExceeded = true;
         if (!terminationRequested) { terminationRequested = true; child.kill(); }
       }
