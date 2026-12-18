@@ -90,6 +90,14 @@ Se remoto não fizer parte da oferta inicial, marcar N/A com escopo explicitamen
 - A CI da extensão passou em Ubuntu, Windows e empacotamento/integridade VSIX no HEAD `79c67153077028f751914675f9632e9916c067d8` (workflow run `50314009966`). A CI Monorepo e a CI da extensão foram acionadas novamente após a inclusão do changelog da extensão; seus resultados para o HEAD subsequente devem ser consultados antes de atualizar o status final.
 - Artefato inspecionado: `universal-cicd-vscode-0.9.2.vsix`, gerado no workflow run `50314009966`. SHA-256 do VSIX: `cd9a991c90f3425bcd753b571e24c4350c4d6fe7b791cd5e0107b425f2931ba2`. SHA-256 do ZIP de artefato: `5559ecc7d2f1d56274c56c4e6006ebd2200f47a0414c75ed3fa25dcd51b407d5`.
 - A inspeção confirmou 113 entradas, manifesto `universal-cicd-vscode` versão `0.9.2`, publisher `Lvc4br`, licença declarada MIT, engine VS Code `^1.90.0`, contratos compartilhados empacotados e `LICENSE.txt` presente. Não foram encontrados nomes de arquivos sensíveis nem correspondências para padrões comuns de chaves privadas, GitHub tokens ou AWS access keys na varredura preliminar.
-- A varredura foi heurística e limitada a padrões conhecidos; não substitui scanner de secrets, malware, SCA, revisão de conteúdo, instalação limpa ou auditoria de licenças. O changelog específico da extensão foi adicionado depois deste artefato; a inclusão no próximo VSIX ainda depende de CI/inspeção do pacote atualizado.
+- A varredura foi heurística e limitada a padrões conhecidos; não substitui scanner de secrets, malware, SCA, revisão de conteúdo, instalação limpa ou auditoria de licenças.
 - **E1 permanece parcialmente não verificado:** não houve instalação limpa/upgrade/uninstall manual nem revisão integral dos metadados e conteúdo para Marketplace.
 - **E0 permanece BLOCKED:** titularidade/contribuições, SBOM completa, licenças transitivas/notices e revisão jurídica não foram auditadas. Nenhum PASS comercial é inferido desta evidência.
+
+
+### Confirmação do changelog no VSIX — 18/12/2026
+
+- O workflow VS Code Extension CI `50314312769` concluiu com sucesso em Ubuntu, Windows e empacotamento/integridade no commit `d339c57c6ae6a1c9002641a5d16636febeb238f6`.
+- Artefato `universal-cicd-vscode-0.9.2.vsix`, artifact ID `17233547886`. SHA-256 do VSIX: `79120b72e8f4ad816042b953917e42cb00ddcb18c8726fd9ac819afa0f751738`.
+- Inspeção do pacote confirmou `extension/changelog.md` (114 entradas no total), além do manifesto, licença e contratos compartilhados. Portanto, o changelog agora acompanha efetivamente o VSIX gerado.
+- A Monorepo CI `50314312852` ainda estava executando no momento deste registro; consultar o resultado final antes de considerar a validação integral do commit concluída.
