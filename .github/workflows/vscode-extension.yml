@@ -36,7 +36,7 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Audit production dependencies for known vulnerabilities
-        run: npm audit --omit=dev --workspace=universal-cicd-vscode --audit-level=low --json > integrations/vscode/npm-audit-production.json
+        run: mkdir -p .ci-artifacts && npm audit --omit=dev --workspace=universal-cicd-vscode --audit-level=low --json > .ci-artifacts/npm-audit-production.json
 
       - name: Build shared contracts
         run: npm run build --workspace=@universal-cicd/contracts
@@ -87,7 +87,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: universal-cicd-vscode-npm-audit
-          path: integrations/vscode/npm-audit-production.json
+          path: .ci-artifacts/npm-audit-production.json
           if-no-files-found: ignore
           retention-days: 90
 
