@@ -1,6 +1,6 @@
 ## Unreleased — SBOM CycloneDX baseado no VSIX
 - A CI passa a gerar o SBOM depois do empacotamento, lendo o manifesto e componentes runtime diretamente do arquivo VSIX.
-- O gerador valida a versão do contrato compartilhado bundled e registra hashes SHA-256 de arquivos runtime selecionados; o SBOM é publicado como artefato separado, com retenção de 90 dias.
+- O gerador valida a versão do contrato compartilhado bundled e registra hashes SHA-256 de todos os arquivos sob `extension/` e modela o contrato compartilhado como dependência runtime; o SBOM é publicado como artefato separado, com retenção de 90 dias.
 - A geração no novo fluxo ainda depende da CI do HEAD e revisão do artefato; a análise de licenças/vulnerabilidades e a cobertura de todos os componentes continuam pendentes.
 
 ## Unreleased — gate comercial específico para extensão VS Code
