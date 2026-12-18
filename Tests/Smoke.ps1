@@ -43,6 +43,14 @@ for ($index = 0; $index -lt 200; $index++) {
     Assert-True ($boundedProcess.outputLimitExceeded) "process output flood must report the combined output limit"
     Assert-True (($boundedProcess.stdout.Length + $boundedProcess.stderr.Length) -le 8192) "combined captured process output must never exceed its configured character budget"
     Assert-True ($boundedProcess.stdout.Length -gt 0 -and $boundedProcess.stderr.Length -gt 0) "both process streams must be drained concurrently before the limit is reached"
+
+    # A direct process timeout must terminate the child and return a timed-out result.
+    $timeoutScript = Join-Path $tempRoot "process-timeout.ps1"
+    "Start-Sleep -Seconds 30" | Set-Content -LiteralPath $timeoutScript -Encoding utf8
+    $timeoutProcess = Invoke-CicdProcess -Executable $pwshCommand.Source -Arguments @("-NoProfile", "-File", $timeoutScript) -WorkingDirectory $tempRoot -TimeoutSeconds 1 -MaxOutputCharacters 8192
+    Assert-True ($timeoutProcess.timedOut) "process timeout must be reported when the child exceeds its wall-clock budget"
+    Assert-True ($timeoutProcess.exitCode -eq $null) "timed-out process must not report a normal exit code"
+    Assert-True ($timeoutProcess.durationMs -lt 10000) "process timeout must return promptly after requesting termination"
     Copy-Item -LiteralPath (Join-Path $repoRoot "cicd.ps1") -Destination $tempRoot
     foreach ($folder in @("Core", "Modules", "Schemas")) {
         Copy-Item -LiteralPath (Join-Path $repoRoot $folder) -Destination $tempRoot -Recurse
