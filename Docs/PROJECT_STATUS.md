@@ -1,14 +1,16 @@
 # Estado consolidado do projeto
 
-> **Snapshot atualizado em 14 de dezembro de 2026.** PR #127 permanece aberta/Draft, sobre a base `feat/docker-node-sandbox-image-build-v1`. HEAD de código: `275acc95656ee8162e1702328c818994d4755d6d`.
+> **Snapshot atualizado em 18 de dezembro de 2026.** PR #127 permanece aberta e em Draft, na branch `feat/universal-quality-engine-lint-command-v1`, sobre a base empilhada `feat/docker-node-sandbox-image-build-v1`. HEAD validado: `f371831dc76efc2609175d77b546b04ebdcd29d5`.
 >
-> **CI aprovada no HEAD:** Monorepo CI `49176766217` e VS Code Extension CI `49176766247`, ambos concluídos com sucesso. 132 testes de contratos, 206 do adaptador VS Code e 421 GitHub App: **759 testes aprovados, zero falhas**. Smoke PowerShell, build de todos os workspaces, Ubuntu, Windows e empacotamento VSIX aprovados.
+> **CI aprovada no HEAD exato:** Monorepo CI run `50308555275` e VS Code Extension CI run `50308555288`, ambos concluídos com sucesso. A execução confirmou typecheck de todos os workspaces, testes de contratos, adaptador VS Code, GitHub App, smoke test PowerShell, build de todos os workspaces, testes da extensão em Ubuntu e Windows, empacotamento e verificação de integridade do VSIX. O VSIX foi enviado como artefato do workflow; isso não equivale a publicação no Marketplace.
 >
-> **Integração adicionada:** `runPostgresSandboxWorkerHost` supervisiona worker sandbox e consumidor Probot da Check Run outbox com pool/instalação/sinal compartilhados; valida identidade da instalação e aborta o peer se um loop falhar ou encerrar inesperadamente. Testes cobrem shutdown pre-abortado, instalação divergente, opções obrigatórias e falha de inicialização.
+> **Correções incluídas neste HEAD:** o transporte GitHub Check Run preserva anotações embutidas quando a primeira página do endpoint dedicado vem vazia; a paginação aceita até 100 anotações por página e acumula resultados até o limite de segurança de 10.000; o mock do outbox agora implementa `listAnnotations`. Os testes de regressão correspondentes passaram na Monorepo CI.
 >
-> **Limite de prontidão:** continua não pronto para beta externo/produção. Não há evidência de Docker build real, digest base selecionado, imagem publicada, sandbox Vercel provisionado, PostgreSQL hospedado, GitHub App operacional com secrets/permissões ou E2E com PR externa. O smoke Docker foi adicionado ao script de build, mas não foi executado. Nenhuma alteração foi integrada à `main`.
+> **Estado da PR:** 204 arquivos alterados (+26.184 / -156 no diff atual), sem reviews registradas. O GitHub informa `mergeable=true`, mas a PR continua Draft e depende da cadeia de branches empilhadas; não foi mesclada. Nenhuma alteração foi integrada à `main`.
 >
-> Veja [lacunas operacionais](./V1_RUNTIME_INTEGRATION_GAPS_2026-12-12.md), [relatório técnico](./PROJECT_STATUS_2026-12-12.md), [roadmap](./ROADMAP.md) e [matriz de adaptadores](./ADAPTERS.md).
+> **Limite de prontidão comercial:** CI verde comprova apenas os checks executados no commit. A extensão ainda não está liberada para venda/publicação: auditoria de licença/titularidade e SBOM do VSIX não executadas; validação de instalação limpa, campanha de segurança e UX, matriz de compatibilidade e decisão humana de release continuam pendentes. Infraestrutura remota (GitHub App operacional, PostgreSQL hospedado, runner/sandbox e E2E com PR externa) é condicional e só bloqueia se fizer parte da oferta. Não declarar sandbox, conformidade LGPD ou segurança certificada sem evidência independente.
+>
+> Veja [lacunas operacionais](./V1_RUNTIME_INTEGRATION_GAPS_2026-12-12.md), [relatório técnico](./PROJECT_STATUS_2026-12-12.md), [roadmap](./ROADMAP.md), [gate comercial](./COMMERCIAL_RELEASE_GATE.md) e [auditoria de licença/IP](./SOFTWARE_LICENSE_AND_IP_AUDIT.md).
 >
 > As seções abaixo são registros históricos e não substituem este snapshot.
 
