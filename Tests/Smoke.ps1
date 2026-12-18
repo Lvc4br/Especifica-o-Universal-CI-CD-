@@ -29,6 +29,11 @@ try {
     $pwshCommand = Get-Command pwsh -CommandType Application | Select-Object -First 1
     $outputFloodScript = Join-Path $tempRoot "output-flood.ps1"
     @'
+[Console]::Out.Write(('o' * 512))
+[Console]::Out.Flush()
+[Console]::Error.Write(('e' * 512))
+[Console]::Error.Flush()
+Start-Sleep -Milliseconds 100
 for ($index = 0; $index -lt 200; $index++) {
     [Console]::Out.Write(('o' * 1024))
     [Console]::Error.Write(('e' * 1024))
@@ -37,7 +42,7 @@ for ($index = 0; $index -lt 200; $index++) {
     $boundedProcess = Invoke-CicdProcess -Executable $pwshCommand.Source -Arguments @("-NoProfile", "-File", $outputFloodScript) -WorkingDirectory $tempRoot -TimeoutSeconds 10 -MaxOutputCharacters 8192
     Assert-True ($boundedProcess.outputLimitExceeded) "process output flood must report the combined output limit"
     Assert-True (($boundedProcess.stdout.Length + $boundedProcess.stderr.Length) -le 8192) "combined captured process output must never exceed its configured character budget"
-    Assert-True (($boundedProcess.stdout.Length + $boundedProcess.stderr.Length) -gt 0) "the process output flood must retain the bounded prefix from at least one stream"
+    Assert-True ($boundedProcess.stdout.Length -gt 0 -and $boundedProcess.stderr.Length -gt 0) "both process streams must be drained concurrently before the limit is reached"
     Copy-Item -LiteralPath (Join-Path $repoRoot "cicd.ps1") -Destination $tempRoot
     foreach ($folder in @("Core", "Modules", "Schemas")) {
         Copy-Item -LiteralPath (Join-Path $repoRoot $folder) -Destination $tempRoot -Recurse
