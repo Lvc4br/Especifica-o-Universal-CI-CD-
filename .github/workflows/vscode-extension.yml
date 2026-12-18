@@ -35,6 +35,9 @@ jobs:
       - name: Install monorepo dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Audit production dependencies for known vulnerabilities
+        run: npm audit --omit=dev --workspace=universal-cicd-vscode --audit-level=low
+
       - name: Build shared contracts
         run: npm run build --workspace=@universal-cicd/contracts
 
@@ -77,6 +80,15 @@ jobs:
           name: universal-cicd-vscode-vsix-sbom
           path: integrations/vscode/universal-cicd-vscode.vsix.cdx.json
           if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload npm production audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: universal-cicd-vscode-npm-audit
+          path: integrations/vscode/npm-audit-production.json
+          if-no-files-found: ignore
           retention-days: 90
 
   snapshot-cross-platform:
