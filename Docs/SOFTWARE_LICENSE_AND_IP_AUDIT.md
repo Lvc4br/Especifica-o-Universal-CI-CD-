@@ -22,9 +22,9 @@ A licença MIT exibida pelo repositório e no manifesto da extensão não prova,
 
 ## Evidência automatizada parcial
 
-A pipeline VS Code gera `universal-cicd-vscode-workspace.cdx.json` em CycloneDX, selecionando dependências npm associadas ao workspace da extensão e publicando-o como artefato separado do VSIX. O artefato efetivamente inspecionado registra o monorepo como componente raiz e inclui o contrato compartilhado e ferramentas de desenvolvimento selecionadas; não deve ser apresentado como SBOM autônomo da extensão nem como SBOM definitivo do conteúdo binário final. O VSIX é empacotado com `--no-dependencies` e recebe contratos compartilhados staged; portanto, ainda é necessário reconciliar a lista efetiva do arquivo VSIX com o SBOM, incluir componentes não npm quando aplicável e revisar licenças/atribuições manualmente.
+A pipeline VS Code foi alterada para gerar `universal-cicd-vscode.vsix.cdx.json` diretamente do VSIX já empacotado. O gerador verifica o manifesto da extensão, confirma a identidade/versão do contrato compartilhado bundled e inclui hashes SHA-256 de arquivos runtime selecionados. O VSIX é empacotado com `--no-dependencies`, por isso o SBOM inclui o contrato local que é efetivamente staged e não presume que ferramentas de desenvolvimento sejam dependências de runtime. A geração do novo formato ainda aguarda CI verde e revisão do artefato produzido. O inventário de arquivos é intencionalmente selecionado, não exaustivo; componentes nativos, módulos PowerShell ou outros recursos devem ser acrescentados caso sejam distribuídos no VSIX.
 
-Status desta evidência: **GERAÇÃO AUTOMATIZADA IMPLEMENTADA; RECONCILIAÇÃO E REVISÃO DE LICENÇAS NÃO EXECUTADAS.** Não altera o status geral bloqueado.
+Status desta evidência: **GERADOR BASEADO NO VSIX IMPLEMENTADO; EXECUÇÃO/REVISÃO DO ARTEFATO NOVO PENDENTES; REVISÃO DE LICENÇAS NÃO EXECUTADA.** Não altera o status geral bloqueado.
 
 ## Evidências
 1. Hash do VSIX, commit/tag e versão.
