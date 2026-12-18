@@ -35,9 +35,6 @@ jobs:
       - name: Install monorepo dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Generate VS Code workspace dependency SBOM (CycloneDX)
-        run: npm sbom --workspace=universal-cicd-vscode --sbom-format=cyclonedx --sbom-type=application > integrations/vscode/universal-cicd-vscode-workspace.cdx.json
-
       - name: Build shared contracts
         run: npm run build --workspace=@universal-cicd/contracts
 
@@ -63,6 +60,9 @@ jobs:
       - name: Verify packaged VSIX integrity
         run: node integrations/vscode/scripts/verify-vsix.cjs integrations/vscode/universal-cicd-0.9.2.vsix
 
+      - name: Generate CycloneDX SBOM from exact VSIX archive
+        run: node integrations/vscode/scripts/generate-vsix-sbom.cjs integrations/vscode/universal-cicd-0.9.2.vsix integrations/vscode/universal-cicd-vscode.vsix.cdx.json
+
       - name: Upload VSIX artifact
         uses: actions/upload-artifact@v4
         with:
@@ -74,8 +74,8 @@ jobs:
       - name: Upload workspace SBOM evidence
         uses: actions/upload-artifact@v4
         with:
-          name: universal-cicd-vscode-workspace-sbom
-          path: integrations/vscode/universal-cicd-vscode-workspace.cdx.json
+          name: universal-cicd-vscode-vsix-sbom
+          path: integrations/vscode/universal-cicd-vscode.vsix.cdx.json
           if-no-files-found: error
           retention-days: 90
 
