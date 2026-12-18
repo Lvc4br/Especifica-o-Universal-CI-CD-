@@ -153,9 +153,17 @@ export class GitHubCheckRunHttpTransport implements CheckRunTransport {
       );
       const parsed = parseCheckRunAnnotations(response.data);
       if (!parsed) throw new TypeError("GitHub returned malformed Check Run annotations");
+      if (parsed.length > 100) {
+        throw new TypeError("GitHub returned more Check Run annotations than the page limit");
+      }
+      // Some Octokit/API response shapes include annotations on the Check Run
+      // itself while the dedicated list endpoint can legitimately return an
+      // empty page (for example, when the run has no separately indexed rows).
+      // Preserve the embedded representation rather than erasing it.
+      if (page === 1 && parsed.length === 0) return remote;
       annotations.push(...parsed);
-      if (annotations.length > 50) {
-        throw new TypeError("GitHub returned more Check Run annotations than the publication limit");
+      if (annotations.length > 10_000) {
+        throw new TypeError("GitHub returned more Check Run annotations than the safety limit");
       }
       if (response.data.length < 100) {
         return { ...remote, output: { ...remote.output, annotations } };
@@ -209,7 +217,7 @@ function toRemoteCheckRun(value: GitHubCheckRunRecord): RemoteCheckRun {
 
 function parseCheckRunAnnotations(value: unknown): CheckRunAnnotation[] | undefined {
   if (value === undefined || value === null) return undefined;
-  if (!Array.isArray(value) || value.length > 50) {
+  if (!Array.isArray(value) || value.length > 100) {
     throw new TypeError("GitHub returned malformed Check Run annotations");
   }
   return value.map((item): CheckRunAnnotation => {
