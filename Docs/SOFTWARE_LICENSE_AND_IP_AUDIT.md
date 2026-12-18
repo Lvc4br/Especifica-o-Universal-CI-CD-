@@ -22,11 +22,11 @@ A licença MIT exibida pelo repositório e no manifesto da extensão não prova,
 
 ## Evidência automatizada parcial
 
-A pipeline VS Code também executa `npm audit --omit=dev` no workspace da extensão e falha para advisories conhecidos a partir do nível `low`; o relatório JSON é retido quando gerado. Esse controle cobre apenas o grafo npm de produção e não substitui análise de código, binários, componentes não npm ou revisão manual.
+A pipeline executou `npm audit --omit=dev --workspace=universal-cicd-vscode --audit-level=low` no run `50323816428` (commit `3fe5347`) e reteve o relatório JSON. O resultado registrou zero advisories conhecidos; os metadados indicaram 89 dependências prod e 4 dev no contexto do lockfile avaliado. A contagem não está isolada no VSIX e deve ser interpretada como verificação conservadora do contexto npm do monorepo. Não substitui análise de código próprio, binários, componentes não npm ou revisão manual.
 
-A pipeline VS Code foi alterada para gerar `universal-cicd-vscode.vsix.cdx.json` diretamente do VSIX já empacotado. O gerador verifica o manifesto da extensão, confirma a identidade/versão do contrato compartilhado bundled e inclui hashes SHA-256 de todos os arquivos sob `extension/` no VSIX e modela o contrato compartilhado como dependência runtime. O VSIX é empacotado com `--no-dependencies`, por isso o SBOM inclui o contrato local que é efetivamente staged e não presume que ferramentas de desenvolvimento sejam dependências de runtime. A geração do novo formato ainda aguarda CI verde e revisão do artefato produzido. O inventário de arquivos é intencionalmente selecionado, não exaustivo; componentes nativos, módulos PowerShell ou outros recursos devem ser acrescentados caso sejam distribuídos no VSIX.
+A pipeline gera `universal-cicd-vscode.vsix.cdx.json` diretamente do VSIX empacotado. O gerador valida o manifesto, confirma a versão do contrato compartilhado bundled, registra hashes SHA-256 de todos os arquivos sob `extension/` e modela o contrato como dependência runtime. O artefato foi gerado e inspecionado no run `50323715492`. O inventário não substitui análise de vulnerabilidades de código próprio ou componentes não npm.
 
-Status desta evidência: **GERADOR BASEADO NO VSIX IMPLEMENTADO; EXECUÇÃO/REVISÃO DO ARTEFATO NOVO PENDENTES; REVISÃO DE LICENÇAS NÃO EXECUTADA.** Não altera o status geral bloqueado.
+Status desta evidência: **SBOM DERIVADO DO VSIX GERADO E INSPECIONADO; AUDITORIA DE LICENÇAS/TITULARIDADE E REVISÃO JURÍDICA PENDENTES.** O gate comercial permanece bloqueado.
 
 ## Evidências
 1. Hash do VSIX, commit/tag e versão.
