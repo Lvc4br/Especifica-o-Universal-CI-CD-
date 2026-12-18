@@ -36,7 +36,7 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Audit production dependencies for known vulnerabilities
-        run: npm audit --omit=dev --workspace=universal-cicd-vscode --audit-level=low
+        run: npm audit --omit=dev --workspace=universal-cicd-vscode --audit-level=low --json > integrations/vscode/npm-audit-production.json
 
       - name: Build shared contracts
         run: npm run build --workspace=@universal-cicd/contracts
