@@ -14,7 +14,7 @@ This register is a living planning artifact, not a security certification.
 | S-08 | AI data leakage or prompt injection | AI optional, planned opt-in and data minimization | threat model, provider controls, redaction and evals |
 | S-09 | Output/log leakage | bounded output documented in local adapter | secret scanning, redaction tests, retention policy |
 | S-10 | Dependency supply chain | CI and package foundations | lockfiles, SBOM, provenance, dependency scanning |
-| S-11 | Denial of service / resource exhaustion | time/output bounds in existing adapter | resource budgets, queue quotas, abuse controls |
+| S-11 | Denial of service / resource exhaustion | VS Code adapter now enforces a combined 1,000,000-character stdout/stderr forwarding and capture budget and terminates the child on overflow; PowerShell `Core/Process.ps1` still buffers child output without a hard cap | bounded streaming in PowerShell engine; resource budgets, queue quotas, abuse controls |
 | S-12 | Tenant isolation (future) | hosted multi-tenant system not implemented | isolation model, authorization and penetration tests |
 | S-13 | Unverified marketing/security claims | docs mark incomplete capabilities | claim-review checklist before releases |
 
