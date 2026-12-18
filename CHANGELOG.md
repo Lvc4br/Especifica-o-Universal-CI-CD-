@@ -1,6 +1,6 @@
 ## Unreleased — auditoria de advisories de dependências npm
-- A CI executa `npm audit --omit=dev` no workspace da extensão, falhando para advisories conhecidos desde o nível low e retendo o relatório JSON quando disponível.
-- O gate cobre dependências npm de produção; não substitui análise de código próprio, binários, componentes não npm ou revisão manual.
+- A CI executou `npm audit --omit=dev --workspace=universal-cicd-vscode --audit-level=low` e reteve o relatório JSON; no run `50323816428`, o resultado registrou zero advisories conhecidos.
+- Os metadados indicaram 89 dependências prod e 4 dev no contexto do lockfile; a contagem não está isolada no VSIX. O gate não substitui análise de código próprio, binários, componentes não npm ou revisão manual.
 
 ## Unreleased — SBOM CycloneDX baseado no VSIX
 - A CI passa a gerar o SBOM depois do empacotamento, lendo o manifesto e componentes runtime diretamente do arquivo VSIX.
