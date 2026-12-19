@@ -52,34 +52,12 @@ for ($index = 0; $index -lt 200; $index++) {
     Assert-True ($timeoutProcess.exitCode -eq $null) "timed-out process must not report a normal exit code"
     Assert-True ($timeoutProcess.durationMs -lt 10000) "process timeout must return promptly after requesting termination"
     # A descendant that inherits stdout/stderr must not keep the executor waiting forever
-    # after the root process exits. The fixture records its PID so cleanup is deterministic.
-    Add-Type -TypeDefinition @'
-using System;
-using System.Diagnostics;
-using System.IO;
-public static class SmokeDescendantLauncher
-{
-    public static int Start(string executable, string pidPath)
-    {
-        var start = new ProcessStartInfo();
-        start.FileName = executable;
-        start.UseShellExecute = false;
-        start.CreateNoWindow = true;
-        start.ArgumentList.Add("-NoProfile");
-        start.ArgumentList.Add("-Command");
-        start.ArgumentList.Add("Start-Sleep -Seconds 30");
-        using (var child = Process.Start(start))
-        {
-            File.WriteAllText(pidPath, child.Id.ToString());
-            return child.Id;
-        }
-    }
-}
-'@
+    # after the root process exits. Start-Process runs inside the fixture process itself.
     $descendantPidPath = Join-Path $tempRoot "descendant.pid"
     $descendantParentScript = Join-Path $tempRoot "descendant-parent.ps1"
     @'
-[SmokeDescendantLauncher]::Start($args[0], $args[1]) | Out-Null
+$child = Start-Process -FilePath $args[0] -ArgumentList @("-NoProfile", "-Command", "Start-Sleep -Seconds 30") -NoNewWindow -PassThru
+Set-Content -LiteralPath $args[1] -Value $child.Id -NoNewline
 '@ | Set-Content -LiteralPath $descendantParentScript -Encoding utf8
     $descendantResult = Invoke-CicdProcess -Executable $pwshCommand.Source -Arguments @("-NoProfile", "-File", $descendantParentScript, $pwshCommand.Source, $descendantPidPath) -WorkingDirectory $tempRoot -TimeoutSeconds 10 -MaxOutputCharacters 8192
     Assert-True (Test-Path -LiteralPath $descendantPidPath) "descendant fixture must record the child PID"
