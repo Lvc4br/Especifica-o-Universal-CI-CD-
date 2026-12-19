@@ -56,6 +56,7 @@ export function createInstallationChecksApi(
         listForRef: (input) => invoke((client) => client.rest.checks.listForRef(input)),
         create: (input) => invoke((client) => client.rest.checks.create(input)),
         get: (input) => invoke((client) => client.rest.checks.get(input)),
+        listAnnotations: (input) => invoke((client) => client.rest.checks.listAnnotations(input)),
         update: (input) => invoke((client) => client.rest.checks.update(input))
       }
     }

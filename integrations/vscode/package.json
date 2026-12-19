@@ -63,6 +63,14 @@
     },
     "commands": [
       {
+        "command": "universalCicd.lint",
+        "title": "Universal CI/CD: Verificar qualidade e executar Lint (com aprovação)"
+      },
+      {
+        "command": "universalCicd.inspectStructure",
+        "title": "Universal CI/CD: Auditar estrutura do projeto (somente leitura)"
+      },
+      {
         "command": "universalCicd.inspectUps",
         "title": "Universal CI/CD: Inspecionar Workflow Graph (somente leitura)"
       },

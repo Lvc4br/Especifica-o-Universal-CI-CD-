@@ -30,6 +30,10 @@ function harness(pages = []) {
           calls.push(["get", args]);
           return { data: row() };
         },
+        async listAnnotations(args) {
+          calls.push(["listAnnotations", args]);
+          return { data: [] };
+        },
         async update(args) {
           calls.push(["update", args]);
           return { data: row(args) };
@@ -50,6 +54,20 @@ test("findByExternalId scans every page and matches full correlation", async () 
   assert.equal(found.id, 123);
   assert.deepEqual(h.calls.map(call => call[1].page), [1, 2]);
   assert.equal(h.calls[0][1].per_page, 100);
+});
+
+test("findByExternalId rejects duplicate exact correlations across pages", async () => {
+  const duplicate = row({ id: 999 });
+  const h = harness([
+    Array.from({ length: 100 }, (_, i) => i === 0 ? row() : row({ id: i + 1, external_id: "other" })),
+    [duplicate]
+  ]);
+  const { GitHubCheckRunHttpTransport } = await transportModule;
+  const transport = new GitHubCheckRunHttpTransport(h.client);
+  await assert.rejects(() => transport.findByExternalId({
+    repository: "owner/repo", headSha: sha, name: "Universal CI/CD", externalId: row().external_id
+  }), /Multiple GitHub Check Runs share the same publication correlation/);
+  assert.deepEqual(h.calls.map(call => call[1].page), [1, 2]);
 });
 
 test("findByExternalId returns undefined when no exact SHA and external ID match", async () => {
@@ -164,7 +182,11 @@ test("getById and update use repository coordinates and Check Run ID", async () 
     }
   });
   assert.deepEqual(h.calls[0], ["get", { owner: "owner", repo: "repo", check_run_id: 123 }]);
-  assert.deepEqual(h.calls[1], ["update", {
+  assert.deepEqual(h.calls[1], ["listAnnotations", {
+    owner: "owner", repo: "repo", check_run_id: 123, per_page: 100, page: 1
+  }]);
+  const update = h.calls.find(call => call[0] === "update");
+  assert.deepEqual(update, ["update", {
     owner: "owner", repo: "repo", check_run_id: 123, status: "completed",
     conclusion: "success", completed_at: "2026-11-29T10:00:00.000Z",
     output: { title: "Done", summary: "Success" }
@@ -185,4 +207,113 @@ test("rejects malformed GitHub response payloads", async () => {
   const { GitHubCheckRunHttpTransport } = await transportModule;
   const transport = new GitHubCheckRunHttpTransport(h.client);
   await assert.rejects(() => transport.getById({ repository: "owner/repo", checkRunId: 123 }), /invalid completed Check Run conclusion/);
+});
+
+
+test("preserves Check Run annotations returned by GitHub", async () => {
+  const annotations = [{
+    path: "src/app.py",
+    start_line: 8,
+    end_line: 8,
+    annotation_level: "warning",
+    title: "STYLE001",
+    message: "Review this expression."
+  }];
+  const h = harness();
+  h.client.rest.checks.get = async () => ({ data: row({
+    status: "completed",
+    conclusion: "failure",
+    output: { title: "Quality Gate", summary: "One finding.", annotations }
+  }) });
+  const { GitHubCheckRunHttpTransport } = await transportModule;
+  const transport = new GitHubCheckRunHttpTransport(h.client);
+  const result = await transport.getById({ repository: "owner/repo", checkRunId: 123 });
+  assert.deepEqual(result.output.annotations, annotations);
+});
+
+test("rejects malformed Check Run annotations instead of silently discarding them", async () => {
+  const h = harness();
+  h.client.rest.checks.get = async () => ({ data: row({
+    status: "completed",
+    conclusion: "failure",
+    output: { title: "Quality Gate", summary: "One finding.", annotations: [{ path: "../escape" }] }
+  }) });
+  const { GitHubCheckRunHttpTransport } = await transportModule;
+  const transport = new GitHubCheckRunHttpTransport(h.client);
+  await assert.rejects(
+    () => transport.getById({ repository: "owner/repo", checkRunId: 123 }),
+    /malformed Check Run annotation/
+  );
+});
+
+
+test("loads complete paginated annotations for an existing Check Run", async () => {
+  const firstPage = Array.from({ length: 100 }, (_, index) => ({
+    path: "src/file-" + index + ".ts",
+    start_line: 1,
+    end_line: 1,
+    annotation_level: "notice",
+    title: "RULE",
+    message: "Finding " + index
+  }));
+  const secondPage = [{
+    path: "src/final.ts",
+    start_line: 4,
+    end_line: 4,
+    annotation_level: "warning",
+    title: "FINAL",
+    message: "Last finding"
+  }];
+  const h = harness();
+  h.client.rest.checks.listAnnotations = async args => {
+    h.calls.push(["listAnnotations", args]);
+    return { data: args.page === 1 ? firstPage : secondPage };
+  };
+  const { GitHubCheckRunHttpTransport } = await transportModule;
+  const transport = new GitHubCheckRunHttpTransport(h.client);
+  const result = await transport.getById({ repository: "owner/repo", checkRunId: 123 });
+  assert.equal(result.output.annotations.length, 101);
+  assert.deepEqual(h.calls.filter(call => call[0] === "listAnnotations").map(call => call[1].page), [1, 2]);
+});
+
+test("loads annotations after update before confirming publication", async () => {
+  const h = harness();
+  const annotations = [{
+    path: "src/app.py",
+    start_line: 3,
+    end_line: 3,
+    annotation_level: "failure",
+    title: "BLOCK",
+    message: "Blocking finding"
+  }];
+  h.client.rest.checks.listAnnotations = async args => {
+    h.calls.push(["listAnnotations", args]);
+    return { data: annotations };
+  };
+  const { GitHubCheckRunHttpTransport } = await transportModule;
+  const transport = new GitHubCheckRunHttpTransport(h.client);
+  const result = await transport.update({
+    repository: "owner/repo",
+    checkRunId: 123,
+    payload: {
+      status: "completed",
+      conclusion: "failure",
+      output: { title: "Blocked", summary: "One blocking finding.", annotations }
+    }
+  });
+  assert.deepEqual(result.output.annotations, annotations);
+  assert.ok(h.calls.findIndex(call => call[0] === "update") < h.calls.findIndex(call => call[0] === "listAnnotations"));
+});
+
+test("rejects malformed annotations returned by the dedicated GitHub endpoint", async () => {
+  const h = harness();
+  h.client.rest.checks.listAnnotations = async () => ({
+    data: [{ path: "../outside", start_line: 0, end_line: 0, annotation_level: "invalid", title: "", message: "" }]
+  });
+  const { GitHubCheckRunHttpTransport } = await transportModule;
+  const transport = new GitHubCheckRunHttpTransport(h.client);
+  await assert.rejects(
+    () => transport.getById({ repository: "owner/repo", checkRunId: 123 }),
+    /malformed Check Run annotation/
+  );
 });

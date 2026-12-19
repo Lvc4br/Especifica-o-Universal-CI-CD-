@@ -73,3 +73,38 @@ test("rejects malformed stored Check Run IDs", async () => {
   const store = new PostgresCheckRunPublicationStore(h.pool);
   await assert.rejects(() => store.getCheckRunId("job-1"), /Stored Check Run ID is invalid/);
 });
+
+
+test("destroys the pooled connection if the session advisory lock cannot be released", async () => {
+  const calls = [];
+  const unlockFailure = new Error("connection state uncertain");
+  const client = {
+    async query(sql) {
+      calls.push(sql);
+      if (sql.includes("pg_advisory_unlock")) throw unlockFailure;
+      return { rows: [], rowCount: 1 };
+    },
+    release(error) { calls.push(error); }
+  };
+  const { PostgresCheckRunPublicationStore } = await storeModule;
+  const store = new PostgresCheckRunPublicationStore({ async connect() { return client; } });
+  await assert.rejects(() => store.withPublicationLock("job-key", async () => "done"), /connection state uncertain/);
+  assert.equal(calls.at(-1), unlockFailure);
+});
+
+test("preserves callback errors while destroying a connection whose lock cannot be released", async () => {
+  const calls = [];
+  const unlockFailure = new Error("unlock failed");
+  const workFailure = new Error("publication failed");
+  const client = {
+    async query(sql) {
+      if (sql.includes("pg_advisory_unlock")) throw unlockFailure;
+      return { rows: [], rowCount: 1 };
+    },
+    release(error) { calls.push(error); }
+  };
+  const { PostgresCheckRunPublicationStore } = await storeModule;
+  const store = new PostgresCheckRunPublicationStore({ async connect() { return client; } });
+  await assert.rejects(() => store.withPublicationLock("job-key", async () => { throw workFailure; }), error => error === workFailure);
+  assert.equal(calls.at(-1), unlockFailure);
+});

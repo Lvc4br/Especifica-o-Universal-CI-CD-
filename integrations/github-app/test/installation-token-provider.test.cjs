@@ -80,11 +80,14 @@ test("invalidate and clear force a new token mint", async () => {
 test("invalidation and clear prevent an in-flight mint from repopulating the cache", async () => {
   const { InstallationTokenProvider } = await providerModule;
   let release;
+  let releaseAfterClear;
   let mints = 0;
   const gate = new Promise(resolve => { release = resolve; });
+  const clearGate = new Promise(resolve => { releaseAfterClear = resolve; });
   const provider = new InstallationTokenProvider(async () => {
     mints += 1;
     if (mints === 1) await gate;
+    if (mints === 3) await clearGate;
     return { token: `token-${mints}`, expiresAt: new Date(Date.now() + 300_000).toISOString() };
   });
 
@@ -92,14 +95,15 @@ test("invalidation and clear prevent an in-flight mint from repopulating the cac
   await Promise.resolve();
   provider.invalidate(77);
   release();
-  assert.equal(await pending, "token-1");
+  await assert.rejects(() => pending, /invalidated before completion/);
   assert.equal(await provider.getToken(77), "token-2");
   assert.equal(mints, 2);
 
   const pendingAfterClear = provider.getToken(78);
   await Promise.resolve();
   provider.clear();
-  assert.equal(await pendingAfterClear, "token-3");
+  releaseAfterClear();
+  await assert.rejects(() => pendingAfterClear, /invalidated before completion/);
   assert.equal(await provider.getToken(78), "token-4");
   assert.equal(mints, 4);
 });
@@ -121,7 +125,7 @@ test("a new request after invalidation does not join the stale in-flight mint", 
   provider.invalidate(88);
   assert.equal(await provider.getToken(88), "token-2");
   releaseFirst();
-  assert.equal(await stale, "token-1");
+  await assert.rejects(() => stale, /invalidated before completion/);
   assert.equal(await provider.getToken(88), "token-2");
   assert.equal(mints, 2);
 });

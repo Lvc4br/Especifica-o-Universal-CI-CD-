@@ -1,6 +1,20 @@
 # Estado consolidado do projeto
 
-Atualizado em 29 de novembro de 2026. As linhas anteriores registram marcos históricos; a atualização de arquitetura e nomenclatura está na PR #45.
+> **Snapshot atualizado em 18 de dezembro de 2026.** PR #127 permanece aberta e em Draft, na branch `feat/universal-quality-engine-lint-command-v1`, sobre a base empilhada `feat/docker-node-sandbox-image-build-v1`. HEAD validado: `f371831dc76efc2609175d77b546b04ebdcd29d5`.
+>
+> **CI aprovada no HEAD exato:** Monorepo CI run `50308555275` e VS Code Extension CI run `50308555288`, ambos concluídos com sucesso. A execução confirmou typecheck de todos os workspaces, testes de contratos, adaptador VS Code, GitHub App, smoke test PowerShell, build de todos os workspaces, testes da extensão em Ubuntu e Windows, empacotamento e verificação de integridade do VSIX. O VSIX foi enviado como artefato do workflow; isso não equivale a publicação no Marketplace.
+>
+> **Correções incluídas neste HEAD:** o transporte GitHub Check Run preserva anotações embutidas quando a primeira página do endpoint dedicado vem vazia; a paginação aceita até 100 anotações por página e acumula resultados até o limite de segurança de 10.000; o mock do outbox agora implementa `listAnnotations`. Os testes de regressão correspondentes passaram na Monorepo CI.
+>
+> **Estado da PR:** 204 arquivos alterados (+26.184 / -156 no diff atual), sem reviews registradas. O GitHub informa `mergeable=true`, mas a PR continua Draft e depende da cadeia de branches empilhadas; não foi mesclada. Nenhuma alteração foi integrada à `main`.
+>
+> **Limite de prontidão comercial:** CI verde comprova apenas os checks executados no commit. A extensão ainda não está liberada para venda/publicação: auditoria de licença/titularidade e SBOM do VSIX não executadas; validação de instalação limpa, campanha de segurança e UX, matriz de compatibilidade e decisão humana de release continuam pendentes. Infraestrutura remota (GitHub App operacional, PostgreSQL hospedado, runner/sandbox e E2E com PR externa) é condicional e só bloqueia se fizer parte da oferta. Não declarar sandbox, conformidade LGPD ou segurança certificada sem evidência independente.
+>
+> Veja [lacunas operacionais](./V1_RUNTIME_INTEGRATION_GAPS_2026-12-12.md), [relatório técnico](./PROJECT_STATUS_2026-12-12.md), [roadmap](./ROADMAP.md), [gate comercial](./COMMERCIAL_RELEASE_GATE.md) e [auditoria de licença/IP](./SOFTWARE_LICENSE_AND_IP_AUDIT.md).
+>
+> As seções abaixo são registros históricos e não substituem este snapshot.
+
+Histórico de marcos até 29 de novembro de 2026. A atualização arquitetural e de nomenclatura está registrada na PR #45.
 
 ## Cadeia de Pull Requests
 
@@ -87,7 +101,7 @@ Todas as PRs abaixo permanecem draft/abertas e não foram mescladas; preservar a
 - PR #19: VS Code Extension CI concluído com sucesso no run `45436884442`; VSIX 0.5.0 disponível como artefato ID `14940124804`.
 - PR #19: Monorepo CI concluído com sucesso no run `45436884497`, incluindo typecheck de todos os workspaces, testes de contratos, adaptador VS Code, GitHub App e build.
 
-## Segurança e limites atuais
+## Segurança e limites registrados no histórico anterior (não usar como snapshot atual)
 
 - Nenhum runner remoto executando código de PR está ativo.
 - Check Run builder ainda não cria Check Runs reais.
@@ -144,3 +158,145 @@ A PR #45 corrige a ambiguidade histórica de nomenclatura:
 - Os exemplos e schemas agora são separados. Não existe conversão implícita nem execução de `run.executable`.
 - CI da PR #45 passou no commit `6bcdacb1a85ba843c2fe94b56e9c8ba99a248cc0`: Monorepo CI run `46279112511` e VS Code Extension CI run `46279112496`. VSIX `universal-cicd-vscode-0.9.2`, artifact `15317103873`, SHA-256 `66faebf904a82d8a3693e3428c536955bf411f915a7de08966d11c4fad501ae1`. Testes manuais, Windows/macOS e auditoria de segurança continuam pendentes.
 - A PR #45 permanece draft e não foi mesclada. Nenhuma publicação no Marketplace ocorreu.
+
+
+## Estado atual consolidado — 11/12/2026 (PR #127)
+
+- Relatório técnico consolidado: [PROJECT_STATUS_2026-12-11.md](./PROJECT_STATUS_2026-12-11.md).
+- Commit validado: `df3e13746b6b38379ab99818d012c9f30556e90b`.
+- Monorepo CI run [48837644705](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48837644705): **success** — typecheck, testes de contratos/adaptadores/GitHub App, Smoke PowerShell e build.
+- VS Code Extension CI run [48837644688](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/48837644688): **success** — testes Ubuntu/Windows e validação/empacotamento VSIX.
+- PR #127 permanece aberta e Draft; nenhuma alteração foi integrada em `main`.
+- A aprovação de CI não significa instalação GUI manual, publicação Marketplace/GHCR, worker/sandbox provisionado ou fluxo E2E de produção.
+- **V1.0.0 continua não aprovada** até cumprir os bloqueadores operacionais e de segurança descritos no relatório.
+
+
+## Governança de integração — auditoria 11/12/2026
+
+A primeira página da API de PRs abertas retornou 100 registros (limite da página): 98 Draft e 93 com base em outra branch. A PR #127 está empilhada sobre a branch da PR #99. O total de PRs abertas pode ser maior que 100.
+
+Isso cria risco de integração: CI verde em uma PR não equivale à validação da cadeia completa. A release exige inventário das dependências, integração ordenada por blocos, revisão de conflitos e CI em cada etapa. Nenhum merge ou alteração em `main` foi autorizado por esta auditoria. Consulte a seção 10 de [PROJECT_STATUS_2026-12-11.md](./PROJECT_STATUS_2026-12-11.md).
+
+
+## Desenvolvimento de adaptadores — 11/12/2026
+
+A PR #127 adicionou validação estrita e resolução segura dos marcadores `fileExists` no catálogo de adaptadores. Caminhos não portáveis, traversal e marcadores em symlink/junction são rejeitados. Smoke cobre seleção Maven, fallback Gradle e symlink. Schema, `Docs/ADAPTERS.md` e changelog estão sincronizados. Evidência e limitações no [relatório técnico](./PROJECT_STATUS_2026-12-11.md), seção 11.
+
+CI do commit de código `36c23d3` ainda estava em execução na última consulta; não tratar como aprovado até concluir os dois workflows. PR #127 permanece Draft; V1.0.0 não aprovada.
+
+
+## Validação e dependências — atualização 11/12/2026
+
+HEAD validado `d14ca6421cb6665b31f52e2a7a464057bda99fd7`: 4/4 checks verdes (Monorepo CI e VS Code Extension CI: Ubuntu, Windows e VSIX). Consulte [relatório técnico, seção 12](./PROJECT_STATUS_2026-12-11.md).
+
+Cadeia de dependência da PR #127: #69 → #71 → #72 → #74 → #75 → #77 → #79 → #80 → #83 → #88 → #90 → #91 → #95 → #99 → #127. Todas observadas abertas/Draft e ainda não integradas à `main`. A sequência exige revisão e integração ordenada, com CI em cada etapa. CI verde no HEAD não comprova implantação ou E2E operacional; V1.0.0 segue não aprovada.
+
+
+## Testes do Schema e CI atual — 11/12/2026
+
+O Smoke agora valida a expressão de caminho do JSON Schema de adaptadores com exemplos seguros e maliciosos. Commit de implementação dos testes: `2b5dee7`. HEAD `d94ee6c`: Monorepo CI e VS Code Extension CI concluídos com sucesso (4/4 checks). Ver relatório técnico, seção 13. A cadeia de PRs continua não integrada; V1.0.0 não aprovada.
+
+
+## Cobertura de links multiplataforma
+
+Smoke agora valida rejeição de symlink no Unix e directory junction no Windows para marcadores do catálogo de adaptadores. Commit `0e29964`; evidência/limitação na seção 14 do relatório técnico. CI do novo HEAD ainda precisa concluir para aprovação.
+
+
+Nota de validação: o Smoke PowerShell atual roda apenas em `ubuntu-latest`; o job Windows da extensão não executa `Tests/Smoke.ps1`. Assim, a regressão de junction Windows está escrita, mas ainda requer execução dedicada em Windows. Não foi alterado workflow nem permissão.
+
+
+## Raiz do projeto protegida na seleção de adaptadores
+
+A resolução de variantes rejeita agora também uma raiz de projeto que seja symlink/junction, além de rejeitar links nos componentes do marcador. Implementação `90bfe39`, teste multiplataforma `ff3e666`, changelog `258d437`, relatório técnico seção 15. CI dos novos commits pendente; o job Windows atual não executa Smoke PowerShell.
+
+
+## Grafo de integração ampliado
+
+Auditoria da cadeia ancestral da PR #127: #30 → #31 → #32 → #36 → #39 → #40 → #41 → #42 → #43 → #45 → #52 → #54 → #55 → #56 → #57 → #58 → #59 → #60 → #69 → #71 → #72 → #74 → #75 → #77 → #79 → #80 → #83 → #88 → #90 → #91 → #95 → #99 → #127. Ramos paralelos: #46 e #51 sobre a base da #45; #53 sobre a base da #43; #61 sobre a base da #60. Todas observadas abertas/Draft. Nenhum merge autorizado ou executado. Ver seção 16 do relatório completo. Prioridade: integração ordenada por blocos, sem novas micro-PRs desnecessárias.
+
+
+## Inventário global de PRs (11/12/2026)
+
+Auditoria paginada completa: 120 PRs abertas; 118 Draft; 2 não Draft; 9 destinadas diretamente a `main`; 111 destinadas a branches intermediárias; 105 branches-base distintas. O backlog exige integração por subsistemas e bases comuns. Ver seção 17 do relatório completo.
+
+
+## PRs destinadas à main
+
+Nove PRs abertas apontam diretamente para `main`: #129 e #128 (não Draft); #44, #38, #37, #34, #33, #2 e #1 (Draft). Nenhuma foi integrada nesta operação. Detalhes e recomendação de sequência: seção 18 do relatório.
+
+
+CI do snapshot `b9abfd562cd34c174fb3422c2ba0e450f751c486`: quatro checks concluídos com sucesso (testes VS Code Ubuntu/Windows, empacotamento VSIX e typecheck/build/testes de integração do monorepo). Isso não equivale a release V1.0.0 nem valida operação remota em produção. Relatório detalhado: `Docs/PROJECT_STATUS_2026-12-11.md`, seção 19.
+
+
+## Atualização de CI — 12/12/2026
+
+- PR #127, HEAD `db6c65797c332e365d977020dd3fd64c9e72376b`: 4/4 checks verdes (VS Code Ubuntu/Windows, pacote VSIX, monorepo typecheck/build/integration).
+- PR #129, HEAD `9d1038259d3633f83d7b088186896c0e897ab149`: 8/8 checks verdes (PowerShell Smoke Ubuntu/Windows e seis integrações de pipeline).
+- Ambas continuam abertas; #127 Draft, #129 não Draft. Nenhuma mesclada.
+- CI verde não equivale a V1.0.0: GitHub App/worker remotos, sandbox, imagem distribuída e E2E de produção ainda precisam ser operacionalizados e comprovados.
+
+Relatório detalhado: [PROJECT_STATUS_2026-12-11.md](PROJECT_STATUS_2026-12-11.md), seção 20.
+
+
+## Atualização de entrega — 12/12/2026
+
+- Plano de aceleração para 31/12/2026: `Docs/RELEASE_PLAN_2026-12-31.md`.
+- PR #127 HEAD `21303470d1fb15a57d98064dea7b77772edfb092`: 4/4 checks verdes; aberta/Draft, sem merge.
+- PR #129 HEAD `9d1038259d3633f83d7b088186896c0e897ab149`: 8/8 checks verdes; aberta, sem merge.
+- PRs fundacionais #1 e #2 continuam abertas/Draft. Integração ordenada, GitHub App/worker remotos, runner publicado, sandbox e E2E continuam bloqueando V1.0.0.
+- GHCR e workflow de publicação exigem autorização explícita. O prazo 31/12 é alvo agressivo, não garantia.
+
+Detalhes em `PROJECT_STATUS_2026-12-11.md`, seções 20–21.
+
+
+## Auditoria de integração — 12/12/2026 (atualização)
+
+- PR #2 é evolução direta da #1 (4 commits à frente, 0 atrás); contém a fundação monorepo e acrescenta arquitetura de produto, modelo Freemium e plano técnico. Não integrar as duas como entregas independentes.
+- O branch da PR #127 já contém os arquivos da fundação, VS Code, GitHub App, contratos compartilhados e documentação estratégica; evitar duplicação.
+- CI confirmado no HEAD atual: #127 **4/4 checks verdes**; #129 **8/8 checks verdes**. Ambas permanecem abertas; sem merge.
+- Próxima prioridade: auditoria de contratos e testes de integração do fluxo GitHub App → dispatcher → worker → runner. GHCR/workflow de publicação segue bloqueado até autorização explícita.
+- Relatório detalhado: [PROJECT_STATUS_2026-12-11.md](PROJECT_STATUS_2026-12-11.md), seção 22.
+
+
+## Prontidão operacional V1.0.0 — 12/12/2026
+
+- Auditoria detalhada: [V1_RUNTIME_INTEGRATION_GAPS_2026-12-12.md](V1_RUNTIME_INTEGRATION_GAPS_2026-12-12.md).
+- Principal bloqueio: composição de produção ainda não conecta Probot + PostgreSQL + publisher + dispatcher + worker + sandbox + artefato Quality Gate em um fluxo E2E. Os módulos existem, mas são majoritariamente adapters/contratos injetáveis.
+- Runner remoto ainda depende de imagem, toolchain/dependências reproduzíveis, credenciais reais e validação de VM/cleanup. Execução remota permanece desabilitada.
+- Nenhuma permissão/workflow/secret/publicação alterada; sem merge.
+
+
+## Relatório consolidado — 12/12/2026
+
+Relatório completo atualizado: [PROJECT_STATUS_2026-12-12.md](PROJECT_STATUS_2026-12-12.md).
+
+- PR #127 permanece aberta/Draft e sem merge; HEAD auditado 94aed54e84a792cb54058897ee7bcb8eefebf8cb.
+- Os quatro checks do HEAD estavam queued na consulta (Monorepo CI 49027798636; VS Code Extension CI 49027798523). Não registrar como aprovados.
+- Implementados desde a auditoria anterior: worker service com consumo obrigatório de grant, consumidor durável vinculado à lease, leitor de artefato terminal, finalizer que recusa PR head superseded, authorizer PostgreSQL e factory de publisher PostgreSQL.
+- Ainda faltam composition roots/deployment, credenciais e transport real GitHub, aprovação Checks: write, imagem do runner, dependências reproduzíveis, sandbox real e E2E completo.
+- Nenhum merge, mudança de workflow/permissão/secret, publicação GHCR ou ativação de execução remota nesta atualização.
+- 31/12/2026 permanece alvo condicionado, não garantia.
+
+
+## Restrição de credenciais GitHub — 12/12/2026
+
+O mantenedor informou que o projeto está sem tokens/credenciais necessários para CI/CD e outras integrações/ações autenticadas no GitHub; a previsão é de retorno somente em janeiro de 2027. Até lá, priorizar desenvolvimento e validação local sem credenciais. Não considerar checks pendentes como aprovados nem tentar contornar a ausência de tokens. Na retomada, confirmar escopos/secrets e executar CI integral no HEAD atualizado antes de declarar validação. Data exata de retorno ainda não informada.
+
+
+## Worker HTTP transports — incremento de implementação
+
+Adicionados `createFetchWorkerHeartbeatTransport` e `createFetchWorkerArtifactTransport` em `integrations/github-app/src/worker-http-client.ts`, com HTTPS obrigatório, rotas fixas, envio dos bytes HMAC assinados, rejeição de redirects e respostas JSON limitadas/validadas. Testes foram adicionados. No HEAD `483f702f7ef437b399ba09c85ac12726f4180c17`, os quatro checks automáticos estavam enfileirados/em execução, ainda sem conclusão. A indisponibilidade temporária de tokens externos continua limitando integrações autenticadas; não considerar validação aprovada antes dos resultados. O host ainda precisa injetar secret manager, wiring, timeouts/cancelamento e deployment HTTPS.
+
+
+## Composition root PostgreSQL do worker
+
+Adicionado `runPostgresWorkerService`, que compõe dispatcher PostgreSQL, consumo durável do grant e transporte HTTPS de heartbeat. Cancelamento agora é propagado ao Fetch. Execução, artefato/finalização, secrets, sandbox, migrations e deployment continuam sendo dependências do host; CI ainda está em validação no GitHub.
+
+
+## Check Run outbox — composição por instalação
+
+- Implementados consumer PostgreSQL com claim fencing/backoff, resolver de instalação/repositório/PR via API autenticada, registry PostgreSQL alimentado por webhooks Probot verificados e runtime sequencial de polling.
+- A composição `runInstallationCheckRunOutboxWorker` executa uma instância por instalação e pode usar `PostgresInstallationRepositoryStore.resolveInstallationId` como lookup confiável.
+- Testes adicionados para o pipeline integrado com fakes, webhooks de instalação, migrações e shutdown. Não foram executados neste ambiente.
+- HEAD atual da PR #127: consultar o GitHub antes de validar; PR segue Draft e não mesclada. Nenhum workflow foi iniciado deliberadamente, nenhum resultado CI foi presumido.
+- Pendências: minter real baseado em App private key/secret manager, factory Octokit de produção, migrações aplicadas em banco real, scheduler/deployment, aprovação `Checks: write`, testes PostgreSQL concorrentes e E2E real.

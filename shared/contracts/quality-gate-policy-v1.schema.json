@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://universal-cicd.dev/schemas/quality-gate-policy-v1.json",
+  "title": "Universal Quality Gate Policy v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "blockOn", "failOnInvalidDiagnostics"],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "blockOn": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": ["error", "warning", "info", "hint"] }
+    },
+    "failOnInvalidDiagnostics": { "const": true }
+  }
+}

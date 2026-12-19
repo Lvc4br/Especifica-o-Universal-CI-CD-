@@ -1,7 +1,10 @@
 import * as vscode from "vscode";
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
-import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { EngineCommand, runEngineCommand } from "./engineClient";
+import { extractLintReportPath, parseLintReport } from "./qualityDiagnostics";
+import { readLatestQualityGateSummary } from "./qualityGateSummary";
+import { readCapabilityRunHistory } from "./capabilityRunHistory";
 import { DashboardProvider } from "./dashboard";
 import { DashboardWebviewViewProvider, openDashboardPanel } from "./webviewDashboard";
 import { normalizePlanSnapshot } from "./planSnapshot";
@@ -23,6 +26,7 @@ let dashboard: DashboardProvider | undefined;
 let dashboardPanel: vscode.WebviewPanel | undefined;
 let dashboardView: DashboardWebviewViewProvider | undefined;
 let latestNativePlan: NativeWorkspacePlan | undefined;
+const lintDiagnostics = vscode.languages.createDiagnosticCollection("universal-cicd-lint");
 
 interface EngineLocation {
   scriptPath: string;
@@ -822,6 +826,57 @@ async function inspectAdapterUpsWithEngine(): Promise<void> {
   }
 }
 
+function publishLintDiagnostics(workspaceRoot: string, stdout: string): number {
+  lintDiagnostics.clear();
+  const reportPath = extractLintReportPath(stdout);
+  if (!reportPath) {
+    output.appendLine("Diagnósticos do Lint: relatório estruturado não encontrado; consulte a saída do motor.");
+    return 0;
+  }
+  try {
+    const root = realpathSync(workspaceRoot);
+    const candidate = resolve(root, reportPath);
+    const relativePath = relative(root, candidate);
+    if (relativePath === ".." || relativePath.startsWith(".." + sep) || isAbsolute(relativePath)) {
+      throw new Error("O relatório está fora do workspace.");
+    }
+    const reportRealPath = realpathSync(candidate);
+    const realRelativePath = relative(root, reportRealPath);
+    if (realRelativePath === ".." || realRelativePath.startsWith(".." + sep) || isAbsolute(realRelativePath)) {
+      throw new Error("O caminho real do relatório está fora do workspace.");
+    }
+    const info = lstatSync(candidate);
+    if (!info.isFile() || info.isSymbolicLink() || info.size > 5 * 1024 * 1024) {
+      throw new Error("O relatório não é um arquivo regular de até 5 MiB.");
+    }
+    const parsed = parseLintReport(readFileSync(reportRealPath, "utf8"), root);
+    const grouped = new Map<string, vscode.Diagnostic[]>();
+    for (const item of parsed) {
+      const uri = vscode.Uri.file(join(root, ...item.file.split("/")));
+      const diagnostics = grouped.get(uri.toString()) ?? [];
+      const severity = item.severity === "error" ? vscode.DiagnosticSeverity.Error
+        : item.severity === "warning" ? vscode.DiagnosticSeverity.Warning
+        : item.severity === "info" ? vscode.DiagnosticSeverity.Information : vscode.DiagnosticSeverity.Hint;
+      const diagnostic = new vscode.Diagnostic(
+        new vscode.Range(item.line - 1, item.column - 1, item.line - 1, item.column),
+        item.message,
+        severity
+      );
+      diagnostic.source = item.tool ? `Universal CI/CD · ${item.tool}` : "Universal CI/CD";
+      diagnostic.code = item.ruleId;
+      diagnostics.push(diagnostic);
+      grouped.set(uri.toString(), diagnostics);
+    }
+    for (const [uri, diagnostics] of grouped) lintDiagnostics.set(vscode.Uri.parse(uri), diagnostics);
+    output.appendLine(`Diagnósticos publicados no painel Problems: ${parsed.length}.`);
+    return parsed.length;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    output.appendLine(`Não foi possível carregar os diagnósticos estruturados: ${message}`);
+    return 0;
+  }
+}
+
 async function execute(command: EngineCommand, approved = false): Promise<boolean> {
   const workspace = vscode.workspace.workspaceFolders?.[0];
   if (!workspace) {
@@ -845,6 +900,7 @@ async function execute(command: EngineCommand, approved = false): Promise<boolea
     ? Math.min(86400, Math.max(1, Math.floor(configuredTimeout)))
     : 600;
 
+  if (command === "lint") lintDiagnostics.clear();
   output.clear();
   let displayedChars = 0;
   const appendOutput = (value: string): void => {
@@ -896,6 +952,7 @@ async function execute(command: EngineCommand, approved = false): Promise<boolea
         }
 
         output.appendLine(`\nProcesso encerrado com código: ${result.exitCode ?? "desconhecido"}`);
+        if (command === "lint" && approved) publishLintDiagnostics(workspace.uri.fsPath, result.stdout);
         if (result.exitCode !== 0) {
           void vscode.window.showErrorMessage(
             `Universal CI/CD: comando finalizado com código ${result.exitCode ?? "desconhecido"}. Consulte a saída.`
@@ -916,6 +973,18 @@ async function execute(command: EngineCommand, approved = false): Promise<boolea
       }
     }
   );
+}
+
+async function executeLintWithApproval(): Promise<void> {
+  const planSucceeded = await execute("lint");
+  if (!planSucceeded) return;
+  const choice = await vscode.window.showWarningMessage(
+    "O plano de Lint foi exibido na saída. Ao aprovar, somente as verificações estáticas allowlisted serão executadas; testes, builds, segurança e deploy permanecem desativados.",
+    { modal: true },
+    "Aprovar Lint"
+  );
+  if (choice !== "Aprovar Lint") return;
+  await execute("lint", true);
 }
 
 async function executeWithApproval(command: "run" | "run-workspaces"): Promise<void> {
@@ -992,7 +1061,7 @@ async function executeSandboxWorkflowCommand(context: vscode.ExtensionContext): 
 
 export function activate(context: vscode.ExtensionContext): void {
   output.appendLine("Universal CI/CD extension activated.");
-  context.subscriptions.push(output);
+  context.subscriptions.push(output, lintDiagnostics);
 
   registerNativePlanningCommand(context, plan => {
     latestNativePlan = plan;
@@ -1013,6 +1082,8 @@ export function activate(context: vscode.ExtensionContext): void {
       enginePath: engine?.scriptPath ?? configuredPath,
       plan: readLatestPlan(workspace?.uri.fsPath),
       nativePlan: latestNativePlan,
+      qualityGate: workspace ? readLatestQualityGateSummary(workspace.uri.fsPath) : undefined,
+      capabilityHistory: workspace ? readCapabilityRunHistory(workspace.uri.fsPath) : undefined,
       onboardingCompleted: context.globalState.get<boolean>("universalCicd.onboardingCompleted", false)
     };
   });
@@ -1030,11 +1101,16 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   const planWatcher = vscode.workspace.createFileSystemWatcher("**/.cicd/plans/latest-plan.json");
+  const qualityGateWatcher = vscode.workspace.createFileSystemWatcher("**/.cicd/runs/**/quality/quality-gate-result.json");
   context.subscriptions.push(
     planWatcher,
     planWatcher.onDidCreate(() => dashboardView?.refresh()),
     planWatcher.onDidChange(() => dashboardView?.refresh()),
-    planWatcher.onDidDelete(() => dashboardView?.refresh())
+    planWatcher.onDidDelete(() => dashboardView?.refresh()),
+    qualityGateWatcher,
+    qualityGateWatcher.onDidCreate(() => dashboardView?.refresh()),
+    qualityGateWatcher.onDidChange(() => dashboardView?.refresh()),
+    qualityGateWatcher.onDidDelete(() => dashboardView?.refresh())
   );
 
   context.subscriptions.push(
@@ -1072,6 +1148,8 @@ export function activate(context: vscode.ExtensionContext): void {
     ["universalCicd.createStaticSiteWorkflow", () => createStaticSiteWorkflowFile()],
     ["universalCicd.createVercelStaticWorkflow", () => createVercelStaticWorkflowFile()],
     ["universalCicd.createNetlifyWorkflow", () => createNetlifyWorkflowFile()],
+    ["universalCicd.lint", () => executeLintWithApproval()],
+    ["universalCicd.inspectStructure", () => execute("inspect-structure")],
     ["universalCicd.inspectUps", () => inspectWorkflowGraphFile(context)],
     ["universalCicd.convertPipelineFormat", () => convertPipelineFormat(context)],
     ["universalCicd.inspectUpsWithEngine", () => inspectAdapterUpsWithEngine()],
@@ -1088,6 +1166,8 @@ export function activate(context: vscode.ExtensionContext): void {
           enginePath: engine?.scriptPath ?? configuredPath,
           plan: readLatestPlan(workspace?.uri.fsPath),
           nativePlan: latestNativePlan,
+          qualityGate: workspace ? readLatestQualityGateSummary(workspace.uri.fsPath) : undefined,
+      capabilityHistory: workspace ? readCapabilityRunHistory(workspace.uri.fsPath) : undefined,
           onboardingCompleted: context.globalState.get<boolean>("universalCicd.onboardingCompleted", false)
         };
       });
@@ -1116,5 +1196,6 @@ export function activate(context: vscode.ExtensionContext): void {
 
 export function deactivate(): void {
   dashboard?.dispose();
+  lintDiagnostics.dispose();
   output.dispose();
 }

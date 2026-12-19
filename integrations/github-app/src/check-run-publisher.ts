@@ -1,4 +1,5 @@
 import type { PipelineJob } from "./orchestration.js";
+import type { CheckRunAnnotation } from "./check-run-lifecycle.js";
 import {
   buildCheckRunLifecyclePayload,
   isCheckRunTerminal,
@@ -57,6 +58,7 @@ export interface CheckRunPublicationAuthorizer {
     intent: "queued" | "running" | "terminal";
     workerId?: string;
     leaseGeneration?: number;
+    terminalReason?: "lease_expired" | "job_cancelled";
     now: string;
   }): Promise<boolean>;
 }
@@ -69,6 +71,13 @@ export interface PublishCheckRunInput {
   now: string;
   workerId?: string;
   leaseGeneration?: number;
+  /** Final Quality Gate output produced from trusted, validated run artifacts. */
+  qualityGate?: {
+    passed: boolean;
+    output: CheckRunLifecyclePayload["output"];
+  };
+  /** Operational terminal state written by the trusted dispatcher, without a Quality Gate artifact. */
+  terminalReason?: "lease_expired" | "job_cancelled";
 }
 
 /**
@@ -90,6 +99,21 @@ export class CheckRunPublisher {
       currentHeadSha: input.currentHeadSha,
       now: input.now
     });
+    if (input.terminalReason !== undefined &&
+        (!((input.terminalReason === "lease_expired" && job.state === "failure") || (input.terminalReason === "job_cancelled" && job.state === "cancelled")) || input.qualityGate !== undefined)) {
+      throw new Error("Operational terminal reason must match a failed job without Quality Gate output");
+    }
+    if (input.qualityGate) {
+      const expectedConclusion = input.qualityGate.passed ? "success" : "failure";
+      if (lifecycle.status !== "completed" ||
+          lifecycle.conclusion !== expectedConclusion ||
+          (job.state !== "success" && job.state !== "failure") ||
+          input.qualityGate.passed !== (job.state === "success")) {
+        throw new Error("Quality Gate output must match the current terminal job result");
+      }
+      validateQualityGateOutput(input.qualityGate.output);
+      lifecycle.output = input.qualityGate.output;
+    }
     const intent = lifecycle.status === "queued"
       ? "queued"
       : lifecycle.status === "in_progress"
@@ -106,6 +130,7 @@ export class CheckRunPublisher {
         ...(input.leaseGeneration !== undefined
           ? { leaseGeneration: input.leaseGeneration }
           : {}),
+        ...(input.terminalReason ? { terminalReason: input.terminalReason } : {}),
         now: input.now
       });
       if (!authorized) throw new Error("Check Run publication is not authorized");
@@ -151,6 +176,7 @@ export class CheckRunPublisher {
         if (lifecycle.status !== "completed" || current.conclusion !== lifecycle.conclusion) {
           throw new Error("Refusing to modify an already completed Check Run");
         }
+        assertPublishedOutput(current, lifecycle);
         return current;
       }
 
@@ -159,6 +185,10 @@ export class CheckRunPublisher {
         checkRunId,
         payload: lifecycle
       });
+      // Treat the remote response as untrusted: never report publication success
+      // unless GitHub returned the same run and lifecycle we requested.
+      assertCorrelatedCheckRun(updated, correlation.head_sha, correlation.external_id);
+      assertPublishedLifecycle(updated, lifecycle);
       return updated;
     });
   }
@@ -179,4 +209,75 @@ function assertCorrelatedCheckRun(
   ) {
     throw new Error("Remote Check Run correlation does not match this job");
   }
+}
+
+function assertPublishedLifecycle(
+  actual: RemoteCheckRun,
+  expected: CheckRunLifecyclePayload
+): void {
+  if (actual.status !== expected.status ||
+      (expected.status === "completed" && actual.conclusion !== expected.conclusion)) {
+    throw new Error("GitHub Check Run update response does not match the requested lifecycle");
+  }
+  assertPublishedOutput(actual, expected);
+}
+
+/** Verify the visible summary as well as status so retries cannot accept stale terminal content. */
+function assertPublishedOutput(
+  actual: RemoteCheckRun,
+  expected: CheckRunLifecyclePayload
+): void {
+  const actualAnnotations = normalizeAnnotations(actual.output.annotations ?? []);
+  const expectedAnnotations = normalizeAnnotations(expected.output.annotations ?? []);
+  if (actual.output.title !== expected.output.title ||
+      actual.output.summary !== expected.output.summary ||
+      JSON.stringify(actualAnnotations) !== JSON.stringify(expectedAnnotations)) {
+    throw new Error("GitHub Check Run output does not match the requested publication");
+  }
+}
+
+function normalizeAnnotations(annotations: CheckRunAnnotation[]): CheckRunAnnotation[] {
+  return annotations.map(annotation => ({
+    path: annotation.path,
+    start_line: annotation.start_line,
+    end_line: annotation.end_line,
+    ...(annotation.start_column === undefined ? {} : { start_column: annotation.start_column }),
+    ...(annotation.end_column === undefined ? {} : { end_column: annotation.end_column }),
+    annotation_level: annotation.annotation_level,
+    title: annotation.title,
+    message: annotation.message
+  }));
+}
+
+function validateQualityGateOutput(output: CheckRunLifecyclePayload["output"]): void {
+  if (!output || typeof output !== "object" ||
+      typeof output.title !== "string" || output.title.length < 1 || output.title.length > 255 ||
+      typeof output.summary !== "string" || output.summary.length < 1 || output.summary.length > 65_535 ||
+      (output.annotations !== undefined &&
+        (!Array.isArray(output.annotations) || output.annotations.length > 50))) {
+    throw new TypeError("Quality Gate Check Run output is malformed or exceeds GitHub limits");
+  }
+  for (const annotation of output.annotations ?? []) {
+    const hasStartColumn = annotation?.start_column !== undefined;
+    const hasEndColumn = annotation?.end_column !== undefined;
+    if (!annotation || typeof annotation.path !== "string" ||
+        !isSafeAnnotationPath(annotation.path) ||
+        !Number.isSafeInteger(annotation.start_line) || annotation.start_line < 1 ||
+        !Number.isSafeInteger(annotation.end_line) || annotation.end_line < annotation.start_line ||
+        (hasStartColumn !== hasEndColumn) ||
+        (hasStartColumn && (!Number.isSafeInteger(annotation.start_column) || annotation.start_column! < 1 ||
+          !Number.isSafeInteger(annotation.end_column) || annotation.end_column! < annotation.start_column!)) ||
+        !["notice", "warning", "failure"].includes(annotation.annotation_level) ||
+        typeof annotation.title !== "string" || annotation.title.length > 255 ||
+        typeof annotation.message !== "string" || annotation.message.length > 65_535) {
+      throw new TypeError("Quality Gate Check Run annotation is malformed");
+    }
+  }
+}
+
+function isSafeAnnotationPath(value: string): boolean {
+  return value.length <= 1024 && !value.startsWith("/") && !value.includes("\\") &&
+    !/^[A-Za-z]:/.test(value) &&
+    value.split("/").every(segment => segment.length > 0 && segment !== "." && segment !== ".." &&
+      !/[\u0000-\u001f\u007f:]/.test(segment));
 }

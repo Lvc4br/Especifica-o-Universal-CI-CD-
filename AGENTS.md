@@ -69,3 +69,20 @@ Se houver alterações locais não commitadas, não as descarte. Preserve-as e m
 Somente o mantenedor do repositório pode autorizar uma exceção, e ela deve ser registrada na issue ou no PR correspondente. Uma autorização não permite sobrescrever trabalho de outra pessoa nem ignorar requisitos de segurança.
 
 **Na dúvida, pare antes de alterar a `main` e peça orientação.**
+
+
+## Regra obrigatória: LGPD Skills como base de engenharia de privacidade
+
+A base de referência para criação, revisão e evolução do projeto inclui o toolkit público [goul4rt/lgpd-skills](https://github.com/goul4rt/lgpd-skills) (URL corrigida: o endereço informado como Igpd-skills não resolve; o repositório público usa lgpd-skills, com “L” minúsculo). Consulte também [Docs/ENGINEERING-BASELINE-LGPD-SKILLS.md](Docs/ENGINEERING-BASELINE-LGPD-SKILLS.md).
+
+- **Regra permanente para agentes e colaboradores:** ao projetar, implementar, corrigir ou documentar funcionalidades, aplicar os princípios pertinentes dessa base, especialmente privacy-by-design, minimização de dados, segurança por padrão, rastreabilidade/evidência, tratamento de riscos, artefatos de governança vivos e checkpoints humanos em decisões sensíveis.
+- Para funcionalidades que processem dados pessoais ou potencialmente identificáveis — incluindo identidade/instalação/repositório, webhooks, logs, telemetria, relatórios, artefatos, tokens e dados de usuários — realizar análise de privacidade e ameaças, registrar riscos e controles, definir finalidade, escopo, retenção e redaction; acrescentar testes de regressão para exposição, acesso indevido e retenção quando aplicável.
+- Não coletar, persistir, compartilhar ou imprimir dados pessoais/segredos sem necessidade demonstrada. Preferir dados mínimos, identificadores pseudonimizados, acesso least-privilege, retenção limitada e outputs redigidos. Segredos e tokens não devem aparecer em logs, relatórios, fixtures, exemplos ou artefatos.
+- Quando a análise estiver fora do escopo de código ou depender de fatos organizacionais, contratos, ambiente de produção ou interpretação jurídica, registrar explicitamente a lacuna e encaminhar para validação humana qualificada. **Não afirmar que o produto ou organização está “LGPD-compliant”, certificado ou juridicamente seguro apenas por inspeção do repositório ou por testes automatizados.**
+- Manter a abordagem modular: aplicar/consultar skill especializada quando houver ferramenta de Agent Skills compatível e disponível; caso contrário, seguir o baseline documentado no repositório. Não instalar plugins/dependências nem copiar integralmente conteúdos upstream sem necessidade e revisão.
+- Esta referência complementa — e nunca relaxa — as regras de branch/PR, segurança, aprovação explícita, testes e limites de execução já definidos neste arquivo.
+
+
+## Regra de prontidão comercial da extensão
+
+A avaliação comercial principal deste repositório deve considerar a extensão VS Code e o VSIX realmente distribuído. Agentes/colaboradores devem manter [Docs/COMMERCIAL_RELEASE_GATE.md](Docs/COMMERCIAL_RELEASE_GATE.md) e [Docs/SOFTWARE_LICENSE_AND_IP_AUDIT.md](Docs/SOFTWARE_LICENSE_AND_IP_AUDIT.md) específicos ao escopo da extensão, com evidências e status honestos. GitHub App, worker, runner remoto, SaaS e infraestrutura hosted são critérios condicionais, somente quando fazem parte da oferta. Não afirmar venda/publicação pronta, conformidade legal, sandbox ou segurança certificada sem evidência e aprovação humana; não publicar Marketplace nem liberar credenciais de release sem autorização explícita do mantenedor.
