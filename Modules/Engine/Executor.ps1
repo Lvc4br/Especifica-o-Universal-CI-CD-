@@ -406,6 +406,8 @@ function Invoke-CicdPipeline {
         $result.durationMs = $processResult.durationMs
         $result | Add-Member -NotePropertyName outputLimitExceeded -NotePropertyValue ([bool]$processResult.outputLimitExceeded)
         $result | Add-Member -NotePropertyName outputLimitCharacters -NotePropertyValue ([int]$processResult.outputLimitCharacters)
+        $result | Add-Member -NotePropertyName processTerminationTimedOut -NotePropertyValue ([bool]$processResult.processTerminationTimedOut)
+        $result | Add-Member -NotePropertyName streamDrainTimedOut -NotePropertyValue ([bool]$processResult.streamDrainTimedOut)
         if ($nativeDiagnostics.Count -gt 0) { $result | Add-Member -NotePropertyName diagnostics -NotePropertyValue $nativeDiagnostics }
         $result | Add-Member -NotePropertyName stdout -NotePropertyValue (Protect-CicdOutput -Text $processResult.stdout)
         $result | Add-Member -NotePropertyName stderr -NotePropertyValue (Protect-CicdOutput -Text $processResult.stderr)
