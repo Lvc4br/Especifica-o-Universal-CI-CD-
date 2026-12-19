@@ -96,6 +96,7 @@ function Invoke-CicdProcess {
         $completed = $false
         $terminationRequested = $false
         $terminationTimedOut = $false
+        $processTimedOut = $false
         $streamDrainTimedOut = $false
 
         while (-not $completed) {
@@ -105,6 +106,7 @@ function Invoke-CicdProcess {
                 $terminationRequested = $true
             }
             if (-not $completed -and $deadline.Elapsed.TotalSeconds -ge $TimeoutSeconds) {
+                $processTimedOut = $true
                 try { $process.Kill($true) } catch { try { $process.Kill() } catch {} }
                 $terminationRequested = $true
                 $completed = $process.WaitForExit(5000)
@@ -140,12 +142,12 @@ function Invoke-CicdProcess {
             startedAt = $startedAt.ToString("o")
             finishedAt = (Get-Date).ToString("o")
             durationMs = [long]$timer.ElapsedMilliseconds
-            timedOut = (-not $completed) -or $streamDrainTimedOut -or $terminationTimedOut
+            timedOut = $processTimedOut -or (-not $completed) -or $streamDrainTimedOut -or $terminationTimedOut
             processTerminationTimedOut = [bool]$terminationTimedOut
             streamDrainTimedOut = [bool]$streamDrainTimedOut
             outputLimitExceeded = [bool]$budget.Exceeded
             outputLimitCharacters = $MaxOutputCharacters
-            exitCode = if ($completed) { [int]$process.ExitCode } else { $null }
+            exitCode = if ($completed -and -not $processTimedOut) { [int]$process.ExitCode } else { $null }
             stdout = $stdout
             stderr = $stderr
         }
