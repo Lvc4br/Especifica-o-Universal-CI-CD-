@@ -38,11 +38,16 @@ public sealed class UniversalCicdOutputBudget
         char[] buffer = new char[4096];
         StringBuilder captured = new StringBuilder();
         int read;
-        while ((read = await reader.ReadAsync(buffer, 0, buffer.Length).ConfigureAwait(false)) > 0)
+        try
         {
-            int accepted = budget.Take(read);
-            if (accepted > 0) captured.Append(buffer, 0, accepted);
+            while ((read = await reader.ReadAsync(buffer, 0, buffer.Length).ConfigureAwait(false)) > 0)
+            {
+                int accepted = budget.Take(read);
+                if (accepted > 0) captured.Append(buffer, 0, accepted);
+            }
         }
+        catch (ObjectDisposedException) { }
+        catch (IOException) { }
         return captured.ToString();
     }
 }
@@ -90,6 +95,8 @@ function Invoke-CicdProcess {
         $deadline = [System.Diagnostics.Stopwatch]::StartNew()
         $completed = $false
         $terminationRequested = $false
+        $terminationTimedOut = $false
+        $streamDrainTimedOut = $false
 
         while (-not $completed) {
             $completed = $process.WaitForExit(100)
@@ -100,20 +107,32 @@ function Invoke-CicdProcess {
             if (-not $completed -and $deadline.Elapsed.TotalSeconds -ge $TimeoutSeconds) {
                 try { $process.Kill($true) } catch { try { $process.Kill() } catch {} }
                 $terminationRequested = $true
-                $process.WaitForExit()
-                $completed = $false
+                $completed = $process.WaitForExit(5000)
+                if (-not $completed) { $terminationTimedOut = $true }
                 break
             }
         }
 
-        if ($process.HasExited) {
-            # WaitForExit() after the process exits ensures async pipe callbacks
-            # and stream closure have completed before collecting reader tasks.
-            $process.WaitForExit()
+        if ($completed) {
+            # A descendant may inherit redirected handles and keep the pipes open
+            # after the root process exits. Bound stream draining independently.
+            $drainTasks = [System.Threading.Tasks.Task[]]@($stdoutTask, $stderrTask)
+            if (-not [System.Threading.Tasks.Task]::WaitAll($drainTasks, 2000)) {
+                $streamDrainTimedOut = $true
+                try { $process.StandardOutput.Close() } catch {}
+                try { $process.StandardError.Close() } catch {}
+                [void][System.Threading.Tasks.Task]::WaitAll($drainTasks, 1000)
+            }
+        } else {
+            # Never perform an unbounded wait after requesting termination.
+            try { $process.StandardOutput.Close() } catch {}
+            try { $process.StandardError.Close() } catch {}
+            [void][System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]@($stdoutTask, $stderrTask), 1000)
         }
+
         $timer.Stop()
-        $stdout = $stdoutTask.GetAwaiter().GetResult()
-        $stderr = $stderrTask.GetAwaiter().GetResult()
+        $stdout = if ($stdoutTask.IsCompleted -and -not $stdoutTask.IsFaulted) { $stdoutTask.GetAwaiter().GetResult() } else { "" }
+        $stderr = if ($stderrTask.IsCompleted -and -not $stderrTask.IsFaulted) { $stderrTask.GetAwaiter().GetResult() } else { "" }
         [pscustomobject]@{
             executable = $startInfo.FileName
             arguments = @($Arguments)
@@ -121,7 +140,9 @@ function Invoke-CicdProcess {
             startedAt = $startedAt.ToString("o")
             finishedAt = (Get-Date).ToString("o")
             durationMs = [long]$timer.ElapsedMilliseconds
-            timedOut = (-not $completed)
+            timedOut = (-not $completed) -or $streamDrainTimedOut -or $terminationTimedOut
+            processTerminationTimedOut = [bool]$terminationTimedOut
+            streamDrainTimedOut = [bool]$streamDrainTimedOut
             outputLimitExceeded = [bool]$budget.Exceeded
             outputLimitCharacters = $MaxOutputCharacters
             exitCode = if ($completed) { [int]$process.ExitCode } else { $null }
