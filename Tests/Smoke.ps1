@@ -51,6 +51,50 @@ for ($index = 0; $index -lt 200; $index++) {
     Assert-True ($timeoutProcess.timedOut) "process timeout must be reported when the child exceeds its wall-clock budget"
     Assert-True ($timeoutProcess.exitCode -eq $null) "timed-out process must not report a normal exit code"
     Assert-True ($timeoutProcess.durationMs -lt 10000) "process timeout must return promptly after requesting termination"
+    # A descendant that inherits stdout/stderr must not keep the executor waiting forever
+    # after the root process exits. The fixture records its PID so cleanup is deterministic.
+    Add-Type -TypeDefinition @'
+using System;
+using System.Diagnostics;
+using System.IO;
+public static class SmokeDescendantLauncher
+{
+    public static int Start(string executable, string pidPath)
+    {
+        var start = new ProcessStartInfo();
+        start.FileName = executable;
+        start.UseShellExecute = false;
+        start.CreateNoWindow = true;
+        start.ArgumentList.Add("-NoProfile");
+        start.ArgumentList.Add("-Command");
+        start.ArgumentList.Add("Start-Sleep -Seconds 30");
+        using (var child = Process.Start(start))
+        {
+            File.WriteAllText(pidPath, child.Id.ToString());
+            return child.Id;
+        }
+    }
+}
+'@
+    $descendantPidPath = Join-Path $tempRoot "descendant.pid"
+    $descendantParentScript = Join-Path $tempRoot "descendant-parent.ps1"
+    @'
+[SmokeDescendantLauncher]::Start($args[0], $args[1]) | Out-Null
+'@ | Set-Content -LiteralPath $descendantParentScript -Encoding utf8
+    $descendantResult = Invoke-CicdProcess -Executable $pwshCommand.Source -Arguments @("-NoProfile", "-File", $descendantParentScript, $pwshCommand.Source, $descendantPidPath) -WorkingDirectory $tempRoot -TimeoutSeconds 10 -MaxOutputCharacters 8192
+    Assert-True (Test-Path -LiteralPath $descendantPidPath) "descendant fixture must record the child PID"
+    Assert-True ($descendantResult.streamDrainTimedOut) "inherited descendant handles must trigger the bounded stream-drain timeout"
+    Assert-True ($descendantResult.timedOut) "incomplete stream draining must be surfaced as a timed-out execution"
+    $descendantPid = [int](Get-Content -LiteralPath $descendantPidPath -Raw)
+    try {
+        $descendant = [System.Diagnostics.Process]::GetProcessById($descendantPid)
+        $descendant.Kill($true)
+        $descendant.WaitForExit(5000) | Out-Null
+        $descendant.Dispose()
+    } catch [System.ArgumentException] {
+        # The child may already have exited; no orphan is left behind.
+    }
+
     Copy-Item -LiteralPath (Join-Path $repoRoot "cicd.ps1") -Destination $tempRoot
     foreach ($folder in @("Core", "Modules", "Schemas")) {
         Copy-Item -LiteralPath (Join-Path $repoRoot $folder) -Destination $tempRoot -Recurse
