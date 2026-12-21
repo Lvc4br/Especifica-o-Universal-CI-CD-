@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { dirname } from "node:path";
 
 export type EngineCommand =
@@ -41,6 +41,50 @@ export interface EngineRunResult {
 
 const MAX_CAPTURE_CHARS = 1_000_000;
 const MAX_TOTAL_OUTPUT_CHARS = 1_000_000;
+
+/**
+ * Best-effort process-tree termination for the local engine.
+ * POSIX uses a dedicated process group. Windows delegates tree termination to
+ * taskkill.exe; a native Job Object would provide a stronger lifetime guarantee.
+ */
+function terminateProcessTree(child: ChildProcess): void {
+  if (!child.pid || child.exitCode !== null || child.signalCode !== null) {
+    return;
+  }
+
+  if (process.platform === "win32") {
+    const terminator = spawn(
+      "taskkill.exe",
+      ["/PID", String(child.pid), "/T", "/F"],
+      { windowsHide: true, shell: false, stdio: "ignore" }
+    );
+    terminator.once("error", () => {
+      if (child.exitCode === null && child.signalCode === null) child.kill();
+    });
+    return;
+  }
+
+  try {
+    process.kill(-child.pid, "SIGTERM");
+  } catch {
+    try {
+      child.kill("SIGTERM");
+    } catch {
+      // The process may have exited between the state check and the signal.
+    }
+  }
+
+  // Keep escalation independent of the root child's close event: descendants
+  // can outlive the PowerShell host while remaining in its process group.
+  const escalation = setTimeout(() => {
+    try {
+      process.kill(-child.pid!, "SIGKILL");
+    } catch {
+      // The process group may already have exited.
+    }
+  }, 1_500);
+  escalation.unref();
+}
 
 function appendBounded(current: string, chunk: string): string {
   const remaining = MAX_CAPTURE_CHARS - current.length;
@@ -115,6 +159,7 @@ export function runEngineCommand(options: EngineRunOptions): Promise<EngineRunRe
         cwd: dirname(options.scriptPath),
         windowsHide: true,
         shell: false,
+        detached: process.platform !== "win32",
         stdio: ["ignore", "pipe", "pipe"]
       }
     );
@@ -148,7 +193,7 @@ export function runEngineCommand(options: EngineRunOptions): Promise<EngineRunRe
       }
       if (budget.exceeded) {
         outputLimitExceeded = true;
-        if (!terminationRequested) { terminationRequested = true; child.kill(); }
+        if (!terminationRequested) { terminationRequested = true; terminateProcessTree(child); }
       }
     });
 
@@ -162,7 +207,7 @@ export function runEngineCommand(options: EngineRunOptions): Promise<EngineRunRe
       }
       if (budget.exceeded) {
         outputLimitExceeded = true;
-        if (!terminationRequested) { terminationRequested = true; child.kill(); }
+        if (!terminationRequested) { terminationRequested = true; terminateProcessTree(child); }
       }
     });
 
@@ -176,13 +221,13 @@ export function runEngineCommand(options: EngineRunOptions): Promise<EngineRunRe
 
     timeout = setTimeout(() => {
       timedOut = true;
-      if (!terminationRequested) { terminationRequested = true; child.kill(); }
+      if (!terminationRequested) { terminationRequested = true; terminateProcessTree(child); }
     }, Math.max(1, options.timeoutMs));
 
     cancellationPoll = setInterval(() => {
       if (options.shouldCancel?.()) {
         cancelled = true;
-        if (!terminationRequested) { terminationRequested = true; child.kill(); }
+        if (!terminationRequested) { terminationRequested = true; terminateProcessTree(child); }
       }
     }, 150);
   });
