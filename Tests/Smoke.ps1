@@ -940,3 +940,7 @@ build-backend = 'setuptools.build_meta'" -Encoding utf8
 } finally {
     if (Test-Path -LiteralPath $tempRoot) { Remove-Item -LiteralPath $tempRoot -Recurse -Force }
 }
+
+# The smoke suite intentionally invokes failing commands to verify fail-closed behavior.
+# Normalize the script process exit only after every assertion and cleanup has succeeded.
+exit 0
