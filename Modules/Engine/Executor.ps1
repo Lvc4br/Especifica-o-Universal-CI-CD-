@@ -388,8 +388,12 @@ function Invoke-CicdPipeline {
         }
         $diagnosticOutputInvalid = $diagnosticOutputInvalid -or (@($nativeDiagnostics | Where-Object { $_.severity -eq "error" }).Count -gt 0)
         $status = if ($processResult.timedOut -or $processResult.outputLimitExceeded -or $processResult.exitCode -ne 0 -or $diagnosticOutputInvalid) { "FAILED" } else { "PASSED" }
-        $summary = if ($processResult.timedOut) {
-            "Tempo limite excedido após $TimeoutSeconds segundo(s)."
+        $summary = if ($processResult.processTerminationTimedOut) {
+            "O processo não confirmou encerramento dentro da janela adicional de 5 segundos após a solicitação de término."
+        } elseif ($processResult.streamDrainTimedOut) {
+            "A drenagem de stdout/stderr excedeu a janela de 2 segundos; os leitores foram fechados para limitar a espera."
+        } elseif ($processResult.timedOut) {
+            "Tempo limite de execução excedido após $TimeoutSeconds segundo(s)."
         } elseif ($processResult.outputLimitExceeded) {
             "Processo encerrado porque excedeu o limite combinado de $($processResult.outputLimitCharacters) caracteres de saída."
         } elseif ($diagnosticOutputInvalid) {
