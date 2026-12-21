@@ -99,7 +99,7 @@ test("terminates a real descendant process on the current platform", { timeout: 
     `const descendant = spawn(process.execPath, ["-e", ${JSON.stringify(childScript)}], { stdio: "ignore" });`,
     "console.log(descendant.pid);",
     'setInterval(() => {}, 1000);'
-  ].join("\\n");
+  ].join("\n");
 
   const root = spawn(process.execPath, ["-e", parentScript], {
     detached: process.platform !== "win32",
