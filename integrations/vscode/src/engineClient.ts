@@ -47,7 +47,7 @@ const MAX_TOTAL_OUTPUT_CHARS = 1_000_000;
  * POSIX uses a dedicated process group. Windows delegates tree termination to
  * taskkill.exe; a native Job Object would provide a stronger lifetime guarantee.
  */
-function terminateProcessTree(child: ChildProcess): void {
+export function terminateProcessTree(child: ChildProcess): void {
   if (!child.pid || child.exitCode !== null || child.signalCode !== null) {
     return;
   }
