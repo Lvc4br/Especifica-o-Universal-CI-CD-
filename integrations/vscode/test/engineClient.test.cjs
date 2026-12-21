@@ -96,7 +96,8 @@ test("terminates a real descendant process on the current platform", { timeout: 
   const childScript = `setTimeout(() => require("node:fs").writeFileSync(${JSON.stringify(marker)}, "alive"), 1800)`;
   const parentScript = [
     'const { spawn } = require("node:child_process");',
-    `spawn(process.execPath, ["-e", ${JSON.stringify(childScript)}], { stdio: "ignore" });`,
+    `const descendant = spawn(process.execPath, ["-e", ${JSON.stringify(childScript)}], { stdio: "ignore" });`,
+    "console.log(descendant.pid);",
     'setInterval(() => {}, 1000);'
   ].join("\\n");
 
