@@ -46,7 +46,7 @@ const bom = {
   version: 1,
   metadata: {
     timestamp: new Date().toISOString(),
-    tools: [{ vendor: 'Universal CI/CD', name: 'generate-vsix-sbom.cjs', version: '1.0.0' }],
+    tools: [{ vendor: 'Universal CI/CD', name: 'generate-vsix-sbom.cjs', version: '1.0.1' }],
     component: {
       type: 'application', name: ext.name, version: ext.version,
       'bom-ref': extRef, purl: extRef, scope: 'required',
@@ -61,7 +61,15 @@ const bom = {
     {
       type: 'library', name: contracts.name, version: contracts.version,
       'bom-ref': contractsRef, purl: contractsRef, scope: 'required',
-      licenses: contracts.license ? [{ license: { id: contracts.license } }] : []
+      licenses: contracts.license ? [{ license: { id: contracts.license } }] : [],
+      // Do not infer a license from the repository root. Preserve the metadata gap
+      // explicitly in the SBOM until scope and contributor rights are confirmed.
+      properties: contracts.license
+        ? [{ name: 'universal-cicd:license:status', value: 'DECLARED_IN_PACKAGE_METADATA' }]
+        : [
+            { name: 'universal-cicd:license:status', value: 'UNDECLARED_IN_PACKAGE_METADATA' },
+            { name: 'universal-cicd:license:root-evidence', value: 'Repository root LICENSE declares MIT; applicability to this bundled component is not independently confirmed.' }
+          ]
     },
     ...files.map(fileComponent)
   ],
