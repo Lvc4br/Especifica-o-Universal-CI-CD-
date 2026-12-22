@@ -1,3 +1,8 @@
+## Unreleased — inventário de notices derivado do VSIX
+- Adicionado gerador de `THIRD_PARTY_NOTICES.md` a partir da SBOM CycloneDX do VSIX efetivamente empacotado; componentes do tipo arquivo são excluídos da lista de pacotes, e metadados de licença ausentes permanecem explicitamente não resolvidos.
+- A CI executa testes do gerador, produz e publica o inventário como artefato separado, preservando o VSIX e a SBOM originais.
+- O inventário não determina procedência first-party/third-party, titularidade, obrigações jurídicas nem compatibilidade comercial; o contrato compartilhado continua com licença não declarada no manifesto e exige confirmação documentada.
+
 ## Unreleased — testes de regressão do SBOM VSIX
 - Adicionada suíte Node.js para verificar licenciamento declarado/não declarado do contrato bundled, ausência de inferência MIT, hashes SHA-256 do conteúdo empacotado, identidade/versão do componente e falhas para arquivos obrigatórios ausentes ou versões divergentes.
 - O comando `test:sbom` foi integrado ao workflow VS Code Extension CI. Como a fixture usa as ferramentas `zip`/`unzip` do runner, a etapa é executada apenas em Linux; a matriz Windows continua validando build e testes gerais da extensão.
