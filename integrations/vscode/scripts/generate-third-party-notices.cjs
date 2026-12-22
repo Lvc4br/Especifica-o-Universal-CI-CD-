@@ -30,7 +30,7 @@ function buildNotices(bom) {
     '',
     '- Name: ' + (product.name || 'NOT RECORDED'),
     '- Version: ' + (product.version || 'NOT RECORDED'),
-    '- Declared package license: ' + licenseLabels(product).join(', ') || 'NOT DECLARED',
+    '- Declared package license: ' + (licenseLabels(product).join(', ') || 'NOT DECLARED'),
     '- The VSIX must retain its packaged `LICENSE.txt`; this report does not replace that file.',
     '',
     '## Packaged non-file components',
