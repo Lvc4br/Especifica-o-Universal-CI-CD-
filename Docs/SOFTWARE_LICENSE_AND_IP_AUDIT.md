@@ -82,3 +82,7 @@ A inspeção de metadados do `package-lock.json` encontrou 89 entradas sob `node
 **Limite da verificação:** a distribuição acima é um inventário de metadados declarados no lockfile, não uma validação das licenças completas, obrigações de NOTICE/atribuição, exceções, conteúdo efetivamente incluído no VSIX, origem de código ou compatibilidade com o modelo comercial. A embalagem usa `vsce package --no-dependencies`; portanto, não se deve assumir que todas as dependências do monorepo sejam redistribuídas no VSIX. O contrato compartilhado é staged no pacote e seu manifesto ainda não declara `license`. O MIT da raiz e o MIT do manifesto da extensão são evidências relevantes, mas a aplicabilidade da licença raiz a cada contribuição bundled precisa ser confirmada, registrada e refletida na SBOM/notices.
 
 **Conclusão atual:** CI verde e inventário npm preliminar; auditoria jurídica/titularidade, revisão de notices e confirmação de licença do componente compartilhado permanecem **PENDENTES / BLOQUEADORAS**.
+
+### Revalidação do HEAD da branch — 22/12/2026
+
+O HEAD `5147b25a76fc5c5c5d95105b7f278c39cbfc89d6` foi validado após as atualizações documentais de auditoria. Monorepo CI run `51120535212` e VS Code Extension CI run `51120535094` concluíram com sucesso, seis jobs no total. A CI de extensão gerou VSIX artifact `17571424752`, SBOM CycloneDX `17571349869` e relatório npm audit `17573766073`. Isso confirma a execução dos checks automatizados no HEAD, sem converter o inventário de licenças em parecer jurídico nem aprovar a titularidade do código.
