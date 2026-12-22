@@ -113,3 +113,15 @@ Se remoto não fizer parte da oferta inicial, marcar N/A com escopo explicitamen
 - O run de extensão `51111474468` reteve os artefatos `universal-cicd-vscode-0.9.2` (artifact ID `17570021074`), `universal-cicd-vscode-npm-audit` (`17569882527`) e `universal-cicd-vscode-vsix-sbom` (`17569578166`). O VSIX expira em 05/01/2027; SBOM e npm audit em 22/03/2027.
 - Esses artefatos são evidência reproduzível de build e geração de relatórios, não aprovação do conteúdo, da titularidade, das licenças transitivas, de notices ou da distribuição comercial.
 - E0, E2 e E3 permanecem BLOCKED; E1/E4/E5 seguem parcialmente não verificados. E6 é condicional ao escopo hosted. Nenhuma release ou publicação foi autorizada.
+
+
+## Atualização de evidência — CI e inventário de notices — 22/12/2026
+
+- HEAD avaliado: `3da77b2addaf4d09a2547918164f9721cea8683c`.
+- VS Code Extension CI [51138729310](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/51138729310): **success**, com jobs de empacotamento/validação, Windows e Ubuntu aprovados.
+- Monorepo CI [51138729774](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/51138729774): **success**, com typecheck/build/testes de integração e smoke tests PowerShell Ubuntu/Windows aprovados.
+- Artefatos da execução: VSIX `17581346807`, SBOM `17581906999`, inventário de notices `17581064061` e npm audit `17582311264`. O relatório `THIRD_PARTY_NOTICES.md` foi baixado e inspecionado; registra a extensão MIT e mantém `@universal-cicd/contracts@0.1.0` como **UNDECLARED / BLOCKED**, sem inferir licença a partir do LICENSE raiz.
+- A inspeção do inventário não determina autoria/proveniência, titularidade, NOTICE obligations, patentes, marcas, conteúdo de terceiros manualmente incorporado ou compatibilidade comercial. É evidência auxiliar e não revisão jurídica.
+- **E0 permanece BLOCKED.** A ausência de licença declarada nos contratos requer confirmação documentada de escopo e direitos antes de distribuir comercialmente.
+- **E1 permanece parcialmente NOT VERIFIED:** a CI empacota e verifica o VSIX, mas não houve instalação limpa real via VS Code, upgrade, uninstall e teste pós-reinstalação neste marco.
+- A aprovação dos workflows não altera o status geral: **BLOQUEADO / NÃO APROVADO PARA VENDA OU PUBLICAÇÃO COMERCIAL**. PR #127 permanece Draft; nenhuma publicação foi feita.
