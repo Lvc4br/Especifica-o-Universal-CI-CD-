@@ -126,3 +126,6 @@ jobs:
 
       - name: Build and test VS Code extension
         run: npm test --workspace=universal-cicd-vscode
+
+      - name: Test VSIX SBOM generator
+        run: npm run test:sbom --workspace=universal-cicd-vscode
