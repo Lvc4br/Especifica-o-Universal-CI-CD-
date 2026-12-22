@@ -65,3 +65,8 @@ Os ZIPs dos artefatos `17569882527` (npm audit) e `17569578166` (CycloneDX SBOM)
 - O componente principal do produto declara MIT e o VSIX inclui `extension/LICENSE.txt`; isso não demonstra que todos os arquivos, contribuições e componentes de terceiros estejam cobertos por MIT.
 
 **Conclusão:** evidência de SCA npm sem advisories conhecidos e SBOM do conteúdo do VSIX com hashes; auditoria de licenças, titularidade e notices continua **PENDENTE / BLOQUEADORA**.
+
+
+#### Verificação da origem do componente sem licença na SBOM
+
+A inspeção de `shared/contracts/package.json` na branch de trabalho confirmou `name: @universal-cicd/contracts`, `version: 0.1.0` e `private: true`, sem campo `license`. Não foi encontrado `shared/contracts/LICENSE` nem `shared/contracts/LICENSE.txt`. O pacote é privado no contexto npm do monorepo, mas seus arquivos são compilados/bundled no VSIX; portanto, o status `private` não resolve automaticamente os direitos de redistribuição do código. A titularidade e a licença aplicável ao conteúdo de `shared/contracts` precisam ser documentadas e vinculadas à licença do produto antes de liberar o VSIX. **Permanece bloqueador E0.**
