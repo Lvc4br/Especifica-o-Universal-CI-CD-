@@ -87,7 +87,7 @@ Uma linguagem só será considerada validada após execução real de fixture re
 - A campanha formal de testes abrangentes e adversariais continua pendente até o congelamento das funcionalidades.
 - O workflow legado `.github/workflows/ci.yml` permanece manual (`workflow_dispatch`) e não deve ser confundido com os workflows de PR.
 - `.github/workflows/monorepo-ci.yml` e `.github/workflows/vscode-extension.yml` executam em pull requests quando os caminhos declarados mudam; ambos incluem documentação de engenharia, status, segurança, README e changelog entre os gatilhos.
-- No HEAD `caf6453e55d89f96448fe41562e8003f9bfc7c40`, Monorepo CI run `51077483052` e VS Code Extension CI run `51077482729` passaram. A evidência é específica desse commit e dos jobs executados; não substitui campanha completa, testes manuais, revisão independente ou validação de todos os adaptadores.
+- No HEAD atual `d84e3e9225ba5a4a591b53a0b6c2876cdc867456`, Monorepo CI run `51113074282` e VS Code Extension CI run `51113074184` passaram. Os cinco jobs concluíram com sucesso: testes da extensão em Ubuntu/Windows, empacotamento/integridade VSIX + npm audit + SBOM, typecheck/build/testes dos workspaces com PostgreSQL e smoke PowerShell em Ubuntu/Windows. Artefatos: VSIX `17569787554`, SBOM `17568734627`, npm audit `17570333260`. A evidência é específica desse commit e dos jobs executados; não substitui campanha completa, testes manuais, revisão independente ou validação de todos os adaptadores.
 - Validações pontuais indispensáveis para corrigir regressões podem ser feitas durante o desenvolvimento, mas não substituem a campanha final.
 
 
