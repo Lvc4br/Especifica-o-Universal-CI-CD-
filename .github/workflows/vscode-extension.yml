@@ -77,6 +77,9 @@ jobs:
       - name: Generate CycloneDX SBOM from exact VSIX archive
         run: node integrations/vscode/scripts/generate-vsix-sbom.cjs integrations/vscode/universal-cicd-0.9.2.vsix integrations/vscode/universal-cicd-vscode.vsix.cdx.json
 
+      - name: Generate distribution license inventory from VSIX SBOM
+        run: node integrations/vscode/scripts/generate-third-party-notices.cjs integrations/vscode/universal-cicd-vscode.vsix.cdx.json .ci-artifacts/THIRD_PARTY_NOTICES.md
+
       - name: Upload VSIX artifact
         uses: actions/upload-artifact@v4
         with:
@@ -90,6 +93,14 @@ jobs:
         with:
           name: universal-cicd-vscode-vsix-sbom
           path: integrations/vscode/universal-cicd-vscode.vsix.cdx.json
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload distribution license inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: universal-cicd-vscode-third-party-notices
+          path: .ci-artifacts/THIRD_PARTY_NOTICES.md
           if-no-files-found: error
           retention-days: 90
 
@@ -130,3 +141,6 @@ jobs:
       - name: Test VSIX SBOM generator
         if: runner.os == 'Linux'
         run: npm run test:sbom --workspace=universal-cicd-vscode
+
+      - name: Test third-party notices generator
+        run: npm run test:notices --workspace=universal-cicd-vscode
