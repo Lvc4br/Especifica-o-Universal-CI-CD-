@@ -70,3 +70,15 @@ Os ZIPs dos artefatos `17569882527` (npm audit) e `17569578166` (CycloneDX SBOM)
 #### Verificação da origem do componente sem licença na SBOM
 
 A inspeção de `shared/contracts/package.json` na branch de trabalho confirmou `name: @universal-cicd/contracts`, `version: 0.1.0` e `private: true`, sem campo `license`. Não há arquivo LICENSE dentro de `shared/contracts`, mas existe um `LICENSE` MIT na raiz do repositório, com copyright 2026. O SBOM não inferiu essa licença para o componente bundled. Portanto, a lacuna observada é de metadados/atribuição explícita no SBOM e de rastreabilidade da titularidade das contribuições, não prova de ausência de licença. Como os arquivos são compilados/bundled no VSIX, confirmar formalmente que a licença MIT raiz se aplica ao pacote e a todas as contribuições, e registrar essa relação na SBOM/notices. **Permanece bloqueador E0 até a revisão de titularidade e confirmação documentada.**
+
+
+
+### Atualização da CI e inventário de metadados npm — 22/12/2026
+
+No HEAD `d84e3e9225ba5a4a591b53a0b6c2876cdc867456`, os workflows Monorepo CI (`51113074282`) e VS Code Extension CI (`51113074184`) concluíram com sucesso. A execução da extensão gerou VSIX artifact ID `17569787554`, SBOM CycloneDX artifact ID `17568734627` e relatório npm audit artifact ID `17570333260`. A CI passou nos cinco jobs; isso não equivale a aprovação de licença ou titularidade.
+
+A inspeção de metadados do `package-lock.json` encontrou 89 entradas sob `node_modules/`: 86 pacotes npm externos com campo `license` e três links simbólicos de workspaces locais (`@universal-cicd/contracts`, `@universal-cicd/github-app` e `universal-cicd-vscode`), que não representam pacotes externos. Distribuição declarada nas 86 entradas externas: 73 MIT, 10 ISC, 2 Apache-2.0 e 1 BSD-3-Clause. Nenhuma dessas 86 entradas externas estava sem metadado `license` no lockfile.
+
+**Limite da verificação:** a distribuição acima é um inventário de metadados declarados no lockfile, não uma validação das licenças completas, obrigações de NOTICE/atribuição, exceções, conteúdo efetivamente incluído no VSIX, origem de código ou compatibilidade com o modelo comercial. A embalagem usa `vsce package --no-dependencies`; portanto, não se deve assumir que todas as dependências do monorepo sejam redistribuídas no VSIX. O contrato compartilhado é staged no pacote e seu manifesto ainda não declara `license`. O MIT da raiz e o MIT do manifesto da extensão são evidências relevantes, mas a aplicabilidade da licença raiz a cada contribuição bundled precisa ser confirmada, registrada e refletida na SBOM/notices.
+
+**Conclusão atual:** CI verde e inventário npm preliminar; auditoria jurídica/titularidade, revisão de notices e confirmação de licença do componente compartilhado permanecem **PENDENTES / BLOQUEADORAS**.
