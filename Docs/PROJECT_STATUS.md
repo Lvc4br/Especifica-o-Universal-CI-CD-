@@ -1,18 +1,25 @@
 # Estado consolidado do projeto
 
-> **Snapshot atualizado em 18 de dezembro de 2026.** PR #127 permanece aberta e em Draft, na branch `feat/universal-quality-engine-lint-command-v1`, sobre a base empilhada `feat/docker-node-sandbox-image-build-v1`. HEAD validado: `f371831dc76efc2609175d77b546b04ebdcd29d5`.
+> **Snapshot atualizado em 22 de dezembro de 2026.** Produto principal: extensão VS Code com motor local PowerShell; GitHub App/worker/runner são componentes auxiliares condicionais, não pré-requisitos para distribuir a extensão local.
 >
-> **CI aprovada no HEAD exato:** Monorepo CI run `50308555275` e VS Code Extension CI run `50308555288`, ambos concluídos com sucesso. A execução confirmou typecheck de todos os workspaces, testes de contratos, adaptador VS Code, GitHub App, smoke test PowerShell, build de todos os workspaces, testes da extensão em Ubuntu e Windows, empacotamento e verificação de integridade do VSIX. O VSIX foi enviado como artefato do workflow; isso não equivale a publicação no Marketplace.
+> **Código validado:** branch `feat/universal-quality-engine-lint-command-v1`; HEAD `caf6453e55d89f96448fe41562e8003f9bfc7c40`. PR #127 permanece aberta e em Draft, sobre a base empilhada `feat/docker-node-sandbox-image-build-v1`. A PR contém 250 commits e 214 arquivos alterados. Não foi mesclada; não houve publicação no Marketplace.
 >
-> **Correções incluídas neste HEAD:** o transporte GitHub Check Run preserva anotações embutidas quando a primeira página do endpoint dedicado vem vazia; a paginação aceita até 100 anotações por página e acumula resultados até o limite de segurança de 10.000; o mock do outbox agora implementa `listAnnotations`. Os testes de regressão correspondentes passaram na Monorepo CI.
+> **CI aprovada no HEAD exato:** Monorepo CI run [51077483052](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/51077483052) e VS Code Extension CI run [51077482729](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/51077482729), ambos concluídos com sucesso. Monorepo: typecheck/build/testes de contratos, adaptador VS Code e GitHub App com PostgreSQL 16, além de smoke PowerShell em Ubuntu e Windows. Extensão: testes em Ubuntu e Windows, audit de dependências de produção, empacotamento VSIX, verificação de integridade e geração CycloneDX SBOM a partir do VSIX. CI verde é evidência dos checks executados, não aprovação comercial, teste manual de instalação, deploy ou validação de todos os adaptadores.
 >
-> **Estado da PR:** 204 arquivos alterados (+26.184 / -156 no diff atual), sem reviews registradas. O GitHub informa `mergeable=true`, mas a PR continua Draft e depende da cadeia de branches empilhadas; não foi mesclada. Nenhuma alteração foi integrada à `main`.
+> **Artefatos CI:** VSIX `universal-cicd-vscode-0.9.2`, SBOM CycloneDX e relatório npm audit foram gerados no run 51077482729. São artefatos de workflow, não uma release publicada. O SBOM e o audit ainda exigem revisão humana de licenças, notices, titularidade e cobertura.
 >
-> **Limite de prontidão comercial:** CI verde comprova apenas os checks executados no commit. A extensão ainda não está liberada para venda/publicação: auditoria de licença/titularidade e SBOM do VSIX não executadas; validação de instalação limpa, campanha de segurança e UX, matriz de compatibilidade e decisão humana de release continuam pendentes. Infraestrutura remota (GitHub App operacional, PostgreSQL hospedado, runner/sandbox e E2E com PR externa) é condicional e só bloqueia se fizer parte da oferta. Não declarar sandbox, conformidade LGPD ou segurança certificada sem evidência independente.
+> **Estado da PR:** 214 arquivos alterados; cadeia de branches empilhadas exige revisão da ordem de integração. A PR permanece Draft e não deve ser mesclada sem revisão independente da cadeia e autorização explícita. Nenhuma alteração foi integrada à `main` por esta etapa.
 >
-> Veja [lacunas operacionais](./V1_RUNTIME_INTEGRATION_GAPS_2026-12-12.md), [relatório técnico](./PROJECT_STATUS_2026-12-12.md), [roadmap](./ROADMAP.md), [gate comercial](./COMMERCIAL_RELEASE_GATE.md) e [auditoria de licença/IP](./SOFTWARE_LICENSE_AND_IP_AUDIT.md).
+> **Prontidão comercial:** BLOQUEADA. Continuam pendentes titularidade/IP e contribuições, licenças e notices do pacote efetivo, privacidade/telemetria, threat model e testes adversariais, instalação/upgrade/uninstall limpos, UX/acessibilidade, matriz de compatibilidade, suporte, processo de disclosure e decisão formal de release. Não declarar conformidade ISO/LGPD/NIST/OWASP, certificação ou sandbox com base apenas na documentação/CI.
+>
+> **Diagnostics:** o upstream `Lvc4br/Diagnostics` consolidou em 21/12 uma implementação experimental de Runtime/ABI C, Supervisor Windows x64 e Manager offline/CLI, com workflows aprovados nos cenários documentados. O protocolo Runtime–Supervisor v2 ainda não é autenticado, IPC v3 é especificação, não há arquivo LICENSE no repositório observado e os componentes não estão aprovados para produção. O Universal CI/CD ainda **não está integrado**; a integração permanece proposta, opt-in e bloqueada por auditoria de ABI, licença, compatibilidade e testes de falha.
+>
+> **Limite do executor local:** aprovação explícita não é sandbox. Código de projeto, scripts, plugins e dependências executados podem acessar recursos do usuário conforme as permissões do host. Limites de saída e encerramento best-effort de processos não substituem isolamento nem quotas completas de CPU/memória/disco.
+>
+> Consulte [lacunas operacionais](./V1_RUNTIME_INTEGRATION_GAPS_2026-12-12.md), [roadmap](./ROADMAP.md), [gate comercial](./COMMERCIAL_RELEASE_GATE.md), [auditoria de licença/IP](./SOFTWARE_LICENSE_AND_IP_AUDIT.md), [riscos](./SECURITY_RISK_REGISTER.md), [integração Diagnostics](./DIAGNOSTICS_INTEGRATION.md) e [matriz de rastreabilidade](./REQUIREMENTS_TRACEABILITY.md).
 >
 > As seções abaixo são registros históricos e não substituem este snapshot.
+
 
 Histórico de marcos até 29 de novembro de 2026. A atualização arquitetural e de nomenclatura está registrada na PR #45.
 
