@@ -105,3 +105,11 @@ Se remoto não fizer parte da oferta inicial, marcar N/A com escopo explicitamen
 - Artefato `universal-cicd-vscode-0.9.2.vsix`, artifact ID `17233547886`. SHA-256 do VSIX: `79120b72e8f4ad816042b953917e42cb00ddcb18c8726fd9ac819afa0f751738`.
 - Inspeção do pacote confirmou `extension/changelog.md` (114 entradas no total), além do manifesto, licença e contratos compartilhados. Portanto, o changelog agora acompanha efetivamente o VSIX gerado.
 - A Monorepo CI `50314312852` ainda estava executando no momento deste registro; consultar o resultado final antes de considerar a validação integral do commit concluída.
+
+
+## Revalidação de CI e artefatos — 22/12/2026
+
+- No commit documental `2b629c4a44bb81abbfb89e912e04265b1f14c3c7`, os workflows Monorepo CI `51111474503` e VS Code Extension CI `51111474468` concluíram com sucesso. Todos os jobs listados nesses dois runs terminaram em `success`; a evidência não inclui instalação manual limpa, upgrade/uninstall ou revisão legal.
+- O run de extensão `51111474468` reteve os artefatos `universal-cicd-vscode-0.9.2` (artifact ID `17570021074`), `universal-cicd-vscode-npm-audit` (`17569882527`) e `universal-cicd-vscode-vsix-sbom` (`17569578166`). O VSIX expira em 05/01/2027; SBOM e npm audit em 22/03/2027.
+- Esses artefatos são evidência reproduzível de build e geração de relatórios, não aprovação do conteúdo, da titularidade, das licenças transitivas, de notices ou da distribuição comercial.
+- E0, E2 e E3 permanecem BLOCKED; E1/E4/E5 seguem parcialmente não verificados. E6 é condicional ao escopo hosted. Nenhuma release ou publicação foi autorizada.
