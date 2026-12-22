@@ -43,3 +43,13 @@ Status desta evidência: **SBOM DERIVADO DO VSIX GERADO E INSPECIONADO; AUDITORI
 - **N/A:** somente com justificativa explícita de escopo.
 
 Auditar novamente a cada release e após alterações relevantes em código, assets, publisher, dependências ou formato de distribuição. Até o encerramento, a comercialização permanece bloqueada por este gate.
+
+
+## Atualização de evidência CI — 22/12/2026
+
+No commit `2b629c4a44bb81abbfb89e912e04265b1f14c3c7`, o workflow VS Code Extension CI `51111474468` concluiu com sucesso e gerou:
+- VSIX `universal-cicd-vscode-0.9.2`, artifact ID `17570021074`;
+- relatório npm audit, artifact ID `17569882527`;
+- SBOM CycloneDX derivada do VSIX, artifact ID `17569578166`.
+
+A existência dos artefatos não foi tratada como auditoria aprovada. O conteúdo integral da SBOM, os avisos de licenças/notices, a titularidade dos arquivos e a adequação jurídica ainda exigem revisão. O gate de licença/IP permanece **NÃO EXECUTADO — BLOQUEADOR**.
