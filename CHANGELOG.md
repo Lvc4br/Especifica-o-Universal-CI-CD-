@@ -1,3 +1,8 @@
+## Unreleased — testes de regressão do SBOM VSIX
+- Adicionada suíte Node.js para verificar licenciamento declarado/não declarado do contrato bundled, ausência de inferência MIT, hashes SHA-256 do conteúdo empacotado, identidade/versão do componente e falhas para arquivos obrigatórios ausentes ou versões divergentes.
+- O comando `test:sbom` foi integrado ao workflow VS Code Extension CI. Como a fixture usa as ferramentas `zip`/`unzip` do runner, a etapa é executada apenas em Linux; a matriz Windows continua validando build e testes gerais da extensão.
+- Os testes não certificam conformidade integral com o schema CycloneDX nem substituem revisão jurídica de titularidade e licenças.
+
 ## Unreleased — consolidação de status e rastreabilidade (22/12/2026)
 - Atualizado o snapshot do projeto, README e roadmap com o HEAD `caf6453e`, evidências CI dos runs `51077483052` e `51077482729`, estado Draft da PR #127 e limites comerciais/operacionais.
 - Criada `Docs/REQUIREMENTS_TRACEABILITY.md` para relacionar requisitos, implementação, testes, riscos e evidências.
