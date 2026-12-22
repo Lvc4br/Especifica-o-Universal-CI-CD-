@@ -53,3 +53,15 @@ No commit `2b629c4a44bb81abbfb89e912e04265b1f14c3c7`, o workflow VS Code Extensi
 - SBOM CycloneDX derivada do VSIX, artifact ID `17569578166`.
 
 A existência dos artefatos não foi tratada como auditoria aprovada. O conteúdo integral da SBOM, os avisos de licenças/notices, a titularidade dos arquivos e a adequação jurídica ainda exigem revisão. O gate de licença/IP permanece **NÃO EXECUTADO — BLOQUEADOR**.
+
+
+### Inspeção dos artefatos de CI — 22/12/2026
+
+Os ZIPs dos artefatos `17569882527` (npm audit) e `17569578166` (CycloneDX SBOM) foram baixados e inspecionados:
+
+- O relatório `npm-audit-production.json` registra **0 advisories conhecidos** (0 info/low/moderate/high/critical) e metadados de 89 dependências prod, 4 dev, 0 optional, 0 peer e 92 total. Isso representa somente a cobertura do npm audit no escopo executado; não cobre código próprio, ferramentas invocadas no host, binários externos, todas as licenças ou vulnerabilidades não conhecidas.
+- A SBOM é CycloneDX 1.6, versão 1, gerada em `2026-12-22T16:37:36.330Z`, para `universal-cicd-vscode@0.9.2`. Contém 111 componentes: 110 entradas de arquivo do VSIX com hash SHA-256 e uma biblioteca runtime `@universal-cicd/contracts@0.1.0`.
+- O registro SBOM da biblioteca `@universal-cicd/contracts@0.1.0` não contém campo de licença. Isso é uma lacuna de metadados a investigar; não prova, por si só, que o pacote não tenha licença. Confirmar a licença declarada na fonte e compatibilidade de redistribuição, depois regenerar a SBOM se necessário.
+- O componente principal do produto declara MIT e o VSIX inclui `extension/LICENSE.txt`; isso não demonstra que todos os arquivos, contribuições e componentes de terceiros estejam cobertos por MIT.
+
+**Conclusão:** evidência de SCA npm sem advisories conhecidos e SBOM do conteúdo do VSIX com hashes; auditoria de licenças, titularidade e notices continua **PENDENTE / BLOQUEADORA**.
