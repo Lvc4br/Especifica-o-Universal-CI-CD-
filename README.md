@@ -85,6 +85,7 @@ Os formatos são distintos e não intercambiáveis. Workflow Graph permanece ana
 - Docs/ARCHITECTURE_DIAGRAMS.md
 - Docs/COMPETITIVE_ANALYSIS.md
 - Docs/PROJECT_STATUS.md
+- Docs/REQUIREMENTS_TRACEABILITY.md — requisitos, implementação, testes, riscos e evidências.
 - Docs/ROADMAP.md
 - Docs/ARCHITECTURE.md
 - Docs/SECURITY_RISK_REGISTER.md
