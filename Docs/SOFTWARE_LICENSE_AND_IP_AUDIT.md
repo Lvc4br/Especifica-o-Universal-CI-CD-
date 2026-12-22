@@ -91,3 +91,12 @@ O HEAD `5147b25a76fc5c5c5d95105b7f278c39cbfc89d6` foi validado após as atualiza
 ### Alteração do gerador SBOM após o baseline — pendente de CI
 
 O gerador `integrations/vscode/scripts/generate-vsix-sbom.cjs` foi atualizado para registrar em propriedades CycloneDX o estado `UNDECLARED_IN_PACKAGE_METADATA` quando o manifesto do contrato bundled não declara licença. A propriedade também registra que o repositório contém uma licença MIT, mas que sua aplicabilidade ao componente não foi confirmada. O gerador não infere nem atribui MIT automaticamente. A alteração foi registrada no changelog; aguarda nova execução dos workflows no commit posterior ao baseline validado `5147b25a76fc5c5c5d95105b7f278c39cbfc89d6`.
+
+
+### Inventário de notices derivado do VSIX — 22/12/2026
+
+Foi adicionado `integrations/vscode/scripts/generate-third-party-notices.cjs`, que transforma os componentes não-file da SBOM CycloneDX do VSIX em um relatório `THIRD_PARTY_NOTICES.md`. A CI executa testes do gerador e publica o relatório como artefato separado. O relatório diferencia licença declarada de metadado ausente e não tenta inferir MIT a partir do arquivo de licença raiz.
+
+A inspeção do artefato VSIX do run `51130860010` (commit `b58d9efc8799ee8d92900c6819703d7dd19ebd80`) encontrou 112 entradas no arquivo compactado. A SBOM correspondente registrou 111 componentes: 110 entradas de arquivo com SHA-256 e um componente de biblioteca, `@universal-cicd/contracts@0.1.0`, sem licença declarada no manifesto bundled. O manifesto principal da extensão declara MIT e o pacote contém `extension/LICENSE.txt`. A classificação de procedência do componente de contratos e a aplicabilidade formal da licença raiz continuam não confirmadas.
+
+**Limite:** o inventário automatizado não identifica código de terceiros incorporado manualmente, autoria de assets, obrigações de NOTICE, patentes, marcas, termos completos ou cessões de contribuições. Não é parecer jurídico e não libera distribuição comercial. A validação CI do novo gerador ainda deve ser confirmada no commit que o contém.
