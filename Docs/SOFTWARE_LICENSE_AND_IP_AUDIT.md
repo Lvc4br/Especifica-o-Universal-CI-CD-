@@ -86,3 +86,8 @@ A inspeção de metadados do `package-lock.json` encontrou 89 entradas sob `node
 ### Revalidação do HEAD da branch — 22/12/2026
 
 O HEAD `5147b25a76fc5c5c5d95105b7f278c39cbfc89d6` foi validado após as atualizações documentais de auditoria. Monorepo CI run `51120535212` e VS Code Extension CI run `51120535094` concluíram com sucesso, seis jobs no total. A CI de extensão gerou VSIX artifact `17571424752`, SBOM CycloneDX `17571349869` e relatório npm audit `17573766073`. Isso confirma a execução dos checks automatizados no HEAD, sem converter o inventário de licenças em parecer jurídico nem aprovar a titularidade do código.
+
+
+### Alteração do gerador SBOM após o baseline — pendente de CI
+
+O gerador `integrations/vscode/scripts/generate-vsix-sbom.cjs` foi atualizado para registrar em propriedades CycloneDX o estado `UNDECLARED_IN_PACKAGE_METADATA` quando o manifesto do contrato bundled não declara licença. A propriedade também registra que o repositório contém uma licença MIT, mas que sua aplicabilidade ao componente não foi confirmada. O gerador não infere nem atribui MIT automaticamente. A alteração foi registrada no changelog; aguarda nova execução dos workflows no commit posterior ao baseline validado `5147b25a76fc5c5c5d95105b7f278c39cbfc89d6`.
