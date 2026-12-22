@@ -1,3 +1,9 @@
+## Unreleased — consolidação de status e rastreabilidade (22/12/2026)
+- Atualizado o snapshot do projeto, README e roadmap com o HEAD `caf6453e`, evidências CI dos runs `51077483052` e `51077482729`, estado Draft da PR #127 e limites comerciais/operacionais.
+- Criada `Docs/REQUIREMENTS_TRACEABILITY.md` para relacionar requisitos, implementação, testes, riscos e evidências.
+- Os workflows Monorepo CI e VS Code Extension CI agora incluem roadmap, matriz de rastreabilidade, gate comercial e auditoria de licença/IP nos gatilhos de pull request.
+- A atualização documental não altera o escopo de execução, não integra Diagnostics, não implanta componentes remotos e não autoriza merge ou publicação.
+
 ## Unreleased — auditoria de advisories de dependências npm
 - A CI executou `npm audit --omit=dev --workspace=universal-cicd-vscode --audit-level=low` e reteve o relatório JSON; no run `50323816428`, o resultado registrou zero advisories conhecidos.
 - Os metadados indicaram 89 dependências prod e 4 dev no contexto do lockfile; a contagem não está isolada no VSIX. O gate não substitui análise de código próprio, binários, componentes não npm ou revisão manual.
