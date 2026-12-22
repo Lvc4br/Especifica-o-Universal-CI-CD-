@@ -297,7 +297,8 @@
     "pretest": "npm run build --workspace=@universal-cicd/contracts",
     "prepackage": "npm run build --workspace=@universal-cicd/contracts && node scripts/stage-contracts.cjs",
     "test:sbom": "node --test scripts/generate-vsix-sbom.test.cjs",
-    "test:notices": "node --test scripts/generate-third-party-notices.test.cjs"
+    "test:notices": "node --test scripts/generate-third-party-notices.test.cjs",
+    "test:vsix-lifecycle": "node scripts/smoke-vsix-lifecycle.cjs"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
