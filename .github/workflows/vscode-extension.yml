@@ -128,4 +128,5 @@ jobs:
         run: npm test --workspace=universal-cicd-vscode
 
       - name: Test VSIX SBOM generator
+        if: runner.os == 'Linux'
         run: npm run test:sbom --workspace=universal-cicd-vscode
