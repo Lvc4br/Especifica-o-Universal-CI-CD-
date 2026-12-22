@@ -252,6 +252,8 @@
 
 ## Unreleased
 
+- SBOM CycloneDX: registra explicitamente quando a licença do pacote bundled não está declarada no manifesto, sem inferir automaticamente a licença do repositório.
+
 - GitHub App: heartbeat de worker autenticado por HMAC, com nonce durável e renovação de lease na mesma transação PostgreSQL; replay e lease obsoleta não renovam a execução.
 - Testes unitários para renovação, replay, lease obsoleta e validação da rota.
 
