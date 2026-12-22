@@ -12,7 +12,7 @@ function fail(message) {
 }
 
 function run(executable, args, label) {
-  console.log(`\\n> ${basename(executable)} ${args.join(" ")}`);
+  console.log(`\n> ${basename(executable)} ${args.join(" ")}`);
   const result = spawnSync(executable, args, {
     encoding: "utf8",
     timeout: 180_000,
@@ -47,7 +47,7 @@ function main() {
 
   try {
     const version = run(code, ["--version"], "VS Code version check");
-    console.log(`VS Code binary verified: ${version.split("\\n")[0]}`);
+    console.log(`VS Code binary verified: ${version.split("\n")[0]}`);
 
     run(code, [...common, "--install-extension", vsix, "--force"], "clean VSIX installation");
     const installed = run(code, [...common, "--list-extensions", "--show-versions"], "installed extension listing");
