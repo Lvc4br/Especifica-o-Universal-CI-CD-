@@ -307,3 +307,13 @@ Adicionado `runPostgresWorkerService`, que compõe dispatcher PostgreSQL, consum
 - Testes adicionados para o pipeline integrado com fakes, webhooks de instalação, migrações e shutdown. Não foram executados neste ambiente.
 - HEAD atual da PR #127: consultar o GitHub antes de validar; PR segue Draft e não mesclada. Nenhum workflow foi iniciado deliberadamente, nenhum resultado CI foi presumido.
 - Pendências: minter real baseado em App private key/secret manager, factory Octokit de produção, migrações aplicadas em banco real, scheduler/deployment, aprovação `Checks: write`, testes PostgreSQL concorrentes e E2E real.
+
+
+## Revalidação integral do HEAD — 22/12/2026 (commit `3da77b2addaf4d09a2547918164f9721cea8683c`)
+
+- **VS Code Extension CI:** run [51138729310](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/51138729310) — **success**. Os três jobs passaram: validação/empacotamento da extensão, testes Windows e testes Ubuntu.
+- **Monorepo CI:** run [51138729774](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/51138729774) — **success**. Os três jobs passaram: typecheck/build/testes de integração, smoke test PowerShell Ubuntu e smoke test PowerShell Windows.
+- Artefatos retidos pelo workflow VS Code: VSIX `universal-cicd-vscode-0.9.2` (artifact ID `17581346807`), SBOM CycloneDX (artifact ID `17581906999`), inventário `THIRD_PARTY_NOTICES.md` (artifact ID `17581064061`) e npm audit (artifact ID `17582311264`). O VSIX e os relatórios são artefatos de CI, não uma release publicada.
+- O inventário foi baixado e inspecionado. O pacote VSIX declara MIT; o componente runtime `@universal-cicd/contracts@0.1.0` permanece com licença não declarada no metadata. O relatório corretamente o marca **BLOCKED**, não infere MIT a partir do LICENSE raiz e declara que a proveniência não foi determinada.
+- A evidência acima valida o HEAD exato nos workflows existentes. **Não** comprova instalação GUI limpa, upgrade, uninstall, compatibilidade macOS, auditoria integral de direitos/autoria ou aprovação comercial.
+- PR #127 segue aberta e Draft, sem merge. `main` permanece em `ff1fcd89595014090e98b55d3b1d8e347daeb764`; nenhuma publicação Marketplace foi realizada.
