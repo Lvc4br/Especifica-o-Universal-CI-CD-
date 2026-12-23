@@ -117,6 +117,10 @@ async function main() {
   const common = [
     "--no-sandbox",
     "--disable-gpu",
+    "--disable-extensions",
+    "--disable-updates",
+    "--skip-welcome",
+    "--skip-release-notes",
     "--user-data-dir", userData,
     "--extensions-dir", extensions
   ];
