@@ -33,7 +33,7 @@ def main() -> None:
         fail(f"Current VSIX does not exist: {source}")
     if source == destination:
         fail("Output path must differ from the current VSIX path.")
-    if not re.fullmatch(r"0|[1-9]\\d*\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)", older_version):
+    if not re.fullmatch(r"^(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)$", older_version):
         fail(f"Invalid stable SemVer version: {older_version}")
 
     with zipfile.ZipFile(source, "r") as archive:
