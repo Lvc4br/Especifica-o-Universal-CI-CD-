@@ -2,7 +2,7 @@
 "use strict";
 
 const { spawn } = require("node:child_process");
-const { existsSync, mkdtempSync, readFileSync, rmSync } = require("node:fs");
+const { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { basename, resolve } = require("node:path");
 
@@ -48,6 +48,15 @@ function isMarkedObsolete(extensionsDir) {
 
 function isInstalled(extensionsDir) {
   return installedManifest(extensionsDir) !== null && !isMarkedObsolete(extensionsDir);
+}
+
+async function waitForUninstall(extensionsDir, timeoutMs = 15_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (!isInstalled(extensionsDir)) return true;
+    await new Promise(resolvePromise => setTimeout(resolvePromise, 250));
+  }
+  return !isInstalled(extensionsDir);
 }
 
 function killProcessTree(child) {
@@ -148,7 +157,7 @@ async function main() {
     console.log(`PASS: ${extensionId}@${expectedVersion} installed and manifest validated.`);
 
     await runCli(code, [...common, "--uninstall-extension", extensionId], "VSIX uninstall", () => !isInstalled(extensions));
-    if (isInstalled(extensions)) {
+    if (!(await waitForUninstall(extensions))) {
       const obsoletePath = resolve(extensions, ".obsolete");
       let obsoleteContents = "<missing>";
       if (existsSync(obsoletePath)) {
@@ -158,8 +167,8 @@ async function main() {
           obsoleteContents = "<unreadable: " + error.message + ">";
         }
       }
-      const extensionEntries = existsSync(extensions) ? require("node:fs").readdirSync(extensions) : [];
-      throw new Error("Extension remains present after uninstall. .obsolete=" + obsoleteContents + "; extension entries=" + JSON.stringify(extensionEntries));
+      const extensionEntries = existsSync(extensions) ? readdirSync(extensions) : [];
+      throw new Error("Extension remains active 15s after uninstall. .obsolete=" + obsoleteContents + "; extension entries=" + JSON.stringify(extensionEntries));
     }
     console.log("PASS: extension is no longer active; VS Code recorded its deferred cleanup in the .obsolete registry.");
 
