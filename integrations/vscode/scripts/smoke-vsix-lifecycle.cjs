@@ -172,7 +172,7 @@ async function main() {
 
     await runCli(code, [...common, "--uninstall-extension", extensionId], "VSIX uninstall", () => !isInstalled(extensions));
     const installedIds = await readInventory(code, common);
-    .split(/\r?\n/)
+    if (installedIds.some(item => item === extensionId || item.startsWith(`${extensionId}@`))) {
       throw new Error(`VS Code CLI still reports ${extensionId} as installed after uninstall. Inventory: ${JSON.stringify(installedIds)}`);
     }
     console.log("PASS: VS Code CLI inventory confirms the extension is uninstalled.");
