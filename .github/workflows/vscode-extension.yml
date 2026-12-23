@@ -79,10 +79,16 @@ jobs:
           curl --fail --location --silent --show-error https://update.code.visualstudio.com/latest/linux-x64/stable --output /tmp/vscode-stable-linux-x64.tar.gz
           tar -xzf /tmp/vscode-stable-linux-x64.tar.gz -C /tmp
           test -x /tmp/VSCode-linux-x64/code
-          /tmp/VSCode-linux-x64/code --no-sandbox --disable-gpu --version
+          command -v xvfb-run
+          cat > /tmp/vscode-cli-with-display <<'EOF'
+          #!/usr/bin/env bash
+          exec xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" /tmp/VSCode-linux-x64/code "$@"
+          EOF
+          chmod +x /tmp/vscode-cli-with-display
+          /tmp/vscode-cli-with-display --no-sandbox --disable-gpu --version
 
       - name: Test VSIX install, uninstall and reinstall in isolated profile
-        run: node integrations/vscode/scripts/smoke-vsix-lifecycle.cjs integrations/vscode/universal-cicd-0.9.2.vsix /tmp/VSCode-linux-x64/code
+        run: node integrations/vscode/scripts/smoke-vsix-lifecycle.cjs integrations/vscode/universal-cicd-0.9.2.vsix /tmp/vscode-cli-with-display
 
       - name: Generate CycloneDX SBOM from exact VSIX archive
         run: node integrations/vscode/scripts/generate-vsix-sbom.cjs integrations/vscode/universal-cicd-0.9.2.vsix integrations/vscode/universal-cicd-vscode.vsix.cdx.json
