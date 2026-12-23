@@ -29,8 +29,25 @@ function installedManifest(extensionsDir) {
   }
 }
 
+function isMarkedObsolete(extensionsDir) {
+  const obsoletePath = resolve(extensionsDir, ".obsolete");
+  if (!existsSync(obsoletePath)) return false;
+
+  let obsolete;
+  try {
+    obsolete = JSON.parse(readFileSync(obsoletePath, "utf8"));
+  } catch (error) {
+    throw new Error(`VS Code obsolete-extension registry is invalid: ${error.message}`);
+  }
+  if (!obsolete || typeof obsolete !== "object" || Array.isArray(obsolete)) {
+    throw new Error("VS Code obsolete-extension registry must be a JSON object.");
+  }
+
+  return obsolete[`${extensionId}-${expectedVersion}`] === true;
+}
+
 function isInstalled(extensionsDir) {
-  return installedManifest(extensionsDir) !== null;
+  return installedManifest(extensionsDir) !== null && !isMarkedObsolete(extensionsDir);
 }
 
 function killProcessTree(child) {
@@ -132,7 +149,7 @@ async function main() {
 
     await runCli(code, [...common, "--uninstall-extension", extensionId], "VSIX uninstall", () => !isInstalled(extensions));
     if (isInstalled(extensions)) throw new Error("Extension remains present after uninstall.");
-    console.log("PASS: extension removed from isolated extensions directory.");
+    console.log("PASS: extension is no longer active; VS Code recorded its deferred cleanup in the .obsolete registry.");
 
     await runCli(code, [...common, "--install-extension", vsix, "--force"], "VSIX reinstall", () => isInstalled(extensions));
     if (!isInstalled(extensions)) throw new Error("Expected extension manifest is absent after reinstall.");
