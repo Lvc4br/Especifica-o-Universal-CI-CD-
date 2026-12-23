@@ -20,7 +20,7 @@ function installedManifest(extensionsDir) {
   if (!existsSync(manifestPath)) return null;
   try {
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-    if (manifest.publisher !== "lvc4br" || manifest.name !== "universal-cicd-vscode" || manifest.version !== expectedVersion) {
+    if (typeof manifest.publisher !== "string" || manifest.publisher.toLowerCase() !== "lvc4br" || manifest.name !== "universal-cicd-vscode" || manifest.version !== expectedVersion) {
       throw new Error(`Unexpected extension manifest at ${manifestPath}`);
     }
     return manifest;
