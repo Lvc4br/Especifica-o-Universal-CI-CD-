@@ -34,7 +34,7 @@ function isInstalled(extensionsDir) {
 }
 
 function killProcessTree(child) {
-  if (!child.pid) return;
+  if (!child.pid) return null;
   try {
     if (process.platform !== "win32") process.kill(-child.pid, "SIGTERM");
     else child.kill("SIGTERM");
@@ -46,6 +46,7 @@ function killProcessTree(child) {
     } catch {}
   }, 5_000);
   forceTimer.unref();
+  return forceTimer;
 }
 
 function runCli(executable, args, label, postcondition) {
@@ -61,6 +62,7 @@ function runCli(executable, args, label, postcondition) {
     let stderr = "";
     let timedOut = false;
     let settled = false;
+    let forceKillTimer = null;
 
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
@@ -76,13 +78,14 @@ function runCli(executable, args, label, postcondition) {
     const timer = setTimeout(() => {
       timedOut = true;
       console.warn(`\\nCLI process exceeded ${TIMEOUT_MS}ms; terminating its process group and validating the filesystem postcondition.`);
-      killProcessTree(child);
+      forceKillTimer = killProcessTree(child);
     }, TIMEOUT_MS);
 
     child.on("close", code => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      if (forceKillTimer) clearTimeout(forceKillTimer);
       if (code === 0) {
         resolvePromise({ stdout, stderr, timedOut: false });
         return;
