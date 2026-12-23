@@ -12,7 +12,7 @@ function fail(message) {
 }
 
 function run(executable, args, label) {
-  console.log(`\n> ${basename(executable)} ${args.join(" ")}`);
+  console.log(`\\n> ${basename(executable)} ${args.join(" ")}`);
   const result = spawnSync(executable, args, {
     encoding: "utf8",
     timeout: 180_000,
@@ -43,12 +43,19 @@ function main() {
   const userData = resolve(profile, "user-data");
   const extensions = resolve(profile, "extensions");
   const extensionId = "lvc4br.universal-cicd-vscode";
-  const common = ["--no-sandbox", "--disable-gpu", "--user-data-dir", userData, "--extensions-dir", extensions];
+  const common = [
+    "--no-sandbox",
+    "--disable-gpu",
+    "--disable-extensions",
+    "--user-data-dir", userData,
+    "--extensions-dir", extensions
+  ];
 
   try {
-    const version = run(code, ["--version"], "VS Code version check");
-    console.log(`VS Code binary verified: ${version.split("\n")[0]}`);
-
+    // A standalone --version invocation can start the Electron application
+    // without terminating in some hosted Linux environments. The lifecycle
+    // commands below are the meaningful CLI contract, and each has a hard
+    // process timeout enforced by spawnSync.
     run(code, [...common, "--install-extension", vsix, "--force"], "clean VSIX installation");
     const installed = run(code, [...common, "--list-extensions", "--show-versions"], "installed extension listing");
     if (!installed.toLowerCase().includes(`${extensionId}@0.9.2`)) {
