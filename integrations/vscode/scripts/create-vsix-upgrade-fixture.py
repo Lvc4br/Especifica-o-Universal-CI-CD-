@@ -41,7 +41,7 @@ def main() -> None:
         if bad_entry:
             fail(f"Current VSIX contains a corrupt ZIP entry: {bad_entry}")
         required = {"extension/package.json", "extension.vsixmanifest"}
-        if not required.issubset(entries):
+        if not required.issubset(set(archive.namelist())):
             fail("Current VSIX is missing its package or extension manifest.")
 
         package = json.loads(archive.read("extension/package.json").decode("utf-8"))
