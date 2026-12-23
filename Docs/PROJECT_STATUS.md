@@ -317,3 +317,13 @@ Adicionado `runPostgresWorkerService`, que compõe dispatcher PostgreSQL, consum
 - O inventário foi baixado e inspecionado. O pacote VSIX declara MIT; o componente runtime `@universal-cicd/contracts@0.1.0` permanece com licença não declarada no metadata. O relatório corretamente o marca **BLOCKED**, não infere MIT a partir do LICENSE raiz e declara que a proveniência não foi determinada.
 - A evidência acima valida o HEAD exato nos workflows existentes. **Não** comprova instalação GUI limpa, upgrade, uninstall, compatibilidade macOS, auditoria integral de direitos/autoria ou aprovação comercial.
 - PR #127 segue aberta e Draft, sem merge. `main` permanece em `ff1fcd89595014090e98b55d3b1d8e347daeb764`; nenhuma publicação Marketplace foi realizada.
+
+
+## Revalidação do lifecycle VSIX — 23/12/2026 (commit `eb6b4720def0c98769e68120eb53fce4f3b8e8a5`)
+
+- **VS Code Extension CI [#1774](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/51392128790): success.** Os jobs de validação/empacotamento, testes Ubuntu e testes Windows concluíram com sucesso.
+- O job de empacotamento validou a geração da fixture sintética da versão anterior e executou o lifecycle smoke: instalação `0.9.1`, upgrade para `0.9.2`, confirmação pelo inventário `--list-extensions --show-versions`, desinstalação, ausência no inventário e reinstalação da versão corrente.
+- **Monorepo CI [#1933](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/51392129024): success.** Typecheck/build/integração e smoke tests PowerShell Ubuntu/Windows passaram.
+- Artefatos do run VS Code: VSIX `17685704585` (retenção até 06/01/2027), SBOM CycloneDX `17686723060`, notices `17688160893`, npm audit `17688056187` (estes relatórios com retenção até 23/03/2027).
+- **Limitação:** a versão `0.9.1` é fixture sintética que reaproveita o código da versão atual e altera metadados de versão. Isso exercita o mecanismo do VS Code CLI, mas não comprova migração entre releases históricas nem GUI/Extension Host manual.
+- PR #127 permanece aberta e Draft; sem merge. `main` preservada em `ff1fcd89595014090e98b55d3b1d8e347daeb764`. Nenhuma publicação ou release realizada.
