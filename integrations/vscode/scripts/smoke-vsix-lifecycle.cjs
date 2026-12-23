@@ -148,7 +148,19 @@ async function main() {
     console.log(`PASS: ${extensionId}@${expectedVersion} installed and manifest validated.`);
 
     await runCli(code, [...common, "--uninstall-extension", extensionId], "VSIX uninstall", () => !isInstalled(extensions));
-    if (isInstalled(extensions)) throw new Error("Extension remains present after uninstall.");
+    if (isInstalled(extensions)) {
+      const obsoletePath = resolve(extensions, ".obsolete");
+      let obsoleteContents = "<missing>";
+      if (existsSync(obsoletePath)) {
+        try {
+          obsoleteContents = readFileSync(obsoletePath, "utf8");
+        } catch (error) {
+          obsoleteContents = "<unreadable: " + error.message + ">";
+        }
+      }
+      const extensionEntries = existsSync(extensions) ? require("node:fs").readdirSync(extensions) : [];
+      throw new Error("Extension remains present after uninstall. .obsolete=" + obsoleteContents + "; extension entries=" + JSON.stringify(extensionEntries));
+    }
     console.log("PASS: extension is no longer active; VS Code recorded its deferred cleanup in the .obsolete registry.");
 
     await runCli(code, [...common, "--install-extension", vsix, "--force"], "VSIX reinstall", () => isInstalled(extensions));
