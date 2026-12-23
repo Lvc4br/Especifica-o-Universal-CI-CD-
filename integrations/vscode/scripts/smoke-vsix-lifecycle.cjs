@@ -2,7 +2,7 @@
 "use strict";
 
 const { spawn } = require("node:child_process");
-const { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } = require("node:fs");
+const { existsSync, mkdtempSync, readFileSync, rmSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { basename, resolve } = require("node:path");
 
@@ -29,34 +29,8 @@ function installedManifest(extensionsDir) {
   }
 }
 
-function isMarkedObsolete(extensionsDir) {
-  const obsoletePath = resolve(extensionsDir, ".obsolete");
-  if (!existsSync(obsoletePath)) return false;
-
-  let obsolete;
-  try {
-    obsolete = JSON.parse(readFileSync(obsoletePath, "utf8"));
-  } catch (error) {
-    throw new Error(`VS Code obsolete-extension registry is invalid: ${error.message}`);
-  }
-  if (!obsolete || typeof obsolete !== "object" || Array.isArray(obsolete)) {
-    throw new Error("VS Code obsolete-extension registry must be a JSON object.");
-  }
-
-  return obsolete[`${extensionId}-${expectedVersion}`] === true;
-}
-
 function isInstalled(extensionsDir) {
-  return installedManifest(extensionsDir) !== null && !isMarkedObsolete(extensionsDir);
-}
-
-async function waitForUninstall(extensionsDir, timeoutMs = 15_000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if (!isInstalled(extensionsDir)) return true;
-    await new Promise(resolvePromise => setTimeout(resolvePromise, 250));
-  }
-  return !isInstalled(extensionsDir);
+  return installedManifest(extensionsDir) !== null;
 }
 
 function killProcessTree(child) {
@@ -157,20 +131,16 @@ async function main() {
     console.log(`PASS: ${extensionId}@${expectedVersion} installed and manifest validated.`);
 
     await runCli(code, [...common, "--uninstall-extension", extensionId], "VSIX uninstall", () => !isInstalled(extensions));
-    if (!(await waitForUninstall(extensions))) {
-      const obsoletePath = resolve(extensions, ".obsolete");
-      let obsoleteContents = "<missing>";
-      if (existsSync(obsoletePath)) {
-        try {
-          obsoleteContents = readFileSync(obsoletePath, "utf8");
-        } catch (error) {
-          obsoleteContents = "<unreadable: " + error.message + ">";
-        }
-      }
-      const extensionEntries = existsSync(extensions) ? readdirSync(extensions) : [];
-      throw new Error("Extension remains active 15s after uninstall. .obsolete=" + obsoleteContents + "; extension entries=" + JSON.stringify(extensionEntries));
+
+    const listResult = await runCli(code, [...common, "--list-extensions", "--show-versions"], "verify VS Code extension inventory", () => true);
+    const installedIds = listResult.stdout
+      .split(/\\r?\\n/)
+      .map(line => line.trim().split("@")[0].toLowerCase())
+      .filter(Boolean);
+    if (installedIds.includes(extensionId)) {
+      throw new Error(`VS Code CLI still reports ${extensionId} as installed after uninstall. Inventory: ${JSON.stringify(installedIds)}`);
     }
-    console.log("PASS: extension is no longer active; VS Code recorded its deferred cleanup in the .obsolete registry.");
+    console.log("PASS: VS Code CLI inventory confirms the extension is uninstalled.");
 
     await runCli(code, [...common, "--install-extension", vsix, "--force"], "VSIX reinstall", () => isInstalled(extensions));
     if (!isInstalled(extensions)) throw new Error("Expected extension manifest is absent after reinstall.");
