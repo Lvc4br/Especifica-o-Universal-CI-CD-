@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { dirname } from "node:path";
 
 export type EngineCommand =
@@ -13,7 +13,9 @@ export type EngineCommand =
   | "run-workspaces"
   | "history"
   | "export-report"
-  | "inspect-ups";
+  | "inspect-ups"
+  | "lint"
+  | "inspect-structure";
 
 export interface EngineRunOptions {
   executable: string;
@@ -34,14 +36,66 @@ export interface EngineRunResult {
   stderr: string;
   timedOut: boolean;
   cancelled: boolean;
+  outputLimitExceeded: boolean;
 }
 
 const MAX_CAPTURE_CHARS = 1_000_000;
+const MAX_TOTAL_OUTPUT_CHARS = 1_000_000;
+
+/**
+ * Best-effort process-tree termination for the local engine.
+ * POSIX uses a dedicated process group. Windows delegates tree termination to
+ * taskkill.exe; a native Job Object would provide a stronger lifetime guarantee.
+ */
+export function terminateProcessTree(child: ChildProcess): void {
+  if (!child.pid || child.exitCode !== null || child.signalCode !== null) {
+    return;
+  }
+
+  if (process.platform === "win32") {
+    const terminator = spawn(
+      "taskkill.exe",
+      ["/PID", String(child.pid), "/T", "/F"],
+      { windowsHide: true, shell: false, stdio: "ignore" }
+    );
+    terminator.once("error", () => {
+      if (child.exitCode === null && child.signalCode === null) child.kill();
+    });
+    return;
+  }
+
+  try {
+    process.kill(-child.pid, "SIGTERM");
+  } catch {
+    try {
+      child.kill("SIGTERM");
+    } catch {
+      // The process may have exited between the state check and the signal.
+    }
+  }
+
+  // Keep escalation independent of the root child's close event: descendants
+  // can outlive the PowerShell host while remaining in its process group.
+  const escalation = setTimeout(() => {
+    try {
+      process.kill(-child.pid!, "SIGKILL");
+    } catch {
+      // The process group may already have exited.
+    }
+  }, 1_500);
+  escalation.unref();
+}
 
 function appendBounded(current: string, chunk: string): string {
   const remaining = MAX_CAPTURE_CHARS - current.length;
   if (remaining <= 0) return current;
   return current + chunk.slice(0, remaining);
+}
+
+/** Computes the accepted prefix while enforcing one shared stdout/stderr budget. */
+export function takeOutputBudget(remainingChars: number, chunk: string): { accepted: string; exceeded: boolean } {
+  const acceptedLength = Math.max(0, Math.min(chunk.length, remainingChars));
+  return { accepted: chunk.slice(0, acceptedLength), exceeded: acceptedLength < chunk.length };
 }
 
 /** Build an argument vector without shell interpolation. */
@@ -66,7 +120,7 @@ export function buildEngineArgs(
 
   if (command === "inspect-ups" && upsPath) args.push("-UpsPath", upsPath);
 
-  if (command === "run" || command === "run-workspaces") {
+  if (command === "run" || command === "run-workspaces" || command === "lint") {
     args.push("-TimeoutSeconds", String(Math.min(86400, Math.max(1, Math.floor(timeoutSeconds)))));
     if (approve) args.push("-Approve");
   }
@@ -85,6 +139,9 @@ export function runEngineCommand(options: EngineRunOptions): Promise<EngineRunRe
     let settled = false;
     let timedOut = false;
     let cancelled = false;
+    let outputLimitExceeded = false;
+    let totalOutputChars = 0;
+    let terminationRequested = false;
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let cancellationPoll: ReturnType<typeof setInterval> | undefined;
 
@@ -102,6 +159,7 @@ export function runEngineCommand(options: EngineRunOptions): Promise<EngineRunRe
         cwd: dirname(options.scriptPath),
         windowsHide: true,
         shell: false,
+        detached: process.platform !== "win32",
         stdio: ["ignore", "pipe", "pipe"]
       }
     );
@@ -127,14 +185,30 @@ export function runEngineCommand(options: EngineRunOptions): Promise<EngineRunRe
 
     child.stdout.on("data", (chunk: Buffer | string) => {
       const value = chunk.toString();
-      stdout = appendBounded(stdout, value);
-      options.onOutput?.("stdout", value);
+      const budget = takeOutputBudget(MAX_TOTAL_OUTPUT_CHARS - totalOutputChars, value);
+      if (budget.accepted.length > 0) {
+        stdout = appendBounded(stdout, budget.accepted);
+        totalOutputChars += budget.accepted.length;
+        options.onOutput?.("stdout", budget.accepted);
+      }
+      if (budget.exceeded) {
+        outputLimitExceeded = true;
+        if (!terminationRequested) { terminationRequested = true; terminateProcessTree(child); }
+      }
     });
 
     child.stderr.on("data", (chunk: Buffer | string) => {
       const value = chunk.toString();
-      stderr = appendBounded(stderr, value);
-      options.onOutput?.("stderr", value);
+      const budget = takeOutputBudget(MAX_TOTAL_OUTPUT_CHARS - totalOutputChars, value);
+      if (budget.accepted.length > 0) {
+        stderr = appendBounded(stderr, budget.accepted);
+        totalOutputChars += budget.accepted.length;
+        options.onOutput?.("stderr", budget.accepted);
+      }
+      if (budget.exceeded) {
+        outputLimitExceeded = true;
+        if (!terminationRequested) { terminationRequested = true; terminateProcessTree(child); }
+      }
     });
 
     child.once("error", (error: Error) => {
@@ -142,18 +216,18 @@ export function runEngineCommand(options: EngineRunOptions): Promise<EngineRunRe
     });
 
     child.once("close", (exitCode: number | null) => {
-      finish({ exitCode, stdout, stderr, timedOut, cancelled });
+      finish({ exitCode, stdout, stderr, timedOut, cancelled, outputLimitExceeded });
     });
 
     timeout = setTimeout(() => {
       timedOut = true;
-      child.kill();
+      if (!terminationRequested) { terminationRequested = true; terminateProcessTree(child); }
     }, Math.max(1, options.timeoutMs));
 
     cancellationPoll = setInterval(() => {
       if (options.shouldCancel?.()) {
         cancelled = true;
-        child.kill();
+        if (!terminationRequested) { terminationRequested = true; terminateProcessTree(child); }
       }
     }, 150);
   });

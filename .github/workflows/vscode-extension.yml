@@ -9,6 +9,17 @@ on:
       - "Docs/VSCODE_UPS_INSPECTOR.md"
       - "Docs/VSCODE_VISUAL_PIPELINE_INTELLIGENCE.md"
       - "Docs/PROJECT_STATUS.md"
+      - "Docs/ROADMAP.md"
+      - "Docs/REQUIREMENTS_TRACEABILITY.md"
+      - "Docs/COMMERCIAL_RELEASE_GATE.md"
+      - "Docs/SOFTWARE_LICENSE_AND_IP_AUDIT.md"
+      - "Docs/ENGINEERING_STANDARDS.md"
+      - "Docs/QUALITY_GATE_POLICY.md"
+      - "Docs/DIAGNOSTICS_INTEGRATION.md"
+      - "Docs/SECURITY_RISK_REGISTER.md"
+      - "AGENTS.md"
+      - "CONTRIBUTING.md"
+      - "README.md"
       - "CHANGELOG.md"
       - "shared/**"
       - "package.json"
@@ -23,6 +34,7 @@ jobs:
   validate-and-package:
     name: Validate and package VS Code extension
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -34,6 +46,9 @@ jobs:
 
       - name: Install monorepo dependencies
         run: npm install --no-audit --no-fund
+
+      - name: Audit production dependencies for known vulnerabilities
+        run: mkdir -p .ci-artifacts && npm audit --omit=dev --workspace=universal-cicd-vscode --audit-level=low --json > .ci-artifacts/npm-audit-production.json
 
       - name: Build shared contracts
         run: npm run build --workspace=@universal-cicd/contracts
@@ -60,6 +75,27 @@ jobs:
       - name: Verify packaged VSIX integrity
         run: node integrations/vscode/scripts/verify-vsix.cjs integrations/vscode/universal-cicd-0.9.2.vsix
 
+      - name: Create synthetic previous-version VSIX for upgrade testing
+        run: |
+          python3 integrations/vscode/scripts/create-vsix-upgrade-fixture.py integrations/vscode/universal-cicd-0.9.2.vsix /tmp/universal-cicd-vscode-0.9.1-fixture.vsix 0.9.1
+
+      - name: Download isolated VS Code CLI for VSIX lifecycle smoke
+        run: |
+          curl --fail --location --silent --show-error --retry 3 --retry-all-errors --retry-delay 5 --connect-timeout 20 --max-time 240 https://update.code.visualstudio.com/latest/linux-x64/stable --output /tmp/vscode-stable-linux-x64.tar.gz
+          tar -xzf /tmp/vscode-stable-linux-x64.tar.gz -C /tmp
+          test -x /tmp/VSCode-linux-x64/bin/code
+
+      - name: Test VSIX clean install, upgrade, uninstall and reinstall
+        run: |
+          command -v xvfb-run
+          xvfb-run -a --server-args="-screen 0 1280x800x24" node integrations/vscode/scripts/smoke-vsix-lifecycle.cjs /tmp/universal-cicd-vscode-0.9.1-fixture.vsix integrations/vscode/universal-cicd-0.9.2.vsix /tmp/VSCode-linux-x64/bin/code
+
+      - name: Generate CycloneDX SBOM from exact VSIX archive
+        run: node integrations/vscode/scripts/generate-vsix-sbom.cjs integrations/vscode/universal-cicd-0.9.2.vsix integrations/vscode/universal-cicd-vscode.vsix.cdx.json
+
+      - name: Generate distribution license inventory from VSIX SBOM
+        run: node integrations/vscode/scripts/generate-third-party-notices.cjs integrations/vscode/universal-cicd-vscode.vsix.cdx.json .ci-artifacts/THIRD_PARTY_NOTICES.md
+
       - name: Upload VSIX artifact
         uses: actions/upload-artifact@v4
         with:
@@ -67,6 +103,31 @@ jobs:
           path: integrations/vscode/universal-cicd-0.9.2.vsix
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload VSIX-derived SBOM evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: universal-cicd-vscode-vsix-sbom
+          path: integrations/vscode/universal-cicd-vscode.vsix.cdx.json
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload distribution license inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: universal-cicd-vscode-third-party-notices
+          path: .ci-artifacts/THIRD_PARTY_NOTICES.md
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload npm production audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: universal-cicd-vscode-npm-audit
+          path: .ci-artifacts/npm-audit-production.json
+          if-no-files-found: ignore
+          retention-days: 90
 
   snapshot-cross-platform:
     name: VS Code tests (${{ matrix.os }})
@@ -92,3 +153,10 @@ jobs:
 
       - name: Build and test VS Code extension
         run: npm test --workspace=universal-cicd-vscode
+
+      - name: Test VSIX SBOM generator
+        if: runner.os == 'Linux'
+        run: npm run test:sbom --workspace=universal-cicd-vscode
+
+      - name: Test third-party notices generator
+        run: npm run test:notices --workspace=universal-cicd-vscode

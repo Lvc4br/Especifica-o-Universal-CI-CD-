@@ -18,6 +18,14 @@ interface CachedToken {
   expiresAtMs: number;
 }
 
+/** Raised when a token mint completes after its installation credential was invalidated. */
+export class InstallationTokenInvalidatedError extends Error {
+  constructor() {
+    super("Installation token mint was invalidated before completion");
+    this.name = "InstallationTokenInvalidatedError";
+  }
+}
+
 /**
  * Caches short-lived installation tokens in memory only.
  *
@@ -65,7 +73,7 @@ export class InstallationTokenProvider {
     }
   }
 
-  /** Drop one installation's cached credential after an authentication failure. */
+  /** Drop one installation's cached credential and fence off pending mint operations. */
   invalidate(installationId: number): void {
     assertInstallationId(installationId);
     this.cache.delete(installationId);
@@ -73,7 +81,7 @@ export class InstallationTokenProvider {
     this.generations.set(installationId, (this.generations.get(installationId) ?? 0) + 1);
   }
 
-  /** Clear in-memory credentials, for example during graceful shutdown. */
+  /** Clear in-memory credentials and fence off all pending mint operations. */
   clear(): void {
     this.cache.clear();
     this.inFlight.clear();
@@ -98,10 +106,14 @@ export class InstallationTokenProvider {
       throw new TypeError("Installation token is expired or too close to expiry");
     }
 
-    if (globalGeneration === this.generation &&
-        installationGeneration === (this.generations.get(installationId) ?? 0)) {
-      this.cache.set(installationId, { token: grant.token, expiresAtMs });
+    // Invalidation is a fencing boundary: a caller waiting on an old mint
+    // must not receive the credential after a 401 or host shutdown.
+    if (globalGeneration !== this.generation ||
+        installationGeneration !== (this.generations.get(installationId) ?? 0)) {
+      throw new InstallationTokenInvalidatedError();
     }
+
+    this.cache.set(installationId, { token: grant.token, expiresAtMs });
     return grant.token;
   }
 }

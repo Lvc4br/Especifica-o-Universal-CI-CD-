@@ -13,6 +13,7 @@ function fakeClient(calls) {
         listForRef: response("listForRef"),
         create: response("create"),
         get: response("get"),
+        listAnnotations: response("listAnnotations"),
         update: response("update")
       }
     }
@@ -44,12 +45,13 @@ test("binds every Checks API method to the configured installation token", async
   await api.rest.checks.listForRef({ owner: "owner", repo: "repo", ref: "a".repeat(40), per_page: 100, page: 1 });
   await api.rest.checks.create({ owner: "owner", repo: "repo", name: "Universal CI/CD", head_sha: "a".repeat(40), status: "queued", external_id: "external" });
   await api.rest.checks.get({ owner: "owner", repo: "repo", check_run_id: 7 });
+  await api.rest.checks.listAnnotations({ owner: "owner", repo: "repo", check_run_id: 7, per_page: 100, page: 1 });
   await api.rest.checks.update({ owner: "owner", repo: "repo", check_run_id: 7, status: "in_progress", output: { title: "Running", summary: "Test" } });
 
-  assert.deepEqual(calls.map(call => call.name), ["listForRef", "create", "get", "update"]);
-  assert.equal(factoryCalls.length, 4);
+  assert.deepEqual(calls.map(call => call.name), ["listForRef", "create", "get", "listAnnotations", "update"]);
+  assert.equal(factoryCalls.length, 5);
   assert.ok(factoryCalls.every(call => call.installationId === 123));
-  assert.deepEqual(provider.tokens, [123, 123, 123, 123]);
+  assert.deepEqual(provider.tokens, [123, 123, 123, 123, 123]);
   assert.ok(factoryCalls.every(call => call.token.startsWith("installation-token-")));
 });
 
@@ -71,6 +73,7 @@ test("invalidates the installation token on 401 without replaying the operation"
           },
           create: async () => ({ data: {} }),
           get: async () => ({ data: {} }),
+          listAnnotations: async () => ({ data: [] }),
           update: async () => ({ data: {} })
         } }
       };
