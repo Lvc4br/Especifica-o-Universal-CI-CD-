@@ -127,3 +127,13 @@ Se remoto não fizer parte da oferta inicial, marcar N/A com escopo explicitamen
 - **E0 permanece BLOCKED.** A ausência de licença declarada em `@universal-cicd/contracts@0.1.0` requer confirmação documentada de escopo e direitos antes de distribuir comercialmente.
 - **E1 permanece parcialmente NOT VERIFIED:** instalação/desinstalação/reinstalação automatizadas passaram; upgrade, UX manual, requisitos atuais do Marketplace, suporte e release process permanecem pendentes.
 - A aprovação dos workflows não altera o status geral: **BLOQUEADO / NÃO APROVADO PARA VENDA OU PUBLICAÇÃO COMERCIAL**. PR #127 permanece Draft; nenhuma publicação foi feita.
+
+
+## Evidência de upgrade automatizado sintético — 23/12/2026
+
+- VS Code Extension CI [#1774](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/51392128790), commit `eb6b4720def0c98769e68120eb53fce4f3b8e8a5`: **success** nos três jobs.
+- Lifecycle automatizado passou por instalação de fixture `0.9.1`, atualização para VSIX `0.9.2`, inventário de versões, uninstall, confirmação de ausência e reinstall.
+- Monorepo CI [#1933](https://github.com/Lvc4br/Especifica-o-Universal-CI-CD-/actions/runs/51392129024): **success** nos três jobs.
+- Artefatos gerados: VSIX `17685704585`, SBOM `17686723060`, notices `17688160893`, npm audit `17688056187`.
+- Esta é evidência automatizada do mecanismo de atualização, não de migração de dados entre versões históricas reais. GUI/Extension Host manual, compatibilidade mais ampla, auditoria de titularidade/licenças e Marketplace seguem pendentes.
+- **E0 permanece BLOCKED** por direitos, proveniência e escopo de licença/contribuições; **E1 permanece parcialmente NOT VERIFIED**. CI verde não é autorização comercial nem de publicação.
