@@ -75,7 +75,7 @@ jobs:
       - name: Verify packaged VSIX integrity
         run: node integrations/vscode/scripts/verify-vsix.cjs integrations/vscode/universal-cicd-0.9.2.vsix
 
-      - name: Download isolated VS Code CLI for VSIX lifecycle smoke
+      - name: Download and prepare isolated VS Code CLI for VSIX lifecycle smoke
         run: |
           curl --fail --location --silent --show-error --retry 3 --retry-all-errors --retry-delay 5 --connect-timeout 20 --max-time 240 https://update.code.visualstudio.com/latest/linux-x64/stable --output /tmp/vscode-stable-linux-x64.tar.gz
           tar -xzf /tmp/vscode-stable-linux-x64.tar.gz -C /tmp
@@ -86,7 +86,6 @@ jobs:
           exec xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" /tmp/VSCode-linux-x64/code "$@"
           EOF
           chmod +x /tmp/vscode-cli-with-display
-          /tmp/vscode-cli-with-display --no-sandbox --disable-gpu --version
 
       - name: Test VSIX install, uninstall and reinstall in isolated profile
         run: node integrations/vscode/scripts/smoke-vsix-lifecycle.cjs integrations/vscode/universal-cicd-0.9.2.vsix /tmp/vscode-cli-with-display
