@@ -33,14 +33,13 @@ def main() -> None:
         fail(f"Current VSIX does not exist: {source}")
     if source == destination:
         fail("Output path must differ from the current VSIX path.")
-    if not re.fullmatch(r"^(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)$", older_version):
+    if not re.fullmatch(r"^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$", older_version):
         fail(f"Invalid stable SemVer version: {older_version}")
 
     with zipfile.ZipFile(source, "r") as archive:
         bad_entry = archive.testzip()
         if bad_entry:
             fail(f"Current VSIX contains a corrupt ZIP entry: {bad_entry}")
-        entries = {item.filename: item for item in archive.infolist()}
         required = {"extension/package.json", "extension.vsixmanifest"}
         if not required.issubset(entries):
             fail("Current VSIX is missing its package or extension manifest.")
@@ -64,7 +63,7 @@ def main() -> None:
             fail("VSIX manifest and package.json versions do not match.")
 
         package["version"] = older_version
-        package_bytes = (json.dumps(package, ensure_ascii=False, indent=2) + "\\n").encode("utf-8")
+        package_bytes = (json.dumps(package, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
         identity.set("Version", older_version)
         manifest_bytes = ET.tostring(manifest, encoding="utf-8", xml_declaration=True)
 
